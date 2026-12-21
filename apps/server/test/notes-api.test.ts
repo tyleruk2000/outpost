@@ -356,9 +356,65 @@ describe("notes API", () => {
       // Create, rename (the identical second save is silent), move, trash, restore.
       const plain = { type: "notes.changed", id: note.id };
       // A save says which tab made it and which version it made, so that tab need not fetch the page again.
-      const saved = { ...plain, data: { updatedAt: renamed.updatedAt, origin: "tab-1" } };
+      const saved = { ...plain, data: { updatedAt: renamed.updatedAt, origin: "tab-1", treeChanged: true } };
       expect(events).toEqual([plain, saved, plain, plain, plain]);
       expect((await app.api("PATCH", `/api/notes/${note.id}`, { title: "x", origin: "o".repeat(65) })).status).toBe(400);
+    });
+  });
+
+  describe("what a save says of the tree of pages", () => {
+    const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+    it("says the tree is as it was when only the text, the tags or the cover changed, and that it changed otherwise", async () => {
+      const note = await create({ title: "Stove" });
+      const saves: Array<[string, unknown]> = [];
+      const stop = app.ctx.events.subscribe((event) => {
+        if (event.type === "notes.changed") saves.push([label, (event.data as { treeChanged?: boolean } | undefined)?.treeChanged]);
+      });
+      let label = "";
+      const save = async (what: string, patch: Record<string, unknown>) => {
+        label = what;
+        expect((await app.api("PATCH", `/api/notes/${note.id}`, patch)).status).toBe(200);
+      };
+      await save("text", { content: doc("Clean the jet.") });
+      await save("tags", { tags: ["Kit"] });
+      await save("text and tags", { content: doc("Clean the jet before every trip."), tags: ["Kit", "Stove"] });
+      await save("title", { title: "Stove care" });
+      await save("title and text", { title: "Stove maintenance", content: doc("Clean the jet. Check the seal.") });
+      await save("icon", { icon: "🔥" });
+      await save("no icon", { icon: null });
+      await save("favourite", { isFavorite: true });
+      await save("template", { isTemplate: true });
+      await save("page again", { isTemplate: false });
+      stop();
+      expect(saves).toEqual([
+        ["text", false],
+        ["tags", false],
+        ["text and tags", false],
+        ["title", true],
+        ["title and text", true],
+        ["icon", true],
+        ["no icon", true],
+        ["favourite", true],
+        ["template", true],
+        ["page again", true],
+      ]);
+    });
+
+    it("gives in the event the time the tree would give for the page, so a tab can write it in", async () => {
+      const note = await create({ title: "Water" });
+      const heard: AppEvent[] = [];
+      const stop = app.ctx.events.subscribe((event) => {
+        if (event.type === "notes.changed") heard.push(event);
+      });
+      await app.api("PATCH", `/api/notes/${note.id}`, { content: doc("Two litres a day each.") });
+      stop();
+      const inTree = ((await app.api("GET", "/api/notes/tree")).body.notes as Array<{ id: string; updatedAt: number }>).find(
+        (item) => item.id === note.id,
+      );
+      expect(heard).toEqual([
+        { type: "notes.changed", id: note.id, data: { updatedAt: inTree?.updatedAt, origin: undefined, treeChanged: false } },
+      ]);
     });
   });
 

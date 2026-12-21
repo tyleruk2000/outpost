@@ -338,6 +338,13 @@ export interface UpdateNoteBody {
 export interface NoteChangedEvent {
   updatedAt: number;
   origin?: string;
+  /**
+   * False when the save changed nothing the tree of pages shows but the page's `updatedAt`
+   * (its text, tags or cover): a tab then writes `updatedAt` into the tree it holds and
+   * does not fetch the tree again. True when the title, icon, place, favourite or template
+   * state changed. An event without it (a page made, moved, trashed, restored) changed the tree.
+   */
+  treeChanged?: boolean;
 }
 
 /** `details` of the 409 answer to a save that would overwrite a newer version. */

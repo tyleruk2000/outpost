@@ -210,6 +210,8 @@ export function createNotesService(ctx: AppContext, attachments: AttachmentStore
 
   // ── Reading the tree ──────────────────────────────────────────────────────
 
+  /** The columns a save can set that change a row of the tree, or put a page in or out of it (`updatedAt` apart). */
+  const TREE_FIELDS = ["title", "icon", "parentId", "position", "isFavorite", "isTemplate"] as const satisfies ReadonlyArray<keyof NoteRow>;
   const TREE_COLUMNS = `id, parent_id AS parentId, title, icon, position, is_favorite AS isFavorite, updated_at AS updatedAt`;
   const LIST_COLUMNS = `id, parent_id AS parentId, title, icon, is_favorite AS isFavorite, updated_at AS updatedAt, last_viewed_at AS lastViewedAt`;
   /** Pages people see in the tree: not in the trash and not a template. */
@@ -535,7 +537,7 @@ export function createNotesService(ctx: AppContext, attachments: AttachmentStore
     return { id, made: true };
   });
 
-  const update = sqlite.transaction((id: string, patch: UpdateNoteInput): { row: NoteRow; dirty: boolean } => {
+  const update = sqlite.transaction((id: string, patch: UpdateNoteInput): { row: NoteRow; dirty: boolean; treeChanged: boolean } => {
     const row = getRow(id);
     if (row.trashedAt !== null) throw conflict("This page is in the trash. Restore it before changing it.");
     if (patch.baseUpdatedAt !== undefined && row.updatedAt > patch.baseUpdatedAt) {
@@ -623,7 +625,9 @@ export function createNotesService(ctx: AppContext, attachments: AttachmentStore
     if (patch.isFavorite !== undefined && patch.isFavorite !== row.isFavorite && set.isTemplate !== true) {
       set.isFavorite = patch.isFavorite;
     }
-    if (Object.keys(set).length === 0) return { row, dirty: false };
+    if (Object.keys(set).length === 0) return { row, dirty: false, treeChanged: false };
+    // What a row of the tree of pages shows besides `updatedAt`, and whether the page is in the tree at all.
+    const treeChanged = TREE_FIELDS.some((field) => field in set);
 
     // What the page said before this save is kept as an earlier version, except plain
     // text of a page that is now being encrypted: that, and every plain version before
@@ -640,7 +644,7 @@ export function createNotesService(ctx: AppContext, attachments: AttachmentStore
     if (touched) index(next, { textChanged });
     // Sub-pages show this page's title in their search entry.
     if (set.title !== undefined) indexDescendants(id);
-    return { row: next, dirty: true };
+    return { row: next, dirty: true, treeChanged };
   });
 
   const move = sqlite.transaction((id: string, target: { parentId: string | null; afterId?: string | null }): void => {
@@ -943,7 +947,7 @@ export function createNotesService(ctx: AppContext, attachments: AttachmentStore
       // the database file and the search index, rather than leaving it in freed space.
       const encrypting = patch.content !== undefined && encryptedNoteArmor(patch.content) !== null;
       const result = encrypting ? search.scrubbing(() => update.immediate(id, patch)) : update.immediate(id, patch);
-      if (result.dirty) changed(id, { updatedAt: result.row.updatedAt, origin: patch.origin });
+      if (result.dirty) changed(id, { updatedAt: result.row.updatedAt, origin: patch.origin, treeChanged: result.treeChanged });
       return toSaveResult(result.row);
     },
 

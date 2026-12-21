@@ -88,7 +88,7 @@ that something changed, not what it now is: fetch again.
 | `storage.changed` | A location is added, changed, removed, (dis)connected or moved (not for free space) | |
 | `settings.changed` | Settings saved | |
 | `documents.changed` | A document added, changed or removed | document id |
-| `notes.changed` | A page created, changed, moved, trashed or restored | page id; after a save `{ updatedAt, origin }` |
+| `notes.changed` | A page created, changed, moved, trashed or restored | page id; after a save `{ updatedAt, origin, treeChanged }` (`treeChanged: false`: only the text, tags or cover changed, and the tree of pages need not be fetched again) |
 | `collections.changed`, `catalog.changed` | A collection or the catalogue changes | id when one |
 | `maps.changed`, `repeaters.changed`, `layers.changed` | Map data, repeaters or reference packs change | |
 | `imports.changed`, `merge.changed` | An import or a merge changes state | its id |

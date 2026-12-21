@@ -74,6 +74,11 @@ function mountReads(queries: Array<[string[], () => Promise<unknown>]>, onData?:
   return client;
 }
 
+function ListeningForPages({ heard }: { heard: unknown[] }) {
+  useServerEvent("notes.changed", (payload) => heard.push(payload));
+  return null;
+}
+
 function Listening({ heard }: { heard: unknown[] }) {
   useServerEvent("backup.changed", (payload) => heard.push(payload.id));
   return null;
@@ -305,6 +310,112 @@ describe("live events", () => {
     act(() => FakeEventSource.all[0]!.emit("job.updated", { id: "j", data: job("succeeded", 3) }));
     await act(() => vi.advanceTimersByTimeAsync(600));
     expect(active).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a page saved (PF-2)", () => {
+    const item = (id: string, updatedAt: number) => ({
+      id,
+      title: id,
+      icon: null,
+      parentId: null,
+      position: 1,
+      isFavorite: false,
+      childCount: 0,
+      updatedAt,
+    });
+    const mountNotes = (tree: () => Promise<unknown>) => {
+      const recent = vi.fn(async () => "recent");
+      const lookup = vi.fn(async () => "lookup");
+      const search = vi.fn(async () => "search");
+      let seen: unknown;
+      mountReads(
+        [
+          [["notes", "tree"], tree],
+          [["notes", "recent", "6"], recent],
+          [["notes", "lookup", "stove"], lookup],
+          [["search", "stove"], search],
+        ],
+        (data) => {
+          seen = data;
+        },
+      );
+      return { recent, lookup, search, seen: () => seen };
+    };
+
+    it("does not fetch the tree of pages again when only a page's text was saved: the time is written into the tree held", async () => {
+      const tree = vi.fn(async () => ({ notes: [item("a", 100), item("b", 100)] }));
+      const { recent, lookup, search, seen } = mountNotes(tree);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      // Twenty saves, as half a minute of typing makes.
+      for (let save = 1; save <= 20; save += 1) {
+        act(() =>
+          FakeEventSource.all[0]!.emit("notes.changed", { id: "a", data: { updatedAt: 100 + save, origin: "tab", treeChanged: false } }),
+        );
+        await act(() => vi.advanceTimersByTimeAsync(1500));
+      }
+      expect(tree).toHaveBeenCalledTimes(1);
+      expect(seen()).toEqual({ notes: [item("a", 120), item("b", 100)] });
+      // The other lists of pages, and search, are fetched as before.
+      expect(recent).toHaveBeenCalledTimes(21);
+      expect(lookup).toHaveBeenCalledTimes(21);
+      expect(search).toHaveBeenCalledTimes(21);
+    });
+
+    it("fetches the tree once when a save changed what it shows, and for a change that does not say", async () => {
+      const tree = vi.fn(async () => ({ notes: [item("a", 100)] }));
+      mountNotes(tree);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      // Renamed, given an icon, starred, made a template.
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", { id: "a", data: { updatedAt: 101, treeChanged: true } }));
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(tree).toHaveBeenCalledTimes(2);
+      // Made, moved, trashed, restored: the event carries no word of the tree.
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", { id: "a" }));
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(tree).toHaveBeenCalledTimes(3);
+      // A save from a server older than this page of the app: no word either.
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", { id: "a", data: { updatedAt: 102, origin: "tab" } }));
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(tree).toHaveBeenCalledTimes(4);
+      // Several pages at once (a merge, a clean-up): no page named.
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", {}));
+      await act(() => vi.advanceTimersByTimeAsync(600));
+      expect(tree).toHaveBeenCalledTimes(5);
+    });
+
+    it("fetches the tree again when a text save arrives while the tree is being fetched: that answer may be from before it", async () => {
+      let answer: (value: unknown) => void = () => {};
+      const tree = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      const { seen } = mountNotes(tree);
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", { id: "a", data: { updatedAt: 105, treeChanged: false } }));
+      await act(async () => {
+        answer({ notes: [item("a", 100)] });
+        await vi.advanceTimersByTimeAsync(600);
+      });
+      expect(tree).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        answer({ notes: [item("a", 105)] });
+        await vi.advanceTimersByTimeAsync(10);
+      });
+      expect(seen()).toEqual({ notes: [item("a", 105)] });
+    });
+
+    it("still tells a screen that listens for pages changing", async () => {
+      const heard: unknown[] = [];
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventsProvider enabled>
+            <ListeningForPages heard={heard} />
+          </EventsProvider>
+        </QueryClientProvider>,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      const saved = { id: "a", data: { updatedAt: 101, origin: "tab", treeChanged: false } };
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", saved));
+      act(() => FakeEventSource.all[0]!.emit("notes.changed", { id: "b" }));
+      expect(heard).toEqual([saved, { id: "b" }]);
+    });
   });
 
   it("holds what a screen's own listener would hear while the tab is hidden, and hands it over when shown", async () => {

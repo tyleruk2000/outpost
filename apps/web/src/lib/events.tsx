@@ -2,8 +2,8 @@
  * Live updates from the server over one EventSource per tab. Instead of every screen
  * polling, the server says what changed and the matching cached queries are refreshed.
  */
-import type { JobDto, ServerEventType, StorageLocationsResponse } from "@outpost/shared";
-import { useQueryClient } from "@tanstack/react-query";
+import type { JobDto, NoteChangedEvent, NoteTreeResponse, ServerEventType, StorageLocationsResponse } from "@outpost/shared";
+import { type Query, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 type Listener = (payload: { id?: string; data?: unknown }) => void;
@@ -40,6 +40,7 @@ const invalidations: Record<ServerEventType, string[][]> = {
   // A conversation was added to, renamed or removed, here or on another device.
   "chat.changed": [["chat"]],
   "documents.changed": [["documents"], ["search"], ["storage"], ["manage"]],
+  // A save of a page's text alone says so, and then the tree of pages is not fetched again (see `onNoteSaved`).
   "notes.changed": [["notes"], ["search"]],
   // A passage was marked in a document, or its note changed (features/library/highlights).
   "highlights.changed": [["highlights"], ["search"]],
@@ -105,6 +106,9 @@ const invalidations: Record<ServerEventType, string[][]> = {
 };
 
 const ACTIVE_JOBS = ["jobs", "active"];
+const NOTES_TREE = ["notes", "tree"];
+/** Every list of pages but the tree: what a save of a page's text alone makes stale. */
+const notesButTree = (query: Query) => query.queryKey[0] === "notes" && query.queryKey[1] !== "tree";
 const STORAGE_LOCATIONS = ["storage", "locations"];
 /** What shows whether a drive is there: fetched again when one comes or goes. */
 const dependsOnLocations = [["collections"], ["documents"], ["manage"], ["learning", "progress"]];
@@ -152,6 +156,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
     let retry: number | undefined;
     let flush: number | undefined;
     const pending = new Set<string>();
+    let pendingNotesButTree = false;
     const staleWhileHidden = new Set<string>();
     // Screens' own listeners (useServerEvent) mostly fetch something; while the tab is hidden
     // what they would have heard is held, in order, and handed to them when it is shown.
@@ -162,19 +167,45 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
     };
     const downloadStates = new Map<string, string>();
 
-    const invalidate = (keys: string[][]) => {
+    const invalidate = (keys: string[][], notesButTreeToo = false) => {
       for (const key of keys) pending.add(JSON.stringify(key));
+      if (notesButTreeToo) pendingNotesButTree = true;
       // Progress events arrive in bursts; refresh each affected query at most twice a second.
       flush ??= window.setTimeout(() => {
         flush = undefined;
         const hidden = document.visibilityState === "hidden";
+        const refetchType = hidden ? "none" : "active";
         for (const key of pending) {
           if (hidden) staleWhileHidden.add(key);
           const queryKey = JSON.parse(key) as string[];
-          void client.invalidateQueries({ queryKey, refetchType: hidden ? "none" : "active" }, { cancelRefetch: false });
+          void client.invalidateQueries({ queryKey, refetchType }, { cancelRefetch: false });
         }
         pending.clear();
+        if (pendingNotesButTree) {
+          pendingNotesButTree = false;
+          if (hidden) staleWhileHidden.add(JSON.stringify(["notes"]));
+          void client.invalidateQueries({ predicate: notesButTree, refetchType }, { cancelRefetch: false });
+        }
       }, 500);
+    };
+
+    /**
+     * A page's text was saved and nothing the tree of pages shows changed but when: that is
+     * written into the tree held here, and the tree (every page there is, in the sidebar of
+     * every screen) is not fetched again for it. The other lists of pages are, as for any
+     * change. False when the tree cannot be brought up to date this way, and is to be fetched.
+     */
+    const onNoteSaved = (id: string | undefined, saved: NoteChangedEvent | undefined): boolean => {
+      if (!id || saved?.treeChanged !== false) return false;
+      // A fetch of the tree under way may have been answered before this save: it is asked again.
+      if (client.isFetching({ queryKey: NOTES_TREE, exact: true }) > 0) return false;
+      client.setQueryData<NoteTreeResponse>(NOTES_TREE, (tree) =>
+        tree?.notes.some((note) => note.id === id && note.updatedAt !== saved.updatedAt)
+          ? { ...tree, notes: tree.notes.map((note) => (note.id === id ? { ...note, updatedAt: saved.updatedAt } : note)) }
+          : tree,
+      );
+      invalidate([["search"]], true);
+      return true;
     };
 
     const jobStates = new Map<string, string>();
@@ -204,11 +235,12 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
         tell(type, JSON.parse(event.data) as { id?: string; data?: unknown });
         return;
       }
-      invalidate(invalidations[type]);
+      const note = type === "notes.changed" ? (JSON.parse(event.data) as { id?: string; data?: NoteChangedEvent }) : undefined;
+      if (!note || !onNoteSaved(note.id, note.data)) invalidate(invalidations[type]);
       if (type === "storage.changed" && !client.getQueryData(STORAGE_LOCATIONS)) invalidate(dependsOnLocations);
       const set = listeners.current.get(type);
       if (type !== "download.updated" && type !== "job.updated" && !set?.size) return;
-      const payload = JSON.parse(event.data) as { id?: string; data?: unknown };
+      const payload = note ?? (JSON.parse(event.data) as { id?: string; data?: unknown });
       if (type === "job.updated") onJob(payload);
       if (type === "download.updated") {
         const state = (payload.data as { state?: string } | undefined)?.state;
