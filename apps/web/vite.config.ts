@@ -102,6 +102,9 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "src"),
       // Mermaid's optional ELK layout engine (elkjs, EPL-2.0) is not shipped; see the file this points at.
       "elkjs/lib/elk.bundled.js": path.resolve(import.meta.dirname, "src/features/library/figures/no-elk.ts"),
+      // The block handle's shared-editing peers (Yjs and what it needs) are not shipped; see the file these point at.
+      "@tiptap/y-tiptap": path.resolve(import.meta.dirname, "src/features/notes/editor/no-collaboration.ts"),
+      "@tiptap/extension-collaboration": path.resolve(import.meta.dirname, "src/features/notes/editor/no-collaboration.ts"),
     },
   },
   server: {
@@ -125,5 +128,7 @@ export default defineConfig({
     // Screens are driven through user-event: on a loaded machine one test can take
     // several seconds, so the default 5 s made the suite fail for reasons of speed alone.
     testTimeout: 20_000,
+    // The block handle is read through the build's aliases in tests too, so that they meet what ships.
+    server: { deps: { inline: [/@tiptap\/extension-drag-handle/] } },
   },
 });

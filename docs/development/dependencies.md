@@ -54,6 +54,12 @@ it is next updated and its tests pass, or write its reason here:
 | `satellite.js` | web | 6.0.2 | Satellite passes (`satellites/engine.ts`) |
 | `jsqr` | web, tests only | 1.4.0 | Reading back the QR codes the tests make |
 
+## Declared but not shipped
+
+| Package | Where | Why it is declared, and what ships instead |
+|---|---|---|
+| `@tiptap/extension-collaboration`, `@tiptap/y-tiptap`, `yjs` | web | `@tiptap/extension-drag-handle` (the grip beside a block in Notes) names them as peers, for keeping a dragged block's place while other people edit the same page. Outpost has no shared editing and never registers the sync plugin, so that code never ran, and it brought Yjs, y-protocols and lib0 into the notes editor. `apps/web/vite.config.ts` points the two `@tiptap` names at `features/notes/editor/no-collaboration.ts`, which gives the handle the four names it imports with the answers they give when nothing is synchronised (audit finding DP-4, 21 December 2026: the notes editor file went from 891 kB to 777 kB, 275 kB to 240 kB gzip). The tests read the handle through the same aliases. On an update of the handle, `no-collaboration.test.ts` says whether it now imports a name the stand-in lacks. Shared editing, if ever added, needs the real packages: remove the two aliases. |
+
 ## Overrides
 
 | Override | Why |
