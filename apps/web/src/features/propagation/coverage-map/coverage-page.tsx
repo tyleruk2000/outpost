@@ -12,22 +12,20 @@ import {
   type CoverageResolution,
   type CoverageResult,
   coverageCellAt,
-  modeById,
   parseCoordinates,
   utcLabel,
 } from "@outpost/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { EmptyState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { EmptyState, Notice, Page, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Progress, Segmented, Skeleton } from "@/components/ui/misc";
 import { CoverageGreyLine, coverageMoment, useCoverageGreyLine } from "@/features/maps/grey-line/coverage";
 import { LicenceLine } from "@/features/radio/licence";
 import { errorMessage } from "@/lib/api";
-import { formatDateTime, formatNumber } from "@/lib/utils";
+import { formatNumber } from "@/lib/utils";
 import { formOf, rememberForm, useEngines, useHomeAsTransmitter, usePlaces, useProfiles } from "../data";
 import { EngineNotReady } from "../engine-data";
 import { coverageFeatures } from "../map/layers";
@@ -56,6 +54,7 @@ import {
   useSaveCoverage,
   useShades,
 } from "./data";
+import { SaveCoverageDialog, SavedCoverage } from "./saved-coverage";
 
 const PlanMap = lazy(() => import("../map/plan-map").then((module) => ({ default: module.PlanMap })));
 
@@ -426,79 +425,16 @@ export default function CoveragePage() {
         </div>
       </div>
 
-      {overview.isError ? (
-        <Notice tone="danger" title="The saved coverage maps could not be listed" className="mt-10">
-          {errorMessage(overview.error)}
-        </Notice>
-      ) : overview.data && overview.data.saved.length > 0 ? (
-        <Section
-          title="Saved coverage maps"
-          description="Each is shown with the figures it was saved with. They are not worked out again when opened."
-        >
-          <Rows className="border-y border-border">
-            {overview.data.saved.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0">
-                  <span className="block truncate text-ink">{item.name}</span>
-                  <span className="tabular block text-small text-ink-muted">
-                    {item.request.frequencyMhz} MHz, {modeById(item.request.mode).label}, {item.request.powerWatts} W, for{" "}
-                    {item.request.date} at sunspot number {item.ssn}. {formatNumber(item.cells)} cells, worked out{" "}
-                    {formatDateTime(item.computedAt)}.
-                  </span>
-                </span>
-                <span className="flex gap-2">
-                  <Button
-                    size="sm"
-                    loading={opening === item.id}
-                    onClick={() => {
-                      setOpening(item.id);
-                      fetchCoverage(item.key)
-                        .then((coverage) => {
-                          show(coverage);
-                          window.scrollTo({ top: 0 });
-                        })
-                        .catch((error) => setFailure(errorMessage(error)))
-                        .finally(() => setOpening(null));
-                    }}
-                  >
-                    Open
-                  </Button>
-                  <Button size="sm" variant="danger-ghost" onClick={() => setRemoving({ id: item.id, name: item.name })}>
-                    Delete
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </Rows>
-        </Section>
-      ) : null}
+      <SavedCoverage
+        overview={overview}
+        opening={opening}
+        setOpening={setOpening}
+        show={show}
+        setFailure={setFailure}
+        setRemoving={setRemoving}
+      />
 
-      {saveName !== null && result ? (
-        <Dialog open onOpenChange={(open) => !open && setSaveName(null)}>
-          <DialogContent
-            title="Save this map"
-            description="The map is kept under this name with the figures it has now. It is not worked out again when you open it."
-          >
-            <DialogBody>
-              <Field label="Name">
-                {(ids) => <Input {...ids} value={saveName} onChange={(event) => setSaveName(event.target.value)} maxLength={120} />}
-              </Field>
-            </DialogBody>
-            <DialogFooter>
-              <Button onClick={() => setSaveName(null)}>Cancel</Button>
-              <Button
-                variant="primary"
-                loading={save.isPending}
-                onClick={() =>
-                  save.mutate({ name: saveName.trim() || "Coverage map", key: result.key }, { onSuccess: () => setSaveName(null) })
-                }
-              >
-                Save
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      ) : null}
+      <SaveCoverageDialog saveName={saveName} setSaveName={setSaveName} result={result} save={save} />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
