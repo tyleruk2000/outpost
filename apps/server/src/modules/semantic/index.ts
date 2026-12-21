@@ -13,7 +13,7 @@
 
 import { pipeline, Readable } from "node:stream";
 import { createGunzip, createGzip } from "node:zlib";
-import { secondsLeft } from "@outpost/shared";
+import { type SemanticStatus, secondsLeft } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -25,40 +25,6 @@ import { type BuiltInEmbedder, type BuiltInOptions, createBuiltInEmbedder } from
 import { BUILT_IN_MODEL } from "./built-in-model.ts";
 import { type EmbeddingProvider, providerFromSettings } from "./providers.ts";
 import { blobToVector, createFlatVectorIndex, type VectorIndex } from "./vector-index.ts";
-
-export interface SemanticStatus {
-  enabled: boolean;
-  provider: string;
-  model: string;
-  modelId: string | null;
-  /** Whether the provider answered a test request, and why not if it did not. */
-  ready: boolean;
-  reason: string | null;
-  dimensions: number | null;
-  totalChunks: number;
-  embeddedChunks: number;
-  /** Other models that still have vectors stored. */
-  otherModels: Array<{ modelId: string; dimensions: number; vectors: number }>;
-  indexing: boolean;
-  /** The latest index build for the current model, in whatever state it is. */
-  build: JobDto | null;
-  /** Seconds the running build still needs at the speed it is going. Null when none is running or it is too early to say. */
-  secondsLeft: number | null;
-  /** Passages already embedded for the model that switching on would use, counted whether it is on or not. */
-  keptChunks: number;
-  /** The model that ships with Outpost, whether or not it is the one in use. */
-  builtIn: {
-    installed: boolean;
-    reason: string | null;
-    name: string;
-    licence: string;
-    madeBy: string;
-    languages: string;
-    dimensions: number;
-    bytes: number;
-    threads: number;
-  };
-}
 
 export interface SemanticService {
   status(fresh?: boolean): Promise<SemanticStatus>;
@@ -467,12 +433,12 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
   });
 
   // ── Routes ──
-  app.get("/api/semantic/status", async (request) => {
+  app.get("/api/semantic/status", async (request): Promise<SemanticStatus> => {
     const query = z.object({ fresh: z.enum(["1"]).optional() }).parse(request.query);
     return status(query.fresh === "1");
   });
 
-  app.post("/api/semantic/index", async () => {
+  app.post("/api/semantic/index", async (): Promise<SemanticStatus> => {
     const provider = currentProvider();
     if (!provider) throw new AppError("conflict", "Turn semantic search on and choose a model first.");
     const check = await checkProvider(provider, 0);
@@ -487,7 +453,7 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
    * before, and its index starts building. The address and model name of a server of
    * the person's own stay in the settings, so choosing it again loses nothing.
    */
-  app.post("/api/semantic/use-built-in", async () => {
+  app.post("/api/semantic/use-built-in", async (): Promise<SemanticStatus> => {
     const found = builtIn.installation();
     if (!found.installed) throw new AppError("conflict", found.reason);
     const all = settings.all();
