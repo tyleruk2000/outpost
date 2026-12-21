@@ -1,10 +1,10 @@
 /**
- * Which country a point is in, from the bundled outlines (modules/layers/borders.ts), for
+ * Which country a point is in, from the bundled outlines (core/geo/borders.ts), for
  * the places the boxes got wrong (Rosenheim and Munich in Austria, Boston, Chicago and
  * Seattle in Canada) and for towns a few kilometres from a border.
  */
 import { describe, expect, it } from "vitest";
-import { countryFound, countryOfPoint } from "../src/modules/layers/borders.ts";
+import { countryFound, countryOfPoint } from "../src/core/geo/borders.ts";
 
 const places: Array<[string, number, number, string]> = [
   ["Rosenheim", 47.8561, 12.1225, "DE"],

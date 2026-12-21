@@ -20,9 +20,9 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ReferenceRegionDto, ReferenceRegionsResponse } from "@outpost/shared";
 import type { AppContext } from "../../../core/context.ts";
+import { countryOfPoint } from "../../../core/geo/borders.ts";
 import { COUNTRIES } from "../../../core/geo/countries.ts";
 import type { HttpClient } from "../../../core/http.ts";
-import { countryOfPoint } from "../borders.ts";
 import { foldName } from "../store.ts";
 import { fetchText } from "./http.ts";
 
@@ -205,7 +205,7 @@ export function createRegionIndex(ctx: AppContext, client: HttpClient): RegionIn
   };
 }
 
-/** The country whose outline holds a point (`layers/borders.ts`): the country a home place is in. */
+/** The country whose outline holds a point (`core/geo/borders.ts`): the country a home place is in. */
 export function countryAt(lat: number, lon: number): string | null {
   return countryOfPoint(lat, lon);
 }

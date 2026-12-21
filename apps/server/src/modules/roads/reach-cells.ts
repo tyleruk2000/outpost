@@ -4,7 +4,7 @@
  * for a network built before). Kept in the network's stats.
  *
  * A point belongs to the file that actually holds it, where the country outlines Outpost
- * carries (layers/borders.ts) and a provider's extract differ: an enclave the simplified
+ * carries (core/geo/borders.ts) and a provider's extract differ: an enclave the simplified
  * outlines give the country round it, or an area the outlines give one country while a kept
  * extract for another holds its roads. Outpost says nothing about where borders are: it finds
  * the file with the data. The outlines' answer stands unless a kept file of that country exists

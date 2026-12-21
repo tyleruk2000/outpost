@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type BorderTable, COAST_KM, type CountryFound, type CountryOutline, countryIn, outlinesOf } from "@outpost/shared";
-import { isBundled } from "../../core/paths.ts";
+import { isBundled } from "../paths.ts";
 
 /**
  * From source the table is beside this file. Packaged it is beside `outpost.mjs`

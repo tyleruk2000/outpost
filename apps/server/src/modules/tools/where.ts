@@ -14,7 +14,7 @@
  */
 import { bearingDegrees, compassPoint, haversineMeters, homeAsOf, isValidLatLon, noHomeWords, placeName } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
-import { countryOfPoint } from "../layers/borders.ts";
+import { countryOfPoint } from "../../core/geo/borders.ts";
 import { foldName, sameName } from "../layers/store.ts";
 
 export interface Where {

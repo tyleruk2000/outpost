@@ -1,12 +1,12 @@
 /**
  * Which country a point is in, for road routes: a point no installed network reaches
  * ("No road network is installed for France"), and the countries a leg runs through.
- * The outlines are the server's own (layers/borders.ts, Natural Earth 1:10m simplified to
+ * The outlines are the server's own (core/geo/borders.ts, Natural Earth 1:10m simplified to
  * about a kilometre), so a town by a border (Freilassing, Vancouver) or an enclave
  * (Lesotho) is in the right country. A point just off a coast takes the nearest outline
  * within 15 km (COAST_KM); further out it is sea, which is how a crossing is seen.
  */
-import { countryFound, countryOfPoint as countryOfPointQuick, outlineOf } from "../layers/borders.ts";
+import { countryFound, countryOfPoint as countryOfPointQuick, outlineOf } from "../../core/geo/borders.ts";
 
 /** ISO alpha-2 of the country whose outline holds the point; else the nearest coast's within 15 km; else null. */
 export function countryOfPoint(lat: number, lon: number): string | null {

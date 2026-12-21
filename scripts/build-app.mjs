@@ -167,8 +167,8 @@ for (const dir of ["server", "server/workers"]) {
 }
 
 copyDir(path.join(serverSrc, "db/migrations"), path.join(out, "server/migrations"));
-// The country outlines, read when first asked which country a point is in (modules/layers/borders.ts).
-fs.copyFileSync(path.join(serverSrc, "modules/layers/borders.json"), path.join(out, "server/borders.json"));
+// The country outlines, read when first asked which country a point is in (core/geo/borders.ts).
+fs.copyFileSync(path.join(serverSrc, "core/geo/borders.json"), path.join(out, "server/borders.json"));
 
 // SQLite: JavaScript wrapper plus a prebuilt binary per platform. Sources and the
 // amalgamation are only needed to compile it, which the packaged app never does.

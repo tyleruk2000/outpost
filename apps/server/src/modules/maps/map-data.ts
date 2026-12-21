@@ -33,6 +33,7 @@ import {
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { countryOfPoint } from "../../core/geo/borders.ts";
 import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
 import type { HttpClient } from "../../core/http.ts";
 import type { JobRow } from "../../core/jobs.ts";
@@ -41,7 +42,6 @@ import type { DownloadRow } from "../downloads/types.ts";
 import { resolveGeofabrikFile } from "../layers/adapters/geofabrik-file.ts";
 import { createRegionIndex, GEOFABRIK_BASE, type GeofabrikRegion, nameFromId } from "../layers/adapters/geofabrik-regions.ts";
 import { EXTRACT_LAYERS } from "../layers/adapters/osm-tags.ts";
-import { countryOfPoint } from "../layers/borders.ts";
 import { foldName } from "../layers/store.ts";
 import { countryLookup } from "../roads/plan.ts";
 import { DEFAULT_PLACE_LAYERS, isCountryFileDownload } from "./country-files.ts";
@@ -153,7 +153,7 @@ const OWN_SHARE = 0.6;
 const areaAnswers = new Map<string, string | null>();
 
 /**
- * The country a map area is of, by the country outlines (layers/borders.ts), not by boxes:
+ * The country a map area is of, by the country outlines (core/geo/borders.ts), not by boxes:
  * its box is looked at on a grid of 17 by 17 points, and the country that holds the most of
  * the points on land is it, when it holds half of them for a ready-made area, or 0.6 for a
  * map brought in from a file or drawn by hand. So Bavaria is Germany's though Austria's box

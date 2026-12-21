@@ -3,7 +3,7 @@
  *
  * `countryIn` tests the point against country outlines (Natural Earth 1:10m Admin 0,
  * simplified to within about a kilometre; the server bundles them,
- * `modules/layers/borders.ts`). A point just off a simplified coast is given the
+ * `core/geo/borders.ts`). A point just off a simplified coast is given the
  * country whose outline is nearest within `COAST_KM`. Within `BORDER_KM` of another
  * country's outline the answer says so (`near`), so whoever shows it can ask.
  *

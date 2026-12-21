@@ -33,9 +33,9 @@ import {
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
+import { countryFound } from "../../core/geo/borders.ts";
 import { newId } from "../../core/ids.ts";
 import type { Kept, PersonalHousehold } from "../../core/personal.ts";
-import { countryFound } from "../layers/borders.ts";
 
 /** The country a home is in, from the countries' outlines, and any other a few kilometres off. */
 const countryFields = (lat: number, lon: number): { country: string | null; countryNear: string[] } => {

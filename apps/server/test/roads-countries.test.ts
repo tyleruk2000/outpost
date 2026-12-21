@@ -1,6 +1,6 @@
 /**
  * Which country a road route's point is in (modules/roads/countries.ts): the same
- * outlines as the rest of the server (layers/borders.ts), so a town a few kilometres from
+ * outlines as the rest of the server (core/geo/borders.ts), so a town a few kilometres from
  * a border is not given the neighbour, and a sea crossing is still seen as water.
  */
 import { describe, expect, it } from "vitest";

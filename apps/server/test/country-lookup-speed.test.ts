@@ -9,7 +9,7 @@
  * decoded again) costs many times more.
  */
 import { describe, expect, it } from "vitest";
-import { countryOfPoint } from "../src/modules/layers/borders.ts";
+import { countryOfPoint } from "../src/core/geo/borders.ts";
 import { countryOfArea } from "../src/modules/maps/map-data.ts";
 import { coverageOf } from "../src/modules/roads/coverage.ts";
 import { costInUnits } from "./work-cost.ts";

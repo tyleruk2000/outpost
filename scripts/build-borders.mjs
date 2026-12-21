@@ -10,7 +10,7 @@
  * Each ring is simplified (Douglas-Peucker, TOLERANCE degrees, the optional second argument)
  * and its points kept as whole thousandths of a degree (about 110 m), the first as it is and
  * each after it as the step from the one before, so the file stays small enough to bundle.
- * Output: apps/server/src/modules/layers/borders.json,
+ * Output: apps/server/src/core/geo/borders.json,
  *   { source, tolerance, scale, countries: [{ code, bbox: [w,s,e,n], rings: [[x0,y0,dx1,dy1,…], …] }] }
  */
 import fs from "node:fs";
@@ -23,7 +23,7 @@ if (!input) {
 }
 const TOLERANCE = Number(process.argv[3] ?? 0.008);
 const SCALE = 1000;
-const out = path.resolve(import.meta.dirname, "../apps/server/src/modules/layers/borders.json");
+const out = path.resolve(import.meta.dirname, "../apps/server/src/core/geo/borders.json");
 
 function simplify(points, tolerance) {
   if (points.length <= 4) return points;
