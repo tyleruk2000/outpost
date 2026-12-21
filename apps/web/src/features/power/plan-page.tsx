@@ -10,9 +10,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
-import { useHouseholds } from "@/features/households/use-household";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -21,13 +19,14 @@ import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
 import { simulate, workOut } from "./calc/plan";
 import { inputOf, useCopyPowerPlan, usePowerPlan, useRemovePowerPlan } from "./data";
 import { chartMonth, planDocument } from "./document";
-import { ChoiceField, Fields, NumberField } from "./inputs";
+import { Fields, NumberField } from "./inputs";
 import { LoadDialog } from "./load-dialog";
 import { AnswersSection } from "./plan-answers";
 import { BatterySection } from "./plan-battery";
 import { ChargingSection } from "./plan-charging";
 import { InverterSection, UsbConverterSection } from "./plan-converters";
 import { LoadsSection } from "./plan-loads";
+import { NameSection } from "./plan-name";
 import { useDraft } from "./use-plan-draft";
 
 /** "Power plan, Shack, 16 Nov 2026" */
@@ -210,21 +209,7 @@ export default function PowerPlanPage() {
         </Fields>
       </Section>
 
-      <Section title="Name and notes">
-        <div className="grid gap-4">
-          <Field label="Name">
-            {(ids) => <Input {...ids} value={draft.name} maxLength={120} onChange={(event) => set({ name: event.target.value })} />}
-          </Field>
-          <PlanHouseholdField value={draft.householdId ?? null} onChange={(householdId) => set({ householdId })} />
-          <Field label="Notes" optional hint="Printed with the plan.">
-            {(ids) => <Textarea {...ids} value={draft.notes} maxLength={20_000} onChange={(event) => set({ notes: event.target.value })} />}
-          </Field>
-          <p className="text-small text-ink-muted">
-            To link to this plan from a page in Notes, put this address in the page’s link field:{" "}
-            <span className="font-mono break-all text-ink select-all">/tools/power/plans/{saved.id}</span>
-          </p>
-        </div>
-      </Section>
+      <NameSection draft={draft} saved={saved} set={set} />
 
       {editing ? (
         <LoadDialog
@@ -260,33 +245,5 @@ export default function PowerPlanPage() {
       />
       {remove.isError ? <Notice tone="danger">{errorMessage(remove.error)}</Notice> : null}
     </Page>
-  );
-}
-
-/**
- * Which household the plan is for: every household (shared, as every plan was before
- * there were several), or one, such as the caravan's battery. Shown only with several
- * households, or for a plan still tied to one when only one is left.
- */
-/** The choice that stands for "shared by every household" (a select cannot hold an empty value). */
-const SHARED = "every-household";
-
-function PlanHouseholdField({ value, onChange }: { value: string | null; onChange: (householdId: string | null) => void }) {
-  const households = useHouseholds();
-  const list = households.data?.households ?? [];
-  if (!households.data || (list.length < 2 && value === null)) return null;
-  const options = [
-    { value: SHARED, label: "Every household" },
-    ...list.map((household) => ({ value: household.id, label: household.name })),
-    ...(value !== null && !list.some((household) => household.id === value) ? [{ value, label: "A household no longer in Outpost" }] : []),
-  ];
-  return (
-    <ChoiceField
-      label="For"
-      hint="A plan for one household is listed only while that household is the one Outpost is set to."
-      value={value ?? SHARED}
-      onChange={(next) => onChange(next === SHARED ? null : next)}
-      options={options}
-    />
   );
 }
