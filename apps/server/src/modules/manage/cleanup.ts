@@ -659,8 +659,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         }
         return erased;
       },
-      // Saved road routes count as routes; the road networks go too (their files with the data folder's).
-      roads: async () => ({ routes: await ctx.services.roads.eraseAll() }),
       // What country files were read: history only, its kept files went with the collections above.
       "maps.country-files"() {
         sqlite.prepare("DELETE FROM country_files").run();

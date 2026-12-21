@@ -132,6 +132,12 @@ const savedRouteSchema = z.object({
 export async function registerRoads(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createRoadsService(ctx);
   ctx.services.roads = service;
+  // Saved road routes, counted with the routes drawn on the map once erased, and the road networks (their files with
+  // the data folder's): all go with "erase everything". The plan does not count them, as it never did.
+  ctx.personal.register({
+    key: "roads",
+    eraseAll: async () => ({ routes: await service.eraseAll() }),
+  });
   // A road download made the old way is never installed by another module's catch-all: it is refused, saying why.
   ctx.services.downloads.registerInstaller(
     "dataset",
