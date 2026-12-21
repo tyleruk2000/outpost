@@ -7,6 +7,7 @@
 import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import { householdsOverlay } from "@/features/households/map-overlay";
+import { referenceOverlay } from "@/features/layers/map-overlay";
 import { nuclearOverlay } from "@/features/nuclear/map-overlay";
 import { propagationOverlay } from "@/features/propagation/map-overlay";
 import { satellitesOverlay } from "@/features/satellites/map-overlay";
@@ -16,6 +17,7 @@ export const MAP_OVERLAYS = [
   propagationOverlay,
   nuclearOverlay,
   celnavOverlay,
+  referenceOverlay,
   heardOverlay,
   satellitesOverlay,
   householdsOverlay,

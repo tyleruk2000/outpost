@@ -5,7 +5,6 @@
  * MapLibre.
  */
 import { type Bbox, haversineMeters, type InstalledRegion, type MarkerDto, type TrackWithGeometryDto } from "@outpost/shared";
-import { floodZoneLayers, populationLayers, referenceLayers } from "@/features/layers/symbols";
 import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { rangeLayers } from "@/features/repeaters/map/range";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
@@ -29,7 +28,6 @@ import { type AnyMapOverlay, layersAt, sourcesOf } from "./overlay-entry";
 import { type ListedOverlaySource, MAP_OVERLAYS } from "./overlay-list";
 
 export const OVERLAY_SOURCES = [
-  "o-population",
   "o-grey-line",
   "o-grid",
   "o-utm",
@@ -46,7 +44,6 @@ export const OVERLAY_SOURCES = [
   "o-reach",
   "o-range",
   "o-repeaters",
-  "o-reference",
   "o-relay",
   "o-sight",
   // Resection: back-bearings from landmarks (resection/).
@@ -116,12 +113,9 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
     "text-max-width": 9,
   } as const;
   return [
-    // Population density, when it is switched on (features/layers): beneath everything else drawn over the map.
-    ...populationLayers(),
-    // Day and night, when the grey line is switched on: its shading under everything, its lines over the coverage cells.
-    // Flood zones (features/layers), under the names and under the night shading.
-    ...floodZoneLayers(),
+    // What other parts of Outpost draw beneath everything else: population density and flood zones, when switched on.
     ...layersAt(listed, "ground", theme),
+    // Day and night, when the grey line is switched on: its shading under everything, its lines over the coverage cells.
     ...greyLineShadeLayers(theme),
     // What other parts of Outpost draw over the shading: the cells of an HF coverage map and the place being chosen
     // for the planner, then what the nuclear screens show, each on the maps of that feature.
@@ -257,9 +251,8 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
     ...rangeLayers(theme),
     // Repeaters, when they are switched on; see features/repeaters/map.
     ...repeaterLayers(theme),
-    // Reference layers (features/layers): publicly mapped places, boundaries and historical records, under saved places.
-    ...referenceLayers(theme),
-    // What other parts of Outpost draw over these: what the household's receivers heard, then satellites now.
+    // What other parts of Outpost draw over these: the reference layers, what the household's receivers heard, then
+    // satellites now.
     ...layersAt(listed, "things", theme),
     // The path of a line-of-sight check.
     ...relayLayers(theme),
