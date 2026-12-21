@@ -79,7 +79,7 @@ import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useOnceTrue
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
-import { type ContourReach, contourReach, contoursSupported } from "./lib/contours";
+import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
 import { EMPTY } from "./lib/feature-collection";
 import { formatDistance, type LatLon } from "./lib/geo";
@@ -105,7 +105,7 @@ import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, w
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
 import { coverageData, locationData, markersData, pointData, tracksData } from "./map/overlays";
-import { CONTOUR_NOTES, ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
+import { ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
 import { MeasureBar, MeasureSheet } from "./measure/measure-task";
@@ -136,6 +136,7 @@ import { TaskFrameProvider } from "./task/frame";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
+import { useContourLines } from "./use-contour-lines";
 import { useMapPadding } from "./use-map-padding";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
@@ -1322,23 +1323,12 @@ export default function MapsPage() {
 
   // ── Contour lines ──
 
-  /** The boxes of the terrain that can be read right now: what contour lines can be drawn from. */
-  const terrainBoxes = useMemo(
-    () =>
-      (overview.data?.regions ?? [])
-        .filter(
-          (region) => region.tileType === "terrain" && region.available && (region.status === "installed" || region.status === "moving"),
-        )
-        .map((region) => region.bounds),
-    [overview.data],
-  );
-  const [reach, setReach] = useState<ContourReach>("drawn");
-  useEffect(() => {
-    if (!engine) return;
-    const update = () => setReach(contourReach({ bounds: engine.getBounds(), zoom: engine.getZoom() }, terrainBoxes));
-    update();
-    return engine.on("moveend", update);
-  }, [engine, terrainBoxes]);
+  const { reach, changeContours } = useContourLines({
+    engine,
+    overview: overview.data,
+    setContours,
+    onOpenOffline: () => openOffline({ type: "add" }),
+  });
 
   /** A style may switch on what it is made to show (the walking map its hill shading and contours); each can be switched off again. */
   const changeMapStyle = (next: MapStyleId) => {
@@ -1355,22 +1345,6 @@ export default function MapsPage() {
     if (turnsOn?.hillshade) setHillshade(true);
     if (turnsOn?.contours && sources.data?.hasTerrain && contoursSupported()) setContours(true);
     if (turnsOn?.roadNumbers) setRoadNumbers(true);
-  };
-
-  const changeContours = (on: boolean) => {
-    if (!on) return setContours(false);
-    if (!contoursSupported()) {
-      notify.error("This browser cannot draw contour lines. An up-to-date browser can.");
-      return;
-    }
-    const now = engine ? contourReach({ bounds: engine.getBounds(), zoom: engine.getZoom() }, terrainBoxes) : reach;
-    // With no terrain at all there is nothing to switch on yet; the control says what it needs instead.
-    if (now !== "no-terrain") setContours(true);
-    if (now === "drawn") return;
-    toast(
-      CONTOUR_NOTES[now].message,
-      now === "too-far-out" ? undefined : { action: { label: "Offline maps", onClick: () => openOffline({ type: "add" }) } },
-    );
   };
 
   /** From the list: whatever tool is in hand is put down first, asking if that would lose a route. */
