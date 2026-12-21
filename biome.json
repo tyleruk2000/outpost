@@ -18,6 +18,7 @@
       "!apps/server/src/modules/layers/borders.json",
       "!apps/server/test/fixtures/tides",
       "!apps/server/test/fixtures/sky",
+      "!apps/server/test/fixtures/search",
       "!scripts/search-eval/reference.json",
       "!apps/web/src/features/games/fishing/data/species.json",
       "!scripts/fishing-species/extract.json",
