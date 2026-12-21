@@ -15,9 +15,13 @@
  * `apply-pages.ts`, `apply-documents.ts`, `apply-places.ts`, `apply-tracks.ts` and
  * `apply-collections.ts`; what they share (the record, and where the drive's things are
  * at home) is the run in `apply-run.ts`.
+ *
+ * `undoMerge` likewise holds only which kind of thing each line of the record is. Undoing
+ * each kind is in `undo-pages.ts`, `undo-documents.ts`, `undo-places.ts`, `undo-tracks.ts`
+ * and `undo-alongside.ts`; what they share (settling a line of the record) is the run in
+ * `undo-run.ts`.
  */
 import type { MergeItem } from "@outpost/shared";
-import { asMarkerIcon } from "@outpost/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -29,22 +33,18 @@ import { collectionSteps } from "./apply-collections.ts";
 import { documentSteps } from "./apply-documents.ts";
 import { pageSteps } from "./apply-pages.ts";
 import { placeSteps } from "./apply-places.ts";
-import { type ApplyInput, asColor, DriveGone, dateWords, type MergeRow, mergeRun, type NewAction, safeTags } from "./apply-run.ts";
-import { cleanTrack, trackGpx, trackSteps } from "./apply-tracks.ts";
+import { type ApplyInput, DriveGone, dateWords, type MergeRow, mergeRun, type NewAction, safeTags } from "./apply-run.ts";
+import { cleanTrack, trackSteps } from "./apply-tracks.ts";
 import { openStaged } from "./drive.ts";
-import {
-  currentDocumentHash,
-  currentPageHash,
-  currentPlaceHash,
-  currentTrackHash,
-  highlightNoteHash,
-  readBaseline,
-  readSnapshot,
-} from "./fingerprint.ts";
+import { readBaseline, readSnapshot } from "./fingerprint.ts";
+import { alongsideUndo } from "./undo-alongside.ts";
+import { documentUndo } from "./undo-documents.ts";
+import { pageUndo } from "./undo-pages.ts";
+import { placeUndo } from "./undo-places.ts";
+import { type ActionRow, type UndoOptions, undoRun } from "./undo-run.ts";
+import { trackUndo } from "./undo-tracks.ts";
 
 export { cleanTrack, safeTags };
-
-type ActionRow = typeof driveMergeActions.$inferSelect;
 
 // ── Applying ────────────────────────────────────────────────────────────────
 
@@ -253,18 +253,8 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
 
 // ── Undoing ─────────────────────────────────────────────────────────────────
 
-interface PageBefore {
-  title: string;
-  icon: string | null;
-  content: unknown;
-  tags: string[];
-  coverAttachmentId: string | null;
-}
-
-export async function undoMerge(ctx: AppContext, merge: MergeRow, options: { removeDocuments: boolean }): Promise<void> {
-  const { db, sqlite } = ctx;
-  const { notes, documents, maps } = ctx.services;
-  const annotations = maps.annotations;
+export async function undoMerge(ctx: AppContext, merge: MergeRow, options: UndoOptions): Promise<void> {
+  const { db } = ctx;
   const actions = db
     .select()
     .from(driveMergeActions)
@@ -272,46 +262,13 @@ export async function undoMerge(ctx: AppContext, merge: MergeRow, options: { rem
     .all()
     .sort((a, b) => b.seq - a.seq);
 
-  const settle = (action: ActionRow, undone: boolean, message: string | null) => {
-    db.update(driveMergeActions)
-      .set({ undoneAt: undone ? Date.now() : null, undoMessage: message })
-      .where(and(eq(driveMergeActions.mergeId, merge.id), eq(driveMergeActions.seq, action.seq)))
-      .run();
-  };
-  const pageRow = (id: string) =>
-    sqlite.prepare("SELECT id, parent_id AS parentId, trashed_at AS trashedAt FROM notes WHERE id = ?").get(id) as
-      | { id: string; parentId: string | null; trashedAt: number | null }
-      | undefined;
-  const alive = (id: string | null) => {
-    const row = id ? pageRow(id) : undefined;
-    return row !== undefined && row.trashedAt === null;
-  };
-  const CHANGED = "It has been changed since the merge, so it was left as it is.";
-
-  /** A highlight or an earlier version that came with the merge (alongside.ts). */
-  function undoAlongside(action: ActionRow, id: string, undo: Record<string, unknown> | null) {
-    if (action.kind === "version") {
-      const ids = Array.isArray(undo?.ids) ? undo.ids.filter((entry): entry is string => typeof entry === "string") : [];
-      notes.versions.remove(id, ids);
-      return settle(action, true, null);
-    }
-    const { highlights } = ctx.services;
-    const inDocument = sqlite.prepare("SELECT note FROM document_highlights WHERE id = ?").get(id) as { note: string } | undefined;
-    const row =
-      inDocument ?? (sqlite.prepare("SELECT note FROM reference_highlights WHERE id = ?").get(id) as { note: string } | undefined);
-    if (!row) return settle(action, true, "It was already gone.");
-    if (highlightNoteHash(row.note) !== action.homeHash)
-      return settle(action, false, "Its note has been changed since the merge, so it was left as it is.");
-    if (action.outcome === "added") {
-      if (inDocument) highlights.remove(id);
-      else highlights.reference.remove(id);
-      return settle(action, true, "Removed.");
-    }
-    const before = typeof undo?.note === "string" ? undo.note : "";
-    if (inDocument) highlights.update(id, before);
-    else highlights.reference.update(id, before);
-    return settle(action, true, "Its note was put back as it was before the merge.");
-  }
+  const run = undoRun(ctx, merge, options);
+  const { settle } = run;
+  const { undoAlongside } = alongsideUndo(run);
+  const { undoPage } = pageUndo(run);
+  const { undoDocument } = documentUndo(run);
+  const { undoPlace } = placeUndo(run);
+  const { undoTrack } = trackUndo(run);
 
   async function undoOne(action: ActionRow): Promise<void> {
     const id = action.homeItemId;
@@ -324,166 +281,10 @@ export async function undoMerge(ctx: AppContext, merge: MergeRow, options: { rem
     if (!id) return settle(action, true, null);
     if (action.kind === "highlight" || action.kind === "version") return undoAlongside(action, id, undo);
 
-    if (action.kind === "page") {
-      const row = pageRow(id);
-      if (action.outcome === "added" || action.outcome === "copied") {
-        if (!row || row.trashedAt !== null) return settle(action, true, "It was already in the trash or gone.");
-        const children = sqlite.prepare("SELECT count(*) AS n FROM notes WHERE parent_id = ? AND trashed_at IS NULL").get(id) as {
-          n: number;
-        };
-        if (children.n > 0) return settle(action, false, "It has sub-pages that were added since, so it was left where it is.");
-        notes.trash(id);
-        return settle(action, true, "Moved to the trash.");
-      }
-      if (action.outcome === "updated" && undo) {
-        const before = undo as unknown as PageBefore;
-        if (!row)
-          return settle(action, false, "The page no longer exists. The version from before the merge is still kept in this record.");
-        const unchanged = row.trashedAt === null && currentPageHash(sqlite, id) === action.homeHash;
-        const cover =
-          before.coverAttachmentId && sqlite.prepare("SELECT 1 FROM attachments WHERE id = ?").get(before.coverAttachmentId)
-            ? before.coverAttachmentId
-            : null;
-        if (unchanged) {
-          notes.update(id, {
-            title: before.title,
-            icon: before.icon,
-            content: before.content,
-            tags: safeTags(before.tags),
-            coverAttachmentId: cover,
-          });
-          return settle(action, true, "Put back as it was before the merge.");
-        }
-        // Never over what a person has written since: the earlier version comes back as a page of its own.
-        const parentId = row.trashedAt === null && alive(row.parentId) ? row.parentId : null;
-        notes.adopt({
-          parentId,
-          afterId: row.trashedAt === null && row.parentId === parentId ? id : undefined,
-          title: `${before.title.trim() || "Untitled"} (as it was before the merge of ${dateWords(merge.createdAt)})`.slice(0, 300),
-          icon: before.icon,
-          content: before.content,
-          tags: safeTags(before.tags),
-          coverAttachmentId: cover,
-        });
-        return settle(
-          action,
-          true,
-          "The page has changed since the merge, so the version from before it was added beside it as a page of its own.",
-        );
-      }
-      if (action.outcome === "moved" && undo) {
-        if (!row || row.trashedAt !== null || row.parentId !== (undo.movedTo ?? null))
-          return settle(action, false, "It has been moved again since, so it was left where it is.");
-        const back = typeof undo.parentId === "string" && alive(undo.parentId) ? undo.parentId : null;
-        notes.move(id, { parentId: back });
-        return settle(action, true, "Moved back.");
-      }
-      if (action.outcome === "trashed") {
-        if (!undo) return settle(action, true, null);
-        if (!row) return settle(action, false, "It has been deleted for good since, so it cannot be brought back.");
-        if (row.trashedAt !== null) notes.restore(id);
-        return settle(action, true, "Restored from the trash.");
-      }
-      return settle(action, true, null);
-    }
-
-    if (action.kind === "document") {
-      const exists = sqlite.prepare("SELECT 1 FROM documents WHERE id = ?").get(id) !== undefined;
-      if (action.outcome === "added") {
-        if (!exists) return settle(action, true, "It was already removed.");
-        if (!options.removeDocuments) return settle(action, false, "Still in your library. Remove it there if you do not want it.");
-        await documents.remove(id);
-        return settle(action, true, "Removed from your library.");
-      }
-      if (action.outcome === "updated" && undo) {
-        if (!exists || currentDocumentHash(sqlite, id) !== action.homeHash) return settle(action, false, CHANGED);
-        await documents.update(id, {
-          title: String(undo.title),
-          category: undo.category as string | null,
-          description: undo.description as string | null,
-          author: undo.author as string | null,
-          source: undo.source as string | null,
-          language: undo.language as string | null,
-          tags: safeTags(undo.tags as string[]),
-        });
-        return settle(action, true, "Its details were put back.");
-      }
-      if (action.outcome === "removed") return settle(action, false, "Its file was deleted, so it cannot be brought back.");
-      return settle(action, true, null);
-    }
-
-    if (action.kind === "place") {
-      const exists = sqlite.prepare("SELECT 1 FROM markers WHERE id = ?").get(id) !== undefined;
-      const fields = (value: Record<string, unknown>) => ({
-        name: String(value.name),
-        note: String(value.note ?? ""),
-        lat: value.lat as number,
-        lon: value.lon as number,
-        color: asColor(String(value.color)),
-        // A record made before places had icons has neither: the place goes back to a plain pin, which is what it was.
-        icon: asMarkerIcon(value.icon),
-        gpxSym: typeof value.gpxSym === "string" ? value.gpxSym : null,
-        isFavorite: value.isFavorite === true,
-        noteId: typeof value.noteId === "string" && pageRow(value.noteId) ? value.noteId : null,
-      });
-      if (action.outcome === "added" || action.outcome === "copied") {
-        if (!exists) return settle(action, true, "It was already removed.");
-        if (currentPlaceHash(sqlite, id) !== action.homeHash) return settle(action, false, CHANGED);
-        annotations.removeMarker(id);
-        return settle(action, true, "Removed.");
-      }
-      if (action.outcome === "updated" && undo) {
-        if (!exists || currentPlaceHash(sqlite, id) !== action.homeHash) return settle(action, false, CHANGED);
-        annotations.updateMarker(id, fields(undo));
-        return settle(action, true, "Put back as it was.");
-      }
-      if (action.outcome === "removed" && undo) {
-        annotations.createMarker(fields(undo));
-        return settle(action, true, "Added again.");
-      }
-      return settle(action, true, null);
-    }
-
-    if (action.kind === "track") {
-      const exists = sqlite.prepare("SELECT 1 FROM tracks WHERE id = ?").get(id) !== undefined;
-      const again = async (value: Record<string, unknown>) => {
-        const imported = await annotations.importTrack({
-          source: trackGpx(String(value.name), String(value.description ?? ""), String(value.geojson)),
-          filename: typeof value.sourceFilename === "string" ? value.sourceFilename : undefined,
-          name: String(value.name),
-          color: asColor(String(value.color)),
-          importWaypointsAsMarkers: false,
-        });
-        if (imported.track && String(value.description ?? "").trim()) {
-          annotations.updateTrack(imported.track.id, { description: String(value.description) });
-        }
-      };
-      if (action.outcome === "added" || action.outcome === "copied") {
-        if (!exists) return settle(action, true, "It was already removed.");
-        if (currentTrackHash(sqlite, id) !== action.homeHash) return settle(action, false, CHANGED);
-        annotations.removeTrack(id);
-        return settle(action, true, "Removed.");
-      }
-      if (action.outcome === "updated" && undo) {
-        if (!exists || currentTrackHash(sqlite, id) !== action.homeHash) return settle(action, false, CHANGED);
-        if (undo.type === "track-replaced") {
-          await again(undo);
-          annotations.removeTrack(id);
-          return settle(action, true, "The track that was here before the merge was put back.");
-        }
-        annotations.updateTrack(id, {
-          name: String(undo.name),
-          description: String(undo.description ?? ""),
-          color: asColor(String(undo.color)),
-        });
-        return settle(action, true, "Put back as it was.");
-      }
-      if (action.outcome === "removed" && undo) {
-        await again(undo);
-        return settle(action, true, "Added again.");
-      }
-      return settle(action, true, null);
-    }
+    if (action.kind === "page") return undoPage(action, id, undo);
+    if (action.kind === "document") return undoDocument(action, id, undo);
+    if (action.kind === "place") return undoPlace(action, id, undo);
+    if (action.kind === "track") return undoTrack(action, id, undo);
 
     if (action.kind === "collection") return settle(action, false, "Still in your library. Remove it there if you do not want it.");
   }
