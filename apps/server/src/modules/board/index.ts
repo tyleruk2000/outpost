@@ -94,6 +94,12 @@ export async function registerBoard(app: FastifyInstance, ctx: AppContext): Prom
   await registerMultipart(app);
   const service = createBoardService(ctx);
   ctx.services.board = service;
+  // Messages, check-ins (with any positions) and the files sent on the board: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "board",
+    count: () => ({ board: service.kept.count() }),
+    eraseAll: async () => ({ board: await service.kept.eraseAll() }),
+  });
 
   const posts = new RateLimit(BOARD_LIMITS.postsPerMinute, 60_000, "That is a lot of messages from one device in a minute.");
   const sends = new RateLimit(BOARD_LIMITS.filesPerHour, 60 * 60_000, "That is a lot of files from one device in an hour.");

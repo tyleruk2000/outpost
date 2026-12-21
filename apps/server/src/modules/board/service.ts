@@ -36,6 +36,7 @@ import { desc, eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import { boardFiles, boardMessages, rollCalls } from "../../db/schema.ts";
 import { type BoardFileRow, type BoardFileStore, createBoardFileStore, fileDto } from "./files.ts";
 import type { BoardTransport, IncomingMessage, MessageListener, OutgoingCheck } from "./transport.ts";
@@ -117,7 +118,7 @@ export interface BoardService {
   /** When the timer is set for, or null when no file is due. */
   nextExpiryAt(): number | null;
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): BoardKept; eraseAll(): Promise<BoardKept> };
+  kept: Kept<BoardKept, Promise<BoardKept>>;
 }
 
 declare module "../../core/context.ts" {
