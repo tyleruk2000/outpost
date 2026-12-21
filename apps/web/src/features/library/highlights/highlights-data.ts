@@ -5,6 +5,7 @@ import type {
   DocumentType,
   HighlightDto,
   HighlightsResponse,
+  HighlightsToNotesBody,
   HighlightsToNotesResponse,
   ReferenceHighlightDto,
   ReferenceHighlightsResponse,
@@ -86,7 +87,8 @@ export function useHighlightChanges(documentId: string) {
     onError: (error) => notify.error(errorMessage(error)),
   });
   const toNotes = useMutation({
-    mutationFn: () => api.post<HighlightsToNotesResponse>(`/api/documents/${documentId}/highlights/to-notes`, {}),
+    mutationFn: () =>
+      api.post<HighlightsToNotesResponse>(`/api/documents/${documentId}/highlights/to-notes`, {} satisfies HighlightsToNotesBody),
     onSuccess: () => client.invalidateQueries({ queryKey: ["notes"] }),
     onError: (error) => notify.error(errorMessage(error)),
   });

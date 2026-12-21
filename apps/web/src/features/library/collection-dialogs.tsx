@@ -1,5 +1,11 @@
 /** The two dialogs that change where a collection lives: moving it, and removing it. */
-import { type CollectionDto, type CollectionJobResponse, formatBytes } from "@outpost/shared";
+import {
+  type CollectionDto,
+  type CollectionJobResponse,
+  type DeleteCollectionRequest,
+  formatBytes,
+  type MoveCollectionRequest,
+} from "@outpost/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -24,7 +30,8 @@ function MoveSteps({ collection, activity, onClose }: { collection: CollectionDt
   const [startedId, setStartedId] = useState<string>();
 
   const start = useMutation({
-    mutationFn: (locationId: string) => api.post<CollectionJobResponse>(`/api/collections/${collection.id}/move`, { locationId }),
+    mutationFn: (locationId: string) =>
+      api.post<CollectionJobResponse>(`/api/collections/${collection.id}/move`, { locationId } satisfies MoveCollectionRequest),
     onSuccess: ({ job }) => {
       setStartedId(job.id);
       activity.follow(job);
@@ -175,7 +182,9 @@ export function RemoveCollectionDialog({
 
   const remove = useMutation({
     mutationFn: (deleteFiles: boolean) =>
-      api.delete<{ ok: true; deletedFiles: boolean }>(`/api/collections/${collection.id}`, { deleteFiles }),
+      api.delete<{ ok: true; deletedFiles: boolean }>(`/api/collections/${collection.id}`, {
+        deleteFiles,
+      } satisfies DeleteCollectionRequest),
     onSuccess: (result) => {
       toast.success(
         result.deletedFiles
