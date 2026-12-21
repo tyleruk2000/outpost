@@ -6,7 +6,6 @@
  * `progressKitDocument` lays it out with the print kit, a bar for each course and each
  * topic. Names and titles in other scripts are set in the kit's fallback typefaces.
  */
-
 import { aboutTime, type LearningCourse, learnerLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {

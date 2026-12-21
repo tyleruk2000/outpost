@@ -5,7 +5,6 @@
  * instruction. The credit goes in the file's metadata, and the warnings (a ferry, a far
  * snap) in the track's description, so they travel with it.
  */
-
 import type { RoadRouteResult, SavedRouteResult, StreetDirections, StreetsRouteResult } from "@outpost/shared";
 import { escapeXml } from "@outpost/shared";
 import { gpxFileName, gpxTime } from "../recording/gpx";

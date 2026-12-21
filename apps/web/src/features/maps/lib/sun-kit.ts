@@ -5,7 +5,6 @@
  * day by day on the sheet's own clock. A place named in another script is set in the
  * kit's fallback typefaces.
  */
-
 import { toMaidenhead } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {

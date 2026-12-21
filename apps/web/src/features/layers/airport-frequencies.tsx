@@ -14,7 +14,6 @@
  * The caution is on the card in a line, the rest behind one disclosure: a community
  * list, not for navigation, and the radio screens' own line on listening.
  */
-
 import type { AirportFrequenciesDto, AirportFrequencyDto } from "@outpost/shared";
 import { Link } from "react-router";
 import { formatLongDate } from "@/lib/utils";

@@ -12,7 +12,6 @@
  * `GET /api/weather/home-warnings` is for other screens (the scenario planner): the
  * warnings in force for the home place when they were last fetched. It fetches nothing.
  */
-
 import {
   DEFAULT_RIVER_KM,
   HEIGHT_RANGE,

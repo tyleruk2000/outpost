@@ -5,7 +5,6 @@
  * typed here: the card is what Outpost holds now, so it is up to date whenever it is
  * made again.
  */
-
 import { GRID_FORMATS, type GridFormat, NO_HOME_PLACE } from "@outpost/shared";
 import { LockKeyhole } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";

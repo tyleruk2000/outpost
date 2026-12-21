@@ -8,7 +8,6 @@
  * is dated by the prediction it was compared from, so that the same comparison written
  * out twice is the same file.
  */
-
 import { bandOf, COMPARISONS, type CompareResult, type PredictionResult } from "@outpost/shared";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { type Block, toMarkdown } from "./plans/document";

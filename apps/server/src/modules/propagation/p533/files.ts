@@ -11,7 +11,6 @@
  *   <data directory>/propagation/p533/iturhfprop.wasm   preferred
  *   <app>/engines/p533/engine/iturhfprop.wasm           where the build script puts it
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { sha256Hex } from "../../../core/ids.ts";

@@ -4,7 +4,6 @@
  * is only where a person last said it was, so the papers say where it was and when, and
  * print the people and the kit it travels with rather than an address.
  */
-
 import type { HouseholdDto, HouseholdHome, HouseholdKind, SuppliesResponse } from "@outpost/shared";
 import { useMemo } from "react";
 import { useHouseholds } from "@/features/households/use-household";

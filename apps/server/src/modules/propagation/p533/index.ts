@@ -13,7 +13,6 @@
  * is an ordinary prediction with those antennas, so it is kept and found again like any
  * other; the person's own prediction is not touched.
  */
-
 import fs from "node:fs";
 import { ANTENNA_PRESETS, noiseSetting, type PredictionRequest, type SecondModelComparison, type SecondModelStatus } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";

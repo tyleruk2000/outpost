@@ -9,7 +9,6 @@
  * a night looks like is said in a word in its cell. The sheet itself is laid out with
  * the print kit in sun-kit.ts; this file has the days, the cells and the title.
  */
-
 import type { ClockStyle } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
 import { formatShortDate } from "@/lib/utils";

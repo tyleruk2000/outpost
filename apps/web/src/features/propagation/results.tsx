@@ -4,7 +4,6 @@
  * provenance. Every number on it is one the engine returned; the sentences only say
  * what the numbers are.
  */
-
 import {
   type AntennaSpec,
   approximateOn,

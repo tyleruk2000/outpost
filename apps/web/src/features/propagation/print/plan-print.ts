@@ -4,7 +4,6 @@
  * the start of the window with day and night, a log to fill in, and the page on how HF
  * travels. The words are the plan's own blocks (plans/document.ts).
  */
-
 import { type CommunicationPlan, type PlanPair, type PlanResult, planHours, utcLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {

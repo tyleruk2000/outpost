@@ -3,7 +3,6 @@
  * browser), what the button says when there is none to draw, and the credits for the
  * imagery on screen, each with the date of its picture.
  */
-
 import type { Bbox, ImageryStyleSource } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";

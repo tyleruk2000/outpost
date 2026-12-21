@@ -8,7 +8,6 @@
  *
  * Nothing here touches MapLibre or a worker, so it can be checked in tests.
  */
-
 import type { Bbox } from "@outpost/shared";
 import { overlaps } from "./geo";
 

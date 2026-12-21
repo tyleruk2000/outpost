@@ -3,7 +3,6 @@
  * screen shows imagery. The page says the day each picture was taken, under the map,
  * and carries each picture's credit with the others.
  */
-
 import type { ImageryStyleSource } from "@outpost/shared";
 import { overlaps } from "../lib/geo";
 import type { PrintContext, PrintOverlay } from "../print/overlays";

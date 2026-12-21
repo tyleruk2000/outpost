@@ -18,7 +18,6 @@
  * and named, never run. Nothing here reaches the network; this file is also read by the
  * propagation worker.
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { writeOwnFileSync } from "../../../core/fs-safe.ts";

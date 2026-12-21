@@ -25,7 +25,6 @@
  *    `text/plain` without asking first, never `application/json`.
  *  - A small allowance of requests per address, worked out from timestamps.
  */
-
 import net from "node:net";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitKey } from "../../core/address-key.ts";

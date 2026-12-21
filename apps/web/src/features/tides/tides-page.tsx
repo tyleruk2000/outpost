@@ -4,7 +4,6 @@
  * ahead, with no connection. The place and the clock are chosen as on the Solar clock
  * (and remembered with it); the station, the start day and the span here.
  */
-
 import { isIsoDate, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";

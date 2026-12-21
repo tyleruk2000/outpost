@@ -1,5 +1,4 @@
 /** Words for households, shared by the Households screens, the switcher and the Home line. */
-
 import type { HouseholdDto, HouseholdHolds, HouseholdKind, HouseholdPosition, PersonDto } from "@outpost/shared";
 import { listWords } from "@outpost/shared";
 import { plural, timeAgo } from "@/lib/utils";

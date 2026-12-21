@@ -13,7 +13,6 @@
  * (modules/backup/restore.ts), a portable drive carries neither, and erasing everything
  * (which empties the settings table) goes back to no PIN.
  */
-
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { AccessState } from "@outpost/shared";

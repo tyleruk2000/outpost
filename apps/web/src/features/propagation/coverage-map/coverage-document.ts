@@ -13,7 +13,6 @@
  * search of the file both lose. So the second part of the page is the grid in figures:
  * one character to a cell, north at the top, as real text.
  */
-
 import {
   bandOf,
   type CoverageQuantity,

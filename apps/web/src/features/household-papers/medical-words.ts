@@ -3,7 +3,6 @@
  * binder. Contacts linked from Contacts are named as they are now; one deleted since is
  * named as it was and said to be missing. Nothing here touches the page or the network.
  */
-
 import {
   type CareContact,
   daysWords,

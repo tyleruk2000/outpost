@@ -4,7 +4,6 @@
  * categories. The file is dated by the day the list was worked out, so the same list
  * made twice is the same document.
  */
-
 import { categoryLabel, type ShoppingLine, SUPPLY_CATEGORIES, type SupplyItem } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {

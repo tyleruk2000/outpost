@@ -15,7 +15,6 @@
  * Laid out with the print kit (features/print-kit). Pure: what Outpost holds in, a
  * document out. Nothing touches the page or the network; render.ts makes the PDF.
  */
-
 import {
   BOOK_SECTIONS,
   type BookAnswers,

@@ -5,7 +5,6 @@
  * Searching and previewing are `POST`: each makes Outpost ask a server on the internet,
  * and only a request from Outpost's own pages may cause that (see `core/guard.ts`).
  */
-
 import type { FastifyInstance } from "fastify";
 import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import type { AppContext } from "../../../core/context.ts";

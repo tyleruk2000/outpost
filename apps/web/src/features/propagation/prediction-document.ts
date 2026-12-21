@@ -21,7 +21,6 @@
  * The same answer written out twice is therefore the same file byte for byte, which is
  * how the library knows it already has it.
  */
-
 import {
   APPROXIMATE_KEY,
   APPROXIMATE_MARK,

@@ -4,7 +4,6 @@
  * tests and text); `planDocument` is the printed plan, laid out with the print kit, with
  * the plan's wiring drawn and its figures charted (diagrams.ts).
  */
-
 import { chemistryById, MONTHS, type PowerPlanInput, sunSourceText } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { INK, MUTED, type SheetItem } from "@/features/maps/print/sheet";

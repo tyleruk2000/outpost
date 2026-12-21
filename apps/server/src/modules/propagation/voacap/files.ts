@@ -12,7 +12,6 @@
  * (`scripts/build-app.mjs` copies what is shipped). The engine sees the two sets as one
  * folder, as VOACAP's own `itshfbc` tree.
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { sha256Hex } from "../../../core/ids.ts";

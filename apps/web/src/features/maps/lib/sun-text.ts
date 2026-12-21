@@ -6,7 +6,6 @@
  * guess at the place's own. Every function takes the zone, and the style of clock to
  * write on, so nothing here depends on where the tests run. Pure.
  */
-
 import { type ClockStyle, clockText } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
 import { formatDayMonth } from "@/lib/utils";

@@ -9,7 +9,6 @@
  * Every figure drawn is the engine's. The file is dated by when the engine answered, so
  * the same answer is the same file.
  */
-
 import { bandOf, type PredictionResult, utcLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {

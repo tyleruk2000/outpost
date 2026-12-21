@@ -16,7 +16,6 @@
  * Names in other scripts are set in the kit's fallback typefaces (print-kit/fallback.ts),
  * inside the card drawings too. Pure: a plan in, a document out.
  */
-
 import { planCaveat } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { measure, wrapLine } from "@/features/contacts/emergency-document";

@@ -9,7 +9,6 @@
  *
  * Dated by the scenarios, not by the clock: the same scenarios make the same file.
  */
-
 import {
   EFFECTS_ASSUMPTIONS,
   EFFECTS_CAVEAT,

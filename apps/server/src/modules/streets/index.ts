@@ -6,7 +6,6 @@
  * Without the service (most installations) every route here says so plainly, except a
  * drive's reachable areas, which come from Outpost's own main roads instead.
  */
-
 import type {
   MapDataItem,
   RoadDistanceUnit,

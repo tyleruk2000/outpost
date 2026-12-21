@@ -19,7 +19,6 @@
  * device cannot draw it), the PDF is made all the same: the rings to scale with no map under them, and
  * a line saying why there is no map and how to get one.
  */
-
 import type { Bbox, InstalledRegion, MapSources, MarkerDto, ScenarioLetter } from "@outpost/shared";
 import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";

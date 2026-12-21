@@ -14,7 +14,6 @@
  * typeface cannot write is left out and counted: the words never hold a "?" where a
  * name should be.
  */
-
 import { type Bbox, formatMgrs, toMaidenhead } from "@outpost/shared";
 import { formatShortDate } from "@/lib/utils";
 import { formatBboxSize } from "../lib/geo";

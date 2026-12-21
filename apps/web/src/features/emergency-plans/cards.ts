@@ -13,7 +13,6 @@
  * PDF's typefaces lack is drawn by the browser as a picture with the words hidden over
  * it, for search (maps/print/lettering.ts), exactly as on the contacts' emergency sheet.
  */
-
 import { planCaveat } from "@outpost/shared";
 import { measure, wrapLine } from "@/features/contacts/emergency-document";
 import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";

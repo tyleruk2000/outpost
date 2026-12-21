@@ -7,7 +7,6 @@
  * its matrix in, text or pages out. The recommendations are the rule in
  * `@outpost/shared` applied to the engine's figures, and the rule is printed with them.
  */
-
 import {
   APPROXIMATE_KEY,
   APPROXIMATE_MARK,

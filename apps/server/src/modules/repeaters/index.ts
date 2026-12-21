@@ -13,7 +13,6 @@
  * so only Outpost's own pages can cause it (`core/guard.ts`). Nothing else in this
  * module contacts anybody. See `sources.ts` and `fetch.ts`.
  */
-
 import {
   MAX_REPEATER_FILE_BYTES,
   REPEATER_BAND_IDS,

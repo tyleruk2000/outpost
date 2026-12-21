@@ -2,7 +2,6 @@
  * The planner: say where the two stations are and what they have, and read what the
  * engine predicts for the day.
  */
-
 import {
   ANTENNA_PRESETS,
   antennaModelLabel,

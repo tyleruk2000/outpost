@@ -5,7 +5,6 @@
  * read: a download that fails or is cancelled leaves the map held as it was. Hills and heights are added where not
  * held, and removed on their own where held.
  */
-
 import { formatBytes, type InstalledRegion, type MapDataItem, type MapDataPlace, type MapEstimate } from "@outpost/shared";
 import { useState } from "react";
 import { toast } from "sonner";

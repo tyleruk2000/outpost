@@ -8,7 +8,6 @@
  * worked out has no recommendation: the book gives its bands in the order the plan lists
  * them and says how to work it out. Pure: plans in, content out.
  */
-
 import {
   type CommsPlan,
   type CommunicationPlan,

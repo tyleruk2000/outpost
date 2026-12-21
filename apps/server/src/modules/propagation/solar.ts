@@ -11,7 +11,6 @@
  * The table is a forecast of a monthly smoothed number. Nothing here knows what the
  * Sun is doing today.
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import type { SolarMonth } from "@outpost/shared";

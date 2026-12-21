@@ -7,7 +7,6 @@
  * and only a request from Outpost's own pages may cause that (`core/guard.ts`). Nothing is
  * fetched otherwise.
  */
-
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";

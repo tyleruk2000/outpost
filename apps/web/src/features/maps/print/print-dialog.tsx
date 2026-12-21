@@ -8,7 +8,6 @@
  * a browser will not let a page start a download by itself long after the press that
  * asked for it, so saving is a second, deliberate press.
  */
-
 import { type Bbox, formatBytes, magneticModelInfo, northsAt, type TrackWithGeometryDto } from "@outpost/shared";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { CircleAlert, Printer } from "lucide-react";

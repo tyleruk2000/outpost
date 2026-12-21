@@ -4,7 +4,6 @@
  * signal's layout, and where each came from and when it was checked. Set with the same
  * blocks and pages as a communication plan (features/propagation/plans/document.ts).
  */
-
 import {
   checkedOn,
   entryChecked,

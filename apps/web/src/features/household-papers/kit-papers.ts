@@ -7,7 +7,6 @@
  * Names in any script print: `renderPdf` sets letters the book's typeface lacks in a
  * fallback font, so nothing here is lettered or replaced. Pure: data in, document out.
  */
-
 import {
   type CommsPerson,
   type CommsPlan,
