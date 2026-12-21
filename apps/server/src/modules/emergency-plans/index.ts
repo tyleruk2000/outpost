@@ -41,6 +41,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import { communicationPlans, documents, emergencyPlans, markers, notes, nuclearScenarios, powerPlans } from "../../db/schema.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 import { indexPlans } from "./search.ts";
@@ -77,7 +78,7 @@ export interface EmergencyPlansService {
   reviewed(id: string): EmergencyPlanResponse;
   opened(id: string): EmergencyPlanResponse;
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): number; eraseAll(): number };
+  kept: Kept<number>;
 }
 
 declare module "../../core/context.ts" {
@@ -544,6 +545,13 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
     },
   };
   ctx.services.emergencyPlans = service;
+  // The steps, people, places and supplies of each plan: all of it goes with "erase everything", a household's plans with its household.
+  ctx.personal.register({
+    key: "emergency-plans",
+    count: () => ({ emergencyPlans: service.kept.count() }),
+    eraseAll: () => ({ emergencyPlans: service.kept.eraseAll() }),
+    household: { rows: [{ table: "emergency_plans", holds: "emergencyPlans" }], events: ["emergency-plans.changed"] },
+  });
   // Found by search, the current household's only (search.ts).
   ctx.onClose.push(indexPlans(ctx, () => service.list()));
 
