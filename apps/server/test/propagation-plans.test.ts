@@ -386,6 +386,15 @@ describe("a station's call sign", () => {
     });
     expect(refused.status).toBe(400);
     expect(JSON.stringify(refused.body.error)).toContain("A call sign is letters, figures and");
+    // The one rule for a callsign (`isCallsign`): spaces are taken out, as Settings does; a
+    // tactical call with no figure will do; a stroke stands only between two parts.
+    const saveWith = (callsign: string) =>
+      app.api("POST", "/api/radio/communication-plans", { ...family, stations: [station("home", "Home base", 51.5, -0.13, { callsign })] });
+    const spaced = await saveWith(" g4 xyz/p ");
+    expect(spaced.status === 200 ? (spaced.body.plan as CommunicationPlan).stations[0]!.callsign : spaced.body).toBe("G4XYZ/P");
+    expect((await saveWith("base")).status).toBe(200);
+    expect((await saveWith("A123456789012345")).status).toBe(200);
+    for (const bad of ["G4XYZ/", "/P", "G4XYZ//P", "A1234567890123456"]) expect((await saveWith(bad)).status, bad).toBe(400);
     // A plan saved before stations had a call sign: its stations read with none.
     const stored = app.ctx.sqlite.prepare("SELECT stations FROM communication_plans WHERE id = ?").pluck().get(plan.id) as string;
     const old = JSON.parse(stored).map(({ callsign: _gone, ...rest }: Record<string, unknown>) => rest);

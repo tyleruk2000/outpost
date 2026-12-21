@@ -3,7 +3,7 @@
  * beside them, each to two significant figures, so that nothing claims more precision
  * than the curves it came from.
  */
-import { type EffectRing, type EffectsInput, type FalloutContour, MILE, roundDistance } from "@outpost/shared";
+import { compassWord, type EffectRing, type EffectsInput, type FalloutContour, MILE, roundDistance } from "@outpost/shared";
 
 const sig2 = (value: number) => {
   if (!(value > 0)) return 0;
@@ -28,8 +28,8 @@ export function yieldText(yieldKt: number): string {
   return `${number(yieldKt)} kiloton${yieldKt === 1 ? "" : "s"}`;
 }
 
-const POINTS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-export const compass = (degrees: number) => POINTS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!;
+/** "north-east": the shared eight points, under the name this feature's files use. */
+export const compass = compassWord;
 
 /** The burst as typed: "surface burst", "air burst at 500 m", "air burst at the height that carries 5 psi farthest". */
 export function burstText(effects: EffectsInput, heightM?: number): string {

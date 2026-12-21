@@ -34,13 +34,25 @@ export const RADIO_LICENCE_SETTING = {
     "This only records that you hold a licence, so that the radio screens stop reminding you that transmitting needs one. Outpost does not transmit, and nothing is ever sent with or because of this callsign.",
 } as const;
 
-/** A callsign as people write them: letters and digits with at most one or two strokes ("M7ABC", "EI/G4XYZ/P"). */
+/**
+ * A callsign as it is kept, from one as a person types it: capitals, and no spaces
+ * anywhere ("m7 abc/p" is "M7ABC/P"). The one normaliser: Settings, the stations of a
+ * plan and the Morse trainer all keep what this gives.
+ */
 export function normaliseCallsign(text: string): string {
   return text.trim().toUpperCase().replace(/\s+/g, "");
 }
 
-export function isPlausibleCallsignText(text: string): boolean {
-  return /^[A-Z0-9]{1,4}(\/[A-Z0-9]{1,8}){0,2}$|^[A-Z0-9]{1,4}\/[A-Z0-9]{3,8}(\/[A-Z0-9]{1,4})?$/.test(text) && /\d/.test(text);
+/**
+ * The one rule for what may be saved as a callsign, of a normalised text: letters and
+ * figures, in parts with one stroke between them (M0ABC, G4XYZ/P, EI/G4XYZ/MM). It asks
+ * for no figure and no particular length, because a station of a plan may go by a
+ * tactical call ("BASE"); each place that keeps one sets its own longest. Whether a
+ * text looks like a call that could be sent on the air is the Morse trainer's stricter
+ * question (`isPlausibleCallsign` in morse/rbn.ts).
+ */
+export function isCallsign(text: string): boolean {
+  return /^[A-Z0-9]+(?:\/[A-Z0-9]+)*$/.test(text);
 }
 
 // ── The one line on every radio screen ──────────────────────────────────────

@@ -23,6 +23,7 @@
  * area needs no more memory than a small one.
  */
 import type { Bbox } from "@outpost/shared";
+import { yieldToEventLoop } from "../../../core/event-loop.ts";
 import { type ByteSource, COG_HEADER_BYTES, Cog, type TileRef } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
 import { honestMaxZoom, lonLatToUtm, lonLatToWorldPixel, TILE_SIZE, utmZoneOf, worldPixelToLonLat } from "./projection.ts";
@@ -401,7 +402,7 @@ export async function buildSentinel(
         }
         if (y % 256 === 255) {
           options.signal?.throwIfAborted();
-          await new Promise((resolve) => setImmediate(resolve));
+          await yieldToEventLoop();
         }
       }
 

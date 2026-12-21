@@ -3,7 +3,7 @@
  * settings can be added without a migration; the schema below is the single list of
  * what exists and what the defaults are.
  */
-import { BOARD_FILE_DAYS_DEFAULT, BOARD_FILE_DAYS_MAX } from "@outpost/shared";
+import { BOARD_FILE_DAYS_DEFAULT, BOARD_FILE_DAYS_MAX, isCallsign, normaliseCallsign } from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
@@ -181,11 +181,13 @@ export const settingsSchema = z.object({
    * nothing on any amateur frequency either way, and the callsign is never sent anywhere.
    */
   "radio.licensed": z.boolean().default(false),
+  // Read tolerantly, strokes anywhere, so that a callsign saved before the one rule
+  // (`isCallsign`) is still read; what is saved from now on meets that rule (`SAVE_RULES`).
   "radio.callsign": z
     .string()
     .trim()
     .max(20)
-    .transform((value) => value.toUpperCase().replace(/\s+/g, ""))
+    .transform(normaliseCallsign)
     .refine((value) => value === "" || /^[A-Z0-9/]+$/.test(value), "A callsign is letters, digits and strokes (/).")
     .default(""),
   /** Seconds between checks that storage locations are still connected. */
@@ -197,6 +199,16 @@ export const settingsSchema = z.object({
 });
 
 export type Settings = z.infer<typeof settingsSchema>;
+
+/**
+ * What a value must also meet to be saved, where that is more than it must meet to be
+ * read: the schema reads what is stored and so stays as tolerant as it ever was, or a
+ * value saved under an older rule would read as the default and be lost.
+ */
+const SAVE_RULES: { [K in keyof Settings]?: (value: Settings[K]) => string | null } = {
+  "radio.callsign": (value) =>
+    value === "" || isCallsign(value) ? null : "A callsign is letters, digits and a stroke between its parts (G4XYZ/P).",
+};
 export type SettingKey = keyof Settings;
 
 export interface SettingsService {
@@ -246,6 +258,8 @@ export function createSettingsService(ctx: AppContext): SettingsService {
         if (value === undefined) continue;
         const parsed = schema.safeParse(value);
         if (!parsed.success) throw new AppError("bad_request", `${key}: ${parsed.error.issues[0]?.message ?? "not a valid value"}`);
+        const refused = (SAVE_RULES as Record<string, ((value: unknown) => string | null) | undefined>)[key]?.(parsed.data);
+        if (refused) throw new AppError("bad_request", `${key}: ${refused}`);
         validated[key] = parsed.data;
       }
       const now = Date.now();

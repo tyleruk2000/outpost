@@ -30,6 +30,7 @@ import { pathToFileURL } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
 import { Tokenizer } from "@huggingface/tokenizers";
 import * as ort from "onnxruntime-web";
+import { yieldToEventLoop } from "../../core/event-loop.ts";
 import type { EmbedReply, EmbedRequest, EmbedWorkerData } from "./embed-types.ts";
 import { stretchesOf } from "./stretches.ts";
 
@@ -171,7 +172,7 @@ async function work(model: Loaded): Promise<void> {
         send({ kind: "failed", id: task.id, message: error instanceof Error ? error.message : String(error) });
       }
       // The runtime computes without yielding; this is where messages get their turn.
-      await new Promise((resolve) => setImmediate(resolve));
+      await yieldToEventLoop();
     }
   } finally {
     working = false;

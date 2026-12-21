@@ -2,10 +2,11 @@
 import {
   ANTENNA_PRESETS,
   type AntennaProfile,
+  isCallsign,
   type MarkerDto,
   NOISE_ENVIRONMENTS,
   type NoiseEnvironment,
-  PLAN_CALLSIGN,
+  normaliseCallsign,
   PLAN_CALLSIGN_MAX,
   type PlanStation,
   parseCoordinates,
@@ -65,8 +66,8 @@ export function StationDialog({
     const found = parseCoordinates(place.text);
     const called = name.trim() || place.name.trim();
     if (!called) return setProblem({ field: "name", text: "Give the station a name: Home base, Remote shelter." });
-    const sign = callsign.trim().toUpperCase();
-    if (sign && !PLAN_CALLSIGN.test(sign))
+    const sign = normaliseCallsign(callsign);
+    if (sign && !isCallsign(sign))
       return setProblem({ field: "callsign", text: "A call sign is letters, figures and strokes: G4XYZ, M0ABC/P." });
     if (!found)
       return setProblem({ field: "place", text: "Say where the station is: a saved place, a press on the map, coordinates or a locator." });

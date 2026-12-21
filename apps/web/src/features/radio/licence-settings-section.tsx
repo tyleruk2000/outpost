@@ -5,7 +5,7 @@
  * callsign is never sent anywhere. The Morse trainer starts from this callsign when it
  * has none of its own.
  */
-import { LICENCE_HELP_PATH, RADIO_LICENCE_SETTING, type Settings } from "@outpost/shared";
+import { LICENCE_HELP_PATH, normaliseCallsign, RADIO_LICENCE_SETTING, type Settings } from "@outpost/shared";
 import { Link } from "react-router";
 import { Switch } from "@/components/ui/misc";
 import { SettingRow, SettingsSection, TextSetting } from "@/features/settings/parts";
@@ -51,7 +51,7 @@ export function RadioLicenceSettingsSection({
               id="radio-callsign"
               value={settings["radio.callsign"] ?? ""}
               disabled={disabled}
-              onSave={(value) => save("radio.callsign", value.trim().toUpperCase())}
+              onSave={(value) => save("radio.callsign", normaliseCallsign(value))}
               placeholder="M7ABC"
               mono
             />

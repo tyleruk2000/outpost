@@ -574,9 +574,6 @@ const WEATHER_CODES: Record<number, string> = {
 export const weatherWords = (code: number | null): string =>
   code === null ? "No description" : (WEATHER_CODES[code] ?? `Weather code ${code}`);
 
-const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
-export const compassWord = (degrees: number): string => COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!;
-
 export const KMH_PER_MPH = 1.609344;
 export const kmhToMph = (kmh: number): number => kmh / KMH_PER_MPH;
 export const cToF = (c: number): number => (c * 9) / 5 + 32;

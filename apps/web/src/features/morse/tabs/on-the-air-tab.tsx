@@ -11,6 +11,7 @@ import {
   type EchoGrade,
   gradeEcho,
   isPlausibleCallsign,
+  normaliseCallsign,
   RBN_MESSAGE_KINDS,
   RBN_ON_AIR_CHECKLIST,
   RBN_REPEAT_TIP,
@@ -201,7 +202,7 @@ export default function OnTheAirTab() {
                 <Input
                   id={callId}
                   value={ownCall}
-                  onChange={(event) => applyMorsePrefs({ callsign: event.target.value.toUpperCase().replace(/\s+/g, "") })}
+                  onChange={(event) => applyMorsePrefs({ callsign: normaliseCallsign(event.target.value) })}
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}

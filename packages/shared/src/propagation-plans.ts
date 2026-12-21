@@ -40,8 +40,7 @@ export interface PlanStation {
   callsign: string;
 }
 
-/** Letters, figures and strokes, as call signs are written (M0ABC, G4XYZ/P, EI2ABC/MM). */
-export const PLAN_CALLSIGN = /^[A-Z0-9]+(?:\/[A-Z0-9]+)*$/;
+/** The longest call sign a station may have. What a call sign is: `isCallsign` in radio-licence.ts. */
 export const PLAN_CALLSIGN_MAX = 16;
 
 export interface PlanLink {

@@ -23,6 +23,7 @@
  * area needs no more memory than a small one.
  */
 import type { Bbox } from "@outpost/shared";
+import { yieldToEventLoop } from "../../../core/event-loop.ts";
 import { type ByteSource, COG_HEADER_BYTES, Cog } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
 import { groundResolution, honestMaxZoom, lonLatToWorldPixel, TILE_SIZE, worldPixelToLonLat } from "./projection.ts";
@@ -369,7 +370,7 @@ export async function buildAerial(
         }
         if (y % 256 === 255) {
           options.signal?.throwIfAborted();
-          await new Promise((resolve) => setImmediate(resolve));
+          await yieldToEventLoop();
         }
       }
 

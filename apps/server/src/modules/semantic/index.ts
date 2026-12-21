@@ -19,6 +19,7 @@ import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { type JobDto, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import type { SearchResult, SearchSource } from "../search/service.ts";
 import { type BuiltInEmbedder, type BuiltInOptions, createBuiltInEmbedder } from "./built-in.ts";
@@ -168,7 +169,7 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
         pace.total = Math.max(total, done);
         progress({ current: done, total: Math.max(total, done), message: `${done} of ${Math.max(total, done)} passages` });
         // Give requests a turn between batches.
-        await new Promise((resolve) => setImmediate(resolve));
+        await yieldToEventLoop();
       }
       ctx.events.publish({ type: "semantic.changed" });
       return { embedded: done, modelId: provider.modelId };

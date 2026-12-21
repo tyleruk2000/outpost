@@ -1,5 +1,5 @@
 /** Arithmetic on positions, boxes and distances. Pure, so it can be tested without a map. */
-import { type Bbox, haversineMeters, initialBearingDeg } from "@outpost/shared";
+import { type Bbox, compassPoint, haversineMeters, initialBearingDeg } from "@outpost/shared";
 import { formatHeight as formatGroundHeight } from "@/lib/heights";
 import { formatNumber } from "@/lib/utils";
 
@@ -116,12 +116,10 @@ export function initialBearing(from: LatLon, to: LatLon): number {
   return initialBearingDeg(from, to);
 }
 
-const COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"] as const;
-
 /** "284° WNW" */
 export function formatBearing(degrees: number): string {
   const rounded = Math.round(degrees) % 360;
-  return `${rounded}° ${COMPASS[Math.round(degrees / 22.5) % 16]}`;
+  return `${rounded}° ${compassPoint(degrees)}`;
 }
 
 /** "420 m" or "3.42 km": three significant figures, as much as a map measurement can honestly claim. */

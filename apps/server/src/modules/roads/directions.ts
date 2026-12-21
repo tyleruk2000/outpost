@@ -27,7 +27,7 @@
  *     are still more than `MAX_LINES`, the shortest go the same way.
  */
 import type { RoadCrossingOnRoute, RoadDistanceUnit, RoadJunction, RoadLeg } from "@outpost/shared";
-import { roadDistanceText, roadDurationText, roadLegTitle } from "@outpost/shared";
+import { compassWord, roadDistanceText, roadDurationText, roadLegTitle } from "@outpost/shared";
 import { CLASS, isCrossing, isLink, SIGN_SEPARATOR } from "./build.ts";
 import { type Graph, meters } from "./graph.ts";
 import type { Step } from "./route.ts";
@@ -170,8 +170,6 @@ function junctionNear(graph: Graph, node: number, country: string | null, prefer
   return best === null ? null : junctionAt(graph, best, country);
 }
 
-const BEARINGS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-
 function directionWord(graph: Graph, road: string | null, from: number, to: number, country: string | null): string | null {
   const aLat = graph.lat[from]!;
   const aLon = graph.lon[from]!;
@@ -189,7 +187,7 @@ function directionWord(graph: Graph, road: string | null, from: number, to: numb
   const dy = bLat - aLat;
   if (Math.hypot(dx, dy) < 0.02) return null;
   const angle = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
-  return BEARINGS[Math.round(angle / 45) % 8]!;
+  return compassWord(angle);
 }
 
 const sumLength = (steps: StepInfo[]) => steps.reduce((sum, s) => sum + s.lengthM, 0);

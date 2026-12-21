@@ -12,7 +12,7 @@
  *  - distances are in the units asked for: metres and kilometres, or yards and miles.
  */
 import type { RoadDistanceUnit, StreetDirections, StreetFerry, StreetLine, StreetLineKind } from "@outpost/shared";
-import { roadDistanceText } from "@outpost/shared";
+import { compassWord, roadDistanceText } from "@outpost/shared";
 import { simplifyIndices } from "../roads/build.ts";
 import { ownName } from "../roads/plan.ts";
 import { type Costing, decodePolyline6, type Maneuver, type RouteReply } from "./client.ts";
@@ -22,9 +22,7 @@ const EROUTE = /^E ?\d{1,3}$/;
 const ROAD_REF = /^[A-Z]{1,3}\d{1,5}[A-Z]?(\(M\))?$/;
 const GEOMETRY_TOLERANCE_M = 5;
 
-const BEARINGS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
-const bearingWord = (degrees: number | undefined) =>
-  degrees === undefined ? null : BEARINGS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]!;
+const bearingWord = (degrees: number | undefined) => (degrees === undefined ? null : compassWord(degrees));
 
 const ORDINALS = ["first", "1st", "2nd", "3rd"];
 export const ordinal = (n: number) => (n < ORDINALS.length && n > 0 ? ORDINALS[n]! : `${n}th`);

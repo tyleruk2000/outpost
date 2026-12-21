@@ -1,6 +1,7 @@
 /** The words the "Find a route" view says about a result, a preview and a route's source. All pure. */
 import {
   type Bbox,
+  compassWord,
   haversineMeters,
   ROUTE_SEARCH_MAX_SPAN,
   ROUTE_SEARCH_MIN_TEXT,
@@ -23,7 +24,6 @@ const KIND_LABELS: Record<RouteKind, string> = {
   riding: "Riding route",
   path: "Named path",
 };
-const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
 
 export const kindLabel = (kind: RouteKind) => KIND_LABELS[kind];
 
@@ -33,7 +33,7 @@ export function whereFrom(centre: LatLon, bounds: Bbox | null): string | null {
   const middle = bboxCenter(bounds);
   const meters = haversineMeters(centre.lat, centre.lon, middle.lat, middle.lon);
   if (meters < 250) return "At the map centre";
-  const direction = COMPASS[Math.round(initialBearing(centre, middle) / 45) % 8];
+  const direction = compassWord(initialBearing(centre, middle));
   return `${formatDistance(meters)} ${direction} of the map centre`;
 }
 

@@ -163,8 +163,16 @@ export function angleInWords(degrees: number, digits = 1): string {
   return `${rounded.toFixed(digits)}° ${degrees > 0 ? "east" : "west"}`;
 }
 
-/** The sixteen points of the compass, from a bearing. */
-export function compassPoint(bearing: number): string {
-  const points = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
-  return points[Math.round(normaliseBearing(bearing) / 22.5) % 16]!;
+/** The sixteen points of the compass, clockwise from north: the one table of them. */
+export const COMPASS_POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"] as const;
+export type CompassPoint = (typeof COMPASS_POINTS)[number];
+
+/** The nearest of the sixteen points of the compass to a bearing: "WNW". Any number of degrees, below 0 or past 360. */
+export function compassPoint(bearing: number): CompassPoint {
+  return COMPASS_POINTS[Math.round(normaliseBearing(bearing) / 22.5) % 16]!;
 }
+
+const COMPASS_WORDS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"] as const;
+
+/** The nearest of the eight points of the compass to a bearing, in words: "north-east". The one table of them. */
+export const compassWord = (degrees: number): string => COMPASS_WORDS[Math.round(normaliseBearing(degrees) / 45) % 8]!;

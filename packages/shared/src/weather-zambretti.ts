@@ -23,6 +23,7 @@
  * between summer and winter. It gives no table for either, so Outpost does not move the
  * forecast: it names the neighbouring forecasts the wind could move it to.
  */
+import { COMPASS_POINTS, type CompassPoint, compassPoint } from "./compass.ts";
 
 /** The 26 forecasts, by letter, in the words of the Meteormetrics paper. */
 export const ZAMBRETTI_WORDS = {
@@ -108,8 +109,8 @@ export const ZAMBRETTI_SOURCE = {
 } as const;
 
 /** The sixteen points of the compass a wind is given in, and where each sits in degrees. */
-export const WIND_POINTS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"] as const;
-export type WindPoint = (typeof WIND_POINTS)[number];
+export const WIND_POINTS = COMPASS_POINTS;
+export type WindPoint = CompassPoint;
 
 /**
  * A wind direction as a person or a logger writes it: a point of the compass ("sw",
@@ -121,7 +122,7 @@ export function windPointOf(text: string): WindPoint | null {
   if ((WIND_POINTS as readonly string[]).includes(word)) return word as WindPoint;
   const degrees = /^\d{1,3}(\.\d+)?$/.test(word) ? Number(word) : Number.NaN;
   if (!Number.isFinite(degrees) || degrees > 360) return null;
-  return WIND_POINTS[Math.round(degrees / 22.5) % 16]!;
+  return compassPoint(degrees);
 }
 
 const NORTHERLY: readonly WindPoint[] = ["NW", "NNW", "N", "NNE", "NE"];

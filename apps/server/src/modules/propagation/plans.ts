@@ -10,8 +10,9 @@
 import {
   type CommunicationPlan,
   HF_BANDS,
+  isCallsign,
   noiseSetting,
-  PLAN_CALLSIGN,
+  normaliseCallsign,
   PLAN_CALLSIGN_MAX,
   PLAN_MAX_STATIONS,
   PLAN_MIN_STATIONS,
@@ -49,8 +50,8 @@ const station = z.object({
     .string()
     .max(PLAN_CALLSIGN_MAX + 8)
     .default("")
-    .transform((value) => value.trim().toUpperCase())
-    .refine((value) => value === "" || (value.length <= PLAN_CALLSIGN_MAX && PLAN_CALLSIGN.test(value)), {
+    .transform(normaliseCallsign)
+    .refine((value) => value === "" || (value.length <= PLAN_CALLSIGN_MAX && isCallsign(value)), {
       message: `A call sign is letters, figures and strokes (G4XYZ/P), at most ${PLAN_CALLSIGN_MAX}.`,
     }),
 });
