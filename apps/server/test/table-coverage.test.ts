@@ -11,10 +11,8 @@
 import path from "node:path";
 import type { DatabaseGroupId } from "@outpost/shared";
 import Database from "better-sqlite3";
-import { getTableName, is } from "drizzle-orm";
-import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
+import { getTableName } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import * as schema from "../src/db/schema.ts";
 import { groupOf } from "../src/modules/database/inspect.ts";
 import { prepareDriveDatabase } from "../src/modules/portable/database.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";

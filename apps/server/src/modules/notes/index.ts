@@ -5,7 +5,6 @@
  */
 import fs from "node:fs";
 import { type DuplicateNoteBody, isEmptyNote, type RestoreNoteVersionBody } from "@outpost/shared";
-import { isEmptyNote } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -13,12 +12,10 @@ import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { badRequest, messageOf, notFound } from "../../core/errors.ts";
-import { badRequest, notFound } from "../../core/errors.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { notes as notesTable } from "../../db/schema.ts";
 import { type AttachmentRow, createAttachmentStore, MAX_ATTACHMENT_BYTES } from "./attachments.ts";
-import { type AttachmentRow, contentDisposition, createAttachmentStore, MAX_ATTACHMENT_BYTES } from "./attachments.ts";
 import { createNotesExporter, type NotesExporter } from "./export.ts";
 import { createNotesService } from "./service.ts";
 
