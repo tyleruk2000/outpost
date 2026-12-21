@@ -439,6 +439,17 @@ entry below says so where it applies; in short:
   the address has no such wait), keeps the Pi's time zone, and warns that memory limits are off on Raspberry Pi OS. `hotspot.sh`
   makes a Wi-Fi network of the Pi's own; `nas-share.sh` connects an SMB share and was
   tried against a Synology NAS.
+- **Under a memory limit.** With the limits in `compose.yaml` in force on a Raspberry Pi 5
+  (the installer now sees whether they are, and makes the containers again once when they
+  were made without one), France's routes were built, a 200-page scan was read (7.1 s a
+  page) and a 367 MB PDF was read, all within Outpost's 1 GB. Reading nearby places for
+  England with every kind stopped Outpost three times, so a country file is now read with
+  what matched set aside on disk (the United Kingdom, every kind: 1,614 MiB of heap before,
+  51 MiB after, the same places); that has not yet been run again on the Pi. Workers that
+  read documents, scans, web pages and imports are given what the limit leaves, and say
+  so in words when it is too little. A download whose file was in place when Outpost
+  stopped can be tried again without fetching it, and goes with its download when removed,
+  unless you chose to keep the file.
 - **Radio decoders on a Pi.** `--decoders --no-readsb` installs Dire Wolf and the switch
   service without running readsb's install script; the help says what that step
   downloads and runs as root. On a Pi 5 the switch in Outpost reached the Pi's helper and

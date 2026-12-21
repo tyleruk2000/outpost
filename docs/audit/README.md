@@ -505,6 +505,23 @@ the detail.
   the card chain in `map-cards.tsx` are still named by maps; the order of keys in the
   style's `sources` object changed, which nothing reads.
 
+- **PF-1 (21 December).** Worker heap limits are fitted to what a container's memory limit
+  leaves (`fittedHeapMb` in `core/memory.ts`: the usual constant, or free memory less a
+  128 MiB margin, refused in words below 128 MiB) at the five sites the finding lists. The
+  country-file reader that stopped the owner's Pi three times that day, its first under the
+  1 GiB limit, no longer holds what matched in memory: it sets it aside on disk and reads
+  positions in rounds of at most 256 MiB (United Kingdom: 1,614 MiB heap before, 51 MiB
+  after, the same output by SHA-256). A file left under its final name by a stop goes with
+  its download when removed, only when it is that download's own and the person did not
+  choose to keep it. **Debt:** the margin, the floor and the round size are judgements until
+  measured in Compose on the Pi under the limit; the GPX and propagation workers and the
+  roads build's typed arrays are not fitted; a kept file whose download failed and was
+  removed stays with no record (an owner question).
+- **PF-4 (not done, an owner decision).** V8's ceiling in a 1 GiB container was measured at
+  536 MiB, so the main process already has one that follows `OUTPOST_MEMORY_LIMIT`. The
+  recommended `--max-old-space-size` would also cap every worker (measured: a worker asking
+  for 1,024 MB got 408 MiB under `=384`).
+
 ## Bead index
 
 Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
