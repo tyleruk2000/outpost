@@ -405,7 +405,11 @@ of what each feature does are in its own guide.
   On one Raspberry Pi 5 with Outpost capped at 1 GB (21 December 2026), England's nearby places with all
   eight kinds read from its source file (1.73 GB) did not finish: Outpost stopped three times with
   Node's "JavaScript heap out of memory" in the read's second pass of three, and the download then failed
-  saying so; removing it left the source file on the card
+  saying so; removing it left the source file on the card. Run again that afternoon with the reader's
+  memory bounded, it still did not finish: the process's own memory stayed at 360 MB or less and nothing
+  stopped, but as the third pass ended (5 min 45 s into the read) the server did not answer its own
+  storage check in time, the download failed saying "Internal storage" was disconnected, and the read
+  began again and failed the same way; it was cancelled and removed, and nothing was read in
   ([pi-only-review.md](development/pi-only-review.md), M9). The six usual kinds alone under the cap, and
   Ohio, were not run.
 - **Nuclear preparedness**: effect colours over imagery measured against three ground tones; PDF maps

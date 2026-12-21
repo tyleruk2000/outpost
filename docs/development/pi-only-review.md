@@ -44,7 +44,7 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | OCR (scanned PDFs and pictures) | Works on a Pi (one 200-page scan) | One worker with a 1 GB heap (`ocr/host.ts:22`); pages up to 12 MP, sources up to 40 MP, 1,000 pages, PDFs up to 512 MB (`ocr/types.ts`). Since 28 Nov the PDF is read in 64 KB pieces as each page asks for them, through PDF.js's range transport (`core/pdf-source.ts`); drawing every page still reads most of a scan, held until the end, so each PDF also takes its size from a 512 MB budget it shares with text extraction and waits for room, saying so (`documents/pdf-budget.ts`). OCR is a heavy job for the memory check (see the last rows). Measured 21 Dec on a Pi 5 with the cap on (M8): 7.1 s a page for 200 pages at 200 dpi, the process's own memory 626 MB at most, no out-of-memory count. | M8 (done for one scan) | Done in code (jk7k). |
 | Reading documents (text extraction) | Works on a Pi (one large PDF at a time); several at once unmeasured | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`core/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. Measured 21 Dec on a Pi 5 with the cap on (M8): a 367 MB PDF of 1,500 pages read in 10.6 s, the process's own memory 643 MB at most. | M8 (done for one PDF; four at once not run) | Done in code (jk7k); measure four at once. |
 | Downloads | Works, unmeasured (bounded) | Default 2 at once, up to 8 (`settings/service.ts:16`); checksums streamed in 1 MB pieces (`core/hashing.ts`); 16 file threads so a stalled NAS does not stop the map (`core/threadpool.ts:13`). | — | None. |
-| Map data: country files, nearby places, reference layers | Works, unmeasured | Until 21 December 2026 the PBF reader held everything that matched in memory. On the owner's Pi 5 that day, the first under the 1 GiB limit (Node's heap ceiling in it: 536 MiB), England with all eight kinds stopped Outpost three times in pass 2 of 3 with "JavaScript heap out of memory" (heap 458 to 489 MB; the kernel killed nothing). Reproduced with the United Kingdom's file (2.29 GB, all eight kinds: 564,180 places) on a Mac under the same ceiling and in a Linux container limited to 1 GiB. Now the reader sets what matched aside on disk (229 MB for the United Kingdom, in the temporary folder) and reads positions in rounds of at most 256 MiB, fewer under a container's limit (`readPbf` in `core/geo/pbf.ts`). The United Kingdom on a Mac (Apple M-series), the reader alone: **before** 286 s, 1,614 MiB heap used, 2,150 MiB resident at most (default heap; under the 536 MiB ceiling it stopped at 192 s); **after** 190 s, 51 MiB heap, 412 MiB resident under that ceiling, and 188 s, 30 MiB heap, 310 MiB resident in the container. The same places in the same order, by SHA-256. Not yet run on the Pi under the real limit, where the server's own 250 MB and more is beside it. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Reader's memory bounded (21 Dec 2026). Guide says untimed on a Pi (this review). |
+| Map data: country files, nearby places, reference layers | Does not finish on a Pi (England, every kind); memory bounded | Until 21 December 2026 the PBF reader held everything that matched in memory. On the owner's Pi 5 that day, the first under the 1 GiB limit (Node's heap ceiling in it: 536 MiB), England with all eight kinds stopped Outpost three times in pass 2 of 3 with "JavaScript heap out of memory" (heap 458 to 489 MB; the kernel killed nothing). Reproduced with the United Kingdom's file (2.29 GB, all eight kinds: 564,180 places) on a Mac under the same ceiling and in a Linux container limited to 1 GiB. Now the reader sets what matched aside on disk (229 MB for the United Kingdom, in the temporary folder) and reads positions in rounds of at most 256 MiB, fewer under a container's limit (`readPbf` in `core/geo/pbf.ts`). The United Kingdom on a Mac (Apple M-series), the reader alone: **before** 286 s, 1,614 MiB heap used, 2,150 MiB resident at most (default heap; under the 536 MiB ceiling it stopped at 192 s); **after** 190 s, 51 MiB heap, 412 MiB resident under that ceiling, and 188 s, 30 MiB heap, 310 MiB resident in the container. The same places in the same order, by SHA-256. Run again on the Pi that afternoon under the real limit (M9): memory held (the process's own 360 MB at most, nothing stopped), but the read still did not finish. As pass 3 of 3 ended the server was too busy to answer its own storage check within 5 s, took both storage locations for disconnected, failed the download saying so, and began the read again from the first pass; the same happened the second time. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Reader's memory bounded (21 Dec 2026). Open: the end of the read keeps the server from answering its storage check, and the download fails for it. Guide says untimed on a Pi (this review). |
 | OS place names for Great Britain | Works on a Pi (cgroup off) | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); reading them in measured 20 Dec (12 min 46 s, 671 MB resident, 6.2 GB written). The guide says so. |
 | Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Measured 18 Dec: 2.3 s for a new point on a Pi 5, 0.25 s for another height; the guides say so. |
 | HF propagation: P.533 engine built on the device | Works on a Pi | Compiled by a job on the device, about 860 MB free, 25 s on a Pi 5 on a fast line ([hf-propagation.md](../hf-propagation.md)); `scripts/build-p533-engine.mjs` is the optional alternative. | — | None. |
@@ -137,7 +137,9 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [x] **M9. Nearby places.** **Add a place → England → Nearby places** (1.72 GB), tick
   every kind. Record time and peak memory. Then Ohio, for comparison with the Mac's
   minute and 650 MB.
-  *Measured 21 December 2026 on the same Pi 5 with the cap on: it does not finish. Asked for
+  *Measured 21 December 2026 on the same Pi 5 with the cap on: it does not finish, in the
+  morning for want of memory and in the afternoon, with that mended, for another reason
+  (below). Asked for
   through the API as the screen sends it, with the eight kinds read from the source file
   (hospitals; police, fire and ambulance; shelters; food and supplies; military sites;
   nuclear facilities; waymarked routes; rights of way) and the file kept on the card.
@@ -156,6 +158,36 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   Removing the failed download left England's whole file on the card with no record of it
   (only a `.part` file is deleted); it was deleted by hand. Population density (WorldPop,
   its own download) and Ohio were not run.*
+  *Run again that afternoon (13:21 to 13:48) on commit 85f30400, where the reader sets what
+  matched aside on disk: the memory held, and it still did not finish. The same request,
+  with the source file not kept this time. Downloading the file (1.73 GB) took 13 min 30 s
+  and checking it 20 s. Pass 1 took 3 min 25 s (41,644 places), pass 2 about 40 s and
+  pass 3 about 1 min 35 s; it reached the end of pass 3, 5 min 45 s into the read. The
+  process's own memory was 190 to 208 MB while downloading, 246 MB at most in pass 1,
+  269 MB in pass 2 and 360 MB in pass 3, the highest of the run (`docker stats`: 388 MiB
+  of 1 GiB). `oom` and `oom_kill` stayed 0, Outpost did not restart, and the lowest
+  available memory was 6,473 MB. The cgroup sat at its cap with the file's cache
+  throughout (`max` counted 1,694), nothing killed. Then, as pass 3 ended, the server
+  did not answer for seconds at a time: the log has "storage location did not answer its
+  check in time" for both storage locations in the same instant, the card and a network
+  share the read never touches, at 13:41:02 and 13:41:28, and the download failed with
+  "'Internal storage' was disconnected during this download. The part already downloaded
+  is still on it, and the download will continue when it is connected again." The card
+  had not gone anywhere: the check has 5 s (`OUTPOST_STORAGE_PROBE_TIMEOUT_MS`) and the
+  server's one thread was busy with the read. Outpost then found the storage back, checked
+  the file again and read it again from pass 1; 6 min later, at the same point, the same
+  warning and "'Internal storage' stopped responding for a moment. Outpost will try
+  again." (attempt 2 of 8). The third read was cancelled at 13:48 so it would not go
+  round again. Nothing was read in either time: the United Kingdom's set kept its 89,326
+  places and no waymarked route was held. `/api/health` answered all 174 samples, nine of
+  them in more than a second (3.7 s the slowest, in pass 1; 2.2 to 3.2 s as pass 3 began
+  and ended). What was set aside on disk has no name in the temporary folder, so listing
+  it showed nothing; the card's free space, read once during the read, was 83 MB below
+  what the file alone accounts for. Cancelling left the whole file as a `.part`; removing
+  the download deleted it, and the country-files folder was empty. The card had 41 MB
+  less free afterwards than before (74.85 GB against 74.89 GB), not accounted for by
+  anything read in. The request also set "keep the source file" to "delete" for next
+  time; it was set back to "keep".*
 - [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").

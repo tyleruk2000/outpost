@@ -445,7 +445,10 @@ entry below says so where it applies; in short:
   page) and a 367 MB PDF was read, all within Outpost's 1 GB. Reading nearby places for
   England with every kind stopped Outpost three times, so a country file is now read with
   what matched set aside on disk (the United Kingdom, every kind: 1,614 MiB of heap before,
-  51 MiB after, the same places); that has not yet been run again on the Pi. Workers that
+  51 MiB after, the same places); run again on the Pi, England's read stayed within
+  360 MB and stopped nothing, but still did not finish: as its last pass ended the server
+  was too busy to answer its own storage check, and the download failed saying the
+  storage was disconnected. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost
   stopped can be tried again without fetching it, and goes with its download when removed,
