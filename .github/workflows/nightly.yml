@@ -132,9 +132,11 @@ jobs:
           path: e2e/all-blob-reports
           pattern: blob-report-*
           merge-multiple: true
+      # The Mac's records name a different test folder from Linux's; merge.config.ts says
+      # where the tests are here, without which Playwright refuses to join them.
       - name: Join the five records into one report
         working-directory: e2e
-        run: pnpm exec playwright merge-reports --reporter=html ./all-blob-reports
+        run: pnpm exec playwright merge-reports --config merge.config.ts --reporter=html ./all-blob-reports
       - name: Keep the report
         uses: actions/upload-artifact@v4
         with:
