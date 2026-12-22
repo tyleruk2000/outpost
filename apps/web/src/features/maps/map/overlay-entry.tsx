@@ -11,7 +11,8 @@
  * - `sources`: the GeoJSON sources it fills, each by the name it gives `engine.setOverlay`;
  * - `layers`: its layers, by the place in the map's stack they are drawn at (`OverlaySlot`). Within a place, entries
  *   are drawn in the order of the list;
- * - `print`: its tick boxes in "Print or save as PDF", after the map's own;
+ * - `print`: its tick boxes in "Print or save as PDF", with `printAt`, which says where among the map's own they
+ *   stand (`PrintPlace`);
  * - `layerRows`: its rows in the Layers sheet, given what its hook returned, with `rowsAt`, which says where among the
  *   sheet's rows they stand (`LayerRowsPlace`);
  * - `useOnMap`: the hook that draws it while the map is open, with `stage`, which says where among the screen's own
@@ -128,6 +129,13 @@ export interface MapOverlayContext extends EarlyOverlayContext {
 export type LayerRowsPlace = "head" | "foot";
 const ROW_PLACES: readonly LayerRowsPlace[] = ["head", "foot"];
 
+/**
+ * Where an entry's tick boxes stand in "Print or save as PDF", among the map's own (print/overlays.ts): at the end,
+ * after all of them (the default); or among the ranges, after the grey line and before the areas reachable from a
+ * point. Within a place, in the order of the list.
+ */
+export type PrintPlace = "ranges" | "end";
+
 export interface OverlaySourceEntry<Name extends string = string> {
   id: Name;
   /** More for the source than its data: gathering points into counts, say. */
@@ -139,6 +147,7 @@ export interface MapOverlay<OnMap = unknown, Source extends string = string, Sta
   sources: ReadonlyArray<OverlaySourceEntry<Source>>;
   layers?: Partial<Record<OverlaySlot, (theme: MapTheme) => LayerSpecification[]>>;
   print?: PrintOverlay[];
+  printAt?: PrintPlace;
   layerRows?: (onMap: OnMap) => ReactNode;
   rowsAt?: LayerRowsPlace;
   stage?: Stage;
@@ -163,8 +172,9 @@ export const layersAt = (list: readonly AnyMapOverlay[], slot: OverlaySlot, them
 /** Every source the listed entries fill, in the order of the list. */
 export const sourcesOf = (list: readonly AnyMapOverlay[]): OverlaySourceEntry[] => list.flatMap((entry) => entry.sources);
 
-/** The listed entries' tick boxes on a printed map, in the order of the list. */
-export const printEntriesOf = (list: readonly AnyMapOverlay[]): PrintOverlay[] => list.flatMap((entry) => entry.print ?? []);
+/** The listed entries' tick boxes on a printed map that stand at one place among the map's own, in the order of the list. */
+export const printEntriesOf = (list: readonly AnyMapOverlay[], place: PrintPlace): PrintOverlay[] =>
+  list.flatMap((entry) => ((entry.printAt ?? "end") === place ? (entry.print ?? []) : []));
 
 /** What each entry's hook returned on this render, by the entry's id. */
 export type OverlaysOnMap = ReadonlyMap<string, unknown>;

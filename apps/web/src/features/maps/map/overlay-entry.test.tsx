@@ -285,7 +285,8 @@ test("the map's layers are the ones it always had, in the order it always had th
 });
 
 test("a listed overlay's tick boxes follow the map's own on a printed map", () => {
-  expect(printEntriesOf(listed).map((entry) => entry.id)).toContain("dummy");
+  expect(printEntriesOf(listed, "end").map((entry) => entry.id)).toContain("dummy");
+  expect(printEntriesOf(listed, "ranges").map((entry) => entry.id)).not.toContain("dummy");
   expect(PRINT_OVERLAYS.map((entry) => entry.id)).toMatchInlineSnapshot(`
     [
       "names",
