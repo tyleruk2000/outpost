@@ -399,19 +399,13 @@ of what each feature does are in its own guide.
   "(summary)" in [sources.md](sources.md)) and not read again on the page.
 - **Reference layers**: Overpass, Wikidata, Natural Earth, OurAirports, WorldPop, BABS and one Geofabrik
   source file were each fetched once by hand; the airport frequencies file, flood zones, Food Standards
-  Agency and Geofabrik region downloads only against stand-ins. No whole state or country source file has
-  been downloaded for layers (large-file figures are Monaco's file repeated to Ohio's size). Flood zones have no
-  browser test; a first world view on a Pi is unmeasured (about a second on a laptop).
-  On one Raspberry Pi 5 with Outpost capped at 1 GB (21 December 2026), England's nearby places with all
-  eight kinds read from its source file (1.73 GB) did not finish: Outpost stopped three times with
-  Node's "JavaScript heap out of memory" in the read's second pass of three, and the download then failed
-  saying so; removing it left the source file on the card. Run again that afternoon with the reader's
-  memory bounded, it still did not finish: the process's own memory stayed at 360 MB or less and nothing
-  stopped, but as the third pass ended (5 min 45 s into the read) the server did not answer its own
-  storage check in time, the download failed saying "Internal storage" was disconnected, and the read
-  began again and failed the same way; it was cancelled and removed, and nothing was read in
-  ([pi-only-review.md](development/pi-only-review.md), M9). The six usual kinds alone under the cap, and
-  Ohio, were not run.
+  Agency and Ohio downloads only against stand-ins. Flood zones have no browser test.
+  On a Pi 5 with Outpost capped at 1 GiB, England failed first on heap use and then on
+  storage checks on 21 December 2026. On 22 December the 1.73 GB download and read
+  finished in 31 minutes on the first attempt. All eight kinds were present, with
+  523,614 records and peak sampled anonymous memory of 811 MB. Three health requests
+  exceeded 10 seconds ([M9](development/pi-only-review.md)). The six usual kinds alone
+  under the cap were not timed.
 - **Nuclear preparedness**: effect colours over imagery measured against three ground tones; PDF maps
   over a real region not measured for size or time.
 - **Emergency plans**: `tel:` links, adding **Use now** to the Home Screen and the type at arm's length,

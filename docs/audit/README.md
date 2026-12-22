@@ -447,7 +447,7 @@ the detail.
 - **Sizes (CQ-12, owner's decision of 21 December).** Every limit stated in a message, a
   screen or the guide is a whole number of 1,000,000 (or 1,000, or 1,000,000,000) bytes with
   its figure unchanged, written with `formatByteLimit`. Debt: memory figures stay in MiB, the
-  MCP body stays 262,144 bytes, the upload default stays 2048 (reading "2,048 MB").
+  MCP body stays 262,144 bytes, the upload default became 2,000 MB on 22 December.
 - **Catalogue (owner's decision of 21 December).** Every entry that bars commercial use says
   "Non-commercial use only" and then the exact licence or whose terms; a test holds the form.
   Three entries whose terms are not a plain bar were left as written.

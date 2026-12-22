@@ -19,6 +19,11 @@ import { createTestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
 describe("the table of environment variables", () => {
+  it("allows two decimal gigabytes per file by default and respects a configured limit", () => {
+    expect(loadConfig({}).maxUploadBytes).toBe(2_000_000_000);
+    expect(loadConfig({ OUTPOST_MAX_UPLOAD_MB: "2048" }).maxUploadBytes).toBe(2_048_000_000);
+  });
+
   it("has a line for every variable the server reads, and no other", () => {
     expect(tableFaults()).toEqual([]);
     expect(Object.keys(VARIABLES).sort()).toEqual(Object.keys(envSchema.shape).sort());

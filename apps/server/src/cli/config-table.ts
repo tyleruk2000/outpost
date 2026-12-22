@@ -93,7 +93,7 @@ export const VARIABLES: Record<string, Variable> = {
   OUTPOST_CATALOG_DIR: { default: "the shipped `catalog`", meaning: "Folder with `manifests/` and `map-regions.json`." },
   OUTPOST_WEB_DIR: { default: "the shipped web app", meaning: "Folder the web app is served from." },
   OUTPOST_MAX_UPLOAD_MB: {
-    default: "`2048`",
+    default: "`2000`",
     meaning:
       "The largest upload, in megabytes of 1,000,000 bytes; a proxy in front must allow as much ([reverse proxy](#behind-a-reverse-proxy)).",
   },

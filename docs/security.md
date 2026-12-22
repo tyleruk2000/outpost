@@ -252,7 +252,7 @@ reach and keep chosen things ([offline.md](offline.md#a-phone-out-of-reach-of-th
 - **Sandboxed**: originals, attachments and GPX exports are sent with
   `Content-Security-Policy: sandbox; default-src 'none'`. Only PDFs, raster images, audio
   and plain text show in place; HTML, SVG and EPUB originals are downloads.
-- **Size**: `OUTPOST_MAX_UPLOAD_MB` per document (2048 by default), 50 MB per attachment,
+- **Size**: `OUTPOST_MAX_UPLOAD_MB` per document (2000 by default), 50 MB per attachment,
   20 MB per GPX. Streamed to disk.
 - **Markdown is drawn, not rendered**: parsed on the server into plain values and drawn by
   the app's own elements. HTML becomes words, pictures descriptions; links survive only as

@@ -761,7 +761,7 @@ differ, so a variable cannot be added without a line here.
 | `OUTPOST_VALHALLA_DIR` | `<data directory>/valhalla` | The folder the streets service shares with Outpost ([street routes](#street-routes)). `compose.yaml` sets it. |
 | `OUTPOST_CATALOG_DIR` | the shipped `catalog` | Folder with `manifests/` and `map-regions.json`. |
 | `OUTPOST_WEB_DIR` | the shipped web app | Folder the web app is served from. |
-| `OUTPOST_MAX_UPLOAD_MB` | `2048` | The largest upload, in megabytes of 1,000,000 bytes; a proxy in front must allow as much ([reverse proxy](#behind-a-reverse-proxy)). |
+| `OUTPOST_MAX_UPLOAD_MB` | `2000` | The largest upload, in megabytes of 1,000,000 bytes; a proxy in front must allow as much ([reverse proxy](#behind-a-reverse-proxy)). |
 | `OUTPOST_ALLOW_PRIVATE_DOWNLOADS` | `false` | Let downloads reach private addresses, for a mirror at home. Link-local addresses are refused even so. |
 | `OUTPOST_SOLAR_TABLE_URL` | `https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json` | Where a newer solar cycle table is fetched from, when a person asks ([hf-propagation.md](hf-propagation.md#where-the-sunspot-number-comes-from)). |
 | `OUTPOST_ALLOW_REMOTE_ERASE` | `false` | Let any device erase everything, restore or delete backups, keep fewer, set the backup passphrase (over `https`), install updates, and replace the HTTPS authority ([security.md](security.md#erasing-everything)). |

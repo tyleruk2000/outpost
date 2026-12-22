@@ -266,9 +266,10 @@ kind ticked, gone when the read ends), and the positions of paths and routes are
 read in rounds of at most 256 MB each. Where a container's memory limit leaves less than
 that, the rounds are smaller and there are more of them: the read takes longer, and does
 not stop. The United Kingdom (2.29 GB) with every kind ticked took 3 minutes 10 seconds
-and 430 MB of memory in all on a Mac; it has not yet been timed on a Raspberry Pi. (Until
-December 2026 the same read held everything that matched in memory, 2.3 GB, and stopped
-Outpost in a container limited to 1 GB.) Germany's whole-country
+and 430 MB of memory in all on a Mac. On a Raspberry Pi 5 with 8 GB and an SD card,
+England with all eight kinds (1.73 GB) took 31 minutes including the download, under
+Outpost's 1 GB limit. The server was slow to answer at times. See the
+[measurements](development/pi-only-review.md) under M9. Germany's whole-country
 file is on another host, which Outpost does not follow: choose its Länder.
 
 ### A second source for the United States (not built)

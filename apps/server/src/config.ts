@@ -53,7 +53,7 @@ export const settingsSchema = z.object({
   OUTPOST_VALHALLA_DIR: z.string().optional(),
   OUTPOST_CATALOG_DIR: z.string().optional(),
   OUTPOST_WEB_DIR: z.string().optional(),
-  OUTPOST_MAX_UPLOAD_MB: z.coerce.number().int().min(1).default(2048),
+  OUTPOST_MAX_UPLOAD_MB: z.coerce.number().int().min(1).default(2000),
   OUTPOST_ALLOW_PRIVATE_DOWNLOADS: bool(false),
   OUTPOST_SOLAR_TABLE_URL: z.string().url().default("https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json"),
   OUTPOST_ALLOW_REMOTE_ERASE: bool(false),
