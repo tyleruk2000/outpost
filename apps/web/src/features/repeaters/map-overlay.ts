@@ -1,7 +1,7 @@
 /**
  * Repeaters and their estimated ranges on the map, as the map's list of overlays takes them
- * (features/maps/map/overlay-entry.tsx): what is drawn, and the hook that draws it. Its card, its switch among the
- * map's buttons are still the Maps screen's, by name (features/maps/map-cards.tsx, features/maps/map-chrome.tsx). Its
+ * (features/maps/map/overlay-entry.tsx): what is drawn, the hook that draws it, and its card. Its switch among the map's
+ * buttons is still the Maps screen's, by name (features/maps/map-chrome.tsx). Its
  * tick box on a printed map is the estimated radio ranges', a point's as well as the repeaters' (both are drawn by
  * these layers).
  */
@@ -97,4 +97,7 @@ export const repeatersOverlay = mapOverlay({
       onSight: context.checkSight,
       onOpenOffline: context.openOffline,
     }),
+  // The card of the repeater that is open: behind what was heard, before a record of the reference layers.
+  card: (repeaters) => repeaters.card,
+  cardAt: "behind",
 });

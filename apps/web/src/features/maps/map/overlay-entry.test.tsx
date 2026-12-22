@@ -14,6 +14,7 @@ import {
   type MapOverlayContext,
   mapOverlay,
   onMapOf,
+  overlayCardOf,
   overlayLayerRows,
   printEntriesOf,
   useOverlayStage,
@@ -339,4 +340,34 @@ test("rows at the foot of the Layers sheet follow those at its head, whatever th
   ]);
   render(<div data-testid="rows">{overlayLayerRows([foot, head], results)}</div>);
   expect([...screen.getByTestId("rows").children].map((row) => row.textContent)).toEqual(["At the head", "At the foot"]);
+});
+
+test("the card over the map is the first open at the front, then behind, and the cards keep the order they always had", () => {
+  const behind = mapOverlay({ id: "behind", sources: [], card: (open: boolean) => (open ? "behind" : null), cardAt: "behind" });
+  const front = mapOverlay({ id: "front", sources: [], card: (open: boolean) => (open ? "front" : null) });
+  const open = (both: boolean) =>
+    new Map<string, unknown>([
+      ["behind", true],
+      ["front", both],
+    ]);
+  expect(overlayCardOf([behind, front], open(true))).toBe("front");
+  expect(overlayCardOf([behind, front], open(false))).toBe("behind");
+  expect(overlayCardOf([front], new Map([["front", false]]))).toBeNull();
+  // The listed overlays' cards, tried in the order the screen always tried them: lines of position, anything heard, a
+  // receiver's range, a repeater, a record.
+  const results = new Map<string, unknown>(
+    Object.entries({
+      celnav: { card: "celnav" },
+      heard: { card: "heard", rangeCard: "range" },
+      repeaters: { card: "repeaters" },
+      reference: { card: "reference" },
+    }),
+  );
+  const order: unknown[] = [];
+  for (let card = overlayCardOf(MAP_OVERLAYS, results); card !== null; card = overlayCardOf(MAP_OVERLAYS, results)) {
+    order.push(card);
+    for (const result of results.values() as Iterable<Record<string, unknown>>)
+      for (const key of Object.keys(result)) if (result[key] === card) result[key] = null;
+  }
+  expect(order).toEqual(["celnav", "heard", "range", "repeaters", "reference"]);
 });

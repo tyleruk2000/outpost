@@ -10,4 +10,6 @@ export const celnavOverlay = mapOverlay({
   layers: { fixes: celnavLayers },
   stage: "before-range",
   useOnMap: useCelnavOnMap,
+  // The card of the lines of position, before any other card over the map.
+  card: (celnav) => celnav.card,
 });

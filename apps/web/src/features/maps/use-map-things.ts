@@ -9,7 +9,6 @@
 import { homeLabel } from "@outpost/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import type { Location, NavigateFunction } from "react-router";
-import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import type { useHome } from "@/features/households/home";
 import { referenceOverlay } from "@/features/layers/map-overlay";
@@ -137,7 +136,6 @@ export function useMapThings({
   const onMap = new Map<string, unknown>();
   // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
   useOverlayStage(MAP_OVERLAYS, "before-range", { engine }, onMap);
-  const celnav = onMapOf(onMap, celnavOverlay);
   const pointRange = usePointRange({
     engine,
     where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,
@@ -256,7 +254,7 @@ export function useMapThings({
   const reference = onMapOf(onMap, referenceOverlay);
 
   return {
-    ...{ locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters },
+    ...{ locate, hereNow, toggleLocate, resection, pointRange, reachable, repeaters },
     ...{ heard, rangeCard, reference },
     /** What each listed overlay's hook returned (map/overlay-entry.tsx, `onMapOf`). */
     onMap: onMap as OverlaysOnMap,

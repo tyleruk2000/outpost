@@ -15,6 +15,8 @@
  *   stand (`PrintPlace`);
  * - `layerRows`: its rows in the Layers sheet, given what its hook returned, with `rowsAt`, which says where among the
  *   sheet's rows they stand (`LayerRowsPlace`);
+ * - `card`: its card over the map, given what its hook returned, with `cardAt`, which says which cards it gives way to
+ *   when more than one is open (`CardPlace`);
  * - `useOnMap`: the hook that draws it while the map is open, with `stage`, which says where among the screen's own
  *   hooks it is called (see `OverlayStage`). What it returns is read by the screen with `onMapOf`.
  *
@@ -136,6 +138,14 @@ const ROW_PLACES: readonly LayerRowsPlace[] = ["head", "foot"];
  */
 export type PrintPlace = "ranges" | "end";
 
+/**
+ * Which card shows when more than one overlay has a card open: a card at the front (the default) before any behind,
+ * and within a place the first in the order of the list. Every overlay's card comes before the cards of the map's own
+ * tools (map-cards.tsx).
+ */
+export type CardPlace = "front" | "behind";
+const CARD_PLACES: readonly CardPlace[] = ["front", "behind"];
+
 export interface OverlaySourceEntry<Name extends string = string> {
   id: Name;
   /** More for the source than its data: gathering points into counts, say. */
@@ -150,6 +160,8 @@ export interface MapOverlay<OnMap = unknown, Source extends string = string, Sta
   printAt?: PrintPlace;
   layerRows?: (onMap: OnMap) => ReactNode;
   rowsAt?: LayerRowsPlace;
+  card?: (onMap: OnMap) => ReactNode;
+  cardAt?: CardPlace;
   stage?: Stage;
   useOnMap?: (context: OverlayStageContexts[Stage]) => OnMap;
 }
@@ -212,3 +224,14 @@ export const overlayLayerRows = (list: readonly AnyMapOverlay[], results: Overla
         : [],
     ),
   );
+
+/** The card the listed entries have open over the map, the first by place and then by the order of the list; or null. */
+export function overlayCardOf(list: readonly AnyMapOverlay[], results: OverlaysOnMap): ReactNode {
+  for (const place of CARD_PLACES)
+    for (const entry of list) {
+      if (!entry.card || (entry.cardAt ?? "front") !== place) continue;
+      const card = entry.card(onMapOf(results, entry));
+      if (card !== null && card !== undefined) return card;
+    }
+  return null;
+}

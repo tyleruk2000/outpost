@@ -1,7 +1,6 @@
 /**
  * The reference layers on the map, as the map's list of overlays takes them (features/maps/map/overlay-entry.tsx):
- * what is drawn, the hook that draws it, and its panel in the Layers sheet. Its card is still the Maps screen's, by
- * name (features/maps/map-cards.tsx).
+ * what is drawn, the hook that draws it, its panel in the Layers sheet and its card.
  */
 import { useCallback } from "react";
 import { mapOverlay } from "@/features/maps/map/overlay-entry";
@@ -39,4 +38,7 @@ export const referenceOverlay = mapOverlay({
   // was heard and of satellites.
   layerRows: (reference) => reference.panel,
   rowsAt: "foot",
+  // The card of the record that is open: behind every other overlay's.
+  card: (reference) => reference.card,
+  cardAt: "behind",
 });

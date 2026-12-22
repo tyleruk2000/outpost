@@ -426,7 +426,7 @@ export default function MapsPage() {
     // Defined further down, with the layout.
     openOffline: (intent) => openOffline(intent),
   });
-  const { locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters } = things;
+  const { locate, hereNow, toggleLocate, resection, pointRange, reachable, repeaters } = things;
   const { heard, rangeCard, reference } = things;
 
   /**
@@ -670,7 +670,7 @@ export default function MapsPage() {
 
   /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
   const handCard = handCardOf({
-    ...{ celnav, heard, rangeCard, repeaters, reference, resection, reachable, pointRange, phone },
+    ...{ onMap: things.onMap, resection, reachable, pointRange, phone },
     ...{ tool, isDesktop, engine, format, styleInput, measure, sight, sightFromMeasure, panelVisible, editorVisible },
     ...{ drawing, moving, movingMarker, saveMarker, saveMove, endMove, browse, pin, setPin, setPanel, setDetent },
     ...{ showPanel, startPlace, startRoadRoute, leaveTool },

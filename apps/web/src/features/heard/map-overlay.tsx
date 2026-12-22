@@ -1,8 +1,7 @@
 /**
  * What the household's receivers heard on the map, as the map's list of overlays takes it
  * (features/maps/map/overlay-entry.tsx): what is drawn, what is printed, and the hooks that draw what was heard and a
- * receiver's range, and its group in the Layers sheet. Its cards are still the Maps screen's, by name
- * (features/maps/map-cards.tsx).
+ * receiver's range, its group in the Layers sheet, and its cards over the map.
  */
 import { Link } from "react-router";
 import { mapOverlay, onMapOf } from "@/features/maps/map/overlay-entry";
@@ -61,6 +60,8 @@ export const heardOverlay = mapOverlay({
     });
     return { ...heard, rangeCard, layerSources: [...(mesh.source ? [mesh.source] : []), ...heard.sources] };
   },
+  // The card of anything heard, else a receiver's range: after the lines of position, before a repeater or a record.
+  card: (heard) => heard.card ?? heard.rangeCard,
   // Its group in the Layers sheet, first of the overlays' rows: the mesh radios' switch, then each kind of thing heard.
   layerRows: (heard) => (
     <HeardGroup

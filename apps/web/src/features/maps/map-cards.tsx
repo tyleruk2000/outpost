@@ -17,6 +17,8 @@ import type { ReadoutFormat } from "./lib/coords";
 import { formatDistance, type LatLon } from "./lib/geo";
 import { redo, undo } from "./lib/route-edit";
 import type { MapEngine } from "./map/engine";
+import { type OverlaysOnMap, overlayCardOf } from "./map/overlay-entry";
+import { MAP_OVERLAYS } from "./map/overlay-list";
 import { DrawCard, MapCard, MeasureCard, MoveCard, PinCard, type Tool } from "./map-chrome";
 import type { useMeasure } from "./measure/use-measure";
 import { SightCard } from "./radio/sight-card";
@@ -51,11 +53,7 @@ interface WithCard {
 
 /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
 export function handCardOf({
-  celnav,
-  heard,
-  rangeCard,
-  repeaters,
-  reference,
+  onMap,
   resection,
   reachable,
   pointRange,
@@ -86,11 +84,8 @@ export function handCardOf({
   startRoadRoute,
   leaveTool,
 }: {
-  celnav: WithCard;
-  heard: WithCard;
-  rangeCard: ReactNode;
-  repeaters: WithCard;
-  reference: WithCard;
+  /** What the listed overlays' hooks returned, for their cards (map/overlay-list.ts). */
+  onMap: OverlaysOnMap;
   resection: WithCard;
   reachable: WithCard;
   pointRange: WithCard;
@@ -128,11 +123,9 @@ export function handCardOf({
 }): ReactNode {
   const { routeDraft, startDrawing, stepRoute, addAtCentre, setNameRequested, closeDrawing } = drawing;
   return (
-    celnav.card ??
-    heard.card ??
-    rangeCard ??
-    repeaters.card ??
-    reference.card ??
+    // A card another part of Outpost has open (map/overlay-list.ts): the lines of position, anything heard or a
+    // receiver's range, a repeater, a record of the reference layers.
+    overlayCardOf(MAP_OVERLAYS, onMap) ??
     (tool === "resection" ? (
       resection.card
     ) : tool === "measure" ? (
