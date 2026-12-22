@@ -103,7 +103,8 @@ export function useDownloadAction(id: string) {
 export function useRemoveDownload(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.delete<{ ok: true }>(`/api/downloads/${id}`),
+    mutationFn: (deleteKeptFile: boolean) =>
+      api.delete<{ ok: true }>(`/api/downloads/${id}`, deleteKeptFile ? { deleteKeptFile: true } : undefined),
     onSuccess: () => {
       // Removal is not announced as a download update, so the lists are refreshed here.
       client.setQueryData<DownloadsResponse>(downloadsKey, (current) =>

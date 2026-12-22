@@ -898,6 +898,48 @@ describe("a download whose file was in place when Outpost stopped", () => {
     },
   );
 
+  it.each(KEPT)("offers the file for %s and deletes it only on request", async (_what, meta) => {
+    const body = testBytes(60_000, 42);
+    const left = await stoppedWhileInstalling("collections/country-files/kept.osm.pbf", body, false, meta);
+    try {
+      app = await createTestApp({}, left.dir);
+      const failed = await settled(app, left.id);
+      expect(failed.state).toBe("failed");
+      const url = `/api/downloads/${left.id}`;
+      const keptFile = { name: "kept.osm.pbf", sizeBytes: 60_000, available: true };
+      expect((await app.api("GET", url)).body.download.keptFile).toEqual(keptFile);
+      expect((await app.api("GET", "/api/downloads")).body.downloads).toMatchObject([{ id: left.id, keptFile }]);
+      expect((await app.api("DELETE", `${url}?deleteKeptFile=maybe`)).status).toBe(400);
+      expect(fs.existsSync(left.file)).toBe(true);
+      expect((await app.api("DELETE", `${url}?deleteKeptFile=true`)).status).toBe(200);
+      expect(fs.existsSync(left.file)).toBe(false);
+      expect(downloads(app).get(left.id)).toBeUndefined();
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not clear a neighbouring partial file with a kept download", async () => {
+    const body = testBytes(60_000, 40);
+    const left = await stoppedWhileInstalling("collections/country-files/kept.osm.pbf", body, false, KEPT[0]![1]);
+    try {
+      app = await createTestApp({}, left.dir);
+      await settled(app, left.id);
+      fs.writeFileSync(`${left.file}.part`, "mine");
+      expect((await app.api("DELETE", `/api/downloads/${left.id}?deleteKeptFile=true`)).status).toBe(409);
+      expect(downloads(app).get(left.id)?.state).toBe("failed");
+      await downloads(app).remove(left.id);
+      expect(fs.readFileSync(left.file).equals(body)).toBe(true);
+      expect(fs.readFileSync(`${left.file}.part`, "utf8")).toBe("mine");
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+  });
+
   it("gives a file that is not kept its partial name back when the download fails, and leaves a kept one under its own", async () => {
     const body = testBytes(60_000, 36);
     const left = await stoppedWhileInstalling("models/aside.bin", body, false, {
@@ -960,6 +1002,8 @@ describe("a download whose file was in place when Outpost stopped", () => {
       app = await createTestApp({}, left.dir);
       expect((await settled(app, left.id)).state).toBe("failed");
       await expect(downloads(app).retry(left.id)).rejects.toMatchObject({ code: "conflict" });
+      expect((await app.api("DELETE", `/api/downloads/${left.id}?deleteKeptFile=true`)).status).toBe(409);
+      expect(downloads(app).get(left.id)?.state).toBe("failed");
       expect((await app.api("DELETE", `/api/downloads/${left.id}`)).status).toBe(200);
       expect(fs.readFileSync(left.file).equals(testBytes(60_000, 34))).toBe(true);
     } finally {
@@ -973,6 +1017,7 @@ describe("a download whose file was in place when Outpost stopped", () => {
       app = await createTestApp({}, kept.dir);
       expect((await settled(app, kept.id)).state).toBe("failed");
       expect(app.ctx.services.collections.list()).toHaveLength(1);
+      expect((await app.api("DELETE", `/api/downloads/${kept.id}?deleteKeptFile=true`)).status).toBe(409);
       expect((await app.api("DELETE", `/api/downloads/${kept.id}`)).status).toBe(200);
       expect(fs.readFileSync(kept.file).equals(body)).toBe(true);
     } finally {

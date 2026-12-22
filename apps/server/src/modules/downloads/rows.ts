@@ -5,6 +5,7 @@
  * row itself and announces the row. What a transfer in flight has received is held in
  * memory (`Live`) and shown in place of the row's own figures.
  */
+import path from "node:path";
 import type { DownloadDto } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
@@ -83,6 +84,15 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
       locationId: row.locationId,
       locationName: locationName(row.locationId),
       relPath: row.relPath,
+      ...(hasKeptFile(row)
+        ? {
+            keptFile: {
+              name: path.basename(row.relPath),
+              sizeBytes: row.receivedBytes,
+              available: storage.isAvailable(row.locationId),
+            },
+          }
+        : {}),
       state: row.state,
       receivedBytes,
       totalBytes,
@@ -141,12 +151,8 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
  *
  * Every other download has no such choice: its file is what gets installed, and is nobody's until it is.
  *
- * THE RULE. A file the person chose to keep is never renamed and never deleted by the download manager once it
- * has its final name: not when the download fails, not when it is retried, not when it is removed, and not by
- * anything Outpost does of its own accord at start-up (the clearing of old road downloads removes records through
- * `remove`). It stays under its own name, as the person asked, whatever became of reading it. A file that is not
- * kept, left under its final name by a stop of the server, is given its partial name back and goes when a person
- * removes the download, and only when it is that download's own (`ownPlacedFile`).
+ * A kept file stays in place on failure, retry and automatic cleanup. Only an explicit choice
+ * on Remove may delete it, after checking ownership again (`ownPlacedFile` in service.ts).
  *
  * A module that adds a choice to keep a download's file must add its words here.
  */
@@ -159,4 +165,17 @@ export function keptByChoice(row: Pick<DownloadRow, "meta">): boolean {
   const of = <T extends object>(value: T | null | undefined | boolean): T | undefined =>
     value !== null && typeof value === "object" ? value : undefined;
   return of(meta.countryFile)?.keep === true || of(meta.roads)?.keepExtract === true || of(of(meta.reference)?.options)?.keep === "file";
+}
+
+/** An unfinished install with a complete, checked file, as recorded by the download.
+ * A failed checksum also records its hash but clears the byte count and discards the file.
+ * The record is enough to ask about the file, never enough to delete it. */
+export function hasKeptFile(row: DownloadRow): boolean {
+  return (
+    (row.state === "failed" || row.state === "cancelled") &&
+    row.collectionId === null &&
+    row.sha256Actual !== null &&
+    row.receivedBytes > 0 &&
+    keptByChoice(row)
+  );
 }

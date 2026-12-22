@@ -576,7 +576,7 @@ modules, not here. `kind`: `zim`, `map`, `terrain`, `places`, `file`, `model`,
 | `GET /api/downloads/:id` | `DownloadDetail`: source, mirror, checksums, destination, timing, speeds, history, attempts. |
 | `POST /api/downloads/pause-all`, `/resume-all` | All at once. |
 | `POST /api/downloads/:id/pause`, `/resume`, `/cancel`, `/retry` | Pause keeps the partial file; retry continues from it. |
-| `DELETE /api/downloads/:id` | Off the list, with any partial file. A completed file is never deleted. |
+| `DELETE /api/downloads/:id` | Removes the record and any partial transfer. A failed or cancelled install with a verified source file chosen for keeping reports `keptFile` (name, sizeBytes, available). The file stays unless `?deleteKeptFile=true` is sent and Outpost verifies ownership again. A completed download’s file always stays. |
 
 ### Links
 

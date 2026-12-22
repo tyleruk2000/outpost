@@ -62,8 +62,10 @@ export async function registerDownloads(app: FastifyInstance, ctx: AppContext): 
     return { download: service.toDto(await service.retry(request.params.id)) };
   });
 
+  const removeQuery = z.object({ deleteKeptFile: z.enum(["true", "false"]).optional() }).strict();
   app.delete<WithId>("/api/downloads/:id", async (request) => {
-    await service.remove(request.params.id);
+    const { deleteKeptFile } = removeQuery.parse(request.query);
+    await service.remove(request.params.id, { deleteKeptFile: deleteKeptFile === "true" });
     return { ok: true };
   });
 }

@@ -30,6 +30,12 @@ under its own name if you chose **Keep**. If you chose to delete it after readin
 Outpost discards that temporary file and a retry downloads it again. Use **Pause**
 to keep the download for later.
 
+If installation fails after you chose to keep the file, **Remove** shows its name,
+size and storage location. **Remove and keep the file** takes the download off the
+list and leaves the file where it is. To delete it as well, tick **Also delete the
+file**. Outpost checks that the file still belongs to the download before deleting it.
+It asks again each time you open **Remove**.
+
 **Details** on a row opens that download's page: where it comes from, its speed over
 time, every change of state, its checksum and where it was put. See
 [troubleshooting.md](troubleshooting.md#downloads) for what its messages mean.

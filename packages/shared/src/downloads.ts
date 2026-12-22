@@ -34,6 +34,8 @@ export interface DownloadDto {
   locationName: string;
   /** Destination inside the storage location. */
   relPath: string;
+  /** A verified file the person chose to keep when installation did not finish. Checked again before deletion. */
+  keptFile?: { name: string; sizeBytes: number; available: boolean };
   state: DownloadState;
   receivedBytes: number;
   /** Null until the size is known. */

@@ -334,6 +334,27 @@ describe("Download details", () => {
     expect(await screen.findByRole("heading", { name: "The downloads list" })).toBeInTheDocument();
   });
 
+  it("deletes a kept file from Details only after an explicit choice", async () => {
+    const failed = download({
+      state: "failed",
+      title: "England",
+      kind: "extract",
+      keptFile: { name: "england.osm.pbf", sizeBytes: 1_730_000_000, available: true },
+    });
+    const server = serve({
+      "GET /api/downloads/d1": detail({ download: failed }),
+      "GET /api/downloads": { downloads: [failed] },
+      "DELETE /api/downloads/d1": { ok: true },
+    });
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove: England" }));
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("checkbox", { name: "Also delete the file" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Remove and delete the file" }));
+    expect(await screen.findByRole("heading", { name: "The downloads list" })).toBeInTheDocument();
+    expect(server.calls.filter((call) => call.startsWith("DELETE"))).toEqual(["DELETE /api/downloads/d1?deleteKeptFile=true"]);
+  });
+
   it("describes the item and, for a map, the region", async () => {
     serve({
       "GET /api/downloads/d1": detail({

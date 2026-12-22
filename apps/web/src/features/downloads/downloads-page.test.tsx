@@ -125,6 +125,31 @@ describe("Downloads", () => {
     await waitFor(() => expect(server.calls).toContain("POST /api/downloads/bad/retry"));
   });
 
+  it("asks afresh about the kept file, naming it and its size, and keeps it by default", async () => {
+    const failed = download({
+      state: "failed",
+      title: "England",
+      kind: "extract",
+      keptFile: { name: "england-261220.osm.pbf", sizeBytes: 1_730_000_000, available: true },
+    });
+    const server = serve({ "GET /api/downloads": { downloads: [failed] }, "DELETE /api/downloads/d1": { ok: true } });
+    renderScreen(<DownloadsPage />);
+    const open = async () => {
+      await userEvent.click(await screen.findByRole("button", { name: "Remove: England" }));
+      return within(await screen.findByRole("alertdialog"));
+    };
+    const first = await open();
+    expect(first.getByText(/england-261220.osm.pbf/)).toBeInTheDocument();
+    expect(first.getByText(/1.73 GB/)).toBeInTheDocument();
+    await userEvent.click(first.getByRole("checkbox", { name: "Also delete the file" }));
+    await userEvent.click(first.getByRole("button", { name: "Cancel" }));
+    expect(server.calls.some((call) => call.startsWith("DELETE"))).toBe(false);
+    const second = await open();
+    expect(second.getByRole("checkbox")).not.toBeChecked();
+    await userEvent.click(second.getByRole("button", { name: "Remove and keep the file" }));
+    await waitFor(() => expect(server.calls.filter((call) => call.startsWith("DELETE"))).toEqual(["DELETE /api/downloads/d1"]));
+  });
+
   it("asks before removing a download whose partial file would be deleted", async () => {
     const server = serve({ "DELETE /api/downloads/bad": { ok: true } });
     renderScreen(<DownloadsPage />);

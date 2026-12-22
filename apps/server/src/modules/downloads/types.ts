@@ -143,7 +143,7 @@ export interface DownloadsService {
   /** Queues a failed or cancelled download again. It continues from its partial file. */
   retry(id: string): Promise<DownloadRow>;
   /** Removes a finished, failed or cancelled download from history, and any partial file. */
-  remove(id: string): Promise<void>;
+  remove(id: string, options?: { deleteKeptFile: boolean }): Promise<void>;
   /** Everything known about one download: source, integrity, history, speed over time. */
   detail(id: string): Promise<import("@outpost/shared").DownloadDetail>;
   /** A forecast of the queue: order, timings, and space left on each location afterwards. */

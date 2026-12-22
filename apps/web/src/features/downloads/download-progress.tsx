@@ -1,9 +1,9 @@
 import { type DownloadDto, formatBytes } from "@outpost/shared";
 import { Pause, Play, RotateCw, X } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Progress } from "@/components/ui/misc";
+import { Checkbox, Progress } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 import { describeDownload, mapTaskTitle, removalDeletesPartialFile } from "./download-text";
 import { useDownloadAction, useRemoveDownload } from "./use-downloads";
@@ -89,18 +89,31 @@ export function DownloadControls({ download, className }: { download: DownloadDt
   );
 }
 
-/** Removes a download. Asks first only when part of a file will be deleted with it. */
+/** Ask each time about a kept file. A partial transfer has its own confirmation. */
 export function RemoveDownloadButton({ download, label, onRemoved }: { download: DownloadDto; label: string; onRemoved?: () => void }) {
   const [confirming, setConfirming] = useState(false);
+  const [deleteFile, setDeleteFile] = useState(false);
+  const fileId = useId();
+  const kept = download.keptFile;
+  const deleteKeptFile = kept?.available === true && deleteFile;
   const remove = useRemoveDownload(download.id);
-  const deletes = removalDeletesPartialFile(download);
+  const ask = kept || removalDeletesPartialFile(download);
+  const confirmLabel = kept
+    ? deleteKeptFile
+      ? "Remove and delete the file"
+      : "Remove and keep the file"
+    : "Remove and delete the partial file";
   return (
     <>
       <Button
         variant="ghost"
         size="sm"
         loading={remove.isPending && !confirming}
-        onClick={() => (deletes ? setConfirming(true) : remove.mutate(undefined, { onSuccess: onRemoved }))}
+        onClick={() => {
+          if (!ask) return remove.mutate(false, { onSuccess: onRemoved });
+          setDeleteFile(false);
+          setConfirming(true);
+        }}
         aria-label={`${label}: ${mapTaskTitle(download.title)}`}
       >
         {label}
@@ -109,10 +122,22 @@ export function RemoveDownloadButton({ download, label, onRemoved }: { download:
         open={confirming}
         onOpenChange={setConfirming}
         title={`Remove the download of “${mapTaskTitle(download.title)}”?`}
-        description={`The ${formatBytes(download.receivedBytes)} already downloaded to “${download.locationName}” will be deleted. To get this collection later, the download starts from the beginning.`}
-        confirmLabel="Remove and delete the partial file"
+        description={
+          kept ? (
+            <p className="[overflow-wrap:anywhere]">
+              You chose to keep <bdi>{kept.name}</bdi> ({formatBytes(kept.sizeBytes)}) on “{download.locationName}”.
+              {kept.available
+                ? " Removing the download leaves this file in place unless you choose to delete it too."
+                : " This location is disconnected, so only the download record can be removed."}
+            </p>
+          ) : (
+            `The ${formatBytes(download.receivedBytes)} already downloaded to “${download.locationName}” will be deleted. To get this collection later, the download starts from the beginning.`
+          )
+        }
+        confirmLabel={confirmLabel}
+        confirmVariant={kept && !deleteKeptFile ? "primary" : "danger"}
         onConfirm={() =>
-          remove.mutate(undefined, {
+          remove.mutate(deleteKeptFile, {
             onSuccess: () => {
               setConfirming(false);
               onRemoved?.();
@@ -120,7 +145,19 @@ export function RemoveDownloadButton({ download, label, onRemoved }: { download:
           })
         }
         loading={remove.isPending}
-      />
+      >
+        {kept?.available ? (
+          <label htmlFor={fileId} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-small text-ink">
+            <Checkbox
+              id={fileId}
+              checked={deleteFile}
+              disabled={remove.isPending}
+              onCheckedChange={(value) => setDeleteFile(value === true)}
+            />
+            Also delete the file
+          </label>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

@@ -33,7 +33,7 @@ import { WrittenRecord } from "../../core/written.ts";
 import { downloads } from "../../db/schema.ts";
 import { createHttpFetcher } from "./http-fetcher.ts";
 import { createDownloadReading } from "./reading.ts";
-import { createDownloadRows, type DownloadState, keptByChoice, type Live } from "./rows.ts";
+import { createDownloadRows, type DownloadState, hasKeptFile, keptByChoice, type Live } from "./rows.ts";
 import {
   type ActiveRun,
   createDownloadRun,
@@ -271,7 +271,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
 
   async function setAsideNow(id: string): Promise<void> {
     const row = get(id);
-    // Kept by the person's choice: never renamed, never deleted (the rule is at `keptByChoice`).
+    // A kept file stays under its own name, even if the download failed.
     if (!row || keptByChoice(row)) return;
     const own = await ownPlacedFile(id);
     if (own) await fs.promises.rename(own.finalPath, own.partPath);
@@ -606,18 +606,26 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       return write(id, { jobId, state: "queued", error: null, errorKind: null, finishedAt: null });
     },
 
-    async remove(id) {
+    async remove(id, options) {
       const row = requireRow(id);
       if (isActive(row.state)) throw conflict("Cancel this download before removing it.");
       if (running.has(id)) throw conflict("This download is still stopping. Try again in a moment.");
-      // Its own file, left under its final name by a stop of the server, goes as its partial file does: unless the
-      // person chose to keep it, which `setAside` leaves where it is.
-      await setAside(id);
-      // The partial file goes with the record, because removing is the person saying they
-      // no longer want it. A completed download's file is a collection now: never touched.
-      const shared = othersAt(row.locationId, row.relPath, id, [...ACTIVE_STATES, "failed", "cancelled"]).length > 0;
-      if (row.state !== "completed" && !shared && storage.isAvailable(row.locationId)) {
-        await fs.promises.rm(await storage.resolveChecked(row.locationId, `${row.relPath}${PART_SUFFIX}`), { force: true });
+      if (options?.deleteKeptFile) {
+        // Do not trust a stale or hand-made request. Reading and hashing the file can
+        // take a while, so also check the download still refers to the same attempt.
+        const own = hasKeptFile(row) ? await ownPlacedFile(id) : null;
+        if (!own || get(id)?.updatedAt !== row.updatedAt) {
+          throw conflict("Outpost cannot confirm that this file still belongs to the download. Nothing was removed.");
+        }
+        await fs.promises.unlink(own.finalPath);
+      } else if (!hasKeptFile(row)) {
+        // A verified kept file has its final name. A .part beside it is not ours.
+        // Otherwise remove the partial file, including one left in place by a stop.
+        await setAside(id);
+        const shared = othersAt(row.locationId, row.relPath, id, [...ACTIVE_STATES, "failed", "cancelled"]).length > 0;
+        if (row.state !== "completed" && !shared && storage.isAvailable(row.locationId)) {
+          await fs.promises.rm(await storage.resolveChecked(row.locationId, `${row.relPath}${PART_SUFFIX}`), { force: true });
+        }
       }
       db.delete(downloads).where(eq(downloads.id, id)).run();
       written.delete(id);
