@@ -15,25 +15,23 @@ export interface Step {
 
 /** Reused between searches: one set of arrays the size of the graph. */
 interface Workspace {
-  graph: Graph;
   g: Float64Array;
   prev: Int32Array;
   stamp: Uint32Array;
   closed: Uint32Array;
   current: number;
 }
-let workspace: Workspace | null = null;
+// The service owns the graph. Neither the search arrays nor a point's join
+// should keep it alive once its idle time is up or a network goes away.
+const workspaces = new WeakMap<Graph, Workspace>();
 
 function workspaceFor(graph: Graph): Workspace {
-  if (workspace?.graph === graph) return workspace;
+  const known = workspaces.get(graph);
+  if (known) return known;
   const n = graph.nodeCount;
-  workspace = { graph, g: new Float64Array(n), prev: new Int32Array(n), stamp: new Uint32Array(n), closed: new Uint32Array(n), current: 0 };
+  const workspace = { g: new Float64Array(n), prev: new Int32Array(n), stamp: new Uint32Array(n), closed: new Uint32Array(n), current: 0 };
+  workspaces.set(graph, workspace);
   return workspace;
-}
-
-/** Forgets the arrays of a graph no longer used. */
-export function releaseWorkspace(): void {
-  workspace = null;
 }
 
 class Heap {
@@ -174,12 +172,13 @@ export function snapCandidates(graph: Graph, lat: number, lon: number): SnapCand
   ).map(({ node, distanceM }) => ({ node, distanceM, component: graph.component[node]! }));
 }
 
-let largestCache: { graph: Graph; size: number } | null = null;
+const largestCache = new WeakMap<Graph, number>();
 function largestPiece(graph: Graph): number {
-  if (largestCache?.graph === graph) return largestCache.size;
+  const known = largestCache.get(graph);
+  if (known !== undefined) return known;
   let size = 0;
   for (let i = 0; i < graph.componentSize.length; i += 1) if (graph.componentSize[i]! > size) size = graph.componentSize[i]!;
-  largestCache = { graph, size };
+  largestCache.set(graph, size);
   return size;
 }
 

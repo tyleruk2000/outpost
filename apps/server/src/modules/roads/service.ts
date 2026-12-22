@@ -30,6 +30,7 @@ import { createRegionIndex } from "../../core/geo/geofabrik-regions.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
+import { memorySource } from "../../core/memory.ts";
 import { workerUrl } from "../../core/paths.ts";
 import { markers, roadNetworks, roadRoutes } from "../../db/schema.ts";
 import type { OpenedInLocation } from "../storage/service.ts";
@@ -40,13 +41,13 @@ import { buildGraph, type Graph } from "./graph.ts";
 import { readNetworkFile, writeNetworkFile } from "./network-file.ts";
 import { ownName, type PlanPoint, planRoute, roadCredit } from "./plan.ts";
 import { isReachCells, type ReachCells, reachCellsOf } from "./reach-cells.ts";
-import { releaseWorkspace } from "./route.ts";
 
 export const BUILD_JOB = "roads.build";
 /** Once after an update: where older networks' roads are, read from their files (`recordNorthernIreland`). */
 export const REACH_JOB = "roads.reach";
 /** The graph is let go after this long unused, so a Pi at rest holds no road network in memory. */
 const IDLE_RELEASE_MS = 30 * 60_000;
+const CAPPED_IDLE_RELEASE_MS = 5 * 60_000;
 
 type NetworkRow = typeof roadNetworks.$inferSelect;
 type RouteRow = typeof roadRoutes.$inferSelect;
@@ -213,23 +214,30 @@ export function createRoadsService(ctx: AppContext): RoadsService {
   let graph: Promise<Graph> | null = null;
   /** The networks the graph was built from: rows changed behind the service (erasing, a restore) build it again. */
   let graphOf = "";
+  /** Each network's cells, kept while they stay the same, so they are decoded once (reach-cells.ts caches by object). */
+  const reachCache = new Map<string, ReachCells>();
   let idle: NodeJS.Timeout | null = null;
   const forget = () => {
+    if (idle) clearTimeout(idle);
+    idle = null;
     graph = null;
-    releaseWorkspace();
+    reachCache.clear();
   };
   const touch = () => {
-    if (idle) clearTimeout(idle);
-    idle = setTimeout(forget, IDLE_RELEASE_MS);
+    if (idle) {
+      idle.refresh();
+      return;
+    }
+    idle = setTimeout(forget, memorySource.read().limit === null ? IDLE_RELEASE_MS : CAPPED_IDLE_RELEASE_MS);
     idle.unref();
   };
   async function loadGraph(): Promise<Graph> {
-    touch();
     const signature = rows()
       .map((row) => `${row.id}:${row.builtAt}`)
       .join(",");
     if (signature !== graphOf) forget();
     graphOf = signature;
+    touch();
     if (!graph) {
       graph = (async () => {
         const sources = [];
@@ -322,8 +330,8 @@ export function createRoadsService(ctx: AppContext): RoadsService {
         ctx.db.insert(roadNetworks).values(row).run();
         for (const r of old) ctx.db.delete(roadNetworks).where(eq(roadNetworks.id, r.id)).run();
       })();
-      for (const r of old) await fs.promises.rm(resolveInside(ctx.config.dataDir, r.relPath), { force: true });
       forget();
+      for (const r of old) await fs.promises.rm(resolveInside(ctx.config.dataDir, r.relPath), { force: true });
       changed();
       return row;
     });
@@ -507,8 +515,6 @@ export function createRoadsService(ctx: AppContext): RoadsService {
     ctx.jobs.enqueue(REACH_JOB, {}, { title: "Finding where each road network's roads are", subject: REACH_JOB });
   }
 
-  /** Each network's cells, kept while they stay the same, so they are decoded once (reach-cells.ts caches by object). */
-  const reachCache = new Map<string, ReachCells>();
   /** Whether a network was made from Geofabrik's region for its whole country, by the list as kept here (coverage.ts `holds`). */
   const wholeCountry = (network: Pick<RoadNetworkDto, "regionId" | "country">) => {
     const region = network.regionId ? regions.find(network.regionId) : undefined;
@@ -638,8 +644,8 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       const row = rows().find((r) => r.id === id);
       if (!row) throw notFound("That road network");
       ctx.db.delete(roadNetworks).where(eq(roadNetworks.id, id)).run();
-      await fs.promises.rm(resolveInside(ctx.config.dataDir, row.relPath), { force: true });
       forget();
+      await fs.promises.rm(resolveInside(ctx.config.dataDir, row.relPath), { force: true });
       changed();
     },
     async crossings() {
@@ -752,16 +758,13 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       const networks = rows();
       ctx.db.delete(roadRoutes).run();
       ctx.db.delete(roadNetworks).run();
-      for (const row of networks) await fs.promises.rm(resolveInside(ctx.config.dataDir, row.relPath), { force: true });
       forget();
+      for (const row of networks) await fs.promises.rm(resolveInside(ctx.config.dataDir, row.relPath), { force: true });
       changed();
       return saved;
     },
     recordNorthernIreland,
     recordReachIfNeeded,
-    close() {
-      if (idle) clearTimeout(idle);
-      forget();
-    },
+    close: forget,
   };
 }

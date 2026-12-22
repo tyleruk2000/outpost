@@ -306,8 +306,11 @@ JSON) in SQLite, migration `0042_road_routes`. Network files in `<data>/roads/`,
 Storage as "Roads for routes" under Outpost's own data (not moved; removed one by one). The
 country file is in `collections/country-files/` of the chosen storage location while it is
 read, and stays there only when kept. The joined graph is built on the first route
-asked for and let go after 30 minutes unused (one `unref`'d timer), so a Pi at rest holds
-none of it. One network is built at a time.
+asked for and released after five idle minutes under a container memory limit or
+30 minutes otherwise. Removing or replacing a network drops the joined graph immediately.
+The route planner keeps its search arrays and largest component size in weak maps keyed
+by graph. The next garbage collection can reclaim them along with the graph. One network
+is built at a time.
 
 ## Not done
 
