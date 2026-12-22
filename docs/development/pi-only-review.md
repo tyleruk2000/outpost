@@ -261,6 +261,18 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   /sys/block/mmcblk0/stat` (the seventh field is sectors written, 512 bytes each).
   *M9 on 22 December wrote 9.82 GB to the card through completion, including other
   activity on the board and excluding removal. M4 and M8 give free space only.*
+- [x] **PF-1. Worker limits under the 1 GiB limit, before and after.** *Measured 22 December
+  2026 on a Pi 5 (8 GB): a second, throwaway Outpost in Compose with the 1 GiB limit and
+  empty storage, once from the image before the worker limits were fitted (commit 758403f3)
+  and once from the image after (ec6a8acf). Each was given a made 512,000,000-byte PDF of
+  1,500 pages (text and a grey picture on every page) and a made PNG of 8,000 by 5,000
+  pixels (40 MP), and the picture was read by OCR. Before: the PDF's text read in 10.3 s,
+  793,644 characters, the process's own memory 814 MB at most; the scan read in 4.8 s,
+  420 MB at most. After: 10.1 s and 828 MB; 3.8 s and 490 MB. Neither stopped, restarted or
+  was killed (`oom_kill` 0, restart count 0) and every job succeeded, so on these two files
+  the fitted limits changed nothing a person would see. The picture is a made one with 80
+  characters on it and packs to 67 KB: a real 40 MP photograph of a page was not tried. Both
+  Outposts and their volumes were removed.*
 - [x] **M15. A collection on the NAS.** Download **Wikipedia 100** with **Where to keep it**
   on the NAS, open five articles and search for "battery"; note the time to the first
   article and the peak of `docker stats outpost-kiwix-1`.
