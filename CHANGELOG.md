@@ -24,8 +24,10 @@ entry below says so where it applies; in short:
   measured on a Raspberry Pi.
 - The Raspberry Pi installer was run on a Raspberry Pi 5, and `nas-share.sh` was tried
   against a Synology NAS; no other hardware is recorded.
-- The models for answers and Chat were compared on a Mac. The 45 questions that measure
-  real models are run by hand; the test suites never contact a model server.
+- The models for answers and Chat were compared on a Mac; one, `lfm3:1.7b`, has been timed
+  on a Raspberry Pi 5 with 8 GB (about two minutes a reply), and none on a 4 GB board. The
+  45 questions that measure real models are run by hand; the test suites never contact a
+  model server.
 - For first aid questions, the order of results was measured by replaying a real
   library's recorded searches; which passages that library's books now show was not.
 
@@ -190,7 +192,9 @@ entry below says so where it applies; in short:
   endpoint, `/mcp`, off by default.
 - **Which model.** Seven models were compared on a Mac for answers and looking things up.
   The one to start with is `lfm3:1.7b`; `llama3.2:3b` stays as the most reliable on
-  answers from the library.
+  answers from the library. On a Raspberry Pi 5 with 8 GB `lfm3:1.7b` took one to two
+  minutes an answer that looks something up, and the screen and the Chat model picker say
+  so, and say "not timed on a Raspberry Pi" of the others.
 - **How search works**, a screen that shows the real prompt and how sources are fenced
   off. **Run the full check** under Storage checks the search index against the passages
   it was built from and offers to build it again.

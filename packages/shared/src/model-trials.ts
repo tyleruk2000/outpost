@@ -8,8 +8,10 @@
  * disagree. A re-test replaces this file and nothing else.
  *
  * Where it was measured: on the machine in `MODEL_TRIALS.machine`, with the version of
- * Ollama in `MODEL_TRIALS.ollama`, on the day in `MODEL_TRIALS.measuredOn`. No model has
- * been timed on a Raspberry Pi (`piTimed`), and the page says so.
+ * Ollama in `MODEL_TRIALS.ollama`, on the day in `MODEL_TRIALS.measuredOn`, except a
+ * trial's `pi`, which was measured on a Raspberry Pi and says on which and when. Only
+ * the models with a `pi` have been timed on a Pi (`timedOnPi`); the page and the picker
+ * say "not timed on a Raspberry Pi" of the others.
  *
  * What each field of a `ModelTrial` means:
  *  - `name`: the name exactly as `ollama pull` takes it.
@@ -32,6 +34,9 @@
  *    how many it got right, and its mistakes in one sentence. Null where not tried.
  *  - `timing`: medians over the tool questions, in seconds, to the first word and to the
  *    whole reply, on the machine above. Null where not timed.
+ *  - `pi`: the tool questions again, on a Raspberry Pi: the board, the day, how it was
+ *    run, right of how many and the mistakes, the medians, what Ollama held there, and
+ *    what that means for a person in one sentence. Null where not timed on a Pi.
  *  - `verdict` and `reason`: the judgement, and why, in one plain line.
  */
 import { sameModelName } from "./recommended-models.ts";
@@ -58,9 +63,27 @@ export interface ModelTrial {
   tools: { right: number; of: number; mistakes: string } | null;
   /** Medians over the tool questions, in seconds. */
   timing: { firstWordS: number; wholeS: number } | null;
+  /** The tool questions asked on a Raspberry Pi; null where it has not been timed on one. */
+  pi: PiTrial | null;
   verdict: ModelVerdict;
   /** One plain line. */
   reason: string;
+}
+
+export interface PiTrial {
+  /** The day, as YYYY-MM-DD. */
+  measuredOn: string;
+  /** For the end of a sentence: "a Raspberry Pi 5 with 8 GB". */
+  board: string;
+  /** How it was run, in plain sentences. */
+  setup: string;
+  tools: { right: number; of: number; mistakes: string };
+  /** Medians over the tool questions, in seconds, on the Pi. */
+  timing: { firstWordS: number; wholeS: number };
+  /** What Ollama held for the model there (/api/ps). */
+  memoryGb: number;
+  /** What it means for a person, one plain sentence. */
+  meaning: string;
 }
 
 export interface ModelChoice {
@@ -75,8 +98,6 @@ export interface ModelTrials {
   machine: string;
   /** The version of Ollama. */
   ollama: string;
-  /** No model has been timed on a Raspberry Pi. */
-  piTimed: false;
   /** Null where there is nothing measured to choose by yet. */
   recommendation: { pi: ModelChoice | null; mac: ModelChoice | null; avoid: ModelChoice[] };
   models: ModelTrial[];
@@ -119,17 +140,22 @@ const thoughtTooLong = (count: number) => `${count} of the 45 ended with no answ
  * tools on (an 8,192-token context). Download sizes and licences are as each model's
  * page at ollama.com/library stated them on 2026-11-17; lfm3's licence and Llama's were
  * read in full at the addresses given.
+ *
+ * lfm3:1.7b's `pi` was measured on 2026-12-22 (docs/development/pi-only-review.md, M3):
+ * the same tools evaluation, one run, against Ollama on a Raspberry Pi 5 with 8 GB. Its
+ * sunset and two-part questions were judged by patterns written on 2026-11-17, when sunset
+ * at the test home was just after 16:00; on 2026-12-22 the tool said 15:53, and both
+ * replies said 15:53. They are counted wrong here, as the evaluation counted them.
  */
 export const MODEL_TRIALS: ModelTrials = {
   measuredOn: "2026-11-17",
   machine: "an Apple M2 Max Mac with 32 GB of memory",
   ollama: "0.40.16",
-  piTimed: false,
   recommendation: {
     pi: {
       name: "lfm3:1.7b",
       reason:
-        "It looked things up rightly 15 times in 16 and answered 28 of 32 library questions rightly, in 1.7 GB, which a Pi 5 with 4 GB can hold.",
+        "On the Mac it looked things up rightly 15 times in 16 and answered 28 of 32 library questions rightly, in 1.7 GB, which a Pi 5 with 4 GB can hold. On a Pi 5 with 8 GB an answer that looks something up took one to two minutes.",
     },
     mac: {
       name: "lfm3:1.7b",
@@ -161,6 +187,7 @@ export const MODEL_TRIALS: ModelTrials = {
       },
       tools: { right: 6, of: 16, mistakes: "Half the time it wrote its request, or a tool's whole description, into its reply as text." },
       timing: { firstWordS: 0.9, wholeS: 1.4 },
+      pi: null,
       verdict: "not-recommended",
       reason: "Quick, but it cannot look things up, and is unreliable on library answers.",
     },
@@ -174,6 +201,22 @@ export const MODEL_TRIALS: ModelTrials = {
       library: { right: 28, of: 32, declinedRightly: 13, ofDeclined: 13, note: "" },
       tools: { right: 15, of: 16, mistakes: "It looked for the shipping forecast in the library instead of the radio frequencies." },
       timing: { firstWordS: 3.5, wholeS: 4.2 },
+      pi: {
+        measuredOn: "2026-12-22",
+        board: "a Raspberry Pi 5 with 8 GB",
+        setup:
+          "Outpost ran beside it under its 1 GiB memory limit. Ollama ran in a container from ollama/ollama:latest as pulled that day (its version was not recorded), held to 4 GB of memory, one request at a time, on the processor alone. The questions were asked by the evaluation's own Outpost on a Mac, which reached Ollama on the Pi over the network, so the look-ups ran on the Mac and the model on the Pi. One run.",
+        tools: {
+          right: 11,
+          of: 16,
+          mistakes:
+            "As on the Mac, it searched the library for the shipping forecast. Two replies, the river and the haiku, never came: it spent its whole allowance of 1,024 tokens thinking, which it had not on the Mac. The sunset and the two-part question gave 15:53, which is what the tool said that day, but were marked wrong by a check written in November that wants a time just after 16:00.",
+        },
+        timing: { firstWordS: 67.9, wholeS: 109.9 },
+        memoryGb: 1.48,
+        meaning:
+          "Expect one to two minutes for an answer that looks something up, against about four seconds on the Mac; not yet tried on a Pi with 4 GB.",
+      },
       verdict: "looks-things-up-well",
       reason:
         "The best all round of those tried. Its licence is free for a household; a business with $10 million a year or more in revenue needs another.",
@@ -192,6 +235,7 @@ export const MODEL_TRIALS: ModelTrials = {
         mistakes: "It said it had nothing on the shipping forecast without looking, and answered the boiling question from memory.",
       },
       timing: { firstWordS: 2.3, wholeS: 3.2 },
+      pi: null,
       verdict: "looks-things-up-well",
       reason: "The smallest, and looks things up well; for answers from the library it often thinks too long to answer.",
     },
@@ -210,6 +254,7 @@ export const MODEL_TRIALS: ModelTrials = {
           "It gave the water's days as the food's, looked up the capital of France in the catalogue, and once wrote a request out as text.",
       },
       timing: { firstWordS: 2.9, wholeS: 2.9 },
+      pi: null,
       verdict: "looks-things-up-well",
       reason:
         "The most reliable on answers from the library; looks things up adequately, now and then taking a figure from the wrong line.",
@@ -224,6 +269,7 @@ export const MODEL_TRIALS: ModelTrials = {
       library: { right: 13, of: 32, declinedRightly: 10, ofDeclined: 13, note: thoughtTooLong(21) },
       tools: { right: 15, of: 16, mistakes: "It answered the boiling question from memory (rightly) instead of from the library." },
       timing: { firstWordS: 5.8, wholeS: 7.5 },
+      pi: null,
       verdict: "looks-things-up-well",
       reason: "Looks things up well but no better than the 2b, more slowly; poor on library answers because it thinks too long.",
     },
@@ -237,6 +283,7 @@ export const MODEL_TRIALS: ModelTrials = {
       library: { right: 14, of: 32, declinedRightly: 10, ofDeclined: 13, note: thoughtTooLong(20) },
       tools: { right: 15, of: 16, mistakes: "It answered the boiling question from memory (rightly) instead of from the library." },
       timing: { firstWordS: 11.2, wholeS: 13.3 },
+      pi: null,
       verdict: "looks-things-up-well",
       reason: "Fits in memory on a Pi with 8 GB, but took 11 seconds to its first word even on this Mac; poor on library answers.",
     },
@@ -250,6 +297,7 @@ export const MODEL_TRIALS: ModelTrials = {
       library: { right: 20, of: 32, declinedRightly: 13, ofDeclined: 13, note: thoughtTooLong(9) },
       tools: { right: 15, of: 16, mistakes: "It answered the boiling question from memory (rightly) instead of from the library." },
       timing: { firstWordS: 10.9, wholeS: 14.1 },
+      pi: null,
       verdict: "looks-things-up-well",
       reason: "Looks things up well and declines rightly, but slowly, and needs nearly 5 GB.",
     },
@@ -259,6 +307,23 @@ export const MODEL_TRIALS: ModelTrials = {
 export function trialOf(name: string): ModelTrial | undefined {
   const wanted = name.trim().toLowerCase();
   return MODEL_TRIALS.models.find((model) => sameModelName(model.name.toLowerCase(), wanted));
+}
+
+/** The models that have been timed on a Raspberry Pi. */
+export function timedOnPi(trials: ModelTrials = MODEL_TRIALS): ModelTrial[] {
+  return trials.models.filter((model) => model.pi !== null);
+}
+
+/**
+ * What the model picker adds about a Raspberry Pi: "about 110 s a reply on a Raspberry Pi" where it was
+ * timed on one, "not timed on a Raspberry Pi" where it was tried but not there, and null for a model with no
+ * entry or one not tested at all (the picker already says "not tested").
+ */
+export function piWord(name: string): string | null {
+  const trial = trialOf(name);
+  if (!trial || (trial.library === null && trial.tools === null)) return null;
+  if (!trial.pi) return "not timed on a Raspberry Pi";
+  return `about ${Math.round(trial.pi.timing.wholeS)} s a reply on a Raspberry Pi`;
 }
 
 /** The verdict as the page and the picker say it. */

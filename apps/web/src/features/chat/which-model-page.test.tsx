@@ -1,4 +1,4 @@
-import { MODEL_TRIALS, type ModelTrial, type ModelTrials, trialOf, trialWord, WHICH_MODEL_PATH } from "@outpost/shared";
+import { MODEL_TRIALS, type ModelTrial, type ModelTrials, piWord, trialOf, trialWord, WHICH_MODEL_PATH } from "@outpost/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -15,6 +15,15 @@ const measured: ModelTrial = {
   library: { right: 30, of: 32, declinedRightly: 13, ofDeclined: 13, note: "Cited the right passage." },
   tools: { right: 11, of: 15, mistakes: "It twice gave a place from the wrong town." },
   timing: { firstWordS: 0.6, wholeS: 2.1 },
+  pi: {
+    measuredOn: "2026-12-22",
+    board: "a Raspberry Pi 5 with 8 GB",
+    setup: "Ollama in a container held to 4 GB.",
+    tools: { right: 9, of: 15, mistakes: "Two replies never came." },
+    timing: { firstWordS: 61.04, wholeS: 98.5 },
+    memoryGb: 2.26,
+    meaning: "Expect a minute or two for an answer that looks something up.",
+  },
   verdict: "looks-things-up-well",
   reason: "Right most often, and small enough for a Pi with 8 GB.",
 };
@@ -29,6 +38,7 @@ const unmeasured: ModelTrial = {
   library: null,
   tools: null,
   timing: null,
+  pi: null,
   verdict: "answers-only",
   reason: "Not measured yet.",
 };
@@ -37,7 +47,6 @@ const trials: ModelTrials = {
   measuredOn: "2026-11-17",
   machine: "an Apple Silicon Mac (M-series, 16 GB)",
   ollama: "0.40.16",
-  piTimed: false,
   recommendation: {
     pi: { name: "llama3.2:3b", reason: "Right most often of those that fit a Pi." },
     mac: { name: "bonsai-2:9b", reason: "Right most often of all, and quick on a Mac." },
@@ -63,7 +72,17 @@ describe("which model", () => {
     expect(start).toHaveTextContent("On a Mac or PCbonsai-2:9b. Right most often of all, and quick on a Mac.");
     expect(start).toHaveTextContent("Not worth gettingllama3.2:1b. Made up answers the library did not hold.");
     expect(within(start).getByText("ollama pull llama3.2:3b")).toBeVisible();
-    expect(start).toHaveTextContent("No model has been timed on a Raspberry Pi; it will be slower, by how much has not been measured.");
+    expect(start).toHaveTextContent(
+      "Timed on a Raspberry Pi: llama3.2:3b, on a Raspberry Pi 5 with 8 GB. Expect a minute or two for an answer that looks something up. The others have not been timed on a Raspberry Pi.",
+    );
+  });
+
+  it("says no model has been timed on a Raspberry Pi while none has", () => {
+    show({ ...trials, models: [{ ...measured, pi: null }, unmeasured] });
+    expect(screen.getByRole("region", { name: "Start here" })).toHaveTextContent(
+      "No model has been timed on a Raspberry Pi; it will be slower, by how much has not been measured.",
+    );
+    expect(screen.queryByText(/^Timed on a Raspberry Pi/)).toBeNull();
   });
 
   it("lists every model with what was measured, and says where and when", () => {
@@ -80,7 +99,11 @@ describe("which model", () => {
     expect(first).toHaveTextContent("no, it answers straight away");
     expect(first).toHaveTextContent("30 of 32 right; declined 13 of 13 it should");
     expect(first).toHaveTextContent("11 of 15 right. It twice gave a place from the wrong town.");
-    expect(first).toHaveTextContent("first word 0.6 s, whole reply 2.1 s, on that Mac, not on a Pi");
+    expect(first).toHaveTextContent("first word 0.6 s, whole reply 2.1 s, on that Mac");
+    expect(first).not.toHaveTextContent("not on a Pi");
+    expect(first).toHaveTextContent(
+      "On a Raspberry Pi9 of 15 right; first word 61 s, whole reply 98.5 s; 2.3 GB held. On a Raspberry Pi 5 with 8 GB, 22 December 2026. Two replies never came.",
+    );
     expect(
       screen.getAllByText(/Measured on 17 November 2026 on an Apple Silicon Mac \(M-series, 16 GB\), with Ollama 0\.40\.16/),
     ).not.toHaveLength(0);
@@ -97,6 +120,14 @@ describe("which model", () => {
     expect(item).toHaveTextContent("not run through the library questions");
     expect(item).toHaveTextContent("not tried");
     expect(item).toHaveTextContent("not timed");
+    expect(item).toHaveTextContent("On a Raspberry Pinot timed on a Raspberry Pi");
+  });
+
+  it("says how the Pi figures were taken", () => {
+    show();
+    expect(screen.getByRole("region", { name: "How it was measured" })).toHaveTextContent(
+      "On 22 December 2026, llama3.2:3b was asked the same look-up questions on a Raspberry Pi 5 with 8 GB. Ollama in a container held to 4 GB.",
+    );
   });
 
   it("shows the look-up questions behind a disclosure, and links to the set-up guide", async () => {
@@ -129,6 +160,10 @@ describe("which model", () => {
       "bonsai-2:9b",
       "ornith:9b",
     ]);
+    const lfm = items[1]!;
+    expect(lfm).toHaveTextContent("On a Raspberry Pi11 of 16 right; first word 67.9 s, whole reply 109.9 s; 1.5 GB held.");
+    expect(lfm).toHaveTextContent("first word 3.5 s, whole reply 4.2 s, on that Mac");
+    for (const other of [items[0]!, ...items.slice(2)]) expect(other).toHaveTextContent("not timed on a Raspberry Pi");
   });
 });
 
@@ -141,6 +176,12 @@ describe("the word the model picker shows", () => {
       expect(["looks things up well", "answers only", "not recommended", "not tested"]).toContain(trialWord(model.name));
       if (!model.library && !model.tools) expect(trialWord(model.name)).toBe("not tested");
     }
+  });
+
+  it("says how long a reply took on a Raspberry Pi where it was timed there, and that it was not where it was not", () => {
+    expect(piWord("lfm3:1.7b")).toBe("about 110 s a reply on a Raspberry Pi");
+    expect(piWord("llama3.2:3b")).toBe("not timed on a Raspberry Pi");
+    expect(piWord("qwen3:4b")).toBeNull();
   });
 
   it("matches a name and its :latest, and not a longer tag", () => {

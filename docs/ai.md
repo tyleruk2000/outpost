@@ -59,9 +59,11 @@ Any model that writes text ("chat" or "instruct") and fits your machine. Not an
 | `gemma3:4b` | 3.4 GB | about 3.7 GB, estimated | 8 GB |
 
 Sizes as Ollama's library gave them on 16–17 November 2026. "Measured" is on an Apple
-Silicon Mac; "estimated" is the download plus 0.3 GB. **No model has been run on a
-Raspberry Pi by this project.** `llama3.2:1b` is not reliable for answers and cannot look
-things up. The comparison is [which-model.md](which-model.md) (**Help → Which model**).
+Silicon Mac; "estimated" is the download plus 0.3 GB. **One model has been timed on a
+Raspberry Pi:** on a Pi 5 with 8 GB, `lfm3:1.7b` took 67.9 s to its first word and 109.9 s
+to the whole reply (medians) when looking things up, holding 1.48 GB, so expect one to two
+minutes an answer; no other model, and no Pi with 4 GB, has been tried. `llama3.2:1b` is
+not reliable for answers and cannot look things up. The comparison is [which-model.md](which-model.md) (**Help → Which model**).
 
 The model offered first is the one in Settings, else the first of this list the server has.
 
@@ -338,6 +340,14 @@ search words to the embedding server when search by meaning uses one.
 Of sixteen questions asked of seven models on a Mac, `lfm3:1.7b` and the larger
 `bonsai-2` and `ornith` models answered 15 rightly, `llama3.2:3b` 13 and `llama3.2:1b` 6.
 **Start with `lfm3:1.7b`.** Details: [which-model.md](which-model.md).
+
+On a Raspberry Pi 5 with 8 GB (22 December 2026, one run), `lfm3:1.7b` got 11 of the 16
+right, taking 67.9 s to the first word and 109.9 s to the whole reply (medians). It missed
+the shipping forecast as on the Mac. Two replies never came: it spent its whole allowance
+of 1,024 tokens thinking (`CHAT_MAX_TOKENS`, `apps/server/src/modules/chat/run.ts`), which
+is a limit on length, not on time. Two more gave sunset as 15:53, which is what the tool
+said that day, but the evaluation's pattern for them (`apps/server/test/eval/tool-questions.ts`) was
+written in November and wants a time just after 16:00.
 
 ## The API
 

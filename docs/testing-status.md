@@ -188,9 +188,15 @@ of what each feature does are in its own guide.
 
 ### Answers and Chat
 
-- Tried only with Ollama 0.40.16 on one Apple M2 Max Mac, with seven small models, on a made-up
-  16-document library. Not tried: a real household library, a Pi (no model has been timed on one),
-  Windows, Linux, Docker, a model server on another computer, llama.cpp's server, LM Studio.
+- Tried with Ollama 0.40.16 on one Apple M2 Max Mac, with seven small models, on a made-up
+  16-document library. On 22 December 2026 `lfm3:1.7b` was asked the 16 look-up questions once
+  on a Raspberry Pi 5 with 8 GB, Ollama in a container (version not recorded) held to 4 GB, asked
+  by the evaluation's Outpost on a Mac: 11 of 16, 67.9 s to the first word and 109.9 s to the whole reply
+  (medians), 1.48 GB held ([pi-only-review.md](development/pi-only-review.md), M3). Not tried: a
+  real household library, `llama3.2:3b` or any other model on a Pi, the 45 library questions on a
+  Pi, a Pi with 4 GB, Outpost in Docker with a model server, a model server at another computer's
+  address (M3 reached the Pi through a tunnel, as 127.0.0.1), Windows, Linux, llama.cpp's server,
+  LM Studio.
 - Not tried with a real model: the server stopping mid-answer, a first load from disk, the retry with
   fewer passages, the screens themselves (trials read the same events from the command line), a real
   model's Markdown on screen, and Ollama's `"think": false`.

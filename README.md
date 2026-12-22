@@ -114,7 +114,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Answer from my library](docs/ai.md) | With a language model you run yourself (Ollama, llama.cpp or LM Studio), search writes a short answer from your documents, citing each statement. Outpost includes no model; the [set-up guide](docs/setup-guide.md) gets one running. |
 | [Chat](docs/ai.md) | Conversations with the same model, kept on your Outpost and readable by everyone who can open it. |
 | [Looking things up](docs/ai.md) | Off by default: a model in Chat can read places, supplies, plans, weather and the library, and shows what it read. |
-| [Which model](docs/which-model.md) | Seven small models measured on one Mac, with a recommendation where a model is chosen. |
+| [Which model](docs/which-model.md) | Seven small models measured on one Mac, one of them also on a Raspberry Pi, with a recommendation where a model is chosen. |
 | [Tools for other programs (MCP)](docs/mcp.md) | The same read-only tools at `/mcp` for programs on the home network; off by default, switched on only at Outpost's own computer. |
 
 ![A Chat reply showing what it looked at](docs/screenshots/chat-looked-at.webp)

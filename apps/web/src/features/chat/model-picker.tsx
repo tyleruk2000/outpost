@@ -8,6 +8,7 @@ import {
   type ChatModelsResponse,
   type ChatStatus,
   formatBytes,
+  piWord,
   pullCommand,
   STARTING_MODEL,
   trialWord,
@@ -113,7 +114,12 @@ export function ModelPicker({
                       ) : null}
                     </span>
                     <span className="tabular block text-micro text-ink-muted">
-                      {[facts, status?.tools?.enabled && model.tools ? "can look things up" : "", `tried here: ${trialWord(model.id)}`]
+                      {[
+                        facts,
+                        status?.tools?.enabled && model.tools ? "can look things up" : "",
+                        `tried here: ${trialWord(model.id)}`,
+                        piWord(model.id),
+                      ]
                         .filter(Boolean)
                         .join(", ")}
                     </span>

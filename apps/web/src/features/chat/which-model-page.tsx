@@ -17,6 +17,7 @@ import {
   pullCommand,
   SETUP_GUIDE_PATH,
   TOOL_QUESTIONS,
+  timedOnPi,
   VERDICT_WORDS,
 } from "@outpost/shared";
 import { ArrowUpRight } from "lucide-react";
@@ -44,11 +45,42 @@ export function libraryWords(library: ModelTrial["library"]): string {
   return `${library.right} of ${library.of} right; declined ${library.declinedRightly} of ${library.ofDeclined} it should`;
 }
 
-/** "first word 0.6 s, whole reply 2.1 s, on that Mac, not on a Pi" */
+const seconds = (value: number) => `${value.toLocaleString("en-GB", { maximumFractionDigits: 1 })} s`;
+
+/** "first word 0.6 s, whole reply 2.1 s, on that Mac" */
 export function timingWords(timing: ModelTrial["timing"]): string {
   if (!timing) return "not timed";
-  const seconds = (value: number) => `${value.toLocaleString("en-GB", { maximumFractionDigits: 1 })} s`;
-  return `first word ${seconds(timing.firstWordS)}, whole reply ${seconds(timing.wholeS)}, on that Mac, not on a Pi`;
+  return `first word ${seconds(timing.firstWordS)}, whole reply ${seconds(timing.wholeS)}, on that Mac`;
+}
+
+/** "11 of 16 right; first word 67.9 s, whole reply 109.9 s; 1.5 GB held. On a Raspberry Pi 5 with 8 GB, 22 December 2026. …" */
+export function piWords(pi: ModelTrial["pi"]): string {
+  if (!pi) return "not timed on a Raspberry Pi";
+  return [
+    `${pi.tools.right} of ${pi.tools.of} right; first word ${seconds(pi.timing.firstWordS)}, whole reply ${seconds(pi.timing.wholeS)}; ${pi.memoryGb.toFixed(1)} GB held.`,
+    `On ${pi.board}, ${longDate(pi.measuredOn)}.`,
+    pi.tools.mistakes,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** What the page says about a Raspberry Pi under "Start here": what was timed on one and what was not. */
+function OnAPi({ trials }: { trials: ModelTrials }) {
+  const timed = timedOnPi(trials);
+  if (timed.length === 0) return <>{NO_PI}</>;
+  return (
+    <>
+      Timed on a Raspberry Pi:{" "}
+      {timed.map((trial, index) => (
+        <span key={trial.name}>
+          {index > 0 ? " " : null}
+          <Name>{trial.name}</Name>, on {trial.pi!.board}. {trial.pi!.meaning}
+        </span>
+      ))}
+      {timed.length < trials.models.length ? " The others have not been timed on a Raspberry Pi." : null}
+    </>
+  );
 }
 
 const TONE: Record<ModelVerdict, "success" | "neutral" | "warning"> = {
@@ -119,6 +151,7 @@ function Model({ trial }: { trial: ModelTrial }) {
           {trial.tools ? `${trial.tools.right} of ${trial.tools.of} right. ${trial.tools.mistakes}` : "not tried"}
         </Fact>
         <Fact label="Speed">{timingWords(trial.timing)}</Fact>
+        <Fact label="On a Raspberry Pi">{piWords(trial.pi)}</Fact>
       </dl>
     </li>
   );
@@ -180,7 +213,9 @@ export function WhichModel({ trials, questions }: { trials: ModelTrials; questio
                 </div>
               ) : null}
             </dl>
-            <p className="mt-5 text-small text-ink-muted">{NO_PI}</p>
+            <p className="mt-5 text-small text-ink-muted">
+              <OnAPi trials={trials} />
+            </p>
           </section>
 
           <section aria-labelledby="each-model" className="border-t border-border pt-8">
@@ -232,7 +267,16 @@ export function WhichModel({ trials, questions }: { trials: ModelTrials; questio
                   <p className="text-ink-muted">They have not been written in yet.</p>
                 )}
               </Disclosure>
-              <p>{NO_PI}</p>
+              {timedOnPi(trials).map((trial) => (
+                <p key={trial.name}>
+                  On {longDate(trial.pi!.measuredOn)}, <Name>{trial.name}</Name> was asked the same look-up questions on {trial.pi!.board}.{" "}
+                  {trial.pi!.setup}
+                </p>
+              ))}
+              {timedOnPi(trials).length === 0 ? <p>{NO_PI}</p> : null}
+              {timedOnPi(trials).length > 0 && timedOnPi(trials).length < trials.models.length ? (
+                <p>The others have not been timed on a Raspberry Pi.</p>
+              ) : null}
               <p>
                 To install Ollama and get a model, follow the{" "}
                 <Link to={`${SETUP_GUIDE_PATH}#get-a-model`} className={link}>

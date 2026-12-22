@@ -34,7 +34,7 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Installing: building Outpost's image | Works, unmeasured; risky on 4 GB | `deploy/pi/install.sh:344-358` runs `docker compose up -d --build`; `Dockerfile:6` builds the web app and the server bundle on the build platform, which on a Pi is the Pi. The script and [deployment.md](../deployment.md) say the first build is untimed. | M1 | None needed now; once timed, put the figure in `install.sh`'s message and step 3 of the Pi guide. If a 4 GB Pi runs out, ship a built image with releases. |
 | Search by meaning: built-in model, building the index | Works on a Pi | About four minutes per thousand passages on a Pi 5 ([search-by-meaning.md](../search-by-meaning.md#what-it-costs)). Threads capped at four and at half the processors (`semantic/built-in-model.ts:166`); worker heap 512 MB (`semantic/built-in.ts:36`); a second copy on one thread answers searches during a build. | M2 (memory on a Pi is unmeasured; about 430 MiB was seen once) | Guides now say the Pi does it on its own and the laptop is optional (this review). **Settings** quotes the laptop's time first and the Pi's as "five times longer" (`settings/semantic-options.tsx:253`); it should quote the Pi's first on a Pi. Left to whoever owns Settings. |
 | Search by meaning: `scripts/build-vectors.mjs` | Optional extra | Presented as optional in [search-by-meaning.md](../search-by-meaning.md#reading-the-library-on-a-faster-computer); copies default to a quarter of the processors (`scripts/build-vectors.mjs:50`), on the laptop. | — | None. |
-| Answers and Chat: a model server | Works, unmeasured | No model has been timed on a Pi; [which-model.md](../which-model.md) and its screen say so (`chat/which-model-page.tsx:31`) and name `lfm3:1.7b` (1.7 GB) for a 4 GB Pi 5. | M3 | None until measured. |
+| Answers and Chat: a model server | Works on a Pi (8 GB), slowly | `lfm3:1.7b` on a Pi 5 with 8 GB (M3, 22 Dec, one run): 11 of 16 look-up questions, 67.9 s to the first word and 109.9 s to the whole reply (medians), 1.48 GB held; on the Mac 15 of 16 in 3.5 s and 4.2 s. [which-model.md](../which-model.md) and its screen now quote it (`model-trials.ts`, `pi`), and the Chat model picker says "about 110 s a reply on a Raspberry Pi" for it and "not timed on a Raspberry Pi" for the others. Two replies spent the whole allowance of 1,024 tokens thinking (`chat/run.ts:54`), a length limit, not a time limit. | M3 (done for `lfm3:1.7b` on 8 GB) | Time `llama3.2:3b` on 8 GB and `lfm3:1.7b` on a 4 GB board; run the 45 library questions on a Pi. The tools evaluation's sunset patterns (`apps/server/test/eval/tool-questions.ts`) hold November's time and should follow the date. |
 | Routes (Outpost's own main roads) | Works on a Pi | Great Britain: 168 s, 367 MB at most, 47 MB written; routes in 0.08–0.18 s. One file read whole to load the network (`roads/network-file.ts:121`), 30 MB for Great Britain. France, 21 Dec with the 1 GB cap on: built in 6 min 39 s, 65 MB (M4). | M4 (done) | Guides said "unmeasured" or "minutes"; now quote the measurement (this review). |
 | Routes for France or joined countries | Works on a Pi (France, 8 GB, cap on); little room once joined | Measured 21 Dec on a Pi 5 with the 1 GB cap on (M4): France built in 6 min 39 s with no out-of-memory count; the process's own memory reached 554 MB while building and 799 MB as the two networks were joined. With Great Britain and France both loaded after a route, Outpost sat at 892 MiB of its 1 GiB (`docker stats`) for as long as watched, and that memory is given back only after 30 idle minutes (`roads/service.ts:49`). A Mac needed 852 MB ([road-routes.md](road-routes.md#measured)). The "import" queue runs one at a time (`core/jobs.ts:157`), so it is not doubled by another read. A third country, or a heavy job started while the networks are loaded, is untried. | M4 (done) | Give the networks back sooner when memory is short, or say in the Pi guide to raise `OUTPOST_MEMORY_LIMIT` for more than two countries. |
 | Walking and cycling (Valhalla) for Great Britain or the UK | Works on a Pi | 56 and 91 minutes, 2.3 GB of memory, 8 GB free while building, 53 GB written; the screen says all of it before the button (`streets/tiles.ts:45-105`); the service stops a build below 800 MB available (`docker/valhalla/outpost-valhalla.sh:40,138`); two threads by default. | M5 (in Compose, and on a NAS work folder) | None. |
@@ -71,9 +71,29 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [ ] **M2. Search by meaning, memory.** **Settings → Search by meaning**, turn it on, and
   while it reads note `docker stats` for `outpost` every minute for ten minutes; then the
   same five minutes after it is ready (the model is given back after five idle minutes).
-- [ ] **M3. A model server.** `ollama pull lfm3:1.7b`, point **Chat** at it, ask the
+- [x] **M3. A model server.** `ollama pull lfm3:1.7b`, point **Chat** at it, ask the
   sixteen questions of [which-model.md](../which-model.md); record first word and whole
   reply. The same with `llama3.2:3b` on 8 GB.
+  *Measured 22 December 2026 on a Pi 5 with 8 GB, Outpost running beside it under its
+  1 GiB memory limit. Ollama ran in a throwaway container from `ollama/ollama:latest` as
+  pulled that day (its version was not recorded), held to 4 GB of memory, one request at a
+  time, on the processor alone, and was removed afterwards. `lfm3:1.7b` was asked the
+  sixteen questions of `apps/server/test/eval/tools-eval.ts`, over its made-up household,
+  by the evaluation's own Outpost on a Mac through a tunnel to the Pi, so the look-ups ran
+  on the Mac and the model on the Pi. One run: 11 right of 16; first word 67.9 s and whole
+  reply 109.9 s (medians); Ollama held 1.48 GB with an 8,192-token context. On the Mac
+  (17 November, Ollama 0.40.16) the same model got 15 of 16 in 3.5 s and 4.2 s, so on a
+  Pi an answer that looks something up takes one to two minutes. The five wrong: `river`
+  and `haiku` did not finish (the reply failed after 311.9 s and 153.6 s): each used up
+  the reply's allowance of 1,024 tokens thinking (`CHAT_MAX_TOKENS`, `chat/run.ts:54`;
+  the notice says so), which is a limit on length, not on time, and neither the
+  evaluation nor the server has a time limit that ended them; on the Mac both finished.
+  `sunset` and `two-tools` were marked as not holding what the tool said, but both gave
+  15:53, which is what the tool said that day (`tools-eval.ts --probe`); the patterns they
+  were judged by want a time just after 16:00, written on 17 November. `shipping-forecast`
+  searched the library instead of calling the radio frequencies tool, the same mistake as
+  on the Mac. Not done: `llama3.2:3b` on the Pi, the 45 library questions on the Pi, a
+  board with 4 GB.*
 - [x] **M4. Routes for France.** With the memory cgroup on: **Maps → Offline maps → Add a
   place → France**, tick **Routes**, keep the source file. Record the build time on
   **Downloads and tasks**, the peak of `docker stats outpost`, and whether it finished

@@ -4,7 +4,7 @@
  * cannot disagree. `node scripts/write-which-model.mjs` writes it; `--check` fails when
  * it is out of date.
  */
-import { MODEL_TRIALS, type ModelTrial, type ModelTrials, TOOL_QUESTIONS, VERDICT_WORDS } from "./model-trials.ts";
+import { MODEL_TRIALS, type ModelTrial, type ModelTrials, TOOL_QUESTIONS, timedOnPi, VERDICT_WORDS } from "./model-trials.ts";
 
 const SUITS: Record<string, string> = {
   "pi-4gb": "a Raspberry Pi 5 with 4 GB",
@@ -25,7 +25,21 @@ function toolsWords(model: ModelTrial): string {
 
 function timingWords(model: ModelTrial): string {
   if (!model.timing) return "not timed";
-  return `first word ${model.timing.firstWordS.toFixed(1)} s, whole reply ${model.timing.wholeS.toFixed(1)} s (medians), on that Mac, not on a Pi`;
+  return `first word ${model.timing.firstWordS.toFixed(1)} s, whole reply ${model.timing.wholeS.toFixed(1)} s (medians), on that Mac`;
+}
+
+function piWords(model: ModelTrial): string {
+  const pi = model.pi;
+  if (!pi) return "not timed";
+  return `${pi.tools.right} of ${pi.tools.of} right; first word ${pi.timing.firstWordS.toFixed(1)} s, whole reply ${pi.timing.wholeS.toFixed(1)} s (medians); ${pi.memoryGb.toFixed(2)} GB held. On ${pi.board}, ${pi.measuredOn}. ${pi.tools.mistakes} ${pi.setup}`;
+}
+
+function piHeadline(trials: ModelTrials): string {
+  const timed = timedOnPi(trials);
+  if (timed.length === 0) return "**No model has been timed on a Raspberry Pi.** A Pi will be slower; by how much has not been measured.";
+  const each = timed.map((model) => `\`${model.name}\`, on ${model.pi!.board}, ${model.pi!.measuredOn}. ${model.pi!.meaning}`).join(" ");
+  const others = timed.length < trials.models.length ? " The others have not been timed on a Raspberry Pi." : "";
+  return `**Timed on a Raspberry Pi:** ${each}${others}`;
 }
 
 export function whichModelMarkdown(trials: ModelTrials = MODEL_TRIALS): string {
@@ -36,7 +50,7 @@ export function whichModelMarkdown(trials: ModelTrials = MODEL_TRIALS): string {
     "",
     `Which of the models tried here to use for answers and Chat, and whether each can look things up in Outpost. Measured on ${trials.measuredOn}, on ${trials.machine}, with Ollama ${trials.ollama}. The same page is inside Outpost at \`/help/which-model\`, linked where a model is chosen. How it was measured is in [ai.md](ai.md#tried-with-a-real-model-tools).`,
     "",
-    "**No model has been timed on a Raspberry Pi.** A Pi will be slower; by how much has not been measured.",
+    piHeadline(trials),
     "",
     "## Start here",
     "",
@@ -60,6 +74,7 @@ export function whichModelMarkdown(trials: ModelTrials = MODEL_TRIALS): string {
       `- Answers from the library's passages: ${libraryWords(model)}`,
       `- Looking things up: ${toolsWords(model)}`,
       `- Time: ${timingWords(model)}`,
+      `- On a Raspberry Pi: ${piWords(model)}`,
       "",
     );
   }

@@ -26,8 +26,8 @@
  * was read on 2026-11-17 with the 8,192-token context used when looking things up, so
  * it is the larger of its two figures; its name and size were read that day. Where it is false
  * the figure is the download size plus 0.3 GB, which is the larger of what those two
- * came to over their own files. No model has been run on a Raspberry Pi by this
- * project, and "fits" is a judgement from these figures, leaving room for the system
+ * came to over their own files. Only lfm3:1.7b has been run on a Raspberry Pi by this
+ * project (a Pi 5 with 8 GB, 2026-12-22, model-trials.ts), and "fits" is a judgement from these figures, leaving room for the system
  * and for Outpost: up to 2 GB for a computer with 4 GB, up to 4 GB for one with 8 GB.
  */
 
