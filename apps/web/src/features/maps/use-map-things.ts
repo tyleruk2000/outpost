@@ -16,7 +16,8 @@ import { useRangeOnMap } from "@/features/heard/use-range-on-map";
 import type { useHome } from "@/features/households/home";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { meshOverlay } from "@/features/mesh/map-overlay";
-import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
+import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
+import { repeatersOverlay } from "@/features/repeaters/map-overlay";
 import { satellitesOverlay } from "@/features/satellites/map-overlay";
 import { notify } from "@/lib/notify";
 import type { useBrowse } from "./browse/use-browse";
@@ -125,8 +126,6 @@ export function useMapThings({
     else locate.stop();
   };
 
-  // Repeaters held on this device: drawn when switched on, opened by a press, handed to the line-of-sight check.
-  // "Estimated radio range from here", from the menu a long press or a right-click opens: drawn with the repeaters' ranges.
   // Where you are from compass bearings to landmarks: its card hears presses on the map for itself.
   const resection = useResection({
     engine,
@@ -139,9 +138,8 @@ export function useMapThings({
   // What other parts of Outpost draw (map/overlay-list.ts): each entry's hook is called at its stage, where it always
   // stood among the hooks here, and what it returned is kept by the entry's id.
   const onMap = new Map<string, unknown>();
-  const overlayContext: MapOverlayContext = { engine };
   // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
-  useOverlayStage(MAP_OVERLAYS, "before-range", overlayContext, onMap);
+  useOverlayStage(MAP_OVERLAYS, "before-range", { engine }, onMap);
   const celnav = onMapOf(onMap, celnavOverlay);
   const pointRange = usePointRange({
     engine,
@@ -161,39 +159,14 @@ export function useMapThings({
     onPrint: () => changeTool("print"),
   });
   useAddressReach({ location, engine, pointRange, reachable, setDetent });
-  const repeaters = useRepeatersOnMap({
-    extraRange: pointRange.outline,
-    engine,
-    browsing,
-    here: locate.fix,
-    onSight: useCallback(
-      (start: SightStart) => {
-        setSightStart(start);
-        setTool("sight");
-      },
-      [setSightStart, setTool],
-    ),
-    onOpenOffline: () => openOffline({ type: "add" }),
-  });
 
-  // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
-  // What the household's receivers heard, in its own group above the reference layers (features/heard): the mesh
-  // radios (features/mesh/map-overlay.ts), then satellites now (features/satellites/map-overlay.tsx), worked out in
-  // the browser while switched on. This stage is called here, after the repeaters' hook above, which is not listed
-  // yet, so that the two stand where they always stood.
-  useOverlayStage(MAP_OVERLAYS, "after-reach", overlayContext, onMap);
-  const heardMesh = onMapOf(onMap, meshOverlay);
-  const satellitesLayer = onMapOf(onMap, satellitesOverlay);
-  // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
-  useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
-  // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
-  useOverlayStage(MAP_OVERLAYS, "after-links", overlayContext, onMap);
-  // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
+  // What the hooks of the listed overlays are given from here on (map/overlay-entry.tsx, `MapOverlayContext`).
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   const homeMarker = useMemo(
     () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
     [directionsHome],
   );
+  // The map's tools, from a card's buttons (what was heard, a receiver's range).
   const heardTools = useMemo<HeardTools>(
     () => ({
       measure: (position) => {
@@ -223,6 +196,61 @@ export function useMapThings({
     }),
     [pointRange.start, measure.begin, leave, setTool, setDetent, setSightStart, setDraft, setMoving, setPin],
   );
+  const checkSight = useCallback(
+    (start: SightStart) => {
+      setSightStart(start);
+      setTool("sight");
+    },
+    [setSightStart, setTool],
+  );
+  const { setLayersAt } = browse;
+  // On a phone the raised sheet hid the map that moved to the record, and its card with it.
+  // On a phone the Layers sheet it was found from goes too.
+  const showMap = useCallback(() => {
+    setDetent("peek");
+    setLayersAt(null);
+  }, [setLayersAt, setDetent]);
+  const context: MapOverlayContext = {
+    engine,
+    onMap,
+    browsing,
+    // While finding in layers the chosen record's card is the task's sheet.
+    findingInLayers: phoneTask === "find-layers",
+    here: locate.fix,
+    home: homeMarker,
+    tools: heardTools,
+    checkSight,
+    rangeOutline: pointRange.outline,
+    openOffline: () => openOffline({ type: "add" }),
+    directions: {
+      from: directionsHome ? { name: directionsHome.name || "home", lat: directionsHome.lat, lon: directionsHome.lon } : null,
+      to: (to) => startRoadRoute("to", { ...to, from: "search" }),
+    },
+    sheet: {
+      findInLayers: isDesktop
+        ? undefined
+        : () => {
+            browse.setLayersAt(null);
+            findLayers.start("", engine?.getCenter() ?? null);
+          },
+      showMap,
+    },
+    navigate,
+  };
+
+  // Repeaters held on this device (features/repeaters/map-overlay.ts): drawn when switched on, opened by a press,
+  // handed to the line-of-sight check, with the estimated range from a point drawn among their ranges. Then the mesh
+  // radios (features/mesh/map-overlay.ts) and satellites now (features/satellites/map-overlay.tsx), worked out in the
+  // browser while switched on.
+  useOverlayStage(MAP_OVERLAYS, "after-reach", context, onMap);
+  const repeaters = onMapOf(onMap, repeatersOverlay);
+  const heardMesh = onMapOf(onMap, meshOverlay);
+  const satellitesLayer = onMapOf(onMap, satellitesOverlay);
+  // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
+  useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
+  // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
+  useOverlayStage(MAP_OVERLAYS, "after-links", context, onMap);
+  // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
   const heard = useHeardOnMap({
     engine,
     browsing,
@@ -232,32 +260,18 @@ export function useMapThings({
   });
   const heardHome = homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null;
   const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
-  const { setLayersAt } = browse;
+  // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
   const reference = useReferenceLayers({
     engine,
-    // While finding in layers the chosen record's card is the task's sheet.
-    browsing: browsing || phoneTask === "find-layers",
-    onFind: isDesktop
-      ? undefined
-      : () => {
-          browse.setLayersAt(null);
-          findLayers.start("", engine?.getCenter() ?? null);
-        },
+    browsing: browsing || context.findingInLayers,
+    onFind: context.sheet.findInLayers,
     // Places to find are added and looked after on Map data; an older link (/maps?reference=manage) leads there too.
     onManage: useCallback(() => {
       const fromLink = new URLSearchParams(window.location.search).get("reference") === "manage";
       navigate(fromLink ? "/maps/data" : "/maps/data?get=places", { replace: fromLink });
     }, [navigate]),
-    // On a phone the raised sheet hid the map that moved to the record, and its card with it.
-    // On a phone the Layers sheet it was found from goes too.
-    onFound: useCallback(() => {
-      setDetent("peek");
-      setLayersAt(null);
-    }, [setLayersAt, setDetent]),
-    way: {
-      from: directionsHome ? { name: directionsHome.name || "home", lat: directionsHome.lat, lon: directionsHome.lon } : null,
-      onDirections: (to) => startRoadRoute("to", { ...to, from: "search" }),
-    },
+    onFound: showMap,
+    way: { from: context.directions.from, onDirections: context.directions.to },
   });
 
   return {

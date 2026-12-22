@@ -19,10 +19,14 @@
  * This file holds types and functions over a list it is handed. It imports nothing that is drawn, so an entry may
  * import it from anywhere.
  */
+import type { SightRange } from "@outpost/shared";
 import { Fragment, type ReactNode } from "react";
+import type { NavigateFunction } from "react-router";
+import type { LatLon } from "../lib/geo";
 import type { MapTheme } from "../lib/style";
 import type { LayerSpecification } from "../lib/style-types";
 import type { PrintOverlay } from "../print/overlays";
+import type { SightEnd } from "../radio/use-sight";
 import type { MapEngine } from "./engine";
 
 /**
@@ -41,15 +45,79 @@ export type OverlaySlot = "ground" | "cells" | "things" | "fixes" | "homes";
  * Where among the screen's own hooks an entry's hook is called (use-map-things.ts), so that effects keep the order
  * they have always run in:
  *
- * - before-range: after the resection card, before the estimated range from a point;
+ * - before-range: after the resection card, before the estimated range from a point. Only the engine is made by
+ *   then, so a hook here is given `EarlyOverlayContext`;
  * - after-reach: after "Reachable from here" and its address link, before the address link for a satellite;
- * - after-links: after the last of the address links.
+ * - after-links: after the last of the address links;
+ * - late: after those of after-links;
+ * - last: after those of late, at the very end.
+ *
+ * Within a stage, hooks are called in the order of the list. A press on the map is heard by each overlay's handler in
+ * the order the hooks were called, which is why late and last are two stages and not one.
  */
-export type OverlayStage = "before-range" | "after-reach" | "after-links";
+export interface OverlayStageContexts {
+  "before-range": EarlyOverlayContext;
+  "after-reach": MapOverlayContext;
+  "after-links": MapOverlayContext;
+  late: MapOverlayContext;
+  last: MapOverlayContext;
+}
+export type OverlayStage = keyof OverlayStageContexts;
 
-/** What every entry's hook is given. */
-export interface MapOverlayContext {
+/** What a hook called before the estimated range from a point is given: the engine, which is all there is by then. */
+export interface EarlyOverlayContext {
   engine: MapEngine | null;
+}
+
+/** A point with the name a card gives it ("12 km from Home"). */
+export interface NamedPoint {
+  lat: number;
+  lon: number;
+  name: string;
+}
+
+/** The map's tools as a card's buttons take them up, at the point the card is for. */
+export interface MapCardTools {
+  measure(position: LatLon): void;
+  sight(position: LatLon): void;
+  range(position: LatLon, name: string): void;
+  sun(position: LatLon, name: string): void;
+}
+
+/**
+ * What every entry's hook is given, from the screen (use-map-things.ts), besides the engine. Each is a value or a
+ * verb the screen already had for itself; none is the screen's state to set.
+ */
+export interface MapOverlayContext extends EarlyOverlayContext {
+  /** What the hooks of earlier stages returned, by entry (`onMapOf`): one overlay may draw what another's found. */
+  onMap: OverlaysOnMap;
+  /** Whether a press on the map's layers opens their card: no tool, place or task is in hand. */
+  browsing: boolean;
+  /** On a phone, finding by name in the layers is the task in hand: the record chosen has its card as the task's sheet. */
+  findingInLayers: boolean;
+  /** Where the device is, once it has said; the screen's own fix, as it was given. */
+  here: LatLon | null;
+  /** The current household's home as a card names it: its saved place, or where a portable household last said it was. */
+  home: NamedPoint | null;
+  /** The map's tools, as a card's buttons take them up. */
+  tools: MapCardTools;
+  /** Takes up the line-of-sight tool with these two ends; the first is null when the person is to choose it on the map. */
+  checkSight: (ends: [SightEnd | null, SightEnd]) => void;
+  /** The estimated range from a point, once it is known: drawn by an overlay with ranges of its own. */
+  rangeOutline: { range: SightRange; name: string; dim?: boolean } | null;
+  /** Opens the part of the map's panel where offline maps and terrain are added. */
+  openOffline: () => void;
+  /** Directions to a point: where from (the household's home, named as Directions names it), and the way to start them. */
+  directions: { from: NamedPoint | null; to: (to: NamedPoint) => void };
+  /** The phone's sheet: */
+  sheet: {
+    /** Starts finding by name in the layers, from the bar. Undefined on a wide screen, where the panel has its own field. */
+    findInLayers: (() => void) | undefined;
+    /** Lowers the sheet and closes the Layers sheet, so that the map, and a card on it, show. */
+    showMap: () => void;
+  };
+  /** Goes to another screen of Outpost. */
+  navigate: NavigateFunction;
 }
 
 export interface OverlaySourceEntry<Name extends string = string> {
@@ -58,21 +126,26 @@ export interface OverlaySourceEntry<Name extends string = string> {
   options?: Record<string, unknown>;
 }
 
-export interface MapOverlay<OnMap = unknown, Source extends string = string> {
+export interface MapOverlay<OnMap = unknown, Source extends string = string, Stage extends OverlayStage = OverlayStage> {
   id: string;
   sources: ReadonlyArray<OverlaySourceEntry<Source>>;
   layers?: Partial<Record<OverlaySlot, (theme: MapTheme) => LayerSpecification[]>>;
   print?: PrintOverlay[];
   layerRows?: (onMap: OnMap) => ReactNode;
-  stage?: OverlayStage;
-  useOnMap?: (context: MapOverlayContext) => OnMap;
+  stage?: Stage;
+  useOnMap?: (context: OverlayStageContexts[Stage]) => OnMap;
 }
 
-/** Writes an entry so that the names of its sources and what its hook returns are kept as types. */
-export const mapOverlay = <OnMap, const Source extends string>(entry: MapOverlay<OnMap, Source>): MapOverlay<OnMap, Source> => entry;
+/**
+ * Writes an entry so that the names of its sources, what its hook returns and what its stage gives the hook are kept
+ * as types.
+ */
+export const mapOverlay = <OnMap, const Source extends string, const Stage extends OverlayStage = OverlayStage>(
+  entry: MapOverlay<OnMap, Source, Stage>,
+): MapOverlay<OnMap, Source, Stage> => entry;
 
 // biome-ignore lint/suspicious/noExplicitAny: a list of entries whose hooks each return something of their own
-export type AnyMapOverlay = MapOverlay<any, string>;
+export type AnyMapOverlay = MapOverlay<any, string, any>;
 
 /** The layers the listed entries draw at one place in the stack, in the order of the list. */
 export const layersAt = (list: readonly AnyMapOverlay[], slot: OverlaySlot, theme: MapTheme): LayerSpecification[] =>
@@ -88,7 +161,7 @@ export const printEntriesOf = (list: readonly AnyMapOverlay[]): PrintOverlay[] =
 export type OverlaysOnMap = ReadonlyMap<string, unknown>;
 
 /** What one entry's hook returned. The entry must be in the list and its stage must have been called. */
-export function onMapOf<OnMap>(results: OverlaysOnMap, entry: MapOverlay<OnMap, string>): OnMap {
+export function onMapOf<OnMap, Stage extends OverlayStage>(results: OverlaysOnMap, entry: MapOverlay<OnMap, string, Stage>): OnMap {
   if (!results.has(entry.id)) throw new Error(`The map overlay "${entry.id}" is not in the list, or its hook has not been called.`);
   return results.get(entry.id) as OnMap;
 }
@@ -98,10 +171,10 @@ export function onMapOf<OnMap>(results: OverlaysOnMap, entry: MapOverlay<OnMap, 
  * returned to `results`. The list never changes while the app runs, so the same hooks are called in the same order
  * on every render, which is all React asks of a hook.
  */
-export function useOverlayStage(
+export function useOverlayStage<Stage extends OverlayStage>(
   list: readonly AnyMapOverlay[],
-  stage: OverlayStage,
-  context: MapOverlayContext,
+  stage: Stage,
+  context: OverlayStageContexts[Stage],
   results: Map<string, unknown>,
 ): void {
   for (const entry of list) {

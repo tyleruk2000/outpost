@@ -317,6 +317,8 @@ test("a listed overlay's hook is called at its stage only, and its rows are give
     const early = results.size;
     useOverlayStage(list, "after-reach", context, results);
     useOverlayStage(list, "after-links", context, results);
+    useOverlayStage(list, "late", context, results);
+    useOverlayStage(list, "last", context, results);
     return { results, early };
   });
   expect(result.current.early).toBe(0);
