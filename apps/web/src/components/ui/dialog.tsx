@@ -89,11 +89,17 @@ if (typeof document !== "undefined") {
  * menu item), so focus fell to the top of the page and a keyboard user lost their place.
  * The element in focus is noted as the dialog's panel is attached, before focus moves in;
  * a menu item, gone by then, stands for its menu's button.
+ *
+ * Focus that the closing press itself sent on, to something outside the dialog, is left
+ * there: Find in layers closes the Layers sheet and opens a field in the bar that takes the
+ * keyboard, and Radix gives focus back a moment later, after that field had it.
  */
 export function useFocusReturn(onCloseAutoFocus?: (event: Event) => void) {
   const opener = useRef<HTMLElement | null>(null);
+  const panel = useRef<HTMLElement | null>(null);
   const note = useCallback((node: HTMLElement | null) => {
     if (!node) return;
+    panel.current = node;
     let element = document.activeElement as HTMLElement | null;
     if (element && node.contains(element)) element = focusedBefore;
     // Focus fell to the page because what held it has just gone: the frame quick search shows while its code loads,
@@ -113,7 +119,14 @@ export function useFocusReturn(onCloseAutoFocus?: (event: Event) => void) {
       const element = opener.current?.isConnected ? opener.current : fallback.current;
       opener.current = null;
       fallback.current = null;
-      if (event.defaultPrevented || !element?.isConnected) return;
+      if (event.defaultPrevented) return;
+      // While the dialog was open its focus was held inside it: focus anywhere else on the page now was put there since.
+      const now = document.activeElement;
+      if (now instanceof HTMLElement && now !== document.body && now.isConnected && !panel.current?.contains(now)) {
+        event.preventDefault();
+        return;
+      }
+      if (!element?.isConnected) return;
       event.preventDefault();
       element.focus();
     },
