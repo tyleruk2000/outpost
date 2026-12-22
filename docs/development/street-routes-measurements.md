@@ -157,10 +157,11 @@ only reach on our network would be a fair cheaper option; walking would not.
 
 ## Hills in a build
 
-Added 19 Dec 2026. **Nothing in this section has been measured on a Pi yet, and the real
-Valhalla test for it has not been run**: no Valhalla image was on the computer it was
-written on, and fetching one was not allowed there. What is below is what the code does,
-what was timed on a Mac without Valhalla, and what to run and record.
+Added 19 Dec 2026. **Making the heights has been measured on a Pi (22 Dec 2026, below);
+Valhalla building with them has not, on a Pi or in the real Valhalla test**: the one try on
+the Pi failed before Valhalla read the heights, for a reason that has nothing to do with
+them. What is below is what the code does, what was timed on a Mac without Valhalla, what
+was measured on the Pi, and what is still to run and record.
 
 **What it does.** Where hills and heights (terrain) are installed for the area of a build,
 Outpost first makes heights from its own terrain tiles in the form Valhalla reads: `.hgt`
@@ -205,6 +206,50 @@ estimate shown before the button says "about N more minutes … (a guess: not me
 yet)" from `HEIGHTS_SECONDS_PER_CELL` in `apps/server/src/modules/streets/heights.ts`; the
 countdown during the build still uses the figures measured without heights, so it will
 say "taking longer than usual" towards the end until the table above is measured again.
+
+**Measured on the Pi 5, 22 December 2026 (M5b): the heights made, the build failed.** The
+owner's Pi 5 (8 GB, SD card, memory cgroup on: Outpost capped at 1 GiB, the streets service
+at 3 GiB), at commit ec6a8acf. The installed United
+Kingdom streets (2,885,406,720-byte tiles tar, built 23 Nov without heights) built again
+for the United Kingdom (source file 2,291,161,370 bytes, kept on the NAS) with the United
+Kingdom's terrain, **Where it works** on the NAS (a Synology share over SMB 3.0, connected
+by `nas-share.sh`; for the run the streets service was given one writable folder,
+`outpost-streets-work`, and the rest of the share stayed read-only to it). Asked through
+the API as the screen asks; one run; sampled every 10 s.
+
+| What | Measured |
+| --- | --- |
+| Before the button | 59 minutes for the build, and "Hills are in this build … That takes about 27 more minutes on a Raspberry Pi 5 (a guess: not measured yet) and up to 3.4 GB more room where the build works": 132 squares planned |
+| Making heights from the terrain | about 6 min 50 s from the first square to the last (within the 10 s sampling): 3.1 s a square planned, 4.9 s a square written |
+| `outpost-streets-work/elevation` at its end | 84 `.hgt` files, 2,178,489,768 bytes (84 × 25,934,402); the other 48 squares hold no land and were not written |
+| The heights process | `/app/server/workers/streets-heights.mjs`, `NI` 19, about 258 MB resident; Outpost's container (`docker stats`) 383 MiB at most |
+| The service's log | "building with heights from /storage/nas/docs/outpost-streets-work/elevation" as the boundaries began |
+| Reading boundaries | 86 s, then failed (77 s for Great Britain without heights, on the card) |
+| Building tiles, packing | not reached |
+| Lowest available memory | 5,957 MB (6,871 MB before); the streets service 684 MiB at most (`docker stats`) |
+| Written | 82 MB to the card in the 8.5 minutes; about 2.2 GB to the NAS (its free space) |
+| Serving meanwhile | `/api/health` every 10 s under 10 ms (42 samples); a walk across central London every minute in 0.06 to 0.15 s (9 of 9) |
+| After | tiles tar unchanged (2,885,406,720 bytes, same build date, no hills); `outpost-streets-work` held neither `build` nor `elevation`; routes as before (Leatherhead to Box Hill on foot: 6,319 m, 167 m of climb, "chosen as if the ground were flat") |
+
+**Why it failed.** The task ended "Valhalla stopped at "admins": …": Valhalla's
+`valhalla_build_admins` builds its boundaries database in memory and then could not write
+it to the work folder on the share ("failed to save database to
+/storage/nas/docs/outpost-streets-work/build/admins.sqlite"). It is SQLite (with SpatiaLite)
+on an SMB share, and it is the build's first file there, so **every build working on that
+NAS over SMB fails the same way, with or without hills**: no build on a NAS work folder had
+been tried before. Not looked into further (a single run was allowed). Two more things seen:
+the message the task shows is the build log's last three lines cut at 400 characters
+(`outpost-valhalla.sh:226`), and here the first of them was one of Valhalla's harmless
+"NOT NULL constraint failed: admin_access.admin_id" warnings (28 of them in the 23 Nov build
+that succeeded), so the real cause was cut off part of the way through its path; and the
+NAS's free space stayed about 2.2 GB lower after the work folder was removed, as though the
+share keeps deleted files (a recycle bin), which was not looked at.
+
+So still **not measured**: how much longer Valhalla's build takes with heights, what it
+writes, how much memory it takes, the tiles' size with heights, and routes chosen with the
+hills. `HEIGHTS_SECONDS_PER_CELL` (12 s a square planned) is about four times what the Pi took
+(3.1 s), hence the screen's 27 minutes against about 7: worth setting from this once the
+build itself has been measured.
 
 **To run on a computer with the image** (a few minutes; builds a made-up village round a
 made-up hill twice, without and with heights, and prints a table):

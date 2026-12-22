@@ -37,7 +37,7 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Answers and Chat: a model server | Works on a Pi (8 GB), slowly | `lfm3:1.7b` on a Pi 5 with 8 GB (M3, 22 Dec, one run): 11 of 16 look-up questions, 67.9 s to the first word and 109.9 s to the whole reply (medians), 1.48 GB held; on the Mac 15 of 16 in 3.5 s and 4.2 s. [which-model.md](../which-model.md) and its screen now quote it (`model-trials.ts`, `pi`), and the Chat model picker says "about 110 s a reply on a Raspberry Pi" for it and "not timed on a Raspberry Pi" for the others. Two replies spent the whole allowance of 1,024 tokens thinking (`chat/run.ts:54`), a length limit, not a time limit. | M3 (done for `lfm3:1.7b` on 8 GB) | Time `llama3.2:3b` on 8 GB and `lfm3:1.7b` on a 4 GB board; run the 45 library questions on a Pi. The tools evaluation's sunset patterns (`apps/server/test/eval/tool-questions.ts`) hold November's time and should follow the date. |
 | Routes (Outpost's own main roads) | Works on a Pi | Great Britain: 168 s, 367 MB at most, 47 MB written; routes in 0.08–0.18 s. One file read whole to load the network (`roads/network-file.ts:121`), 30 MB for Great Britain. France, 21 Dec with the 1 GB cap on: built in 6 min 39 s, 65 MB (M4). | M4 (done) | Guides said "unmeasured" or "minutes"; now quote the measurement (this review). |
 | Routes for France or joined countries | Works on a Pi (France, 8 GB, cap on); little room once joined | Measured 21 Dec on a Pi 5 with the 1 GB cap on (M4): France built in 6 min 39 s with no out-of-memory count; the process's own memory reached 554 MB while building and 799 MB as the two networks were joined. With Great Britain and France both loaded after a route, Outpost sat at 892 MiB of its 1 GiB (`docker stats`) for as long as watched, and that memory is given back only after 30 idle minutes (`roads/service.ts:49`). A Mac needed 852 MB ([road-routes.md](road-routes.md#measured)). The "import" queue runs one at a time (`core/jobs.ts:157`), so it is not doubled by another read. A third country, or a heavy job started while the networks are loaded, is untried. | M4 (done) | Give the networks back sooner when memory is short, or say in the Pi guide to raise `OUTPOST_MEMORY_LIMIT` for more than two countries. |
-| Walking and cycling (Valhalla) for Great Britain or the UK | Works on a Pi | 56 and 91 minutes, 2.3 GB of memory, 8 GB free while building, 53 GB written; the screen says all of it before the button (`streets/tiles.ts:45-105`); the service stops a build below 800 MB available (`docker/valhalla/outpost-valhalla.sh:40,138`); two threads by default. | M5 (in Compose, and on a NAS work folder) | None. |
+| Walking and cycling (Valhalla) for Great Britain or the UK | Works on a Pi | 56 and 91 minutes, 2.3 GB of memory, 8 GB free while building, 53 GB written; the screen says all of it before the button (`streets/tiles.ts:45-105`); the service stops a build below 800 MB available (`docker/valhalla/outpost-valhalla.sh:40,138`); two threads by default. With hills (M5b, 22 Dec, working on the NAS): heights for the United Kingdom's 132 squares made in about 6 min 50 s (84 files, 2.18 GB, the screen guessed 27 minutes), then the build failed at its second stage because Valhalla could not save its boundaries database on the SMB share; the streets in use kept answering. | M5 (in Compose, and on a NAS work folder); M5b (heights done; the build with them not) | A NAS work folder over SMB fails every build: keep the boundaries database on the streets' own disk, or say before the button that an SMB share cannot be worked on. The failure's message is Valhalla's last three log lines cut at 400 characters (`outpost-valhalla.sh:226`): here a harmless "NOT NULL constraint" warning first, and the real cause cut off part of the way through its path. |
 | Walking and cycling for France or joined countries | Risky, said so | Not built on a Pi; past Great Britain's size the screen says the figures are guesses and to expect several hours (`streets/tiles.ts:96-98`). Under 6 GB of memory a large area gets a warning (`streets/tiles.ts:100`). Compose caps the service at 3 GB when the cgroup is on; the Pi build's processes reached 7.5 GB resident, mostly mapped files. | M5, M6 | None until measured. |
 | `deploy/valhalla/build-tiles.sh` | Optional extra | [street-routes-measurements.md](street-routes-measurements.md) and [deployment.md](../deployment.md#street-routes) build on the Pi; the script is "build on any computer with Docker, optional". | — | None. |
 | Reachable from here | Works on a Pi (to 1 hour by car); unmeasured beyond | An hour's drive over Great Britain's streets took about 5 s; 15 to 60 min over main roads 59–349 ms. 2 hours' drive and walks over terrain are untimed; [map-getting-around.md](../map-getting-around.md) had "tens of seconds" and "about ten" with nothing behind them. | M7 | Guide now says what was measured and what was not (this review). |
@@ -120,12 +120,31 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   **Add a place → United Kingdom → Walking and cycling**, once on the card and once with
   **Where it works** on a NAS connected by `nas-share.sh`. Record time, lowest available
   memory and `docker stats outpost-valhalla-1`.
-- [ ] **M5b. Walking and cycling with hills.** With hills and heights installed for Great
+- [x] **M5b. Walking and cycling with hills.** With hills and heights installed for Great
   Britain: the same build with **Where it works** on the NAS. Record the minutes of
   "Making heights from the terrain", the size of `outpost-streets-work/elevation` at its
   end, each stage's time, the tiles' size, lowest available memory and what was written,
   as listed under [Hills in a build](street-routes-measurements.md#hills-in-a-build).
-  *Not measured: the guide's "15 to 20 minutes" and "about 2 GB" are expectations.*
+  *Run 22 December 2026 on the Pi 5 (8 GB, SD card, memory cgroup on), through the API as
+  the screen sends it: the installed United Kingdom streets (source file 2,291,161,370
+  bytes, kept on the NAS) built again with the United Kingdom's terrain, working on the
+  NAS over SMB. One run. **The heights were made; the build failed** at its second stage,
+  so no streets with hills were built and the streets in use stayed as they were. The
+  screen said beforehand "about 27 more minutes … (a guess: not measured yet) and up to
+  3.4 GB more room". Making heights from the terrain took about 6 min 50 s for the 132
+  squares planned (3.1 s a square), writing 84 `.hgt` files, 2,178,489,768 bytes (the
+  other 48 squares hold no land); the heights process ran at `nice` 19 with about 258 MB
+  resident, Outpost's container at 383 MiB at most of its 1 GiB. Reading boundaries then
+  ran 86 s and stopped: Valhalla could not save its boundaries database on the share
+  ("failed to save database to …/outpost-streets-work/build/admins.sqlite"). Lowest
+  available memory 5,957 MB (6,871 MB before); the streets service at 684 MiB at most;
+  82 MB written to the card in the 8.5 minutes, about 2.2 GB to the NAS. `/api/health`
+  answered every 10 s in under 10 ms, and a walk in central London every minute in 0.06
+  to 0.15 s, throughout. The work folder was removed afterwards, the streets service put
+  back on its read-only mount, and Outpost and kiwix were not restarted. Not measured:
+  how long Valhalla takes to build with heights, what it writes and what memory it takes;
+  a NAS work folder over SMB cannot hold a build until the boundaries database is kept
+  elsewhere.*
 - [ ] **M6. Walking and cycling on 4 GB.** On a 4 GB board, the same for Greater London,
   then for Great Britain; record whether Great Britain finishes or the service stops it
   for memory, and what the screen said before the button.

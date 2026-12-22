@@ -25,9 +25,10 @@ of what each feature does are in its own guide.
   real library. No feature's speed has been measured on a Pi unless its section below says so; the
   first image build on a fresh Pi has not been timed.
 - `on-this-pi.sh` (opening Outpost as the Pi, through SSH) was tried against the server on a Mac
-  with a stand-in for Docker, not on a Pi. Walking and cycling building on a NAS connected by
-  `nas-share.sh` (the streets service may now write there) is untried: the one Pi built its streets
-  on its own disk. The scripts' checks run with `pnpm check:pi`
+  with a stand-in for Docker, not on a Pi. Walking and cycling building on a NAS was tried once on the
+  Pi, 22 December 2026 (M5b, the streets service given one writable folder on a Synology share over SMB):
+  it failed at reading boundaries, because Valhalla could not save its boundaries database there, so a
+  build working on an SMB share does not work yet; the Pi's streets were built on its own disk. The scripts' checks run with `pnpm check:pi`
   (`deploy/pi/test/scripts.sh`), and the root helpers' with `pnpm check:pi:helpers`.
 - Walking and cycling builds going wrong (Try again, the service's container stopped mid-build, a
   power cut with the service restarting, a full disk on the copy back, a cancel as the build ends)
@@ -299,10 +300,16 @@ of what each feature does are in its own guide.
   Great Britain, on its own disk (the figures in
   [street-routes-measurements.md](development/street-routes-measurements.md)); the United
   Kingdom's 91 minutes and anything larger than Great Britain are estimates. Not tried: a Pi 4 or a
-  4 GB board, working on a NAS or a USB disk, a build stopped by a power cut, a second build waiting
+  4 GB board, working on a USB disk, a build stopped by a power cut, a second build waiting
   for the first and starting by itself (tried against a stand-in only), and walks, rides and
   reachable areas compared with a person on foot or on a bicycle. The test against the real
   streets service (`OUTPOST_TEST_VALHALLA=1`, `test/streets-valhalla.test.ts`) needs Docker and is not part of the usual runs.
+  **Hills in a build**: on 22 December 2026 the Pi made the heights for the United Kingdom from its installed
+  terrain in about 6 min 50 s (84 squares, 2.18 GB, at `nice` 19, about 258 MB), with the work folder on a NAS;
+  the build then failed at reading boundaries, as above, so Valhalla building with heights, its time, memory
+  and writes, and routes chosen with the hills are untried on a Pi, and the real Valhalla test with hills
+  (`test/streets-valhalla-hills.test.ts`) has not been run
+  ([street-routes-measurements.md](development/street-routes-measurements.md#hills-in-a-build)).
 
 ## Keeping things on a phone
 
