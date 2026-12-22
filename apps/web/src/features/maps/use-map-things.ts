@@ -10,9 +10,7 @@ import { homeLabel } from "@outpost/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import type { Location, NavigateFunction } from "react-router";
 import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
-import type { HeardTools } from "@/features/heard/card";
-import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
-import { useRangeOnMap } from "@/features/heard/use-range-on-map";
+import { heardOverlay } from "@/features/heard/map-overlay";
 import type { useHome } from "@/features/households/home";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { meshOverlay } from "@/features/mesh/map-overlay";
@@ -27,7 +25,7 @@ import type { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { useGeolocation } from "./hooks";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
 import type { MapEngine } from "./map/engine";
-import { type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-entry";
+import { type MapCardTools, type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-entry";
 import { MAP_OVERLAYS } from "./map/overlay-list";
 import { locationData } from "./map/overlays";
 import type { Pin } from "./map-cards";
@@ -167,7 +165,7 @@ export function useMapThings({
     [directionsHome],
   );
   // The map's tools, from a card's buttons (what was heard, a receiver's range).
-  const heardTools = useMemo<HeardTools>(
+  const cardTools = useMemo<MapCardTools>(
     () => ({
       measure: (position) => {
         setTool("measure");
@@ -218,7 +216,7 @@ export function useMapThings({
     findingInLayers: phoneTask === "find-layers",
     here: locate.fix,
     home: homeMarker,
-    tools: heardTools,
+    tools: cardTools,
     checkSight,
     rangeOutline: pointRange.outline,
     openOffline: () => openOffline({ type: "add" }),
@@ -250,16 +248,10 @@ export function useMapThings({
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
   // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
   useOverlayStage(MAP_OVERLAYS, "after-links", context, onMap);
-  // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
-  const heard = useHeardOnMap({
-    engine,
-    browsing,
-    meshRadios: heardMesh.radios,
-    home: homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null,
-    tools: heardTools,
-  });
-  const heardHome = homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null;
-  const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
+  // What the household's receivers heard and a receiver's range (features/heard/map-overlay.ts).
+  useOverlayStage(MAP_OVERLAYS, "late", context, onMap);
+  const heard = onMapOf(onMap, heardOverlay);
+  const rangeCard = heard.rangeCard;
   // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
   const reference = useReferenceLayers({
     engine,

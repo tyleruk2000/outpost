@@ -1,11 +1,15 @@
 /**
  * What the household's receivers heard on the map, as the map's list of overlays takes it
- * (features/maps/map/overlay-entry.tsx): what is drawn and what is printed. Its hooks and its rows in the Layers
- * sheet are still called by the Maps screen by name (features/maps/use-map-things.ts).
+ * (features/maps/map/overlay-entry.tsx): what is drawn, what is printed, and the hooks that draw what was heard and a
+ * receiver's range. Its rows in the Layers sheet and its cards are still the Maps screen's, by name
+ * (features/maps/browse/use-phone-browse.tsx, features/maps/map-cards.tsx).
  */
-import { mapOverlay } from "@/features/maps/map/overlay-entry";
+import { mapOverlay, onMapOf } from "@/features/maps/map/overlay-entry";
+import { meshOverlay } from "@/features/mesh/map-overlay";
 import { formatDateTime, plural } from "@/lib/utils";
 import { HEARD_CLUSTER, heardLayers, heardSnapshot } from "./heard";
+import { useHeardOnMap } from "./use-heard-on-map";
+import { useRangeOnMap } from "./use-range-on-map";
 
 export const heardOverlay = mapOverlay({
   id: "heard",
@@ -37,4 +41,22 @@ export const heardOverlay = mapOverlay({
       },
     },
   ],
+  // After every household's home and before the reference layers, as they always were: APRS, aircraft and ships, the
+  // mesh radios the mesh overlay found, and the one card for anything heard; then a receiver's range (/maps?range=…).
+  stage: "late",
+  useOnMap: (context) => {
+    const heard = useHeardOnMap({
+      engine: context.engine,
+      browsing: context.browsing,
+      meshRadios: onMapOf(context.onMap, meshOverlay).radios,
+      home: context.home ? { lat: context.home.lat, lon: context.home.lon, name: context.home.name } : null,
+      tools: context.tools,
+    });
+    const rangeCard = useRangeOnMap({
+      engine: context.engine,
+      home: context.home ? { lat: context.home.lat, lon: context.home.lon, name: context.home.name } : null,
+      tools: context.tools,
+    });
+    return { ...heard, rangeCard };
+  },
 });
