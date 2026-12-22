@@ -522,6 +522,23 @@ the detail.
   recommended `--max-old-space-size` would also cap every worker (measured: a worker asking
   for 1,024 MB got 408 MiB under `=384`).
 
+- **AR-4 steps 2-3, finished (22 December).** Every feature's map hook now runs from its
+  own entry, at a typed stage, and entries also give Layers-sheet rows, print tick boxes, a
+  card and map-button switches, so `use-map-things.ts`, `use-phone-browse.tsx`,
+  `print/overlays.ts`, the card chain and the map's tools name no overlay feature. Layer,
+  source, print, card and row order are unchanged and pinned by tests. Each overlay is three
+  halves side by side in its feature's folder: the drawn half (`map-overlay.ts`: sources and
+  layers), which is all that every map loads; the screen half (`map-overlay-screen.tsx`),
+  read only by the Maps page; and the print half (`map-print.ts`), read only by the lazily
+  fetched print dialog. The types tie each half to its drawn half and
+  `overlay-list.test.ts` fails if a half is unlisted or out of order. The first version put
+  everything in one entry and took the shared overlays chunk from 13 to 39 KB gzipped for
+  about 16 map screens; the split brought it to 12.3 KB and no other screen loads more than
+  before. **Debt:** the maps-page chunk is 1.5 KB gzipped larger; the screen still names
+  features for `cardOpen`/`recordOpen`, `repeaters.ranging`, the find-in-layers task,
+  `reference.open` in the dialogs, reference credits, the `SightStart` type and the place
+  images.
+
 ## Bead index
 
 Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
