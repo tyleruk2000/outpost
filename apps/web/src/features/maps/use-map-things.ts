@@ -9,12 +9,12 @@
 import { homeLabel } from "@outpost/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import type { Location, NavigateFunction } from "react-router";
-import { heardOverlay } from "@/features/heard/map-overlay";
+import { heardScreen } from "@/features/heard/map-overlay-screen";
 import type { useHome } from "@/features/households/home";
-import { referenceOverlay } from "@/features/layers/map-overlay";
+import { referenceScreen } from "@/features/layers/map-overlay-screen";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
-import { repeatersOverlay } from "@/features/repeaters/map-overlay";
-import { satellitesOverlay } from "@/features/satellites/map-overlay";
+import { repeatersScreen } from "@/features/repeaters/map-overlay-screen";
+import { satellitesScreen } from "@/features/satellites/map-overlay-screen";
 import { notify } from "@/lib/notify";
 import type { useBrowse } from "./browse/use-browse";
 import type { useMarkers } from "./data";
@@ -23,8 +23,8 @@ import type { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { useGeolocation } from "./hooks";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
 import type { MapEngine } from "./map/engine";
-import { type MapCardTools, type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-entry";
-import { MAP_OVERLAYS } from "./map/overlay-list";
+import { type MapCardTools, type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-screen";
+import { MAP_OVERLAY_SCREENS } from "./map/overlay-screen-list";
 import { locationData } from "./map/overlays";
 import type { Pin } from "./map-cards";
 import type { Tool } from "./map-chrome";
@@ -131,11 +131,11 @@ export function useMapThings({
     onSave: (position) => startPlace(position, "Found from bearings"),
     onDone: () => setTool("browse"),
   });
-  // What other parts of Outpost draw (map/overlay-list.ts): each entry's hook is called at its stage, where it always
+  // What other parts of Outpost draw (map/overlay-screen-list.ts): each entry's hook is called at its stage, where it always
   // stood among the hooks here, and what it returned is kept by the entry's id.
   const onMap = new Map<string, unknown>();
   // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
-  useOverlayStage(MAP_OVERLAYS, "before-range", { engine }, onMap);
+  useOverlayStage(MAP_OVERLAY_SCREENS, "before-range", { engine }, onMap);
   const pointRange = usePointRange({
     engine,
     where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,
@@ -155,7 +155,7 @@ export function useMapThings({
   });
   useAddressReach({ location, engine, pointRange, reachable, setDetent });
 
-  // What the hooks of the listed overlays are given from here on (map/overlay-entry.tsx, `MapOverlayContext`).
+  // What the hooks of the listed overlays are given from here on (map/overlay-screen.tsx, `MapOverlayContext`).
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   const homeMarker = useMemo(
     () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
@@ -233,30 +233,30 @@ export function useMapThings({
     navigate,
   };
 
-  // Repeaters held on this device (features/repeaters/map-overlay.ts): drawn when switched on, opened by a press,
+  // Repeaters held on this device (features/repeaters/map-overlay-screen.tsx): drawn when switched on, opened by a press,
   // handed to the line-of-sight check, with the estimated range from a point drawn among their ranges. Then the mesh
-  // radios (features/mesh/map-overlay.ts) and satellites now (features/satellites/map-overlay.tsx), worked out in the
+  // radios (features/mesh/map-overlay-screen.tsx) and satellites now (features/satellites/map-overlay-screen.tsx), worked out in the
   // browser while switched on.
-  useOverlayStage(MAP_OVERLAYS, "after-reach", context, onMap);
-  const repeaters = onMapOf(onMap, repeatersOverlay);
-  const satellitesLayer = onMapOf(onMap, satellitesOverlay);
+  useOverlayStage(MAP_OVERLAY_SCREENS, "after-reach", context, onMap);
+  const repeaters = onMapOf(onMap, repeatersScreen);
+  const satellitesLayer = onMapOf(onMap, satellitesScreen);
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
-  // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
-  useOverlayStage(MAP_OVERLAYS, "after-links", context, onMap);
-  // What the household's receivers heard and a receiver's range (features/heard/map-overlay.ts).
-  useOverlayStage(MAP_OVERLAYS, "late", context, onMap);
-  const heard = onMapOf(onMap, heardOverlay);
+  // Every household's home is drawn, labelled with its name (features/households/map-overlay-screen.tsx).
+  useOverlayStage(MAP_OVERLAY_SCREENS, "after-links", context, onMap);
+  // What the household's receivers heard and a receiver's range (features/heard/map-overlay-screen.tsx).
+  useOverlayStage(MAP_OVERLAY_SCREENS, "late", context, onMap);
+  const heard = onMapOf(onMap, heardScreen);
   const rangeCard = heard.rangeCard;
-  // Reference layers (features/layers/map-overlay.ts): published data drawn when switched on in the Layers tab,
+  // Reference layers (features/layers/map-overlay-screen.tsx): published data drawn when switched on in the Layers tab,
   // opened by a press.
-  useOverlayStage(MAP_OVERLAYS, "last", context, onMap);
-  const reference = onMapOf(onMap, referenceOverlay);
+  useOverlayStage(MAP_OVERLAY_SCREENS, "last", context, onMap);
+  const reference = onMapOf(onMap, referenceScreen);
 
   return {
     ...{ locate, hereNow, toggleLocate, resection, pointRange, reachable, repeaters },
     ...{ heard, rangeCard, reference },
-    /** What each listed overlay's hook returned (map/overlay-entry.tsx, `onMapOf`). */
+    /** What each listed overlay's hook returned (map/overlay-screen.tsx, `onMapOf`). */
     onMap: onMap as OverlaysOnMap,
   };
 }

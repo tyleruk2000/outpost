@@ -27,8 +27,8 @@ import type { ReadoutFormat } from "../lib/coords";
 import type { LatLon } from "../lib/geo";
 import { movePoint } from "../lib/route-edit";
 import type { MapEngine } from "../map/engine";
-import { type OverlaysOnMap, overlayLayerRows } from "../map/overlay-entry";
-import { MAP_OVERLAYS } from "../map/overlay-list";
+import { type OverlaysOnMap, overlayLayerRows } from "../map/overlay-screen";
+import { MAP_OVERLAY_SCREENS } from "../map/overlay-screen-list";
 import type { Tool } from "../map-chrome";
 import type { OfflineIntent } from "../panels/offline";
 import { type PlaceDraft, PlaceEditor, PlacesList } from "../panels/places";
@@ -121,7 +121,7 @@ export interface PhoneBrowseInput {
     setImportFiles: (files: File[]) => void;
   };
   layers: {
-    /** What the hooks of the listed overlays returned, for their rows (map/overlay-list.ts). */
+    /** What the hooks of the listed overlays returned, for their rows (map/overlay-screen-list.ts). */
     onMap: OverlaysOnMap;
   };
   offline: {
@@ -409,7 +409,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         }
       />
     ),
-    layers: <>{overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}</>,
+    layers: <>{overlayLayerRows(MAP_OVERLAY_SCREENS, input.layers.onMap)}</>,
     offline: (
       <Suspense fallback={<PanelLoading />}>
         <OfflinePanel

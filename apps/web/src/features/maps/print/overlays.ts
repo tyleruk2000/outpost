@@ -9,7 +9,7 @@
  * overlay sources, or a source and layers of the entry's own.
  *
  * To add an overlay of the map's own, add an entry to PRINT_OVERLAYS. Another part of
- * Outpost gives its entries in its map overlay (map/overlay-entry.tsx, `print`), and they
+ * Outpost gives its entries in its map overlay (map/overlay-screen.tsx, `MapOverlayPrint`), and they
  * follow the map's own in the dialog, or stand among them where the overlay says (`printAt`).
  * An entry needs:
  *
@@ -41,8 +41,8 @@ import type { MapStyleId } from "../lib/map-styles";
 import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "../lib/style";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "../lib/style-types";
 import { utmGridShown } from "../lib/use-utm-grid";
-import { printEntriesOf } from "../map/overlay-entry";
-import { MAP_OVERLAYS } from "../map/overlay-list";
+import { MAP_OVERLAY_PRINTS } from "../map/overlay-print-list";
+import { printEntriesOf } from "../map/overlay-screen";
 import { markersData, type OverlaySource, overlayLayers, overlaySources, tracksData } from "../map/overlays";
 import { shadeStyle } from "../map/shades";
 import { locatorGrid, locatorLengthAt } from "../radio/locator-grid";
@@ -308,8 +308,8 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       );
     },
   },
-  // What other parts of Outpost put among these (map/overlay-list.ts): the estimated radio ranges.
-  ...printEntriesOf(MAP_OVERLAYS, "ranges"),
+  // What other parts of Outpost put among these (map/overlay-print-list.ts): the estimated radio ranges.
+  ...printEntriesOf(MAP_OVERLAY_PRINTS, "ranges"),
   {
     // The areas reachable from a point (reach/), as the map on screen shows them: up to three steps of one hue, each
     // step's outline its own (solid, dashed, dotted) with the time written on it, so it reads on a printer with no colour.
@@ -357,8 +357,8 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       draft.notes.push(...walkNotes(shown, context.regions));
     },
   },
-  // What other parts of Outpost put on a printed map after the map's own (map/overlay-list.ts): what the radios heard.
-  ...printEntriesOf(MAP_OVERLAYS, "end"),
+  // What other parts of Outpost put on a printed map after the map's own (map/overlay-print-list.ts): what the radios heard.
+  ...printEntriesOf(MAP_OVERLAY_PRINTS, "end"),
 ];
 
 /** The moment the grey line on the map on screen is drawn for, to the minute: now, unless another was chosen. */

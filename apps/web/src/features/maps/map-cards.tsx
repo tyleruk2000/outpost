@@ -17,8 +17,8 @@ import type { ReadoutFormat } from "./lib/coords";
 import { formatDistance, type LatLon } from "./lib/geo";
 import { redo, undo } from "./lib/route-edit";
 import type { MapEngine } from "./map/engine";
-import { type OverlaysOnMap, overlayCardOf } from "./map/overlay-entry";
-import { MAP_OVERLAYS } from "./map/overlay-list";
+import { type OverlaysOnMap, overlayCardOf } from "./map/overlay-screen";
+import { MAP_OVERLAY_SCREENS } from "./map/overlay-screen-list";
 import { DrawCard, MapCard, MeasureCard, MoveCard, PinCard, type Tool } from "./map-chrome";
 import type { useMeasure } from "./measure/use-measure";
 import { SightCard } from "./radio/sight-card";
@@ -84,7 +84,7 @@ export function handCardOf({
   startRoadRoute,
   leaveTool,
 }: {
-  /** What the listed overlays' hooks returned, for their cards (map/overlay-list.ts). */
+  /** What the listed overlays' hooks returned, for their cards (map/overlay-screen-list.ts). */
   onMap: OverlaysOnMap;
   resection: WithCard;
   reachable: WithCard;
@@ -123,9 +123,9 @@ export function handCardOf({
 }): ReactNode {
   const { routeDraft, startDrawing, stepRoute, addAtCentre, setNameRequested, closeDrawing } = drawing;
   return (
-    // A card another part of Outpost has open (map/overlay-list.ts): the lines of position, anything heard or a
+    // A card another part of Outpost has open (map/overlay-screen-list.ts): the lines of position, anything heard or a
     // receiver's range, a repeater, a record of the reference layers.
-    overlayCardOf(MAP_OVERLAYS, onMap) ??
+    overlayCardOf(MAP_OVERLAY_SCREENS, onMap) ??
     (tool === "resection" ? (
       resection.card
     ) : tool === "measure" ? (

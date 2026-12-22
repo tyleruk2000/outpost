@@ -37,7 +37,7 @@ import { MAP_STYLE_IDS, MAP_STYLES, type MapStyleId } from "./lib/map-styles";
 import { measure } from "./lib/measure";
 import { pressWord, touchScreen } from "./lib/press";
 import { canRedo, canUndo, isFull, type RouteEdit } from "./lib/route-edit";
-import type { OverlaySwitch } from "./map/overlay-entry";
+import type { OverlaySwitch } from "./map/overlay-screen";
 import { STRAIGHT_LINES } from "./panels/route-editor";
 import { SunSection } from "./panels/sun";
 import { Locator, PathLocators } from "./radio/locator";
@@ -128,7 +128,7 @@ export interface MapToolsInput {
   /** Whether the Maidenhead locator grid is drawn over the map. */
   locatorGrid: boolean;
   onLocatorGridChange: (on: boolean) => void;
-  /** The switches other parts of Outpost give, for what they draw over the map (map/overlay-entry.tsx): the repeaters. */
+  /** The switches other parts of Outpost give, for what they draw over the map (map/overlay-screen.tsx): the repeaters. */
   switches?: OverlaySwitch[];
   /** Whether day and night are drawn over the map; see grey-line/. Left out, there is no button. */
   greyLine?: boolean;

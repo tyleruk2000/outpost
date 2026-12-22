@@ -9,8 +9,8 @@ import type { useGreyLine } from "../grey-line/grey-line";
 import type { useGeolocation } from "../hooks";
 import type { useSatellite } from "../imagery/use-satellite";
 import type { MapEngine } from "../map/engine";
-import { type OverlaysOnMap, overlaySwitchesOf } from "../map/overlay-entry";
-import { MAP_OVERLAYS } from "../map/overlay-list";
+import { type OverlaysOnMap, overlaySwitchesOf } from "../map/overlay-screen";
+import { MAP_OVERLAY_SCREENS } from "../map/overlay-screen-list";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet } from "./layers-sheet";
 import { NamedMapButton, WideToolsButton } from "./map-buttons";
@@ -71,7 +71,7 @@ export function toolListsOf({
   setLocatorGrid: MapToolsInput["onLocatorGridChange"];
   greyLine: Pick<ReturnType<typeof useGreyLine>, "on" | "setOn">;
   satellite: Pick<ReturnType<typeof useSatellite>, "on" | "label" | "setOn">;
-  /** What the listed overlays' hooks returned, for their switches (map/overlay-list.ts). */
+  /** What the listed overlays' hooks returned, for their switches (map/overlay-screen-list.ts). */
   onMap: OverlaysOnMap;
   mapStyle: MapToolsInput["mapStyle"];
   changeMapStyle: MapToolsInput["onMapStyleChange"];
@@ -103,7 +103,7 @@ export function toolListsOf({
     satellite: satellite.on,
     satelliteLabel: satellite.label,
     onSatelliteChange: satellite.setOn,
-    switches: overlaySwitchesOf(MAP_OVERLAYS, onMap),
+    switches: overlaySwitchesOf(MAP_OVERLAY_SCREENS, onMap),
     mapStyle,
     onMapStyleChange: changeMapStyle,
     roadNumbers,

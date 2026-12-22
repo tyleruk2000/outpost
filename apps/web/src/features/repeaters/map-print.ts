@@ -1,35 +1,16 @@
 /**
- * Repeaters and their estimated ranges on the map, as the map's list of overlays takes them
- * (features/maps/map/overlay-entry.tsx): what is drawn, the hook that draws it, its card and its switch among the map's
- * buttons. Its
- * tick box on a printed map is the estimated radio ranges', a point's as well as the repeaters' (both are drawn by
- * these layers).
+ * The estimated radio ranges on a printed map (features/maps/map/overlay-screen.tsx, `MapOverlayPrint`): a point's as
+ * well as the repeaters', both drawn by the repeaters' range layers. Read by the print dialog alone.
  */
 import { rangeRadio } from "@outpost/shared";
-import { RadioReceiver } from "lucide-react";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
-import { mapOverlay } from "@/features/maps/map/overlay-entry";
+import { mapOverlayPrint } from "@/features/maps/map/overlay-screen";
 import { shadeStyle } from "@/features/maps/map/shades";
 import { paperShades } from "@/features/maps/print/range-paper";
-import { REPEATER_SOURCE, repeaterLayers } from "./map/layers";
-import {
-  isIntoRepeater,
-  isReachDrawn,
-  RANGE_SOURCE,
-  rangeLayers,
-  rangesData,
-  rangesShown,
-  reachPromiseWords,
-  reachSurroundingsWords,
-} from "./map/range";
-import { useRepeatersOnMap } from "./map/use-repeaters-on-map";
+import { isIntoRepeater, isReachDrawn, rangesData, rangesShown, reachPromiseWords, reachSurroundingsWords } from "./map/range";
+import { repeatersOverlay } from "./map-overlay";
 
-export const repeatersOverlay = mapOverlay({
-  id: "repeaters",
-  sources: [{ id: RANGE_SOURCE }, { id: REPEATER_SOURCE }],
-  // The estimated range of the repeater that is open, beneath the repeaters; both under the reference layers.
-  layers: { things: (theme) => [...rangeLayers(theme), ...repeaterLayers(theme)] },
-  // Its tick box on a printed map stands among the map's own, after the grey line, where it always stood.
+export const repeatersPrint = mapOverlayPrint(repeatersOverlay, {
   print: [
     {
       // The estimated radio ranges on the map on screen (repeaters and a point): the shading, its edge, the grey rings
@@ -86,21 +67,4 @@ export const repeatersOverlay = mapOverlay({
     },
   ],
   printAt: "ranges",
-  // Called first of its stage, after "Reachable from here" and its address link, as it always was.
-  stage: "after-reach",
-  useOnMap: (context) =>
-    useRepeatersOnMap({
-      // "Estimated radio range from here", from the menu a long press or a right-click opens: drawn with the repeaters' ranges.
-      extraRange: context.rangeOutline,
-      engine: context.engine,
-      browsing: context.browsing,
-      here: context.here,
-      onSight: context.checkSight,
-      onOpenOffline: context.openOffline,
-    }),
-  // The card of the repeater that is open: behind what was heard, before a record of the reference layers.
-  card: (repeaters) => repeaters.card,
-  cardAt: "behind",
-  // Whether the repeaters held on this device are drawn over the map.
-  switches: (repeaters) => [{ id: "repeaters", label: "Repeaters", icon: <RadioReceiver />, on: repeaters.on, set: repeaters.setOn }],
 });

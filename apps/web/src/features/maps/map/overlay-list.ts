@@ -1,8 +1,12 @@
 /**
- * Every overlay another part of Outpost puts on the map, in one list (overlay-entry.tsx says what an entry is).
+ * Every overlay another part of Outpost puts on the map, in one list: the halves that are drawn, read by every map
+ * (overlay-entry.ts says what an entry is, and what its other halves are; overlay-screen-list.ts and
+ * overlay-print-list.ts list those, in this order).
  *
  * The order matters twice. Entries that draw at the same place in the map's stack are drawn in this order, the later
  * over the earlier; and hooks of the same stage are called in this order. Both are the order the map always had.
+ *
+ * Import only drawn halves here: this list is in the bundle of every screen with a map.
  */
 import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";

@@ -1,5 +1,5 @@
 /**
- * The list of what other parts of Outpost put on the map (overlay-list.ts) is the one thing to change to add an
+ * The lists of what other parts of Outpost put on the map (overlay-list.ts and its screen and print halves) are the one thing to change to add an
  * overlay. A made-up entry is put in a list here, and the map's style, the printed map, the Layers sheet and the
  * screen's hooks each have to pick it up with nothing else said; and with nothing listed that the map did not
  * always have, the layers keep the order they always had.
@@ -8,19 +8,20 @@ import { render, renderHook, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { FALLBACK_THEME } from "../lib/palette";
 import { PRINT_OVERLAYS } from "../print/overlays";
+import { type AnyMapOverlay, layersAt, mapOverlay } from "./overlay-entry";
+import { MAP_OVERLAYS } from "./overlay-list";
 import {
-  type AnyMapOverlay,
-  layersAt,
   type MapOverlayContext,
-  mapOverlay,
+  mapOverlayPrint,
+  mapOverlayScreen,
   onMapOf,
   overlayCardOf,
   overlayLayerRows,
   overlaySwitchesOf,
   printEntriesOf,
   useOverlayStage,
-} from "./overlay-entry";
-import { MAP_OVERLAYS } from "./overlay-list";
+} from "./overlay-screen";
+import { MAP_OVERLAY_SCREENS } from "./overlay-screen-list";
 import { overlayLayers, overlaySources } from "./overlays";
 
 const theme = FALLBACK_THEME.light;
@@ -32,11 +33,13 @@ const dummy = mapOverlay({
     things: () => [{ id: "o-dummy-dot", type: "circle", source: "o-dummy" }],
     homes: () => [{ id: "o-dummy-name", type: "symbol", source: "o-dummy" }],
   },
-  print: [{ id: "dummy", label: "Dummies", initially: () => false, apply: () => undefined }],
+});
+const dummyScreen = mapOverlayScreen(dummy, {
   layerRows: (onMap: { count: number }) => <p>{onMap.count} dummies</p>,
   stage: "after-reach",
   useOnMap: ({ engine }) => ({ count: engine ? 2 : 0 }),
 });
+const dummyPrint = mapOverlayPrint(dummy, { print: [{ id: "dummy", label: "Dummies", initially: () => false, apply: () => undefined }] });
 const listed: AnyMapOverlay[] = [...MAP_OVERLAYS, dummy];
 
 test("a listed overlay's source is in the map's style, with what it asks for the source", () => {
@@ -287,8 +290,8 @@ test("the map's layers are the ones it always had, in the order it always had th
 });
 
 test("a listed overlay's tick boxes follow the map's own on a printed map", () => {
-  expect(printEntriesOf(listed, "end").map((entry) => entry.id)).toContain("dummy");
-  expect(printEntriesOf(listed, "ranges").map((entry) => entry.id)).not.toContain("dummy");
+  expect(printEntriesOf([dummyPrint], "end").map((entry) => entry.id)).toContain("dummy");
+  expect(printEntriesOf([dummyPrint], "ranges").map((entry) => entry.id)).not.toContain("dummy");
   expect(PRINT_OVERLAYS.map((entry) => entry.id)).toMatchInlineSnapshot(`
     [
       "names",
@@ -311,8 +314,8 @@ test("a listed overlay's tick boxes follow the map's own on a printed map", () =
 });
 
 test("a listed overlay's hook is called at its stage only, and its rows are given what it returned", () => {
-  const use = vi.fn(dummy.useOnMap!);
-  const list = [{ ...dummy, useOnMap: use }];
+  const use = vi.fn(dummyScreen.useOnMap!);
+  const list = [{ ...dummyScreen, useOnMap: use }];
   const context = { engine: {} } as MapOverlayContext;
   const { result } = renderHook(() => {
     const results = new Map<string, unknown>();
@@ -326,15 +329,15 @@ test("a listed overlay's hook is called at its stage only, and its rows are give
   });
   expect(result.current.early).toBe(0);
   expect(use).toHaveBeenCalledTimes(1);
-  expect(onMapOf(result.current.results, dummy)).toEqual({ count: 2 });
+  expect(onMapOf(result.current.results, dummyScreen)).toEqual({ count: 2 });
   render(<div>{overlayLayerRows(list, result.current.results)}</div>);
   expect(screen.getByText("2 dummies")).toBeInTheDocument();
-  expect(() => onMapOf(new Map(), dummy)).toThrow(/not in the list/);
+  expect(() => onMapOf(new Map(), dummyScreen)).toThrow(/not in the list/);
 });
 
 test("rows at the foot of the Layers sheet follow those at its head, whatever their place in the list", () => {
-  const foot = mapOverlay({ id: "foot", sources: [], layerRows: () => <p>At the foot</p>, rowsAt: "foot" });
-  const head = mapOverlay({ id: "head", sources: [], layerRows: () => <p>At the head</p> });
+  const foot = mapOverlayScreen(mapOverlay({ id: "foot", sources: [] }), { layerRows: () => <p>At the foot</p>, rowsAt: "foot" });
+  const head = mapOverlayScreen(mapOverlay({ id: "head", sources: [] }), { layerRows: () => <p>At the head</p> });
   const results = new Map<string, unknown>([
     ["foot", undefined],
     ["head", undefined],
@@ -344,8 +347,11 @@ test("rows at the foot of the Layers sheet follow those at its head, whatever th
 });
 
 test("the card over the map is the first open at the front, then behind, and the cards keep the order they always had", () => {
-  const behind = mapOverlay({ id: "behind", sources: [], card: (open: boolean) => (open ? "behind" : null), cardAt: "behind" });
-  const front = mapOverlay({ id: "front", sources: [], card: (open: boolean) => (open ? "front" : null) });
+  const behind = mapOverlayScreen(mapOverlay({ id: "behind", sources: [] }), {
+    card: (open: boolean) => (open ? "behind" : null),
+    cardAt: "behind",
+  });
+  const front = mapOverlayScreen(mapOverlay({ id: "front", sources: [] }), { card: (open: boolean) => (open ? "front" : null) });
   const open = (both: boolean) =>
     new Map<string, unknown>([
       ["behind", true],
@@ -365,7 +371,7 @@ test("the card over the map is the first open at the front, then behind, and the
     }),
   );
   const order: unknown[] = [];
-  for (let card = overlayCardOf(MAP_OVERLAYS, results); card !== null; card = overlayCardOf(MAP_OVERLAYS, results)) {
+  for (let card = overlayCardOf(MAP_OVERLAY_SCREENS, results); card !== null; card = overlayCardOf(MAP_OVERLAY_SCREENS, results)) {
     order.push(card);
     for (const result of results.values() as Iterable<Record<string, unknown>>)
       for (const key of Object.keys(result)) if (result[key] === card) result[key] = null;
@@ -375,7 +381,7 @@ test("the card over the map is the first open at the front, then behind, and the
 
 test("a listed overlay's switches are among the map's buttons, set from what its hook returned", () => {
   const setOn = vi.fn();
-  const switches = overlaySwitchesOf(MAP_OVERLAYS, new Map([["repeaters", { on: true, setOn }]]));
+  const switches = overlaySwitchesOf(MAP_OVERLAY_SCREENS, new Map([["repeaters", { on: true, setOn }]]));
   expect(switches.map(({ id, label, on }) => ({ id, label, on }))).toEqual([{ id: "repeaters", label: "Repeaters", on: true }]);
   switches[0]!.set(false);
   expect(setOn).toHaveBeenCalledWith(false);
