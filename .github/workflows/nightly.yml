@@ -160,9 +160,13 @@ jobs:
         run: docker buildx build --platform "${{ matrix.platform }}" --load --tag outpost:nightly .
       - name: The image is for the platform asked for
         run: test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' outpost:nightly)" = "${{ matrix.platform }}"
+      # Published on 127.0.0.1 only, and told so: without OUTPOST_PUBLISHED_ADDRESS (or LAN
+      # access) the server refuses to start, as docs/troubleshooting.md says for plain
+      # `docker run`. Node prints the bundle's minified source line before the error, over
+      # 64 KB, which GitHub's log cuts off with the error after it; hence the `cut`.
       - name: Start it and wait for it to answer
         run: |
-          docker run --detach --name outpost --platform "${{ matrix.platform }}" --publish 127.0.0.1:8080:8080 outpost:nightly
+          docker run --detach --name outpost --platform "${{ matrix.platform }}" --publish 127.0.0.1:8080:8080 --env OUTPOST_PUBLISHED_ADDRESS=127.0.0.1 outpost:nightly
           for attempt in $(seq 1 90); do
             if curl --silent --fail http://127.0.0.1:8080/api/health; then
               echo
@@ -170,7 +174,7 @@ jobs:
             fi
             sleep 2
           done
-          docker logs outpost
+          docker logs outpost 2>&1 | cut -c1-2000
           exit 1
       - name: Stop it
         if: ${{ always() }}
