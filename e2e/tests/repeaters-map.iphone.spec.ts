@@ -75,6 +75,9 @@ test.describe("repeaters on a map, on an iPhone", () => {
     const heading = page.locator("#repeaters-results");
     await expect(heading).toHaveText(/2 repeaters of 6, nearest to a point on the map \(54\.4\d, -2\.9\d\) first/);
     await expect(page.getByRole("combobox", { name: "Measure from" })).toHaveText(/A point on the map \(54\.4\d, -2\.9\d\)/);
+    // The map stays where it was, though the point is near its edge: the taps below aim by the view.
+    await idle(page);
+    await expect(page).toHaveURL(/[?&]map=54\.5200%2C-3\.0500%2C9\.50&/);
 
     // The list, re-sorted from the point, each with its distance.
     await page.getByRole("radio", { name: "List" }).tap();

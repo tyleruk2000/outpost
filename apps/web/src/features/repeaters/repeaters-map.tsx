@@ -161,12 +161,19 @@ export function RepeatersMap({
     opened.current = true;
   }, [engine, view, position, withinKm, fallbackKey]);
 
-  // A place chosen in the list's controls (not on the map) is brought into view.
+  // A place chosen in the list's controls (not on the map) is brought into view. A point tapped or dragged to on
+  // the map is where the person put it: the map stays still, even for one near its edge, which is not "in view"
+  // by isInView's margin (the map used to zoom out round it, and a second tap then missed what it aimed at).
   const placeKey = position ? `${position.lat},${position.lon}` : "";
   const shownPlace = useRef(placeKey);
+  const placedOnMap = useRef<LatLon | null>(null);
   useEffect(() => {
     if (!engine || !position || !opened.current || shownPlace.current === placeKey) return;
     shownPlace.current = placeKey;
+    const placed = placedOnMap.current;
+    placedOnMap.current = null;
+    // The address keeps a point to five decimals.
+    if (placed && Math.abs(placed.lat - position.lat) < 1e-4 && Math.abs(placed.lon - position.lon) < 1e-4) return;
     if (!engine.isInView(position)) engine.fitBounds(boxAround(position, (withinKm ?? 25) * 1000), { maxZoom: 12 });
   }, [engine, position, placeKey, withinKm]);
 
@@ -178,7 +185,10 @@ export function RepeatersMap({
   }, [engine, position, theme.primary, pinLabel]);
   useEffect(() => {
     if (!engine) return;
-    return engine.on("pindrag", (at) => latest.current.origin.set({ kind: "point", lat: at.lat, lon: at.lon }));
+    return engine.on("pindrag", (at) => {
+      placedOnMap.current = { lat: at.lat, lon: at.lon };
+      latest.current.origin.set({ kind: "point", lat: at.lat, lon: at.lon });
+    });
   }, [engine]);
 
   // The ring round the repeater that is open: at once from what is drawn, else from its details.
@@ -211,6 +221,7 @@ export function RepeatersMap({
       else if (found) engine.flyTo({ lat: found.lat, lon: found.lon }, Math.min(engine.getZoom() + 2, 14));
       else {
         now.onSelect(null);
+        placedOnMap.current = { lat: at.lat, lon: at.lon };
         now.origin.set({ kind: "point", lat: at.lat, lon: at.lon });
       }
     });
