@@ -679,7 +679,9 @@ export function createStorageService(ctx: AppContext): StorageService {
 
   /** `check`, held to a time limit, and never two at once for the same location. */
   async function probe(row: LocationRow, search: boolean): Promise<boolean> {
-    if (probing.has(row.id)) return markAway(row.id, NOT_ANSWERING);
+    // An overlapping refresh is not evidence of a lost drive. The first check owns the
+    // deadline and the announcement, including when the drive eventually comes back.
+    if (probing.has(row.id)) return false;
     let late = false;
     const run = check(row, search).finally(() => {
       if (probing.get(row.id) === run) probing.delete(row.id);
@@ -698,9 +700,18 @@ export function createStorageService(ctx: AppContext): StorageService {
     const outcome = await Promise.race([
       run,
       new Promise<"late">((resolve) => {
-        timer = setTimeout(() => resolve("late"), config.storageProbeTimeoutMs);
+        // Reading a marker takes several turns (realpath, open, read, close, statfs).
+        // A single deadline fires ahead of those callbacks after a long SQLite write,
+        // even on the internal disk. Count short waits the server actually got to
+        // finish. A stalled share still times out while the event loop is responsive.
+        const slice = Math.min(50, Math.ceil(config.storageProbeTimeoutMs / 25));
+        let remaining = config.storageProbeTimeoutMs;
+        timer = setInterval(() => {
+          remaining -= slice;
+          if (remaining <= 0) resolve("late");
+        }, slice);
       }),
-    ]).finally(() => clearTimeout(timer));
+    ]).finally(() => clearInterval(timer));
     if (outcome !== "late") return outcome;
     late = true;
     return markAway(row.id, NOT_ANSWERING);

@@ -19,7 +19,7 @@ import { type JobRun, PermanentJobError } from "../../core/jobs.ts";
 import type { RateLimiter } from "../../core/throttle.ts";
 import type { WrittenRecord } from "../../core/written.ts";
 import type { downloads } from "../../db/schema.ts";
-import { type DownloadRows, type DownloadState, type Live, text } from "./rows.ts";
+import { type DownloadRows, type DownloadState, keptByChoice, type Live, text } from "./rows.ts";
 import type { DownloadKind, DownloadRow, Fetcher, InstallContext, Installer, InstallMeta } from "./types.ts";
 
 export const PART_SUFFIX = ".part";
@@ -112,6 +112,7 @@ export interface DownloadRunDeps {
   flush: (id: string) => void;
   /** What is left to do when a run ends, however it ended. */
   ended: (id: string) => void;
+  discardCancelledFile: (id: string) => Promise<void>;
 }
 
 export function createDownloadRun(ctx: AppContext, deps: DownloadRunDeps) {
@@ -426,10 +427,18 @@ export function createDownloadRun(ctx: AppContext, deps: DownloadRunDeps) {
         collectionId = installed?.collectionId;
         installMeta = installed?.meta;
       } catch (error) {
+        // Keep a verified source file under its own name, even on a normal install
+        // failure (not just a power cut). Cancel discards an explicitly temporary
+        // country file only after checking ownership. Pause and retry still reuse it.
+        if (keptByChoice(row)) throw error;
+        if (run.signal.reason === "cancelled" && (row.meta.countryFile as { keep?: boolean } | undefined)?.keep === false) {
+          await deps.discardCancelledFile(id).catch((err) => run.log.warn({ err }, "could not remove a cancelled country file"));
+          throw error;
+        }
         // Not installed, so the file gives its final name back. A retry finds the verified
         // partial file and goes straight to installing; removing the download deletes it.
         // An installer that found the file unusable may already have removed it.
-        await fs.promises.rename(finalPath, partPath).catch((renameError: NodeJS.ErrnoException) => {
+        await placeWithoutReplacing(finalPath, partPath).catch((renameError: NodeJS.ErrnoException) => {
           if (renameError.code !== "ENOENT") run.log.warn({ err: renameError }, "could not set aside a file that failed to install");
         });
         throw error;

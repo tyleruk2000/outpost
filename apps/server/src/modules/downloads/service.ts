@@ -33,7 +33,7 @@ import { WrittenRecord } from "../../core/written.ts";
 import { downloads } from "../../db/schema.ts";
 import { createHttpFetcher } from "./http-fetcher.ts";
 import { createDownloadReading } from "./reading.ts";
-import { createDownloadRows, type DownloadState, type Live } from "./rows.ts";
+import { createDownloadRows, type DownloadState, keptByChoice, type Live } from "./rows.ts";
 import {
   type ActiveRun,
   createDownloadRun,
@@ -90,37 +90,6 @@ const startSchema = z.object({
   meta: z.record(z.string(), z.unknown()).optional(),
   note: z.string().max(1000).optional(),
 });
-
-/**
- * Whether the person chose to keep this download's file for itself, beyond what is read out of it. A download
- * says so in its own words, as the module that started it wrote them:
- *
- * - a country file (`meta.countryFile.keep`): "keep the source file" in Add a place and Map data (`keep` on
- *   `/api/maps/data/add`, remembered as `maps.countryFileKeep`), and "keep the file" on Places to find;
- * - a road extract from before country files (`meta.roads.keepExtract`);
- * - a places file from before country files (`meta.reference.options.keep` of "file").
- *
- * Every other download has no such choice: its file is what gets installed, and is nobody's until it is.
- *
- * THE RULE. A file the person chose to keep is never renamed and never deleted by the download manager once it
- * has its final name: not when the download fails, not when it is retried, not when it is removed, and not by
- * anything Outpost does of its own accord at start-up (the clearing of old road downloads removes records through
- * `remove`). It stays under its own name, as the person asked, whatever became of reading it. A file that is not
- * kept, left under its final name by a stop of the server, is given its partial name back and goes when a person
- * removes the download, and only when it is that download's own (`ownPlacedFile`).
- *
- * A module that adds a choice to keep a download's file must add its words here.
- */
-export function keptByChoice(row: Pick<DownloadRow, "meta">): boolean {
-  const meta = row.meta as {
-    countryFile?: { keep?: unknown } | null;
-    roads?: { keepExtract?: unknown } | null;
-    reference?: { options?: { keep?: unknown } | null } | null;
-  };
-  const of = <T extends object>(value: T | null | undefined | boolean): T | undefined =>
-    value !== null && typeof value === "object" ? value : undefined;
-  return of(meta.countryFile)?.keep === true || of(meta.roads)?.keepExtract === true || of(of(meta.reference)?.options)?.keep === "file";
-}
 
 export function createDownloadsService(ctx: AppContext): DownloadsService {
   const { db } = ctx;
@@ -314,9 +283,10 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
    * collection and no other download at that place. Null for anything else, a person's own file of that name
    * included. Reads the whole file.
    */
-  async function ownPlacedFile(id: string): Promise<{ finalPath: string; partPath: string } | null> {
+  async function ownPlacedFile(id: string, installing = false): Promise<{ finalPath: string; partPath: string } | null> {
     const mine = (): DownloadRow | undefined => {
       const row = closed ? undefined : get(id);
+      if (installing) return running.has(id) ? row : undefined;
       return row && (row.state === "failed" || row.state === "cancelled") && !running.has(id) ? row : undefined;
     };
     const row = mine();
@@ -330,7 +300,11 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
     if (ctx.services.collections.list().some((held) => held.locationId === row.locationId && held.relPath === row.relPath)) return null;
     if ((await sha256File(finalPath, { signal: closing.signal, fromStorage: true })) !== row.sha256Actual) return null;
     // The file took a while to read: only if nothing has changed since.
+    const current = await fs.promises.lstat(finalPath).catch(() => null);
+    if (!current || current.dev !== entry.dev || current.ino !== entry.ino || current.ctimeMs !== entry.ctimeMs) return null;
     if (!mine() || (await entryExists(partPath))) return null;
+    if (othersAt(row.locationId, row.relPath, id, EVERY_STATE).length > 0) return null;
+    if (ctx.services.collections.list().some((held) => held.locationId === row.locationId && held.relPath === row.relPath)) return null;
     return { finalPath, partPath };
   }
 
@@ -391,6 +365,10 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
     rows,
     flush,
     ended,
+    async discardCancelledFile(id) {
+      const own = await ownPlacedFile(id, true);
+      if (own) await fs.promises.unlink(own.finalPath);
+    },
   });
 
   ctx.jobs.register<JobPayload>(DOWNLOAD_JOB, {

@@ -1300,8 +1300,8 @@ describe("Add a place", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Download · 5\.40 GB$/ }));
     await waitFor(() => expect(posted("/api/maps/data/add")).toHaveLength(2));
     expect(posted("/api/maps/data/add")).toEqual([
-      { regionId: "france", kinds: ["roads", "street-names"], keep: false },
-      { regionId: "switzerland", kinds: ["roads", "street-names"], keep: false },
+      { regionId: "france", kinds: ["roads", "street-names"], keep: false, remember: true },
+      { regionId: "switzerland", kinds: ["roads", "street-names"], keep: false, remember: true },
     ]);
   });
 
@@ -1535,7 +1535,7 @@ describe("Add a place", () => {
     expect(total()).toHaveTextContent(/the source file \(\d\.\d+ GB\) deleted once read\./);
     await user.click(within(dialog).getByRole("button", { name: /^Download · / }));
     await waitFor(() =>
-      expect(posted("/api/maps/data/add")).toEqual([{ regionId: "france", kinds: ["roads", "street-names"], keep: false }]),
+      expect(posted("/api/maps/data/add")).toEqual([{ regionId: "france", kinds: ["roads", "street-names"], keep: false, remember: true }]),
     );
   });
 

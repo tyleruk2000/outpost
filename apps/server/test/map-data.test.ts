@@ -172,8 +172,8 @@ describe("one country file for roads and places", () => {
     expect(answer.summary.locations.reduce((sum, entry) => sum + entry.bytes, 0)).toBe(answer.summary.totalBytes);
     expect(rowOf(answer, "extract")).toEqual([]);
     expect(mc.lastRead).toMatchObject({ fileName: "monaco-261121.osm.pbf", bytes: body.length, kept: false, dataDate: "2026-11-21" });
-    expect(answer.countryFileChoice.keep).toBe(false);
-    expect(app.ctx.services.settings.get("maps.countryFileKeep")).toBe("delete");
+    expect(answer.countryFileChoice.keep).toBeNull();
+    expect(app.ctx.services.settings.get("maps.countryFileKeep")).toBe("ask");
   });
 
   it("keeps the file when asked, as a country file in Storage, and reads it again with no download", async () => {
@@ -182,6 +182,7 @@ describe("one country file for roads and places", () => {
       regionId: "monaco",
       kinds: ["roads", "places"],
       keep: true,
+      remember: true,
       locationId: location.id,
     });
     expect(added.status, JSON.stringify(added.body)).toBe(200);

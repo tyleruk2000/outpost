@@ -129,3 +129,34 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
 
   return { get, requireRow, locationName, toDto, announce, write };
 }
+
+/**
+ * Whether the person chose to keep this download's file for itself, beyond what is read out of it. A download
+ * says so in its own words, as the module that started it wrote them:
+ *
+ * - a country file (`meta.countryFile.keep`): "keep the source file" in Add a place and Map data (`keep` on
+ *   `/api/maps/data/add`, optionally remembered as `maps.countryFileKeep`), and "keep the file" on Places to find;
+ * - a road extract from before country files (`meta.roads.keepExtract`);
+ * - a places file from before country files (`meta.reference.options.keep` of "file").
+ *
+ * Every other download has no such choice: its file is what gets installed, and is nobody's until it is.
+ *
+ * THE RULE. A file the person chose to keep is never renamed and never deleted by the download manager once it
+ * has its final name: not when the download fails, not when it is retried, not when it is removed, and not by
+ * anything Outpost does of its own accord at start-up (the clearing of old road downloads removes records through
+ * `remove`). It stays under its own name, as the person asked, whatever became of reading it. A file that is not
+ * kept, left under its final name by a stop of the server, is given its partial name back and goes when a person
+ * removes the download, and only when it is that download's own (`ownPlacedFile`).
+ *
+ * A module that adds a choice to keep a download's file must add its words here.
+ */
+export function keptByChoice(row: Pick<DownloadRow, "meta">): boolean {
+  const meta = row.meta as {
+    countryFile?: { keep?: unknown } | null;
+    roads?: { keepExtract?: unknown } | null;
+    reference?: { options?: { keep?: unknown } | null } | null;
+  };
+  const of = <T extends object>(value: T | null | undefined | boolean): T | undefined =>
+    value !== null && typeof value === "object" ? value : undefined;
+  return of(meta.countryFile)?.keep === true || of(meta.roads)?.keepExtract === true || of(of(meta.reference)?.options)?.keep === "file";
+}

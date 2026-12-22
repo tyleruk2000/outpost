@@ -87,9 +87,11 @@ Eject a drive in the operating system first, and only when nothing is being writ
 
 ### A network share whose server is switched off
 
-A location that does not answer its check within 5 seconds is marked "The location is
-not answering", and everything on it fails at once with a plain message while the rest
-of Outpost carries on. It is picked up again within a check or two of answering.
+Outpost normally waits 5 seconds for a location to answer. It allows extra time when
+the server itself is busy and cannot read the answer yet. If the location still has
+not answered, Outpost marks it "The location is not answering". Anything that needs
+it fails at once with a plain message while the rest of Outpost carries on. It is
+picked up again within a check or two of answering.
 
 ### Keeping the map on the device and the library on a NAS
 

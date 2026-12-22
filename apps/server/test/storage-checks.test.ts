@@ -36,6 +36,26 @@ function changes(server: TestApp) {
 }
 
 describe("the regular storage check", () => {
+  it("does not lose healthy drives when the server itself cannot run their callbacks for longer than the timeout", async () => {
+    app = await createTestApp({ OUTPOST_STORAGE_PROBE_TIMEOUT_MS: "100" });
+    const storage = app.ctx.services.storage;
+    await storage.add({ name: "Second", path: path.join(app.dir, "storage", "second"), kind: "network" });
+    const seen = changes(app);
+    const checking = storage.refresh();
+    // The file threads can answer, but the server cannot handle those answers yet.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
+    expect((await checking).map((row) => row.status)).toEqual(["available", "available"]);
+    expect(seen).toEqual([]);
+  });
+
+  it("keeps a drive available while an overlapping check is still within its time", async () => {
+    app = await createTestApp();
+    const storage = app.ctx.services.storage;
+    const seen = changes(app);
+    await Promise.all([storage.refresh(), storage.refresh()]);
+    expect(seen).toEqual([]);
+  });
+
   it("never announces free space moving, but records it once it has moved noticeably", async () => {
     app = await createTestApp();
     let free = 100 * GiB;

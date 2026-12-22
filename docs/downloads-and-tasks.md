@@ -25,6 +25,11 @@ just started, or does not say how much there is). **In progress** has each downl
 **Needs attention** holds those that stopped and will not continue by themselves, with
 the reason and **Retry**; **History** lists what finished.
 
+If you cancel while Outpost is reading a country file, it keeps the verified file
+under its own name if you chose **Keep**. If you chose to delete it after reading,
+Outpost discards that temporary file and a retry downloads it again. Use **Pause**
+to keep the download for later.
+
 **Details** on a row opens that download's page: where it comes from, its speed over
 time, every change of state, its checksum and where it was put. See
 [troubleshooting.md](troubleshooting.md#downloads) for what its messages mean.

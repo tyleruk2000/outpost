@@ -1117,6 +1117,7 @@ function Flow({
               kinds: read.length > 0 ? read : ["extract"],
               ...(fileLayers.length > 0 ? { layers: fileLayers } : {}),
               keep: kept ? true : (keepChoice ?? false),
+              ...(!kept && !mustKeep && keepChoice !== data.countryFileChoice.keep ? { remember: true } : {}),
               ...(ticks.has("walk") ? { streets: workWhere !== OWN ? { workLocationId: workWhere } : {} } : {}),
               ...(kept
                 ? { locationId: kept.locationId ?? undefined }

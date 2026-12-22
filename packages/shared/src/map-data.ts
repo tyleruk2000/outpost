@@ -350,6 +350,8 @@ export interface MapDataAddRequest {
   locationId?: string;
   /** The country file once read: keep it (true) or delete it (false). Required whenever a country file is involved. */
   keep?: boolean;
+  /** Only when the person chose a new default in Add a place. */
+  remember?: boolean;
   /** For places to find: the layers to read; the five safety layers and food and supplies when left out. */
   layers?: string[];
   /** Read a kept country file only if its data is from this day or later ("2026-11-01"); otherwise download a new one. */

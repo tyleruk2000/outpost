@@ -93,6 +93,7 @@ export const mapDataAddSchema = z
       .max(7),
     locationId: z.string().min(1).max(100).optional(),
     keep: z.boolean().optional(),
+    remember: z.boolean().optional(),
     layers: z
       .array(z.enum(EXTRACT_LAYERS as [string, ...string[]]))
       .max(12)
@@ -711,7 +712,7 @@ export function createMapDataAdd(ctx: AppContext, osNames: () => OsNamesService 
         keep: body.keep,
         ...(body.locationId ? { locationId: body.locationId } : {}),
         ...(body.newerThan ? { newerThan: body.newerThan } : {}),
-        remember: true,
+        remember: body.remember === true,
         ...(body.streets ? { streets: body.streets } : {}),
       });
       countryFile = added.countryFile;

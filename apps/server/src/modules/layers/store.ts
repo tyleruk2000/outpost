@@ -534,12 +534,13 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
   async function findDuplicates(collectionId: string): Promise<number> {
     forget();
-    const rows = sqlite
-      .prepare(
-        `SELECT id, provider, source_id AS sourceId, layer, name, lat, lon, props FROM reference_features
-         WHERE collection_id = ? AND duplicate_of IS NULL ORDER BY id`,
-      )
-      .all(collectionId) as Array<{
+    const page = sqlite.prepare(
+      `SELECT id, provider, source_id AS sourceId, layer, name, lat, lon, props FROM reference_features
+         WHERE collection_id = ? AND id > ? AND duplicate_of IS NULL ORDER BY id LIMIT 512`,
+    );
+    // A whole country's rows and JSON can exceed the heap that the PBF reader just saved.
+    // Page by id, since marking a duplicate changes which records match the next query.
+    type Candidate = {
       id: number;
       provider: string;
       sourceId: string;
@@ -548,7 +549,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       lat: number | null;
       lon: number | null;
       props: string;
-    }>;
+    };
     const sameRecordOf = sqlite.prepare(
       `SELECT id FROM reference_features WHERE provider = ? AND source_id = ? AND collection_id != ? AND collection_id NOT LIKE 'pending:%'
        AND duplicate_of IS NULL LIMIT 1`,
@@ -577,92 +578,98 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
        WHERE ${rtreeWhere} AND f.layer = ? AND f.provider != ? AND f.collection_id != ? AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL`,
     );
     let found = 0;
-    let done = 0;
-    for (const row of rows) {
-      let original: number | undefined;
-      original = sameRecord(row.provider, row.sourceId, collectionId);
-      if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
-        const wikidata = (JSON.parse(row.props) as Record<string, string>).wikidata;
-        if (wikidata && /^Q\d+$/.test(wikidata)) {
-          // The Wikidata item is the duplicate: the mapped object has the outline.
-          const item = (byWikidata.get(wikidata) as { id: number } | undefined)?.id;
-          if (item !== undefined) {
-            markDuplicate.run(row.id, item);
-            found += 1;
+    let after = 0;
+    for (;;) {
+      const rows = page.all(collectionId, after) as Candidate[];
+      if (rows.length === 0) break;
+      for (const row of rows) {
+        after = row.id;
+        let original: number | undefined;
+        original = sameRecord(row.provider, row.sourceId, collectionId);
+        if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
+          const wikidata = (JSON.parse(row.props) as Record<string, string>).wikidata;
+          if (wikidata && /^Q\d+$/.test(wikidata)) {
+            // The Wikidata item is the duplicate: the mapped object has the outline.
+            const item = (byWikidata.get(wikidata) as { id: number } | undefined)?.id;
+            if (item !== undefined) {
+              markDuplicate.run(row.id, item);
+              found += 1;
+            }
           }
         }
-      }
-      if (original === undefined && row.provider === "wikidata") {
-        original = (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
-      }
-      if (original === undefined && row.layer === "food" && row.lat !== null && row.lon !== null && row.name) {
-        // A shop in two sources: its own, stricter test (core/geo/food-tags.ts), as shops of one chain stand close together.
-        const dLat = SAME_SHOP_POSTCODE_METRES / 111_000;
-        const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
-        const props = JSON.parse(row.props) as Record<string, string>;
-        const match = (
-          near.all(row.lon - dLon, row.lon + dLon, row.lat - dLat, row.lat + dLat, row.layer, row.provider, collectionId) as Array<{
+        if (original === undefined && row.provider === "wikidata") {
+          original = (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
+        }
+        if (original === undefined && row.layer === "food" && row.lat !== null && row.lon !== null && row.name) {
+          // A shop in two sources: its own, stricter test (core/geo/food-tags.ts), as shops of one chain stand close together.
+          const dLat = SAME_SHOP_POSTCODE_METRES / 111_000;
+          const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
+          const props = JSON.parse(row.props) as Record<string, string>;
+          const match = (
+            near.all(row.lon - dLon, row.lon + dLon, row.lat - dLat, row.lat + dLat, row.layer, row.provider, collectionId) as Array<{
+              id: number;
+              name: string;
+              lat: number;
+              lon: number;
+              provider: string;
+              props: string;
+            }>
+          )
+            .map((candidate) => ({ candidate, metres: haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) }))
+            .sort((a, b) => a.metres - b.metres)
+            .find(({ candidate, metres }) =>
+              sameShop(
+                { provider: row.provider, name: row.name, props },
+                { provider: candidate.provider, name: candidate.name, props: JSON.parse(candidate.props) as Record<string, string> },
+                metres,
+              ),
+            )?.candidate;
+          if (match) {
+            // The mapped record leads, as it says what kind of shop it is and when it opens; the Agency's is listed beside it.
+            if (row.provider !== "fsa" && match.provider === "fsa") markDuplicate.run(row.id, match.id);
+            else markDuplicate.run(match.id, row.id);
+            found += 1;
+          }
+          continue;
+        }
+        if (original === undefined && row.lat !== null && row.lon !== null && row.name) {
+          const dLat = SAME_PLACE_METRES / 111_000;
+          const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
+          const candidates = near.all(
+            row.lon - dLon,
+            row.lon + dLon,
+            row.lat - dLat,
+            row.lat + dLat,
+            row.layer,
+            row.provider,
+            collectionId,
+          ) as Array<{
             id: number;
             name: string;
             lat: number;
             lon: number;
-            provider: string;
-            props: string;
-          }>
-        )
-          .map((candidate) => ({ candidate, metres: haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) }))
-          .sort((a, b) => a.metres - b.metres)
-          .find(({ candidate, metres }) =>
-            sameShop(
-              { provider: row.provider, name: row.name, props },
-              { provider: candidate.provider, name: candidate.name, props: JSON.parse(candidate.props) as Record<string, string> },
-              metres,
-            ),
-          )?.candidate;
-        if (match) {
-          // The mapped record leads, as it says what kind of shop it is and when it opens; the Agency's is listed beside it.
-          if (row.provider !== "fsa" && match.provider === "fsa") markDuplicate.run(row.id, match.id);
-          else markDuplicate.run(match.id, row.id);
+          }>;
+          original = candidates.find(
+            (candidate) =>
+              sameName(candidate.name, row.name) && haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) <= SAME_PLACE_METRES,
+          )?.id;
+        }
+        if (original !== undefined && original !== row.id) {
+          markDuplicate.run(original, row.id);
           found += 1;
         }
-        done += 1;
-        if (done % 2_000 === 0) await yieldToEventLoop();
-        continue;
       }
-      if (original === undefined && row.lat !== null && row.lon !== null && row.name) {
-        const dLat = SAME_PLACE_METRES / 111_000;
-        const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
-        const candidates = near.all(
-          row.lon - dLon,
-          row.lon + dLon,
-          row.lat - dLat,
-          row.lat + dLat,
-          row.layer,
-          row.provider,
-          collectionId,
-        ) as Array<{
-          id: number;
-          name: string;
-          lat: number;
-          lon: number;
-        }>;
-        original = candidates.find(
-          (candidate) =>
-            sameName(candidate.name, row.name) && haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) <= SAME_PLACE_METRES,
-        )?.id;
-      }
-      if (original !== undefined && original !== row.id) {
-        markDuplicate.run(original, row.id);
-        found += 1;
-      }
-      done += 1;
-      if (done % 2_000 === 0) await yieldToEventLoop();
+      await yieldToEventLoop();
     }
     return found;
   }
 
   const store: ReferenceStore = {
     sink(owner, provider, retrievedAt) {
+      // The final PBF pass replays paths from a synchronous spool. Until the sink
+      // flushes, awaiting add() only drains microtasks. Keep the SQLite write (including
+      // spatial and full-text indexes) short and let requests and file callbacks run.
+      const batch = provider === "osm-extract" ? 256 : INSERT_BATCH;
       let features: NewFeature[] = [];
       let figures: NewCountryFigure[] = [];
       const problems: string[] = [];
@@ -687,7 +694,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         },
         async add(feature) {
           features.push(feature);
-          if (features.length >= INSERT_BATCH) await flush();
+          if (features.length >= batch) await flush();
         },
         async figure(figure) {
           figures.push(figure);

@@ -878,6 +878,36 @@ describe("a query answer that cannot be written", () => {
 });
 
 describe("a few hundred thousand features", () => {
+  it("lets a waiting cancellation through before putting a thousand more paths in the database", async () => {
+    const sink = app.ctx.services.layers.store.sink("pending:stop", "osm-extract", Date.now());
+    const stop = new AbortController();
+    setImmediate(() => stop.abort());
+    for (let i = 0; i < 1000 && !stop.signal.aborted; i++) {
+      await sink.add({
+        sourceId: `way/${i}`,
+        layer: "rights-of-way",
+        kind: "path",
+        name: "Path",
+        altNames: "",
+        country: "GB",
+        lat: 50,
+        lon: 1,
+        bbox: null,
+        geometry: null,
+        props: {},
+        provenance: "public-infrastructure",
+        accuracy: "Test",
+        accuracyMeters: null,
+        publisher: "Test",
+        license: "Test",
+        sourceUrl: null,
+        publishedAt: null,
+      });
+    }
+    expect(sink.count).toBeLessThan(1000);
+    await app.ctx.services.layers.store.removeRows("pending:stop");
+  });
+
   it("answers views of the world, a country and a town quickly, counting by patch where there are too many to send", async () => {
     const sink = app.ctx.services.layers.store.sink("perf-pack", "import", Date.now());
     let seed = 7;

@@ -774,6 +774,33 @@ function registerOnFreeKind(target: TestApp, installer: Installer): DownloadKind
   throw new Error("every download kind already has an installer");
 }
 
+describe("stopping a country read after verification", () => {
+  it.each([true, false])("honours keep=%s on cancel without leaving a complete .part", async (keep) => {
+    app = await createTestApp();
+    const server = await fileServer();
+    const body = testBytes(60_000, 91);
+    server.routes.set("/pack", { body });
+    let installing = false;
+    const kind = registerOnFreeKind(app, async ({ signal }) => {
+      installing = true;
+      return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    });
+    const started = await downloads(app).start(
+      request(server, "/pack", "collections/country-files/x.osm.pbf", {
+        kind,
+        meta: { countryFile: { keep } },
+      }),
+    );
+    await waitFor(() => installing, "installing to begin");
+    downloads(app).cancel(started.id);
+    await app.ctx.jobs.whenIdle();
+    const file = finalPath(app, started);
+    expect(fs.existsSync(`${file}.part`)).toBe(false);
+    expect(fs.existsSync(file)).toBe(keep);
+    if (keep) expect(fs.readFileSync(file)).toEqual(body);
+  });
+});
+
 describe("a download whose file was in place when Outpost stopped", () => {
   /**
    * What a stop of the whole server in the middle of installing leaves, as on 21 December 2026 (a read that ran out
