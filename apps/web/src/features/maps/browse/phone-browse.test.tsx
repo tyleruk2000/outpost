@@ -152,10 +152,10 @@ function harness(overrides: Partial<PhoneBrowseInput> = {}) {
       },
       layers: {
         onMap: new Map<string, unknown>([
+          ["reference", { panel: null }],
           ["heard", { layerSources: [] }],
           ["satellites", {}],
         ]),
-        referencePanel: null,
       },
       offline: { overview: { data: undefined, isPending: true }, offlineIntent: null, clearIntent: vi.fn() },
       sun: { locate: { supported: false, state: "off", fix: null }, toggleLocate: vi.fn(), home: null },

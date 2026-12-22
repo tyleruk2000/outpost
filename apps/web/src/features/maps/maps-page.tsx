@@ -611,7 +611,6 @@ export default function MapsPage() {
     },
     layers: {
       onMap: things.onMap,
-      referencePanel: reference.panel,
     },
     offline: {
       ...{ overview, offlineIntent, clearIntent },

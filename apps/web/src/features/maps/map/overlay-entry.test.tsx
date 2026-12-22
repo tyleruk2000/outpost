@@ -328,3 +328,14 @@ test("a listed overlay's hook is called at its stage only, and its rows are give
   expect(screen.getByText("2 dummies")).toBeInTheDocument();
   expect(() => onMapOf(new Map(), dummy)).toThrow(/not in the list/);
 });
+
+test("rows at the foot of the Layers sheet follow those at its head, whatever their place in the list", () => {
+  const foot = mapOverlay({ id: "foot", sources: [], layerRows: () => <p>At the foot</p>, rowsAt: "foot" });
+  const head = mapOverlay({ id: "head", sources: [], layerRows: () => <p>At the head</p> });
+  const results = new Map<string, unknown>([
+    ["foot", undefined],
+    ["head", undefined],
+  ]);
+  render(<div data-testid="rows">{overlayLayerRows([foot, head], results)}</div>);
+  expect([...screen.getByTestId("rows").children].map((row) => row.textContent)).toEqual(["At the head", "At the foot"]);
+});

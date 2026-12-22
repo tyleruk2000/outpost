@@ -1,7 +1,7 @@
 /**
  * The reference layers on the map, as the map's list of overlays takes them (features/maps/map/overlay-entry.tsx):
- * what is drawn, and the hook that draws it. Its card and its panel in the Layers sheet are still the Maps screen's,
- * by name (features/maps/map-cards.tsx, features/maps/browse/use-phone-browse.tsx).
+ * what is drawn, the hook that draws it, and its panel in the Layers sheet. Its card is still the Maps screen's, by
+ * name (features/maps/map-cards.tsx).
  */
 import { useCallback } from "react";
 import { mapOverlay } from "@/features/maps/map/overlay-entry";
@@ -35,4 +35,8 @@ export const referenceOverlay = mapOverlay({
       onFound: context.sheet.showMap,
       way: { from: context.directions.from, onDirections: context.directions.to },
     }),
+  // Its panel (what is switched on, finding by name, the nearest) at the foot of the Layers sheet, under the rows of what
+  // was heard and of satellites.
+  layerRows: (reference) => reference.panel,
+  rowsAt: "foot",
 });

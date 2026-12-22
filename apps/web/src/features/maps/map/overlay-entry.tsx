@@ -12,7 +12,8 @@
  * - `layers`: its layers, by the place in the map's stack they are drawn at (`OverlaySlot`). Within a place, entries
  *   are drawn in the order of the list;
  * - `print`: its tick boxes in "Print or save as PDF", after the map's own;
- * - `layerRows`: its rows in the Layers sheet, given what its hook returned;
+ * - `layerRows`: its rows in the Layers sheet, given what its hook returned, with `rowsAt`, which says where among the
+ *   sheet's rows they stand (`LayerRowsPlace`);
  * - `useOnMap`: the hook that draws it while the map is open, with `stage`, which says where among the screen's own
  *   hooks it is called (see `OverlayStage`). What it returns is read by the screen with `onMapOf`.
  *
@@ -120,6 +121,13 @@ export interface MapOverlayContext extends EarlyOverlayContext {
   navigate: NavigateFunction;
 }
 
+/**
+ * Where an entry's rows stand in the Layers sheet: at its head (the default), in the order of the list; or at its
+ * foot, after every row at the head, in the order of the list. A long panel of its own belongs at the foot.
+ */
+export type LayerRowsPlace = "head" | "foot";
+const ROW_PLACES: readonly LayerRowsPlace[] = ["head", "foot"];
+
 export interface OverlaySourceEntry<Name extends string = string> {
   id: Name;
   /** More for the source than its data: gathering points into counts, say. */
@@ -132,6 +140,7 @@ export interface MapOverlay<OnMap = unknown, Source extends string = string, Sta
   layers?: Partial<Record<OverlaySlot, (theme: MapTheme) => LayerSpecification[]>>;
   print?: PrintOverlay[];
   layerRows?: (onMap: OnMap) => ReactNode;
+  rowsAt?: LayerRowsPlace;
   stage?: Stage;
   useOnMap?: (context: OverlayStageContexts[Stage]) => OnMap;
 }
@@ -184,6 +193,12 @@ export function useOverlayStage<Stage extends OverlayStage>(
   }
 }
 
-/** The listed entries' rows in the Layers sheet, in the order of the list. */
+/** The listed entries' rows in the Layers sheet: those at its head, then those at its foot, each in the order of the list. */
 export const overlayLayerRows = (list: readonly AnyMapOverlay[], results: OverlaysOnMap): ReactNode[] =>
-  list.flatMap((entry) => (entry.layerRows ? [<Fragment key={entry.id}>{entry.layerRows(onMapOf(results, entry))}</Fragment>] : []));
+  ROW_PLACES.flatMap((place) =>
+    list.flatMap((entry) =>
+      entry.layerRows && (entry.rowsAt ?? "head") === place
+        ? [<Fragment key={entry.id}>{entry.layerRows(onMapOf(results, entry))}</Fragment>]
+        : [],
+    ),
+  );

@@ -123,7 +123,6 @@ export interface PhoneBrowseInput {
   layers: {
     /** What the hooks of the listed overlays returned, for their rows (map/overlay-list.ts). */
     onMap: OverlaysOnMap;
-    referencePanel: ReactNode;
   };
   offline: {
     overview: UseQueryResult<MapOverview>;
@@ -410,12 +409,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         }
       />
     ),
-    layers: (
-      <>
-        {overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}
-        {input.layers.referencePanel}
-      </>
-    ),
+    layers: <>{overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}</>,
     offline: (
       <Suspense fallback={<PanelLoading />}>
         <OfflinePanel
