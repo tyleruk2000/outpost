@@ -12,7 +12,7 @@ import type { Location, NavigateFunction } from "react-router";
 import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import type { useHome } from "@/features/households/home";
-import { useReferenceLayers } from "@/features/layers/use-reference-layers";
+import { referenceOverlay } from "@/features/layers/map-overlay";
 import { meshOverlay } from "@/features/mesh/map-overlay";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
 import { repeatersOverlay } from "@/features/repeaters/map-overlay";
@@ -202,8 +202,8 @@ export function useMapThings({
     [setSightStart, setTool],
   );
   const { setLayersAt } = browse;
-  // On a phone the raised sheet hid the map that moved to the record, and its card with it.
-  // On a phone the Layers sheet it was found from goes too.
+  // On a phone the raised sheet hid the map that moved to a record found in the layers, and its card with it; the Layers
+  // sheet it was found from goes too.
   const showMap = useCallback(() => {
     setDetent("peek");
     setLayersAt(null);
@@ -252,19 +252,10 @@ export function useMapThings({
   useOverlayStage(MAP_OVERLAYS, "late", context, onMap);
   const heard = onMapOf(onMap, heardOverlay);
   const rangeCard = heard.rangeCard;
-  // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
-  const reference = useReferenceLayers({
-    engine,
-    browsing: browsing || context.findingInLayers,
-    onFind: context.sheet.findInLayers,
-    // Places to find are added and looked after on Map data; an older link (/maps?reference=manage) leads there too.
-    onManage: useCallback(() => {
-      const fromLink = new URLSearchParams(window.location.search).get("reference") === "manage";
-      navigate(fromLink ? "/maps/data" : "/maps/data?get=places", { replace: fromLink });
-    }, [navigate]),
-    onFound: showMap,
-    way: { from: context.directions.from, onDirections: context.directions.to },
-  });
+  // Reference layers (features/layers/map-overlay.ts): published data drawn when switched on in the Layers tab,
+  // opened by a press.
+  useOverlayStage(MAP_OVERLAYS, "last", context, onMap);
+  const reference = onMapOf(onMap, referenceOverlay);
 
   return {
     ...{ locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters },
