@@ -694,7 +694,7 @@ export default function MapsPage() {
   const { tools, layersList, toolsList } = toolListsOf({
     ...{ isDesktop, inTask, engine, browse, phone, tool, changeTool, rotated, locate, toggleLocate, sources },
     ...{ hillshade, setHillshade, contours, reach, changeContours, locatorGrid, setLocatorGrid, greyLine, satellite },
-    ...{ repeaters, mapStyle, changeMapStyle, roadNumbers, setRoadNumbers, magneticLines, setMagneticLines },
+    ...{ onMap: things.onMap, mapStyle, changeMapStyle, roadNumbers, setRoadNumbers, magneticLines, setMagneticLines },
     ...{ utmGridOn, setUtmGrid, recordTool },
   });
 

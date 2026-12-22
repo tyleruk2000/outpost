@@ -11,7 +11,6 @@ import {
   Palette,
   PenLine,
   Printer,
-  RadioReceiver,
   RadioTower,
   Redo2,
   Ruler,
@@ -38,6 +37,7 @@ import { MAP_STYLE_IDS, MAP_STYLES, type MapStyleId } from "./lib/map-styles";
 import { measure } from "./lib/measure";
 import { pressWord, touchScreen } from "./lib/press";
 import { canRedo, canUndo, isFull, type RouteEdit } from "./lib/route-edit";
+import type { OverlaySwitch } from "./map/overlay-entry";
 import { STRAIGHT_LINES } from "./panels/route-editor";
 import { SunSection } from "./panels/sun";
 import { Locator, PathLocators } from "./radio/locator";
@@ -128,9 +128,8 @@ export interface MapToolsInput {
   /** Whether the Maidenhead locator grid is drawn over the map. */
   locatorGrid: boolean;
   onLocatorGridChange: (on: boolean) => void;
-  /** Whether the repeaters held on this device are drawn over the map; see features/repeaters. Left out, there is no button. */
-  repeaters?: boolean;
-  onRepeatersChange?: (on: boolean) => void;
+  /** The switches other parts of Outpost give, for what they draw over the map (map/overlay-entry.tsx): the repeaters. */
+  switches?: OverlaySwitch[];
   /** Whether day and night are drawn over the map; see grey-line/. Left out, there is no button. */
   greyLine?: boolean;
   onGreyLineChange?: (on: boolean) => void;
@@ -176,8 +175,7 @@ export function mapTools({
   onContoursChange,
   locatorGrid,
   onLocatorGridChange,
-  repeaters,
-  onRepeatersChange,
+  switches,
   greyLine,
   onGreyLineChange,
   satellite,
@@ -289,15 +287,15 @@ export function mapTools({
       disabled,
     });
   }
-  if (onRepeatersChange) {
+  for (const toggle of switches ?? []) {
     tools.push({
-      id: "repeaters",
-      label: "Repeaters",
-      icon: <RadioReceiver />,
+      id: toggle.id,
+      label: toggle.label,
+      icon: toggle.icon,
       group: "radio",
       layer: true,
-      pressed: repeaters ?? false,
-      onPress: () => onRepeatersChange(!repeaters),
+      pressed: toggle.on,
+      onPress: () => toggle.set(!toggle.on),
       disabled,
     });
   }

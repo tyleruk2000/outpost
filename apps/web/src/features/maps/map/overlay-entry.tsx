@@ -17,8 +17,11 @@
  *   sheet's rows they stand (`LayerRowsPlace`);
  * - `card`: its card over the map, given what its hook returned, with `cardAt`, which says which cards it gives way to
  *   when more than one is open (`CardPlace`);
+ * - `switches`: its switches among the map's buttons, given what its hook returned (`OverlaySwitch`);
  * - `useOnMap`: the hook that draws it while the map is open, with `stage`, which says where among the screen's own
- *   hooks it is called (see `OverlayStage`). What it returns is read by the screen with `onMapOf`.
+ *   hooks it is called (see `OverlayStage`). What it returns is read by the screen with `onMapOf`. Write it before
+ *   the facets that are given what it returned, or name that type in them: TypeScript takes the type from the hook
+ *   only when the hook comes first.
  *
  * This file holds types and functions over a list it is handed. It imports nothing that is drawn, so an entry may
  * import it from anywhere.
@@ -146,6 +149,20 @@ export type PrintPlace = "ranges" | "end";
 export type CardPlace = "front" | "behind";
 const CARD_PLACES: readonly CardPlace[] = ["front", "behind"];
 
+/**
+ * A switch of an entry's among the map's buttons (map-chrome.tsx, `mapTools`), for something it draws over the map.
+ * It stands in the radio group, after the grey line and before satellite imagery, with the map's own switches round
+ * it; another place is for when an entry needs one.
+ */
+export interface OverlaySwitch {
+  id: string;
+  /** The button's accessible name, its tooltip and the words in the menu. */
+  label: string;
+  icon: ReactNode;
+  on: boolean;
+  set: (on: boolean) => void;
+}
+
 export interface OverlaySourceEntry<Name extends string = string> {
   id: Name;
   /** More for the source than its data: gathering points into counts, say. */
@@ -162,6 +179,7 @@ export interface MapOverlay<OnMap = unknown, Source extends string = string, Sta
   rowsAt?: LayerRowsPlace;
   card?: (onMap: OnMap) => ReactNode;
   cardAt?: CardPlace;
+  switches?: (onMap: OnMap) => OverlaySwitch[];
   stage?: Stage;
   useOnMap?: (context: OverlayStageContexts[Stage]) => OnMap;
 }
@@ -235,3 +253,7 @@ export function overlayCardOf(list: readonly AnyMapOverlay[], results: OverlaysO
     }
   return null;
 }
+
+/** The listed entries' switches among the map's buttons, in the order of the list. */
+export const overlaySwitchesOf = (list: readonly AnyMapOverlay[], results: OverlaysOnMap): OverlaySwitch[] =>
+  list.flatMap((entry) => (entry.switches ? entry.switches(onMapOf(results, entry)) : []));

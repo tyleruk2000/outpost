@@ -4,12 +4,13 @@
  * screen's state as values, which the screen then puts where each belongs.
  */
 import { Layers } from "lucide-react";
-import type { useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
 import type { useMapSources } from "../data";
 import type { useGreyLine } from "../grey-line/grey-line";
 import type { useGeolocation } from "../hooks";
 import type { useSatellite } from "../imagery/use-satellite";
 import type { MapEngine } from "../map/engine";
+import { type OverlaysOnMap, overlaySwitchesOf } from "../map/overlay-entry";
+import { MAP_OVERLAYS } from "../map/overlay-list";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet } from "./layers-sheet";
 import { NamedMapButton, WideToolsButton } from "./map-buttons";
@@ -38,7 +39,7 @@ export function toolListsOf({
   setLocatorGrid,
   greyLine,
   satellite,
-  repeaters,
+  onMap,
   mapStyle,
   changeMapStyle,
   roadNumbers,
@@ -70,7 +71,8 @@ export function toolListsOf({
   setLocatorGrid: MapToolsInput["onLocatorGridChange"];
   greyLine: Pick<ReturnType<typeof useGreyLine>, "on" | "setOn">;
   satellite: Pick<ReturnType<typeof useSatellite>, "on" | "label" | "setOn">;
-  repeaters: Pick<ReturnType<typeof useRepeatersOnMap>, "on" | "setOn">;
+  /** What the listed overlays' hooks returned, for their switches (map/overlay-list.ts). */
+  onMap: OverlaysOnMap;
   mapStyle: MapToolsInput["mapStyle"];
   changeMapStyle: MapToolsInput["onMapStyleChange"];
   roadNumbers: MapToolsInput["roadNumbers"];
@@ -101,8 +103,7 @@ export function toolListsOf({
     satellite: satellite.on,
     satelliteLabel: satellite.label,
     onSatelliteChange: satellite.setOn,
-    repeaters: repeaters.on,
-    onRepeatersChange: repeaters.setOn,
+    switches: overlaySwitchesOf(MAP_OVERLAYS, onMap),
     mapStyle,
     onMapStyleChange: changeMapStyle,
     roadNumbers,

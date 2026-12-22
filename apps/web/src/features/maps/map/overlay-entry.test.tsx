@@ -16,6 +16,7 @@ import {
   onMapOf,
   overlayCardOf,
   overlayLayerRows,
+  overlaySwitchesOf,
   printEntriesOf,
   useOverlayStage,
 } from "./overlay-entry";
@@ -370,4 +371,12 @@ test("the card over the map is the first open at the front, then behind, and the
       for (const key of Object.keys(result)) if (result[key] === card) result[key] = null;
   }
   expect(order).toEqual(["celnav", "heard", "range", "repeaters", "reference"]);
+});
+
+test("a listed overlay's switches are among the map's buttons, set from what its hook returned", () => {
+  const setOn = vi.fn();
+  const switches = overlaySwitchesOf(MAP_OVERLAYS, new Map([["repeaters", { on: true, setOn }]]));
+  expect(switches.map(({ id, label, on }) => ({ id, label, on }))).toEqual([{ id: "repeaters", label: "Repeaters", on: true }]);
+  switches[0]!.set(false);
+  expect(setOn).toHaveBeenCalledWith(false);
 });

@@ -18,8 +18,7 @@ function input(overrides: Partial<MapToolsInput> = {}): MapToolsInput {
     onContoursChange: () => {},
     locatorGrid: false,
     onLocatorGridChange: () => {},
-    repeaters: false,
-    onRepeatersChange: () => {},
+    switches: [{ id: "repeaters", label: "Repeaters", icon: null, on: false, set: () => {} }],
     disabled: false,
     ...overrides,
   };
@@ -43,7 +42,7 @@ describe("the list the map's controls are drawn from", () => {
   });
 
   it("leaves out what there is nothing for: no compass until the map is turned, no shading without terrain, no locating without a position", () => {
-    const ids = mapTools(input({ locate: undefined, hillshade: undefined, onRepeatersChange: undefined })).map((tool) => tool.id);
+    const ids = mapTools(input({ locate: undefined, hillshade: undefined, switches: undefined })).map((tool) => tool.id);
     expect(ids).toEqual(["measure", "draw", "add-place", "contours", "resection", "print", "locator-grid", "sight"]);
     expect(mapTools(input({ rotated: true })).map((tool) => tool.id)[0]).toBe("north");
   });

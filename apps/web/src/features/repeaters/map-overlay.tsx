@@ -1,11 +1,12 @@
 /**
  * Repeaters and their estimated ranges on the map, as the map's list of overlays takes them
- * (features/maps/map/overlay-entry.tsx): what is drawn, the hook that draws it, and its card. Its switch among the map's
- * buttons is still the Maps screen's, by name (features/maps/map-chrome.tsx). Its
+ * (features/maps/map/overlay-entry.tsx): what is drawn, the hook that draws it, its card and its switch among the map's
+ * buttons. Its
  * tick box on a printed map is the estimated radio ranges', a point's as well as the repeaters' (both are drawn by
  * these layers).
  */
 import { rangeRadio } from "@outpost/shared";
+import { RadioReceiver } from "lucide-react";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
 import { mapOverlay } from "@/features/maps/map/overlay-entry";
 import { shadeStyle } from "@/features/maps/map/shades";
@@ -100,4 +101,6 @@ export const repeatersOverlay = mapOverlay({
   // The card of the repeater that is open: behind what was heard, before a record of the reference layers.
   card: (repeaters) => repeaters.card,
   cardAt: "behind",
+  // Whether the repeaters held on this device are drawn over the map.
+  switches: (repeaters) => [{ id: "repeaters", label: "Repeaters", icon: <RadioReceiver />, on: repeaters.on, set: repeaters.setOn }],
 });
