@@ -13,7 +13,6 @@ import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import type { useHome } from "@/features/households/home";
 import { referenceOverlay } from "@/features/layers/map-overlay";
-import { meshOverlay } from "@/features/mesh/map-overlay";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
 import { repeatersOverlay } from "@/features/repeaters/map-overlay";
 import { satellitesOverlay } from "@/features/satellites/map-overlay";
@@ -242,7 +241,6 @@ export function useMapThings({
   // browser while switched on.
   useOverlayStage(MAP_OVERLAYS, "after-reach", context, onMap);
   const repeaters = onMapOf(onMap, repeatersOverlay);
-  const heardMesh = onMapOf(onMap, meshOverlay);
   const satellitesLayer = onMapOf(onMap, satellitesOverlay);
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
@@ -259,7 +257,7 @@ export function useMapThings({
 
   return {
     ...{ locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters },
-    ...{ heardMesh, heard, rangeCard, reference },
+    ...{ heard, rangeCard, reference },
     /** What each listed overlay's hook returned (map/overlay-entry.tsx, `onMapOf`). */
     onMap: onMap as OverlaysOnMap,
   };

@@ -1,13 +1,14 @@
 /**
  * What the household's receivers heard on the map, as the map's list of overlays takes it
  * (features/maps/map/overlay-entry.tsx): what is drawn, what is printed, and the hooks that draw what was heard and a
- * receiver's range. Its rows in the Layers sheet and its cards are still the Maps screen's, by name
- * (features/maps/browse/use-phone-browse.tsx, features/maps/map-cards.tsx).
+ * receiver's range, and its group in the Layers sheet. Its cards are still the Maps screen's, by name
+ * (features/maps/map-cards.tsx).
  */
+import { Link } from "react-router";
 import { mapOverlay, onMapOf } from "@/features/maps/map/overlay-entry";
 import { meshOverlay } from "@/features/mesh/map-overlay";
 import { formatDateTime, plural } from "@/lib/utils";
-import { HEARD_CLUSTER, heardLayers, heardSnapshot } from "./heard";
+import { HEARD_CLUSTER, HeardGroup, heardLayers, heardSnapshot } from "./heard";
 import { useHeardOnMap } from "./use-heard-on-map";
 import { useRangeOnMap } from "./use-range-on-map";
 
@@ -45,10 +46,11 @@ export const heardOverlay = mapOverlay({
   // mesh radios the mesh overlay found, and the one card for anything heard; then a receiver's range (/maps?range=…).
   stage: "late",
   useOnMap: (context) => {
+    const mesh = onMapOf(context.onMap, meshOverlay);
     const heard = useHeardOnMap({
       engine: context.engine,
       browsing: context.browsing,
-      meshRadios: onMapOf(context.onMap, meshOverlay).radios,
+      meshRadios: mesh.radios,
       home: context.home ? { lat: context.home.lat, lon: context.home.lon, name: context.home.name } : null,
       tools: context.tools,
     });
@@ -57,6 +59,19 @@ export const heardOverlay = mapOverlay({
       home: context.home ? { lat: context.home.lat, lon: context.home.lon, name: context.home.name } : null,
       tools: context.tools,
     });
-    return { ...heard, rangeCard };
+    return { ...heard, rangeCard, layerSources: [...(mesh.source ? [mesh.source] : []), ...heard.sources] };
   },
+  // Its group in the Layers sheet, first of the overlays' rows: the mesh radios' switch, then each kind of thing heard.
+  layerRows: (heard) => (
+    <HeardGroup
+      sources={heard.layerSources}
+      footer={
+        <p className="mt-1 text-small">
+          <Link to="/radio/heard" className="text-primary underline underline-offset-2">
+            Receivers, and the list of what was heard
+          </Link>
+        </p>
+      }
+    />
+  ),
 });

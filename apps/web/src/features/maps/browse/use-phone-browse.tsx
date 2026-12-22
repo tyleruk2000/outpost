@@ -14,20 +14,8 @@ import {
   type TrackWithGeometryDto,
 } from "@outpost/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import {
-  type ComponentProps,
-  type Dispatch,
-  lazy,
-  type ReactNode,
-  type SetStateAction,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { Link } from "react-router";
+import { type Dispatch, lazy, type ReactNode, type SetStateAction, Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { HeardGroup } from "@/features/heard/heard";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
@@ -133,7 +121,6 @@ export interface PhoneBrowseInput {
     setImportFiles: (files: File[]) => void;
   };
   layers: {
-    heardSources: ComponentProps<typeof HeardGroup>["sources"];
     /** What the hooks of the listed overlays returned, for their rows (map/overlay-list.ts). */
     onMap: OverlaysOnMap;
     referencePanel: ReactNode;
@@ -425,16 +412,6 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
     ),
     layers: (
       <>
-        <HeardGroup
-          sources={input.layers.heardSources}
-          footer={
-            <p className="mt-1 text-small">
-              <Link to="/radio/heard" className="text-primary underline underline-offset-2">
-                Receivers, and the list of what was heard
-              </Link>
-            </p>
-          }
-        />
         {overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}
         {input.layers.referencePanel}
       </>
