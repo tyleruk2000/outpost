@@ -21,7 +21,7 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
@@ -759,6 +759,9 @@ export function PinCard({
 }
 
 /** The short menu on a right-click or a long press. */
+/** How long after a finger or button is lifted a press in the long-press menu can begin a choice (outpost-jjn1). */
+const LIFT_PAUSE_MS = 250;
+
 export function ContextMenu({
   point,
   bounds,
@@ -815,15 +818,43 @@ export function ContextMenu({
     const onPointer = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) close.current();
     };
+    // A finger held on the map opens the menu while it is still down, and the menu may open under it. Lifting it must
+    // not choose the item there (the browser makes a click of the lift, on both phones' paths: Android's own
+    // contextmenu and the timed hold iPhones need), so an item takes a click only after a press of its own inside the
+    // menu, begun a moment after the last finger or button was lifted (outpost-jjn1). Enter and Space need no press.
+    let liftedAt = Number.NEGATIVE_INFINITY;
+    const onLift = () => {
+      liftedAt = performance.now();
+    };
+    const onPress = (event: PointerEvent) => {
+      if (ref.current?.contains(event.target as Node) && performance.now() - liftedAt >= LIFT_PAUSE_MS) pressedInside.current = true;
+    };
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerup", onLift, true);
+    window.addEventListener("pointercancel", onLift, true);
+    window.addEventListener("touchend", onLift, true);
+    window.addEventListener("pointerdown", onPress, true);
     // Registered a moment later, so the press that opened the menu does not close it.
     const timer = window.setTimeout(() => window.addEventListener("pointerdown", onPointer, true), 0);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerup", onLift, true);
+      window.removeEventListener("pointercancel", onLift, true);
+      window.removeEventListener("touchend", onLift, true);
+      window.removeEventListener("pointerdown", onPress, true);
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, []);
+  /** Whether a press of the person's own has landed in the menu since it opened (see above). */
+  const pressedInside = useRef(false);
+  const onClickCapture = (event: MouseEvent) => {
+    // detail 0: a click made by the keyboard, not by a press.
+    if (event.detail !== 0 && !pressedInside.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   // Its own height as drawn, before it is seen: its rows are taller under a finger and with larger text than any sum
   // of them here could know, and a menu opened low on a tablet ran off the foot of the map.
@@ -831,13 +862,29 @@ export function ContextMenu({
   useLayoutEffect(() => setDrawn(ref.current?.offsetHeight || null), []);
   const width = 232;
   const height = drawn ?? (place ? 254 : 218) + (locator ? 18 : 0) + (onRange ? 36 : 0) + (onReach ? 36 : 0) + (onRoadRoute ? 72 : 0);
+  // Never taller than the map: in landscape on a phone its rows are taller than the room, and the last of them (Copy
+  // coordinates) was out of reach below the screen's edge. It scrolls within that height instead.
+  const room = Math.max(120, bounds.height - 16);
   const left = Math.max(8, Math.min(point.x, bounds.width - width - 8));
-  const top = Math.max(8, Math.min(point.y, bounds.height - height - 8));
+  const top = Math.max(8, Math.min(point.y, bounds.height - Math.min(height, room) - 8));
   const item =
     "flex w-full items-center rounded-[4px] px-2.5 py-1.5 text-left text-small text-ink hover:bg-surface-strong focus-visible:bg-surface-strong max-md:py-2.5 md:pointer-coarse:py-2.5";
 
   return (
-    <div ref={ref} role="menu" aria-label="At this point" className={cn(mapSurface, "absolute z-30 p-1")} style={{ left, top, width }}>
+    <div
+      ref={ref}
+      role="menu"
+      aria-label="At this point"
+      className={cn(mapSurface, "scroll-quiet absolute z-30 overflow-y-auto overscroll-contain p-1")}
+      // Within the map, and within the part of the screen clear of a notch or the home bar.
+      style={{
+        left,
+        top,
+        width,
+        maxHeight: `min(${room}px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px))`,
+      }}
+      onClickCapture={onClickCapture}
+    >
       <p className={cn("tabular truncate px-2.5 pt-1.5 font-mono text-micro text-ink-muted", locator ? "pb-0" : "pb-1")}>{coordinates}</p>
       {locator ? <p className="tabular truncate px-2.5 pb-1 text-micro text-ink-muted">Locator {locator}</p> : null}
       {place ? (

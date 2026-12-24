@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import type { ComponentProps } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LayerSwitches } from "./browse/layers-sheet";
 import { CONTOUR_NOTES, ContextMenu, type MapToolsInput, MoveCard, mapTools, PinCard } from "./map-chrome";
 
@@ -186,6 +186,60 @@ describe("the menu at a point on the map", () => {
     await userEvent.keyboard("{Escape}");
     expect(latest).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
+  });
+});
+
+describe("the menu at a point, opened by a finger held on the map (outpost-jjn1)", () => {
+  const props = (over: Partial<Parameters<typeof ContextMenu>[0]> = {}) => ({
+    point: { x: 100, y: 500 },
+    bounds: { width: 390, height: 600 },
+    coordinates: "53.08000, -4.06000",
+    onSave: vi.fn(),
+    onMeasure: vi.fn(),
+    onDraw: vi.fn(),
+    onSun: vi.fn(),
+    onClose: () => {},
+    ...over,
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("takes no item from the lift of the finger that opened it", () => {
+    const given = props();
+    render(<ContextMenu {...given} />);
+    const measure = screen.getByRole("menuitem", { name: "Measure from here" });
+    // The finger held since before the menu opened is lifted over an item, and the browser makes a click of it.
+    fireEvent.pointerUp(measure, { pointerType: "touch" });
+    fireEvent.click(measure, { detail: 1 });
+    expect(given.onMeasure).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu", { name: "At this point" })).toBeInTheDocument();
+  });
+
+  it("takes an item tapped once the opening touch has ended, and one chosen by the keyboard at once", () => {
+    let now = 1_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const given = props();
+    render(<ContextMenu {...given} />);
+    const measure = screen.getByRole("menuitem", { name: "Measure from here" });
+    fireEvent.pointerUp(measure, { pointerType: "touch" });
+    // A press straight on the lift's heels (the same touch, as some browsers report it) is not yet a choice.
+    fireEvent.pointerDown(measure, { pointerType: "touch" });
+    fireEvent.click(measure, { detail: 1 });
+    expect(given.onMeasure).not.toHaveBeenCalled();
+    now += 600;
+    fireEvent.pointerDown(measure, { pointerType: "touch" });
+    fireEvent.pointerUp(measure, { pointerType: "touch" });
+    fireEvent.click(measure, { detail: 1 });
+    expect(given.onMeasure).toHaveBeenCalledTimes(1);
+    // Enter or Space on an item: a click with no press behind it.
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sun times here" }), { detail: 0 });
+    expect(given.onSun).toHaveBeenCalledTimes(1);
+  });
+
+  it("fits the map's height and scrolls within it when its rows are taller than the room", () => {
+    render(<ContextMenu {...props({ bounds: { width: 844, height: 330 }, point: { x: 400, y: 20 } })} />);
+    const menu = screen.getByRole("menu", { name: "At this point" });
+    expect(menu.style.maxHeight).toContain("314px");
+    expect(menu.className).toContain("overflow-y-auto");
   });
 });
 
