@@ -13,7 +13,7 @@ import { formatMgrs, type MapGrid, type Norths, northsAt, usualGrid } from "@out
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { OriginPicker, useOrigin, useStoredOrigin } from "@/features/repeaters/origin";
-import { Calculator, ChoiceField, Formula, HowWorkedOut, Result, ToolScreen, useChoice } from "../tools/kit";
+import { Calculator, ChoiceField, Formula, HowWorkedOut, Result, ToolScreen, useChoice } from "@/lib/tool-kit";
 import { BearingConverter } from "./bearing-converter";
 import { LiveCompass } from "./live-compass";
 import { NorthsAnswer } from "./norths-answer";

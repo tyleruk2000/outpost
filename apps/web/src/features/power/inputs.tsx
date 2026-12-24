@@ -2,7 +2,7 @@
  * The few input pieces the power calculators are built from, kept in this one file.
  *
  * Another branch is making a shared kit for calculator inputs
- * (features/tools/kit/). These are deliberately plain (Outpost's own `Field`, `Input`
+ * (lib/tool-kit/). These are deliberately plain (Outpost's own `Field`, `Input`
  * and `Select`) and each does one job, so that switching to the shared kit is a matter
  * of changing the imports here and in the calculators: `NumberField` is a labelled
  * number with its unit, `ChoiceField` a labelled drop-down, `Answer` one figure in a
@@ -14,8 +14,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/misc";
+import { useHeldHeight } from "@/lib/tool-kit";
 import { cn } from "@/lib/utils";
-import { useHeldHeight } from "../tools/kit";
 
 /** Reads a number as people type it: "1,5" and "1.5" are both one and a half; anything else is nothing. */
 export function readNumber(text: string): number | null {

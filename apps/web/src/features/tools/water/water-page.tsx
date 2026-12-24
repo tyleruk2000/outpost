@@ -2,7 +2,6 @@ import { Notice } from "@/components/page";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { deviceRegion } from "@/lib/region";
-import { formatDate, plural } from "@/lib/utils";
 import {
   allValues,
   Calculator,
@@ -20,7 +19,8 @@ import {
   u,
   useChoice,
   useNumber,
-} from "../kit";
+} from "@/lib/tool-kit";
+import { formatDate, plural } from "@/lib/utils";
 import { SheetPdfActions, useSheetPdf } from "../kit/sheet-pdf";
 import { boilAdvice, filterLife, rainYieldLitres, storageLitres } from "./formulas";
 import {

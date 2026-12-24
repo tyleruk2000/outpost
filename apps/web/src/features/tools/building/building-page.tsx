@@ -2,7 +2,6 @@ import { Plus, Trash2 } from "lucide-react";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { plural } from "@/lib/utils";
 import {
   allValues,
   Calculator,
@@ -21,7 +20,8 @@ import {
   useChoice,
   useNumber,
   useText,
-} from "../kit";
+} from "@/lib/tool-kit";
+import { plural } from "@/lib/utils";
 import { ConcreteCalculator } from "./concrete";
 import { readLengths } from "./cutting-list";
 import {

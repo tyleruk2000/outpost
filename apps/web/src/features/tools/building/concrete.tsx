@@ -17,7 +17,7 @@ import {
   u,
   useChoice,
   useNumber,
-} from "../kit";
+} from "@/lib/tool-kit";
 import { BUILDING_SOURCES as S } from "./sources";
 
 export interface Mix {

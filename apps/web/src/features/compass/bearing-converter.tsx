@@ -11,7 +11,7 @@ import {
   Result,
   useChoice,
   useNumber,
-} from "../tools/kit";
+} from "@/lib/tool-kit";
 import { threeFigures } from "./live-compass";
 import { MapToCompass } from "./norths-plates";
 import { COMPASS_SOURCES as S } from "./sources";

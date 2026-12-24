@@ -3,7 +3,7 @@
  * 2026-11-16. The US Department of Agriculture's pages refused every request made to
  * them that day, so no USDA figure is used: nothing here was copied from memory.
  */
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 
 const READ = "2026-11-16";
 

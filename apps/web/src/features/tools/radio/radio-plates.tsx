@@ -6,7 +6,7 @@
 
 import { type Point, polar, textWidth } from "@/features/diagrams/geometry";
 import { Arrow, Label, Line, Mark, Path, Plate, type PlateBox } from "@/features/diagrams/plate";
-import { formatFigure } from "../kit";
+import { formatFigure } from "@/lib/tool-kit";
 import type { AntennaKind } from "./formulas";
 
 const metres = (value: number) => `${formatFigure(value, { decimals: 2 })} m`;

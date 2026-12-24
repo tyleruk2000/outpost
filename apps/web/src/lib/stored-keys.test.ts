@@ -116,7 +116,7 @@ const WHOLE = [
 /** Of these, the ones in sessionStorage: kept for the tab only. */
 const SESSION = ["outpost.chat.draft.<>", "outpost.maps.directions.kept", "outpost.maps.routeDraft", "outpost.notes.draft.<>"];
 
-/** Kept by the calculators under `outpost.tools.` (`features/tools/kit/device-pref.ts`). */
+/** Kept by the calculators under `outpost.tools.` (`lib/tool-kit/device-pref.ts`). */
 const TOOLS = [
   "<>.weights",
   "celnav.plot",
@@ -186,7 +186,6 @@ const DIRECT = [
   "features/reader/add-all.tsx",
   "features/readiness/drill-steps.tsx",
   "features/supplies/item-form.tsx",
-  "features/tools/kit/device-pref.ts",
   "features/weather/barometer-view.tsx",
   "features/weather/weather-page.tsx",
   "features/weather/zambretti-view.tsx",
@@ -196,6 +195,7 @@ const DIRECT = [
   "lib/map/view.ts",
   "lib/pdf/made-pdf.ts",
   "lib/theme.tsx",
+  "lib/tool-kit/device-pref.ts",
 ];
 
 interface Source {
@@ -274,7 +274,7 @@ describe("the names this app keeps things under in the browser", () => {
     const found = wrapped("readPref|writePref");
     expect(found.unknown).toEqual([]);
     expect(found.keys).toEqual(sorted(TOOLS));
-    expect(all.find((source) => source.file === "features/tools/kit/device-pref.ts")?.text).toContain('const PREFIX = "outpost.tools.";');
+    expect(all.find((source) => source.file === "lib/tool-kit/device-pref.ts")?.text).toContain('const PREFIX = "outpost.tools.";');
   });
 
   it("are the same under the games' prefix", () => {

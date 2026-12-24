@@ -46,7 +46,6 @@ import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import type { PrintPaper } from "@/lib/print-kit";
 import { deviceRegion, isUkRegion } from "@/lib/region";
-import { formatDate, plural } from "@/lib/utils";
 import {
   Calculator,
   ChoiceField,
@@ -61,8 +60,9 @@ import {
   ToolScreen,
   useChoice,
   useNumber,
-} from "../kit";
-import { readPref, writePref } from "../kit/device-pref";
+} from "@/lib/tool-kit";
+import { readPref, writePref } from "@/lib/tool-kit/device-pref";
+import { formatDate, plural } from "@/lib/utils";
 import { SheetPdfActions, useSheetPdf } from "../kit/sheet-pdf";
 import { rationDocument } from "./sheet";
 

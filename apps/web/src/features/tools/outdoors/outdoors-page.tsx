@@ -38,7 +38,7 @@ import {
   useChoice,
   useNumber,
   useText,
-} from "../kit";
+} from "@/lib/tool-kit";
 import { gradient, heatIndexCategory, heatIndexF, naismithMinutes, toC, toF, windChill } from "./formulas";
 import { HikingCalculator } from "./hiking";
 import { OUTDOOR_SOURCES as S, windChillRisk } from "./sources";

@@ -8,8 +8,8 @@ import { angleInWords, northsAt } from "@outpost/shared";
 import { useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { dateToUtc, type IsoDate } from "@/features/maps/lib/sun";
-import type { NumberInput } from "../tools/kit";
-import { readPref, writePref } from "../tools/kit/device-pref";
+import type { NumberInput } from "@/lib/tool-kit";
+import { readPref, writePref } from "@/lib/tool-kit/device-pref";
 
 /** The model's declination at noon UTC on the date, to the tenth of a degree a field holds; null without a place or a date. */
 export function modelDeclination(place: { lat: number; lon: number } | null, date: IsoDate | null): number | null {

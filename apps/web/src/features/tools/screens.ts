@@ -24,7 +24,7 @@ import {
 import type { SectionScreen } from "@/components/section";
 
 export const toolScreens: SectionScreen[] = [
-  // The calculators (features/tools/water, outdoors, radio, building, cooking), built on the shared kit in features/tools/kit.
+  // The calculators (features/tools/water, outdoors, radio, building, cooking), built on the shared kit in lib/tool-kit.
   {
     to: "/tools/water",
     label: "Water",

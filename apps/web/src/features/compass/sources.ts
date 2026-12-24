@@ -1,4 +1,4 @@
-import type { Source } from "../tools/kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the compass's figures and formulas come from. Read 2026-11-17. */
 export const COMPASS_SOURCES = {

@@ -1,4 +1,4 @@
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the radio calculators' formulas come from. Read on the date given; docs/tools.md lists them again. */
 export const RADIO_SOURCES = {

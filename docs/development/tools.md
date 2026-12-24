@@ -1,9 +1,10 @@
 # Tools, for developers
 
-- **Calculator kit**, `apps/web/src/features/tools/kit/`: `NumberField` (unit switch,
+- **Calculator kit**, `apps/web/src/lib/tool-kit/`: `NumberField` (unit switch,
   remembered per device under `outpost.tools.*`), `ChoiceField`, `Result` (Copy, Save as a
   page), `HowWorkedOut`, `ToolScreen`, `units.ts` (legal unit definitions), `format.ts`
-  (`roughMinutes`), `sheet.ts` (printable PDFs dated by when the guidance was read). Formulas
+  (`roughMinutes`); the printable PDFs dated by when the guidance was read are
+  `features/tools/kit/sheet.ts`, which stays with Tools. Formulas
   are pure functions beside each screen, tested against their sources' worked examples.
 - **Power**: formulas in `apps/web/src/features/power/calc/`, device library in
   `packages/shared/src/power-devices-data.ts` (checked by `calc/devices.test.ts`), plans in

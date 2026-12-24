@@ -5,7 +5,7 @@
  */
 import { compassRule, type MapGrid, type Norths } from "@outpost/shared";
 import { Notice } from "@/components/page";
-import { KeepButtons } from "../tools/kit";
+import { KeepButtons } from "@/lib/tool-kit";
 import {
   convergenceSentence,
   declinationSentence,

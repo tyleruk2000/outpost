@@ -20,7 +20,7 @@ import {
   u,
   useChoice,
   useNumber,
-} from "../kit";
+} from "@/lib/tool-kit";
 import { CABLES, type CableId } from "./coax-data";
 import {
   type AntennaKind,

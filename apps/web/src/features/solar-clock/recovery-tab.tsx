@@ -23,7 +23,7 @@ import {
   u,
   useChoice,
   useNumber,
-} from "../tools/kit";
+} from "@/lib/tool-kit";
 import { AnswerOnDay } from "./answer-plate";
 import { ModelDeclinationNote, modelDeclination, useModelDeclination } from "./model-declination";
 import { type ChosenPlace, NoPlaceYet } from "./place";

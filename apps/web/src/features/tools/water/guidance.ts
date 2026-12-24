@@ -5,7 +5,7 @@
  * keep their US spelling inside quotation marks.
  */
 import { isUkRegion } from "@/lib/region";
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 
 const READ = "2026-11-16";
 

@@ -11,7 +11,7 @@ import { Table } from "@/components/ui/table";
 import { dateIn, deviceZone } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
-import { Calculator, Formula, HowWorkedOut } from "../tools/kit";
+import { Calculator, Formula, HowWorkedOut } from "@/lib/tool-kit";
 import { type ChosenPlace, NoPlaceYet } from "./place";
 import { ShadowPlan } from "./shadow-plates";
 import { SOLAR_SOURCES as S } from "./sources";

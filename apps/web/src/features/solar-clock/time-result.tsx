@@ -5,7 +5,7 @@
  */
 import type { IsoDate } from "@/features/maps/lib/sun";
 import type { ClockStyle } from "@/lib/clock";
-import { Result } from "../tools/kit";
+import { Result } from "@/lib/tool-kit";
 import { halfWidth, type Outcome } from "./recovery";
 import { clockAt, giveOrTake, stepFor, type ZoneChoice, zoneWords } from "./zone";
 

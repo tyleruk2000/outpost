@@ -1,4 +1,4 @@
-import type { Source } from "../tools/kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the night sky's and celestial navigation's figures come from, each read on the date given. */
 export const SKY_SOURCES = {

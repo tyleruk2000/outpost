@@ -1,4 +1,4 @@
-import type { Source } from "../tools/kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the solar clock's formulas and figures come from. Each was read on the date given; Meeus was not (see docs/tools-solar-clock.md). */
 export const SOLAR_SOURCES = {

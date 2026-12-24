@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/misc";
-import { Calculator, HowWorkedOut } from "../tools/kit";
+import { Calculator, HowWorkedOut } from "@/lib/tool-kit";
 import { useLiveHeading } from "./live-heading";
 import { COMPASS_SOURCES as S } from "./sources";
 

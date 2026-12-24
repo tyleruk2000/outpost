@@ -1,4 +1,4 @@
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the building calculators' figures come from. Read 2026-11-16. */
 export const BUILDING_SOURCES = {

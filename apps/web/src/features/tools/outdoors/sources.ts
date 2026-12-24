@@ -1,4 +1,4 @@
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 
 /** Where the outdoors calculators' formulas and figures come from. Read 2026-11-16 unless said. */
 export const OUTDOOR_SOURCES = {

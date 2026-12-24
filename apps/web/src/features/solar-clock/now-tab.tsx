@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { addDays, apparentSolarHours, sunAt, sunDay } from "@/features/maps/lib/sun";
 import { clockText, useClockStyle } from "@/lib/clock";
 import { formatBearing } from "@/lib/map/geo";
-import { Formula, HowWorkedOut } from "../tools/kit";
+import { Formula, HowWorkedOut } from "@/lib/tool-kit";
 import { type ChosenPlace, NoPlaceYet } from "./place";
 import { SOLAR_SOURCES as S } from "./sources";
 import { SunPathChart, sunPath } from "./sun-path-chart";

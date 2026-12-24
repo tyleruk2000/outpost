@@ -4,7 +4,7 @@
  * converted (× 3.2808) and said so. Read 2026-11-16. Other makers' cables sold under the
  * same type name (RG-58, RG-213) can differ; their own sheet is the one to use.
  */
-import type { Source } from "../kit";
+import type { Source } from "@/lib/tool-kit";
 import type { AttenuationTable } from "./formulas";
 
 export type CableId = "lmr400" | "lmr240" | "ecoflex10" | "belden8267" | "belden9258" | "belden8240";

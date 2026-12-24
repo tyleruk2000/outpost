@@ -16,8 +16,8 @@ import { HomeAsOf, NoHome, useHome } from "@/features/households/home";
 import { useMarkers } from "@/features/maps/data";
 import { deviceZone } from "@/features/maps/lib/sun-text";
 import { errorMessage } from "@/lib/api";
-import { useText } from "../tools/kit";
-import { readPref, writePref } from "../tools/kit/device-pref";
+import { useText } from "@/lib/tool-kit";
+import { readPref, writePref } from "@/lib/tool-kit/device-pref";
 import { FIXED_OFFSETS, formatOffset, type ZoneChoice } from "./zone";
 
 export interface ChosenPlace {

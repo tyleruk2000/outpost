@@ -21,7 +21,7 @@ import {
   printDocument,
   sectionHeader,
 } from "@/lib/print-kit";
-import type { Source } from "./result";
+import type { Source } from "@/lib/tool-kit/result";
 
 export type { Block };
 

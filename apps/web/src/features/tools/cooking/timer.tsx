@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { usePageVisible } from "@/lib/page-visible";
-import { readPref, writePref } from "../kit/device-pref";
+import { readPref, writePref } from "@/lib/tool-kit/device-pref";
 
 interface TimerState {
   label: string;

@@ -12,7 +12,7 @@ import { Select } from "@/components/ui/misc";
 import { type IsoDate, isIsoDate } from "@/features/maps/lib/sun";
 import { dateIn, deviceZone } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
-import { Calculator, ChoiceField, Formula, HowWorkedOut, Inputs, useChoice } from "../tools/kit";
+import { Calculator, ChoiceField, Formula, HowWorkedOut, Inputs, useChoice } from "@/lib/tool-kit";
 import { CLOCK_POSITIONS, type PointerStar, timeFromPointer } from "./nocturnal";
 import { NorthSkyPlate } from "./nocturnal-plate";
 import { type ChosenPlace, NoPlaceYet } from "./place";
