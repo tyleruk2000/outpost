@@ -359,7 +359,7 @@ the detail.
 - **Bundle and start.** The server bundle is ASCII and the build fails otherwise; the
   compile cache is kept under the data folder. Measured on a Pi 5: memory 241 MB to 190 MB,
   start time unchanged.
-- **Debt:** `isolate: false` for the web suite (TM-8) needs three shuffled green runs first.
+- **Debt:** `isolate: false` for the web suite (TM-8) needs three shuffled green runs first. (Tried on 24 December and not taken: see TM-8 under Phase 3.)
 
 ### Phase 2 (finished 21 December 2026)
 
@@ -607,6 +607,36 @@ the detail.
   reads the map export's `pageDay`; `lib/map/style.test.ts` and `map-styles.test.ts` the
   overlays' layers); the guard looks at source files only. This replaces AR-9 in the
   "Not started" line above.
+- **TM-8 (24 December 2026, steps 3 and 4).** Isolation stays on. Measured on an Apple M2
+  Max with other work beside it (load average at start and end in brackets): the plain web
+  suite took 82 s (5 to 19) before and 103 s (10 to 30) after, 5,189 passed and 2 skipped,
+  the slowest file 17-22 s, so no file is over 30 s. Tried with `--sequence.shuffle`:
+  `isolate: false` (seed 1111: 11 files and 45 tests failed, 389 s, because one file's tests
+  each waited out the 20 s limit; again after the fixes below, seed 1111: 8 files and 18
+  tests failed, 42 s); `pool: 'vmThreads'` (seed 1111: 42 files and 124 tests failed and
+  10 tests were not collected, 288 s: no `ReadableStream`, `location` that cannot be
+  redefined, a module that would not resolve); and two Vitest projects, the 52 files that
+  call `vi.mock` isolated and the rest sharing a jsdom (seeds 1111, 2222 and 3333: 5, 3
+  and 3 files failed, 83, 121 and 171 s). Every file that failed passed alone with the same
+  seed, so the failures are between files and change with the order; chasing them one by
+  one was not pursued. Fixed on the way, each right with isolation on: `test-setup.ts`
+  now also calls `vi.restoreAllMocks()` (six files left spies in place, among them a
+  silenced `console.error` and `window.location`'s getter); `test-setup.test.ts` passes in
+  either order for a reason; the live gpg exchange in `encryption/engine.test.ts` keeps its
+  steps in order (`shuffle: false`); `maps/back/use-back.test.tsx` and
+  `maps/recording/record-ui.test.tsx` no longer depend on the test before them. With
+  isolation on, shuffled runs with seeds 1111, 2222 and 3333 then all passed (5,189 and 2
+  skipped; 105, 97 and 103 s at load 26 to 38). The slowest twenty are in
+  `docs/testing-status.md`. **Debt:** the files that failed when sharing a jsdom, any of
+  them possibly a victim of another: `lib/notify`, `kept/area`, `qr/qr-page`,
+  `qr/qr-sheet-pdf`, `encryption/print-view`, `notes/encrypted-note`, `notes/page-tree`,
+  `settings/backup-section`, `maps/radio/range-repeaters`, `maps/imagery/imagery`,
+  `propagation/wire`, `propagation/plans/plans`, `components/ui/dialog`,
+  `explore/explore-page`, `maps/data-page/map-data-page`, `maps/directions/directions`,
+  `search/answer`, `maps/task/frame`, `markdown/figures/mermaid`, `lib/use-address-text`,
+  `games/skerry/skerry-page`, `markdown/document-markdown`, `supplies/supplies` and
+  `maps/map-chrome`. Most of those in the first runs mock a module with `vi.mock`, which a
+  shared module cache does not undo.
 
 ## Bead index
 

@@ -476,33 +476,39 @@ before it.
 ### The slowest web test files
 
 With one worker for each file, the web suite cannot end sooner than its slowest file. The twenty slowest,
-measured on 20 December 2026 on an Apple Silicon Mac with three workers and other work running beside
-them (476 files, 5,106 tests, 269 s of file time in all). Before that day the Fishing screen's tests
-were one file of 46 tests that took 51 s on the same machine (98 s on the cloud machine the audit used);
-they are now four files, the slowest 13 s, with the same 46 tests.
+measured on 24 December 2026 on an Apple M2 Max Mac (12 cores) with Vitest's default workers and other
+work running beside them (load average about 10 at the start, 30 at the end): 487 files, 5,189 tests
+passed and 2 skipped, 103 s from start to end, 471 s of file time in all. No file takes 30 s (TM-8's
+mark). An earlier run the same morning at a lower load (5 at the start) took 82 s, and the same files
+led it, each a few seconds quicker. Before 20 December the Fishing screen's tests were one file of 46
+tests that took 51 s on the same machine (98 s on the cloud machine the audit used); they are now four
+files with the same 46 tests.
 
 | File (under `apps/web/src/`) | Tests | Seconds |
 | --- | ---: | ---: |
-| `features/power/power.test.tsx` | 28 | 17.0 |
-| `features/games/fishing/fishing-page-sessions.test.tsx` | 23 | 12.9 |
-| `features/games/fishing/fishing-page.test.tsx` | 12 | 11.7 |
-| `features/repeaters/map/range.test.tsx` | 51 | 8.6 |
-| `features/maps/data-page/map-data-page.test.tsx` | 74 | 8.0 |
-| `features/kept/kept-screens.test.tsx` | 19 | 7.8 |
-| `features/emergency-plans/emergency-plans.test.tsx` | 45 | 7.6 |
-| `features/encryption/engine.test.ts` | 43 | 6.5 |
-| `features/games/fishing/world.test.ts` | 34 | 6.3 |
-| `features/maps/radio/point-range.test.tsx` | 26 | 6.3 |
-| `features/games/fishing/fishing-page-learning.test.tsx` | 7 | 4.3 |
-| `features/games/draughts/draughts-page.test.tsx` | 12 | 4.2 |
-| `features/search/search-page.test.tsx` | 35 | 3.8 |
-| `features/propagation/plans/plans.test.tsx` | 28 | 3.7 |
-| `components/command-palette-search.test.tsx` | 9 | 3.1 |
-| `features/supplies/energy.test.tsx` | 10 | 2.8 |
-| `features/maps/road-route/road-route.test.tsx` | 17 | 2.8 |
-| `features/games/peg-solitaire/peg-solitaire-page.test.tsx` | 14 | 2.6 |
-| `features/maps/grey-line/geometry.test.ts` | 39 | 2.6 |
-| `features/maps/radio/range-files.test.ts` | 14 | 2.6 |
+| `features/games/fishing/fishing-page.test.tsx` | 13 | 22.0 |
+| `features/power/power.test.tsx` | 28 | 19.8 |
+| `features/games/fishing/fishing-page-sessions.test.tsx` | 23 | 19.5 |
+| `features/repeaters/map/range.test.tsx` | 52 | 12.5 |
+| `features/maps/data-page/map-data-page.test.tsx` | 74 | 10.4 |
+| `features/encryption/engine.test.ts` | 43 | 10.1 |
+| `features/games/fishing/world.test.ts` | 34 | 9.6 |
+| `features/emergency-plans/emergency-plans.test.tsx` | 45 | 9.6 |
+| `features/kept/kept-screens.test.tsx` | 19 | 8.3 |
+| `features/maps/radio/point-range.test.tsx` | 26 | 7.4 |
+| `features/propagation/plans/plans.test.tsx` | 28 | 7.2 |
+| `features/games/fishing/fishing-page-learning.test.tsx` | 7 | 6.1 |
+| `features/notes/encrypted-note.test.tsx` | 13 | 5.4 |
+| `lib/markdown/figures/mermaid.test.tsx` | 10 | 5.2 |
+| `features/tools/screens.test.tsx` | 28 | 4.9 |
+| `features/games/fishing/fishing-page-address.test.tsx` | 4 | 4.6 |
+| `features/games/draughts/draughts-page.test.tsx` | 12 | 4.5 |
+| `features/household-book/journey-maps.test.ts` | 26 | 4.5 |
+| `features/search/search-page.test.tsx` | 35 | 4.4 |
+| `features/nuclear/nuclear-page.test.tsx` | 27 | 4.2 |
+
+Each file still gets a fresh jsdom (Vitest's `isolate`, on by default). Sharing one between files was
+tried on 24 December and failed in every shuffled run; `docs/audit/README.md` (TM-8) has the runs.
 
 To measure again: `pnpm --filter @outpost/web exec vitest run --reporter=json --outputFile=web.json`,
 then sort `testResults` by `endTime - startTime`. Not measured on a Pi or on the CI runner.
