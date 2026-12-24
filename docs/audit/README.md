@@ -581,6 +581,32 @@ the detail.
   one `row` the final `catch` explains and the repair and refetch loop shares its counters,
   and downloads' behaviour is held as decided; and the search factory's `search()` (241),
   which is the order of one search over a dozen shared locals.
+- **AR-9 (24 December).** The libraries that lived in feature folders moved, by `git mv`
+  and one library to a commit, to `lib/map/` (geometry, scale, graticule and the map's
+  style), `lib/pdf/` (the PDF writer and its page, the made-PDF actions and the block page
+  model, which is the one split: `propagation/plans/document.ts` kept the plan's own blocks),
+  `lib/print-kit/`, `lib/markdown/` (the Markdown renderer and its figures) and
+  `lib/tool-kit/` (the calculators' kit); the parts of a settings section went to
+  `components/settings/`. No re-export was left. `lib/shared-direction.test.ts` fails when
+  `lib/` or `components/` imports a feature, or `lib/` the shell; `web-screens.md` lists the
+  folders. Measured on the feature-level import graph (type imports counted or not, the
+  same): the largest strongly connected group went from 44 features to 29, and mutual pairs
+  from 43 to 32. The first-paint files are the same 26, and the entry, the shared `overlays`
+  chunk and the maps page changed by +3, -2 and -12 bytes gzipped. Left, and why: the map
+  engine (`maps/map/engine.ts`) draws the overlay registry's layers, so it cannot leave Maps
+  without that being handed to it, which is a change and not a move (other features import
+  only its type); `households/home.tsx` and `maps/data.ts` are the households' and the map's
+  own data hooks and lines on screen, and moving them with `use-household.ts` would take
+  the group only from 29 to 26 (measured on the graph, not done).
+  **Debt:** the target of "a handful" is not met. The 29 are tied by screen parts, not
+  libraries: the overlay list imports every overlay feature, which import the map's screen
+  pieces (`overlay-screen`, `map-footer`, `map-chrome`) back; households, propagation,
+  emergency plans, the household papers and the out-of-reach app use one another's screens
+  and data. Three smaller groups remain: chat, help, search and set-up; downloads and manage;
+  library and the reader. Three tests that moved still read feature code (`lib/pdf/pdf.test.ts`
+  reads the map export's `pageDay`; `lib/map/style.test.ts` and `map-styles.test.ts` the
+  overlays' layers); the guard looks at source files only. This replaces AR-9 in the
+  "Not started" line above.
 
 ## Bead index
 

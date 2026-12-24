@@ -34,10 +34,27 @@ apps/web/src/
   lib/utils.ts           cn, timeAgo, formatDate, formatShortDate, formatLongDate, formatDateTime, plural, modKey
   lib/clock.ts           the 12- or 24-hour choice and the one way to write a time
   lib/device-storage.ts  what this device remembers: readStored, writeStored, useStoredState, useStoredFlag
+  lib/map/               the map's geometry and style: geo, view, feature-collection, box-handles,
+                         scale, graticule, style, map-styles, palette, place-icons, tiles, contours
+  lib/pdf/               Outpost's PDF writer and its page (pdf, sheet, paper, helvetica,
+                         lettering), the block page model (blocks), and the made-PDF actions
+                         (made-pdf, pdf-actions: Save as PDF, Add to library, Share)
+  lib/print-kit/         the print kit (pdfmake) every printed paper is laid out with
+  lib/markdown/          the one Markdown renderer (MarkdownDocument) and its figures (Mermaid, signals)
+  lib/tool-kit/          the kit the calculators are built from (NumberField, Result, ToolScreen, units)
+  components/settings/   the parts of a settings section (SettingsSection, SettingRow, …)
   features/<name>/       one folder per screen or feature
   features/kept/         the app out of reach of the server
   sw/                    the service worker; built into /sw.js by sw-plugin.ts
 ```
+
+**Shared code points one way.** `lib/` and `components/` are used by the features and never
+use one: `lib/shared-direction.test.ts` fails when a file in them imports anything under
+`features/`, and when a file in `lib/` imports the shell (the few components that put the
+screens together: `nav.ts`, `sidebar.tsx`, `app-shell.tsx`, …, listed in the test). Something
+two features need goes in a shared folder; a library that would need a screen is not yet a
+library. Features still import one another for screen parts (a map overlay, a section of the
+Settings page), but not in a loop of files (`features/import-cycles.test.ts`).
 
 Use the `lib` helpers rather than another copy: `lib/one-copy.test.ts` fails if
 `useDebounced`, `usePageVisible`, `copyText` or `useWidth` is defined elsewhere, and
