@@ -286,6 +286,25 @@ class Refused extends Error {
   }
 }
 
+/**
+ * What the parts of `registerKiwix` share and change: written down in one object, so that who holds what is plain.
+ * Each part keeps what only it reads in its own closure (what kiwix-serve was last found serving, which archives
+ * answered well for which words).
+ */
+export interface KiwixState {
+  /** The server is stopping: work in the background ends quietly and starts nothing more. */
+  closed: boolean;
+  /** The rewrite of the library file under way. One writer at a time; each run sees the latest state. */
+  syncing: Promise<void>;
+  /**
+   * The parts made with the routes they need: the documents an archive lists, the files kept from archives, and
+   * adding them to the library. Unset until the routes exist; nothing is installed or removed before then.
+   */
+  lists: DocumentLists | undefined;
+  files: ArchiveFilesService | undefined;
+  adding: ArchiveAdding | undefined;
+}
+
 const zimOf = (row: CollectionRow) => row.meta.zim;
 const kiwixOf = (row: CollectionRow) => (row.meta.kiwix ?? {}) as KiwixMeta;
 
@@ -294,6 +313,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
   const { config, log } = ctx;
   const { collections, storage, search, settings } = ctx.services;
   const connection = createKiwixConnection({ url: config.kiwix.url, bin: config.kiwix.bin, libraryPath: config.kiwix.libraryPath, log });
+  const state: KiwixState = { closed: false, syncing: Promise.resolve(), lists: undefined, files: undefined, adding: undefined };
   ctx.onClose.push(() => connection.close());
   // Descriptions carry <b> around matched words; keep them raw so the matches survive.
   const parser = new XMLParser({
@@ -347,10 +367,9 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     };
   }
 
-  let syncing: Promise<void> = Promise.resolve();
   function sync(): Promise<void> {
     // One writer at a time; each run sees the latest state.
-    syncing = syncing
+    state.syncing = state.syncing
       .then(async () => {
         const rows: CollectionRow[] = [];
         for (const row of zimCollections()) rows.push(await identify(row));
@@ -362,10 +381,10 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         }
       })
       .catch((error) => log.error({ err: error }, "kiwix library sync failed"));
-    return syncing;
+    return state.syncing;
   }
   // A rewrite begun just before the server stops (a location going away) is let finish, not left to write afterwards.
-  ctx.onClose.push(() => syncing);
+  ctx.onClose.push(() => state.syncing);
 
   async function upstream(pathAndQuery: string, init: RequestInit = {}): Promise<Response> {
     const base = connection.baseUrl();
@@ -462,7 +481,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
 
   /** Looks a little after a library write, and again while archives are missing, a few times; not otherwise. */
   function checkSoon(): void {
-    if (closed || checksLeft <= 0) return;
+    if (state.closed || checksLeft <= 0) return;
     clearTimeout(checkTimer);
     checkTimer = setTimeout(() => {
       checksLeft -= 1;
@@ -496,16 +515,15 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
    * Fills in a book's details from the archive. kiwix-serve needs a moment to notice a
    * changed library file, so this is tried a few times before giving up until next start.
    */
-  let closed = false;
   ctx.onClose.push(() => {
-    closed = true;
+    state.closed = true;
   });
   function enrich(collectionId: string, attempt = 0): Promise<void> {
     // Runs in the background, possibly after a retry delay; it must never outlive the
     // server or surface as an unhandled failure.
-    if (closed) return Promise.resolve();
+    if (state.closed) return Promise.resolve();
     return readDetails(collectionId, attempt).catch((error) => {
-      if (!closed) log.warn({ err: error, collection: collectionId }, "could not read details from a ZIM archive");
+      if (!state.closed) log.warn({ err: error, collection: collectionId }, "could not read details from a ZIM archive");
     });
   }
   async function readDetails(collectionId: string, attempt: number): Promise<void> {
@@ -528,7 +546,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     const media = [...counts]
       .filter(([type]) => type.startsWith("image/") || type.startsWith("video/") || type.startsWith("audio/"))
       .reduce((sum, [, n]) => sum + (Number(n) || 0), 0);
-    if (closed) return;
+    if (state.closed) return;
     const fresh = collections.get(collectionId);
     if (!fresh) return;
     collections.update(collectionId, {
@@ -546,24 +564,21 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     await sync();
   }
 
-  // Set further down, once the routes they need exist; nothing is installed or removed before then.
-  let lists: DocumentLists | undefined;
-  let files: ArchiveFilesService | undefined;
-  let adding: ArchiveAdding | undefined;
+  // `state.lists`, `state.files` and `state.adding` are set further down, once the routes they need exist.
   collections.onInstalled(async (row) => {
     if (row.kind !== "zim") return;
     await sync();
     void enrich(row.id);
     const fresh = collections.get(row.id);
-    if (fresh) lists?.warm(fresh);
+    if (fresh) state.lists?.warm(fresh);
   });
   collections.onRemoved(async (row) => {
     // Runs before the file is deleted, so kiwix-serve lets go of it first.
     if (row.kind !== "zim") return;
     // Documents already added from it are the library's own and stay; only the adding stops.
-    adding?.cancel(row.id);
-    files?.forget(row.id);
-    lists?.forget(row.id);
+    state.adding?.cancel(row.id);
+    state.files?.forget(row.id);
+    state.lists?.forget(row.id);
     memory.forget(row.id);
     saveRoutesSoon();
     const remaining = zimCollections().filter((other) => other.id !== row.id && servable(other));
@@ -922,7 +937,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       const route = routeWords(words);
       const titleTerm = titleWords(words).join(" ");
       // A book that is a list of documents has no articles to search; its documents are found by their titles, at no cost.
-      const listedOf = new Map(books.map((row) => [row.id, lists?.hits(row, q, referenceShape.firstEach) ?? []]));
+      const listedOf = new Map(books.map((row) => [row.id, state.lists?.hits(row, q, referenceShape.firstEach) ?? []]));
       const always = new Set([...listedOf].filter(([, hits]) => hits.length > 0).map(([id]) => id));
       const plan = routeArchives(books.map(profileOf), route, {
         memory: learned,
@@ -1197,8 +1212,8 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     bookNameOf: (row) => zimOf(row)!.bookName,
     uuidOf: (row) => zimOf(row)?.uuid,
   });
-  files = archiveFiles;
-  lists = registerDocumentLists(app, ctx, {
+  state.files = archiveFiles;
+  const lists = registerDocumentLists(app, ctx, {
     upstream,
     requireBook,
     bookNameOf: (row) => zimOf(row)!.bookName,
@@ -1206,10 +1221,11 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     isReady,
     savedDocuments: archiveFiles.savedDocuments,
     turnOf: archiveFiles.turnOf,
-    problems: (row) => adding?.problems(row) ?? new Map(),
+    problems: (row) => state.adding?.problems(row) ?? new Map(),
     readerUrl,
   });
-  adding = registerArchiveAdding(app, ctx, { files: archiveFiles, lists, requireBook, isReady });
+  state.lists = lists;
+  state.adding = registerArchiveAdding(app, ctx, { files: archiveFiles, lists, requireBook, isReady });
   // Read each archive's list once now, so that search finds its documents before anyone has opened it.
   for (const row of zimCollections()) if (servable(row) && zimOf(row)?.bookName) lists.warm(row);
 
