@@ -15,6 +15,7 @@ const SCRIPT = path.resolve(import.meta.dirname, "../../../docker/valhalla/outpo
 const BASH = ["/bin/bash", "/usr/bin/bash"].find((file) => fs.existsSync(file));
 const bash = programGate("bash", BASH !== undefined);
 /** Whether this system's stat and df take GNU's options, as the container's do (Linux); not on macOS. */
+const REAL_DF = ["/bin/df", "/usr/bin/df"].find((file) => fs.existsSync(file)) ?? "df";
 const GNU_STAT_AND_DF =
   spawnSync("stat", ["-c", "%s", SCRIPT]).status === 0 && spawnSync("df", ["-B1", "--output=avail", path.dirname(SCRIPT)]).status === 0;
 
@@ -105,16 +106,36 @@ bash.describe("the streets sidecar taking a request", () => {
     put(
       "valhalla_build_config",
       // Every configuration asked for is written down, one option to a "|", to see where heights were read from.
+      // It names the boundaries database as Valhalla's does (mjolnir.admin), for the stand-ins below to find.
       '(IFS="|"; echo "$*") >> "$VALHALLA_HOME/config.log"\n' +
-        'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\necho \'{}\'',
+        'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\n' +
+        'admin=""; while [ "$#" -gt 0 ]; do if [ "$1" = --mjolnir-admin ]; then admin="$2"; fi; shift; done\n' +
+        'printf \'{"mjolnir": {"admin": "%s"}}\\n\' "$admin"',
+    );
+    // The boundaries database: where Valhalla is told to keep it, read from the configuration.
+    put("admin_of", 'python3 -c \'import json, sys; print(json.load(open(sys.argv[1]))["mjolnir"]["admin"])\' "$1"');
+    // Reads the boundaries and saves them as Valhalla does: saving fails (SQLite on an SMB share) under NO_SQLITE_UNDER.
+    // Its log, when asked, as Valhalla's was on 22 Dec 2026: harmless warnings, then the error, then nothing more.
+    put(
+      "valhalla_build_admins",
+      'admin=$(admin_of "$2")\necho "$admin" >> "$VALHALLA_HOME/admins.log"\n' +
+        'echo "2026/12/22 14:01:00.000 [INFO] Parsing files: $3"\n' +
+        'if [ -n "$NO_SQLITE_UNDER" ]; then case "$admin" in "$NO_SQLITE_UNDER"/*)\n' +
+        '  for i in $(seq 1 28); do echo "2026/12/22 14:02:13.$i [WARN] sqlite3_step() error: NOT NULL constraint failed: admin_access.admin_id.  Ignore if not using a planet extract or check if there was a problem with the extract."; done\n' +
+        '  echo "2026/12/22 14:02:26.411 [ERROR] failed to save database to $admin"; exit 1 ;; esac; fi\n' +
+        'echo boundaries > "$admin"',
+    );
+    // Builds: reads the boundaries saved; fails, when asked, after Valhalla's harmless warnings.
+    put(
+      "valhalla_build_tiles",
+      'admin=$(admin_of "$2")\n[ -r "$admin" ] || { echo "[ERROR] no boundaries at $admin"; exit 1; }\n' +
+        'if [ -n "$TILES_FAIL" ]; then echo "2026/12/22 15:00:00.000 [WARN] Duplicate relation"; echo "terminate called after throwing an instance of \'std::runtime_error\'"; echo "  what():  $TILES_FAIL"; echo "2026/12/22 15:00:01.000 [INFO] cleaning up"; exit 134; fi\nexit 0',
     );
     // Making the streets' own work folder finds the disk full, when asked.
     put(
       "mkdir",
       'for last; do :; done\nif [ -n "$MKDIR_FULL" ] && [ "$last" = "$VALHALLA_HOME/work" ]; then echo "mkdir: cannot create directory: No space left on device" >&2; exit 1; fi\nexec /bin/mkdir "$@"',
     );
-    put("valhalla_build_admins", "exit 0");
-    put("valhalla_build_tiles", "exit 0");
     put("osmium", "exit 0");
     // Packs: a real tar, so the import check passes; then, if asked, a cancel arrives as it ends.
     put(
@@ -131,10 +152,15 @@ bash.describe("the streets sidecar taking a request", () => {
     put("sleep", "exec /bin/sleep 0.05");
     // The script runs in a Linux container with GNU's stat and df. Where those are not GNU's (macOS),
     // stand-ins answer the two questions it asks them in GNU's words: a file's size, and the space free (plenty).
-    if (!GNU_STAT_AND_DF) {
+    if (!GNU_STAT_AND_DF)
       put("stat", 'if [ "$1" = -c ] && [ "$2" = %s ]; then wc -c < "$3" | tr -d " "; exit 0; fi\nexec /usr/bin/stat "$@"');
-      put("df", 'if [ "$1" = -B1 ] && [ "$2" = --output=avail ]; then echo Avail; echo 1000000000000; exit 0; fi\nexec /bin/df "$@"');
-    }
+    const plenty = GNU_STAT_AND_DF ? `exec ${REAL_DF} "$@"` : "echo Avail; echo 1000000000000";
+    // A disk nearly full, when asked: in a folder under DF_SMALL_UNDER, 1 MB is free.
+    put(
+      "df",
+      'for last; do :; done\nif [ -n "$DF_SMALL_UNDER" ]; then case "$last" in "$DF_SMALL_UNDER"|"$DF_SMALL_UNDER"/*) echo Avail; echo 1000000; exit 0 ;; esac; fi\n' +
+        `if [ "$1" = -B1 ] && [ "$2" = --output=avail ]; then ${plenty}; exit 0; fi\nexec ${REAL_DF} "$@"`,
+    );
     return dir;
   }
 
@@ -247,6 +273,69 @@ bash.describe("the streets sidecar taking a request", () => {
     expect(out).toContain("still-here");
     expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job12" });
     expect(statusOf(dir).message).toMatch(/ran out of space/);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  /** The value of one option in each configuration written, in order. */
+  const configured = (dir: string, option: string) =>
+    fs
+      .readFileSync(path.join(dir, "config.log"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const options = line.split("|");
+        return options[options.indexOf(option) + 1];
+      });
+  /** Every file called admins.sqlite under these folders. */
+  const boundariesIn = (...dirs: string[]) =>
+    dirs.flatMap((each) =>
+      fs.existsSync(each)
+        ? (fs.readdirSync(each, { recursive: true }) as string[]).filter((f) => path.basename(f) === "admins.sqlite")
+        : [],
+    );
+
+  it("keeps the boundaries database on the streets' own volume when it works on another disk, and leaves none behind", () => {
+    const { dir, pbf } = home();
+    const share = tempDir("outpost-sidecar-nas-");
+    const work = path.join(share, "outpost-streets-work");
+    ask(dir, { id: "nas1", name: "Kent", extracts: [pbf], work });
+    // On the share, as on an SMB share on 22 Dec 2026, SQLite cannot be saved.
+    run(dir, "handle_request; stop_service", { NO_SQLITE_UNDER: share });
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "nas1" });
+    expect(inUse(dir)).toBe("Kent");
+    // Saved in the streets' own work folder; the large files (the tiles) on the share.
+    expect(fs.readFileSync(path.join(dir, "admins.log"), "utf8").trim()).toBe(path.join(dir, "work", "admins.sqlite"));
+    expect(configured(dir, "--mjolnir-tile-dir")[0]).toBe(path.join(work, "build", "tiles"));
+    expect(configured(dir, "--mjolnir-timezone")[0]?.startsWith(path.join(dir, "work"))).toBe(true);
+    expect(boundariesIn(dir, share)).toEqual([]);
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+  });
+
+  it("removes the boundaries database from the streets' own volume when a build on another disk fails", () => {
+    const { dir, pbf } = home();
+    const share = tempDir("outpost-sidecar-nas-");
+    const work = path.join(share, "outpost-streets-work");
+    ask(dir, { id: "nas2", name: "Kent", extracts: [pbf], work });
+    run(dir, "handle_request; stop_service", { NO_SQLITE_UNDER: share, TILES_FAIL: "Could not open the extract" });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "nas2" });
+    expect(statusOf(dir).message).toMatch(/^Valhalla stopped at "tiles"/);
+    expect(inUse(dir)).toBe("In use");
+    expect(boundariesIn(dir, share)).toEqual([]);
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+  });
+
+  it("asks for room for the boundaries database on the streets' own volume when it works on another disk", () => {
+    const { dir, pbf } = home();
+    const work = path.join(tempDir("outpost-sidecar-nas-"), "outpost-streets-work");
+    ask(dir, { id: "nas3", name: "Kent", extracts: [pbf], work });
+    run(dir, "handle_request; stop_service", { DF_SMALL_UNDER: dir });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "nas3" });
+    expect(statusOf(dir).message).toMatch(/^Not enough free space on the streets' own disk \(the valhalla-tiles volume\)/);
+    expect(fs.existsSync(path.join(dir, "admins.log"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
     expect(fs.existsSync(path.join(work, "build"))).toBe(false);
     expect(inUse(dir)).toBe("In use");
   });

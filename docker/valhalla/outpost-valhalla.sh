@@ -23,9 +23,11 @@
 #                  JSON true. The fields reach the shell NUL-separated, so nothing in one can
 #                  be read as another.
 #                  "work" puts a build's working files (and its ~50 GB of writes for Great Britain)
-#                  in that folder instead of /tiles/work: a USB SSD rather than an SD card. Its
-#                  last part must be "outpost-streets-work" (it is deleted afterwards), and the
-#                  storage it is on must be mounted read-write in this service.
+#                  in that folder instead of /tiles/work: a USB SSD or a NAS rather than an SD card.
+#                  Its last part must be "outpost-streets-work" (it is deleted afterwards), and the
+#                  storage it is on must be mounted read-write in this service. Valhalla's
+#                  boundaries database (SQLite, which a network share cannot be trusted to save)
+#                  stays in /tiles/work.
 #                  "elevation" says Outpost has made heights for this build from its own installed terrain
 #                  (.hgt files, one a square of a degree, as Valhalla reads them): "home" in /tiles/elevation,
 #                  "work" in the "work" folder's elevation folder. The streets are then built with them
@@ -147,20 +149,21 @@ keep_serving() {
   fi
 }
 
-# write_config DIR [HEIGHTS]: a Valhalla configuration reading DIR/tiles.tar, with nothing fetched:
-# no timezones, no traffic, and no heights but those in the folder HEIGHTS, which Outpost made from
-# its own terrain for a build (none when serving, and none without it: no address to fetch heights
-# from is ever configured). Reachable areas go up to 8 hours on foot, so the
-# longest isochrone allowed is 480 minutes (Valhalla's default is 120), at most 4 at once
-# (Outpost asks for 3). Written again every time the service starts, so a rebuilt image
+# write_config DIR [HEIGHTS] [DATABASES]: a Valhalla configuration reading DIR/tiles.tar, with nothing
+# fetched: no timezones, no traffic, and no heights but those in the folder HEIGHTS, which Outpost made
+# from its own terrain for a build (none when serving, and none without it: no address to fetch heights
+# from is ever configured). The boundaries database (SQLite) is kept in DATABASES, else in DIR: a
+# build on another disk keeps it on the streets' own volume (see DB_DIR). Reachable areas go up to
+# 8 hours on foot, so the longest isochrone allowed is 480 minutes (Valhalla's default is 120), at
+# most 4 at once (Outpost asks for 3). Written again every time the service starts, so a rebuilt image
 # takes it up over the tiles already built.
 write_config() {
-  local dir="$1" heights="${2:-}"
+  local dir="$1" heights="${2:-}" databases="${3:-$1}"
   valhalla_build_config \
     --mjolnir-tile-dir "$dir/tiles" \
     --mjolnir-tile-extract "$dir/tiles.tar" \
-    --mjolnir-admin "$dir/admins.sqlite" \
-    --mjolnir-timezone "$dir/no-timezones.sqlite" \
+    --mjolnir-admin "$databases/admins.sqlite" \
+    --mjolnir-timezone "$databases/no-timezones.sqlite" \
     --mjolnir-traffic-extract "" \
     --additional-data-elevation "$heights" \
     --mjolnir-concurrency "$BUILD_THREADS" \
@@ -185,6 +188,8 @@ low_priority() {
   if command -v nice >/dev/null 2>&1 && nice -n 19 true >/dev/null 2>&1; then PRIORITY+=(nice -n 19); fi
   if command -v ionice >/dev/null 2>&1 && ionice -c 3 true >/dev/null 2>&1; then PRIORITY+=(ionice -c 3); fi
 }
+
+AS_THEY_WERE="The walking and cycling in use are as they were."
 
 # run_stage DIR STAGE MESSAGE COMMAND...: one step of a build, at low priority, stopped
 # when cancelled or when memory runs short. Returns 0, or 1 with REASON set. While it
@@ -230,8 +235,21 @@ run_stage() {
 }
 
 # build OUT NAME PBF...: tiles.tar, valhalla.json and tileset.json in OUT. With ELEVATION_DIR set
-# (a folder of .hgt files Outpost made), the streets are built with those heights.
+# (a folder of .hgt files Outpost made), the streets are built with those heights. With DB_DIR set,
+# the boundaries database is kept there rather than in OUT, and removed once the tiles are packed.
 ELEVATION_DIR=""
+# DB_DIR: for a build working on another disk, a folder on the streets' own volume. Valhalla's
+# boundaries database is SQLite (with SpatiaLite), which cannot be saved reliably on a network
+# share: on a NAS over SMB (22 Dec 2026) valhalla_build_admins stopped with "failed to save database
+# to .../admins.sqlite". It is the only database a build writes (valhalla_build_timezones is never
+# run here, and the timezones file named is never made); valhalla_build_tiles reads it. Everything
+# else stays in OUT: the large files (the tiles, the joined source, the packed tar) and
+# valhalla_build_tiles's own working files (ways.bin, nodes.bin, edges.bin and the rest, plain
+# files it maps into memory, no locks). Those have not yet been tried on an SMB share.
+DB_DIR=""
+# The room asked for it on the streets' own volume, in MB: not measured, a margin over what a
+# country's boundaries take (tens of MB expected for Great Britain).
+DB_ROOM_MB=256
 build() {
   local out="$1" name="$2"
   shift 2
@@ -241,6 +259,7 @@ build() {
     [ -r "$file" ] || { REASON="The country file $file cannot be read."; return 1; }
     total=$((total + $(stat -c %s "$file")))
   done
+  local databases="${DB_DIR:-$out}"
   mkdir -p "$out"
   : >"$out/build.log"
   # A Pi 5 building Great Britain (2.2 GB) ended with 5.2 GB in its work folder; ask for
@@ -252,7 +271,17 @@ build() {
     REASON="Not enough free space: building needs about $((need / 1000000000 + 1)) GB, and $((free / 1000000000)) GB is free."
     return 1
   fi
-  write_config "$out" "$ELEVATION_DIR"
+  if [ "$databases" != "$out" ]; then
+    if ! mkdir -p "$databases" 2>/dev/null || ! free=$(df -B1 --output=avail "$databases" 2>/dev/null | tail -n 1) || [ -z "$free" ]; then
+      REASON="The streets' own disk (the valhalla-tiles volume) ran out of space, or could not be written, as the build began. $AS_THEY_WERE Free some space there, then try again."
+      return 1
+    fi
+    if [ "$free" -lt $((DB_ROOM_MB * 1000000)) ]; then
+      REASON="Not enough free space on the streets' own disk (the valhalla-tiles volume), where the build keeps its boundaries database: it needs about $DB_ROOM_MB MB, and $((free / 1000000)) MB is free. $AS_THEY_WERE Free some space there, then try again."
+      return 1
+    fi
+  fi
+  write_config "$out" "$ELEVATION_DIR" "$databases"
   if [ -n "$ELEVATION_DIR" ]; then log "building with heights from $ELEVATION_DIR"; fi
   local pbf="${extracts[0]}"
   if [ "${#extracts[@]}" -gt 1 ]; then
@@ -262,7 +291,7 @@ build() {
   run_stage "$out" admins "Reading boundaries" valhalla_build_admins -c "$out/valhalla.json" "$pbf" || return 1
   run_stage "$out" tiles "Building streets (the long part)" valhalla_build_tiles -c "$out/valhalla.json" "$pbf" || return 1
   run_stage "$out" extract "Packing tiles" valhalla_build_extract -c "$out/valhalla.json" --overwrite || return 1
-  rm -rf "$out/tiles" "$out/joined.osm.pbf" "$out/admins.sqlite"
+  rm -rf "$out/tiles" "$out/joined.osm.pbf" "$databases/admins.sqlite"
   NAME="$name" OUT="$out" REQUEST="${REQUEST_FILE:-}" ELEVATION="$ELEVATION_DIR" python3 - "${extracts[@]}" <<'EOF'
 import json, os, sys, time
 out = os.environ["OUT"]
@@ -418,7 +447,11 @@ EOF
       work="$work_from/build"
     fi
   fi
-  rm -rf "$work"
+  # The streets' own work folder is emptied too: a build on another disk keeps its boundaries database
+  # there (DB_DIR), and it goes with that folder however the build ends.
+  rm -rf "$work" "$HOME_DIR/work"
+  local databases=""
+  if [ "$work" != "$HOME_DIR/work" ]; then databases="$HOME_DIR/work"; fi
   # Heights Outpost made for this build: only ever its own folder, here or in the work folder on another disk.
   # heights-in-use names it from now until it is removed, so that a restart part of the way through removes it too.
   local heights=""
@@ -440,7 +473,7 @@ EOF
     if [ -n "$import_from" ]; then
       import_tar "$work" "$name" "$import_from" || ok=false
     else
-      ELEVATION_DIR="$heights" REQUEST_FILE="$HOME_DIR/last-request.json" build "$work" "$name" "${extracts[@]}" || ok=false
+      ELEVATION_DIR="$heights" DB_DIR="$databases" REQUEST_FILE="$HOME_DIR/last-request.json" build "$work" "$name" "${extracts[@]}" || ok=false
     fi
   fi
   # The heights have done their work, or the build has failed or been stopped: removed either way.
