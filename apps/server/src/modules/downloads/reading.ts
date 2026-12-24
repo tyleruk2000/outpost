@@ -4,10 +4,10 @@
  *
  * Nothing here writes.
  */
-import fs from "node:fs";
 import type { DownloadDetail, DownloadDto, DownloadPlan, DownloadPlanItem } from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
+import { statfs } from "../../core/free-space.ts";
 import type { RateLimiter } from "../../core/throttle.ts";
 import { downloads } from "../../db/schema.ts";
 import { forecastQueue } from "./plan.ts";
@@ -186,7 +186,7 @@ export function createDownloadReading(
           .reduce((sum, item) => sum + (item.remainingBytes ?? 0), 0);
         const space =
           location.status === "available"
-            ? await fs.promises.statfs(location.path).then(
+            ? await statfs(location.path).then(
                 (stats) => ({ free: stats.bavail * stats.bsize, total: stats.blocks * stats.bsize }),
                 () => undefined,
               )

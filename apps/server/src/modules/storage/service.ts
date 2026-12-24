@@ -13,6 +13,7 @@ import { type ContentKind, type ContentKindDefaults, HOLDS_DATA_FOLDER, IS_DATA_
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { isInside, openFollowingLinks, readRegularFile, resolveInside, writeOwnFile } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
@@ -373,7 +374,7 @@ function freeSpaceMoved(before: number | null, after: number | null): boolean {
 
 async function capacity(dir: string): Promise<{ totalBytes: number; freeBytes: number } | undefined> {
   try {
-    const stats = await fs.promises.statfs(dir);
+    const stats = await statfs(dir);
     return { totalBytes: stats.blocks * stats.bsize, freeBytes: stats.bavail * stats.bsize };
   } catch {
     return undefined;

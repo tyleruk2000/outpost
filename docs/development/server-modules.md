@@ -249,3 +249,12 @@ await app.close();
 `app.ctx` exposes services; `app.ctx.jobs.whenIdle()` waits for background work. Tests
 must not reach the internet: use a local `http.createServer` fixture (private addresses
 are allowed in tests).
+
+Free space is read through `statfs` and `statfsSync` in `src/core/free-space.ts`, not
+`fs.promises.statfs` directly (the street routes' build keeps a stand-in of its own,
+`streetsHeights.freeBytes` in `modules/streets/tiles.ts`), so that the test server can state it: every folder reports
+`TEST_FREE_BYTES` (a terabyte) free unless the test says otherwise, with
+`createTestApp({}, undefined, { freeBytes })` or `app.setFreeBytes(...)` (a figure, or a
+function of the folder). A test about a full disk states the small figure; no test passes
+or fails by how full the host's disk is. A test that spies on `fs.promises.statfs` (to make
+a drive FAT32, say) states its figures itself and they are used as they are.

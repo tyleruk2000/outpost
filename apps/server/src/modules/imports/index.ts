@@ -19,6 +19,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { safeFileName } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { registerMultipart } from "../../core/multipart.ts";
@@ -53,7 +54,7 @@ function uniqueName(name: string, taken: Set<string>): string {
 async function assertRoom(dir: string, request: FastifyRequest): Promise<void> {
   const declared = Number(request.headers["content-length"]);
   if (!Number.isFinite(declared) || declared <= 0) return;
-  const stats = await fs.promises.statfs(dir).catch(() => undefined);
+  const stats = await statfs(dir).catch(() => undefined);
   if (stats && stats.bavail * stats.bsize < declared + SPACE_RESERVE_BYTES) {
     throw new AppError(
       "insufficient_space",

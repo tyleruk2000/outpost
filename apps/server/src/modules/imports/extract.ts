@@ -21,6 +21,7 @@ import { pipeline } from "node:stream/promises";
 import { formatByteLimit, formatBytes } from "@outpost/shared";
 import yauzl from "yauzl";
 import { AppError } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { isJunk, isZip } from "./names.ts";
 
@@ -94,7 +95,7 @@ export class UnreadableArchive extends AppError {
 export async function newBudget(dir: string, limits: ExtractLimits): Promise<ExtractBudget> {
   let allowedBytes = limits.maxTotalBytes;
   try {
-    const stats = await fs.promises.statfs(dir);
+    const stats = await statfs(dir);
     allowedBytes = Math.min(allowedBytes, Math.max(0, stats.bavail * stats.bsize - limits.freeReserveBytes));
   } catch {
     // Some filesystems cannot say how full they are; the fixed limit still applies.

@@ -12,6 +12,7 @@ import type { DatabaseCheck, DatabaseContents, DatabaseStatus, DatabaseVacuum } 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { AppContext } from "../../core/context.ts";
 import { conflict } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { type JobHandler, type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { migrationsDir, workerUrl } from "../../core/paths.ts";
 import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
@@ -87,7 +88,7 @@ const DRAIN_WAIT_MS = 30_000;
 
 async function measureSpace(dir: string): Promise<DiskSpace | undefined> {
   try {
-    const [stats, info] = await Promise.all([fs.promises.statfs(dir), fs.promises.stat(dir)]);
+    const [stats, info] = await Promise.all([statfs(dir), fs.promises.stat(dir)]);
     return { freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize, device: info.dev };
   } catch {
     return undefined;

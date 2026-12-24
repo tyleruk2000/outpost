@@ -65,6 +65,7 @@ import path from "node:path";
 import { FAT32_LIMIT, fat32CannotHoldWords, type PortableFetchKind } from "@outpost/shared";
 import { z } from "zod";
 import { AppError } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { entryExists, openRegularFile, placeWithoutReplacing, resolveInsideReal, safeFileName, writeOwnFile } from "../../core/fs-safe.ts";
 import { hashFile } from "../../core/hashing.ts";
 import type { HttpClient } from "../../core/http.ts";
@@ -393,7 +394,7 @@ export async function removeFetchedDuplicate(
 }
 
 export async function freeBytesOf(folder: string): Promise<number | null> {
-  return fs.promises.statfs(folder).then(
+  return statfs(folder).then(
     (stats) => stats.bavail * stats.bsize,
     () => null,
   );

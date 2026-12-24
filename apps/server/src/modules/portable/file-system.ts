@@ -11,6 +11,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { statfs } from "../../core/free-space.ts";
 import { isInside } from "../../core/fs-safe.ts";
 import { type CommandRunner, runCommand } from "../storage/shares/commands.ts";
 
@@ -70,7 +71,7 @@ export async function fileSystemOf(
 ): Promise<DriveFileSystem> {
   let probe = folder;
   while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-  const stats = await fs.promises.statfs(probe).catch(() => undefined);
+  const stats = await statfs(probe).catch(() => undefined);
   // exFAT, NTFS and the rest have no such limit; a FUSE mount cannot be told and says nothing.
   if (stats?.type === LINUX_FAT) return "fat";
   if (system.platform !== "darwin") return null;

@@ -21,6 +21,7 @@ import type { DriveInspection, DriveSource } from "@outpost/shared";
 import Database from "better-sqlite3";
 import type { Config } from "../../config.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { isInside, openRegularFile, readRegularFile, resolveInside } from "../../core/fs-safe.ts";
 import { isInsideRoots } from "../storage/service.ts";
 
@@ -238,7 +239,7 @@ export async function stageDatabase(input: {
   }
   await fs.promises.rm(input.stagingDir, { recursive: true, force: true });
   await fs.promises.mkdir(input.stagingDir, { recursive: true });
-  const space = await fs.promises.statfs(input.stagingDir).catch(() => undefined);
+  const space = await statfs(input.stagingDir).catch(() => undefined);
   if (space && space.bavail * space.bsize < total + SPACE_RESERVE) {
     throw new AppError(
       "insufficient_space",

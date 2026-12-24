@@ -11,6 +11,7 @@ import { pipeline } from "node:stream/promises";
 import type { PortableFetchOutcome } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { assertMayOpen, CREATE_NEW_NO_FOLLOW, openRegularFile, resolveInsideReal, sizeOnDisk, writeOwnFile } from "../../core/fs-safe.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
@@ -347,7 +348,7 @@ export function createPortableBuild(
     step("Writing notes and the library index");
     // Room for the database first: a drive filled by what was got for it says so, and keeps what it held.
     const databaseBytes = await sizeOnDisk(path.join(config.dataDir, "outpost.db"));
-    const freeNow = await fs.promises.statfs(target).then(
+    const freeNow = await statfs(target).then(
       (stats) => stats.bavail * stats.bsize,
       () => null,
     );

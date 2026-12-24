@@ -22,6 +22,7 @@ import {
 import { inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { isInside, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { COUNTRIES } from "../../core/geo/countries.ts";
 import { newId } from "../../core/ids.ts";
@@ -579,7 +580,7 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
     // Space is measured on the nearest existing folder: the target may not exist yet.
     let probe = target;
     while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-    const space = await fs.promises.statfs(probe).then(
+    const space = await statfs(probe).then(
       (stats) => ({ freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }),
       () => ({ freeBytes: null, totalBytes: null }),
     );

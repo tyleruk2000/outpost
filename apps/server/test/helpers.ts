@@ -1,8 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { InjectOptions } from "fastify";
+import { vi } from "vitest";
 import { type BuiltApp, buildApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
+import { type FreeSpaceStandIn, standInForFreeSpace } from "../src/core/free-space.ts";
 import { tempDir } from "./temp.ts";
 import { seedVoacapData } from "./voacap-data.ts";
 
@@ -17,18 +19,33 @@ export interface TestApp extends BuiltApp {
     extra?: Partial<InjectOptions>,
   ): Promise<{ status: number; body: T; headers: Record<string, unknown> }>;
   close(): Promise<void>;
+  /** States the free space every file system reports from now on (src/core/free-space.ts). */
+  setFreeBytes(free: number | FreeSpaceStandIn): void;
 }
+
+/**
+ * The free space a test server reports for every folder unless the test states another:
+ * a terabyte, more than any test writes and less than the sizes the tests that are about
+ * a full disk ask for (petabytes, or several terabytes).
+ */
+export const TEST_FREE_BYTES = 1e12;
 
 /**
  * A complete server on a throwaway data directory. Nothing touches the real one.
  *
  * VOACAP's coefficients are put in its data directory from the tests' copy, when this
  * computer has one (`voacap-data.ts`); `{ voacapData: false }` starts it without them.
+ *
+ * Free space is not the host's: every file system reports `TEST_FREE_BYTES` free, or what
+ * `{ freeBytes }` (a figure, or one for each folder) or `setFreeBytes` states, so that a
+ * test does not pass or fail by how full this disk is. A test that spies on
+ * `fs.promises.statfs` or `fs.statfsSync` states its own figures, and they are used as
+ * they are.
  */
 export async function createTestApp(
   env: Record<string, string> = {},
   existingDir?: string,
-  options: { voacapData?: boolean } = {},
+  options: { voacapData?: boolean; freeBytes?: number | FreeSpaceStandIn } = {},
 ): Promise<TestApp> {
   const dir = existingDir ?? tempDir("outpost-test-");
   const config = loadConfig({
@@ -44,7 +61,18 @@ export async function createTestApp(
   });
   fs.mkdirSync(path.join(dir, "storage"), { recursive: true });
   if (options.voacapData !== false) seedVoacapData(config.dataDir);
-  const built = await buildApp(config);
+  let stated: number | FreeSpaceStandIn = options.freeBytes ?? TEST_FREE_BYTES;
+  const putBack = standInForFreeSpace((folder) => {
+    if (vi.isMockFunction(fs.promises.statfs) || vi.isMockFunction(fs.statfsSync)) return undefined;
+    return typeof stated === "number" ? stated : stated(folder);
+  });
+  let built: BuiltApp;
+  try {
+    built = await buildApp(config);
+  } catch (error) {
+    putBack();
+    throw error;
+  }
   await built.app.ready();
   return {
     ...built,
@@ -65,8 +93,15 @@ export async function createTestApp(
       }
       return { status: response.statusCode, body: parsed as never, headers: response.headers };
     },
+    setFreeBytes(free) {
+      stated = free;
+    },
     async close() {
-      await built.app.close();
+      try {
+        await built.app.close();
+      } finally {
+        putBack();
+      }
       if (!existingDir) fs.rmSync(dir, { recursive: true, force: true });
     },
   };

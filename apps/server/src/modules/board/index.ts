@@ -14,6 +14,7 @@ import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { RateLimit } from "./rate.ts";
@@ -165,7 +166,7 @@ export async function registerBoard(app: FastifyInstance, ctx: AppContext): Prom
         `That file is larger than ${formatBytes(limits.fileBytes)}, the most a file sent on the board can be.`,
       );
     }
-    const space = await fs.promises.statfs(ctx.config.dataDir).catch(() => undefined);
+    const space = await statfs(ctx.config.dataDir).catch(() => undefined);
     // Room for the file and a margin, so that the database is never the thing that runs out.
     if (space && length > 0 && space.bavail * space.bsize < length + 256 * 1024 * 1024) {
       throw new AppError(

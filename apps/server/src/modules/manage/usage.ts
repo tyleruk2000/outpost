@@ -7,11 +7,11 @@
  * survey. "estimate" is worked out: the database is one file, so what search passages
  * and vectors take inside it can only be reckoned from what they hold.
  */
-import fs from "node:fs";
 import path from "node:path";
 import type { ManagedKind, Tally, UsageId, UsageLocation, UsageResponse, UsageRow } from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
+import { statfs } from "../../core/free-space.ts";
 import { downloads as downloadsTable } from "../../db/schema.ts";
 import type { Cleanup } from "./cleanup.ts";
 import type { Inventory } from "./inventory.ts";
@@ -137,7 +137,7 @@ export function createUsage(ctx: AppContext, inventory: Inventory, survey: Surve
       };
     });
 
-    const space = await fs.promises.statfs(config.dataDir).catch(() => undefined);
+    const space = await statfs(config.dataDir).catch(() => undefined);
     return {
       rows,
       locations,

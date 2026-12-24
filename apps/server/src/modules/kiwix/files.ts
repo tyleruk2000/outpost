@@ -22,6 +22,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { safeFileName } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { extensionOf, formatForExt } from "../../core/ingest/file-types.ts";
@@ -195,7 +196,7 @@ export function registerArchiveFiles(app: FastifyInstance, ctx: AppContext, opti
 
   async function destination(): Promise<{ id: string; name: string; path: string; freeBytes: number | null }> {
     const location = documents.uploadLocation();
-    const stats = await fs.promises.statfs(location.path).catch(() => undefined);
+    const stats = await statfs(location.path).catch(() => undefined);
     return { id: location.id, name: location.name, path: location.path, freeBytes: stats ? stats.bavail * stats.bsize : null };
   }
 

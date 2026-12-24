@@ -16,6 +16,7 @@ import Database from "better-sqlite3";
 import type yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { isInstanceFile } from "../../core/instance-lock.ts";
 import { type BackupManifest, crcCheck, entryStream, migrationCount, openBackup, parseManifest } from "./archive.ts";
@@ -271,7 +272,7 @@ async function unpack(file: string, target: string, passphrase?: string): Promis
   const opened = await openBackup(file, passphrase === undefined ? undefined : { passphrase });
   const { zip } = opened;
   const packedSize = (await fs.promises.stat(file)).size;
-  const space = await fs.promises.statfs(target).catch(() => undefined);
+  const space = await statfs(target).catch(() => undefined);
   const room = space ? space.bavail * space.bsize - SPACE_RESERVE : Number.POSITIVE_INFINITY;
   let manifest: BackupManifest | undefined;
   let entries = 0;

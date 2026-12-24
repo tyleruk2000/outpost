@@ -34,6 +34,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, badRequest } from "../../../core/errors.ts";
+import { statfs } from "../../../core/free-space.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import type { CollectionRow } from "../../collections/service.ts";
@@ -308,7 +309,7 @@ export function createImageryService(ctx: AppContext, deps: ImageryDeps): Imager
   async function freeBytesOf(locationId: string): Promise<number | null> {
     const location = storage.get(locationId);
     try {
-      const stats = await fs.promises.statfs(location.path);
+      const stats = await statfs(location.path);
       return stats.bavail * stats.bsize;
     } catch {
       return null;

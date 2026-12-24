@@ -31,6 +31,7 @@ import {
 import { ne, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
+import { statfsSync } from "../../core/free-space.ts";
 import { type JobRow, type JobRun, StoppedWithResult } from "../../core/jobs.ts";
 import { localBy, type RequestOrigin } from "../../core/local.ts";
 import { addPersonal, type PersonalErased } from "../../core/personal.ts";
@@ -478,7 +479,7 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   function compact(): string {
     const before = databaseBytes();
-    const space = fs.statfsSync(config.dataDir);
+    const space = statfsSync(config.dataDir);
     // VACUUM writes a whole new copy of the database beside the old one.
     if (space.bavail * space.bsize < before + 64 * 1024 * 1024) {
       throw new AppError(

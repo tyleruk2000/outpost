@@ -30,6 +30,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { AppContext } from "../../../core/context.ts";
+import { statfs } from "../../../core/free-space.ts";
 import { createHttpClient, type HttpClient } from "../../../core/http.ts";
 import { type JobRow, PermanentJobError } from "../../../core/jobs.ts";
 import { appRoot } from "../../../core/paths.ts";
@@ -209,7 +210,7 @@ export function registerEngineBuild(ctx: AppContext): EngineBuild {
       await fs.promises.rm(work, { recursive: true, force: true });
       await fs.promises.mkdir(work, { recursive: true });
       try {
-        const { bavail, bsize } = await fs.promises.statfs(work);
+        const { bavail, bsize } = await statfs(work);
         if (bavail * bsize < offer.neededBytes)
           throw new PermanentJobError(
             `Building the engine needs about ${megabytes(offer.neededBytes)} free where Outpost keeps its data, for the compiler while it is used; ${megabytes(bavail * bsize)} is free.`,
