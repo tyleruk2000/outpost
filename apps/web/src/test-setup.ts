@@ -19,6 +19,9 @@ afterEach(() => {
   if (typeof window !== "undefined") window.localStorage.clear();
   // Whatever a test put in place of a global with `vi.stubGlobal` (fetch, matchMedia, navigator) goes back.
   vi.unstubAllGlobals();
+  // And whatever a test spied on with `vi.spyOn` (console.error silenced, window.location's getter, a timer) is the
+  // real one again: a few tests left theirs in place for the rest of their file.
+  vi.restoreAllMocks();
 });
 
 // How long findBy… and waitFor wait for what they wait for. Testing Library's own 1 s is a
