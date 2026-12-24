@@ -480,6 +480,33 @@ the detail.
   context) would shorten, which is a design change and not a move; some callbacks
   (`saveDraft`, `chooseResult`, `changeMapStyle`); about 150 lines of JSX. `PhoneTasks` and
   `handCardOf` each take over 30 inputs. Render counts were never measured.
+- **CQ-1, finished (24 December, the owner's design).** `maps-page.tsx` is 481 lines (from
+  897 that morning). Its loose state is four hooks of plain state with no effects, each
+  returning one object: `useLayerState` (style, shading, contours, road numbers, hidden routes,
+  readout format, and `changeMapStyle`), `useSheetState` (panel and sheet height, compact
+  layout, a task's bar and sheet height, the wide panel's element, the saved route open on a
+  phone, the engine, and the three sheet callbacks), `useHandState` (tool, reveal, line of
+  sight's start, draft, moving, pin, open route, Find a route and its preview, profile point)
+  and `useAskState` (print asked, the map's menu, files dropped, Offline maps' intent and
+  `clearIntent`, the two cards put away, Nearest and its kind), in `features/maps/state/`.
+  The existing hooks take the groups they read, typed as a `Pick` of each and taken apart on
+  their first line, so every dependency list names what it did. The returned JSX is one body
+  component, `MapsBody` (`maps-body.tsx`), with the values only it read. **Kept as they
+  were:** the grids, grey line, imagery and line of sight stay hooks of their own in the page
+  (they have effects and need the engine); `useMapDrop` keeps its one callback, and
+  `usePhoneBrowse` and `useDraw` their inputs, which their tests build. **Measured:** 4
+  `useEffect` calls are written in the page (the entry above counted 9 by another reckoning)
+  and 157 are reached through its hooks on one render, none a layout effect; the list of
+  their call chains, in order, is identical before and after (traced with a wrapped
+  `useEffect` in a throwaway test). Renders for a fixed run (open, switch a layer, open and
+  close the sheet or panel, take up and put down a tool, save a place from the map's menu),
+  as screen / the part holding the map / commits: phone 28 / 24 / 47-48 and wide 26 / 22 / 45,
+  the same before and after, step by step; `maps-page-renders.test.tsx` keeps them as upper
+  bounds. Gzipped (Vite's figures): main entry 154.98 KB before and 154.97 after (480,698
+  bytes both), the shared `overlays` chunk 12.36 and 12.35 (44,246 bytes both), the maps-page
+  chunk 119.72 and 120.49 (387,424 to 390,793 bytes; the property names of the groups and of
+  `MapsBody`'s props). **Debt:** `MapsBody` takes about 70 props, and `PhoneTasks` and
+  `handCardOf` still take over 30 each.
 - **AR-4 steps 2-3.** Not started. `use-map-things.ts` is now the one place in maps that
   calls every other feature's on-map hook, and is where the registry should start, with
   `use-map-overlays.ts`.
