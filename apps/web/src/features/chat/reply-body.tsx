@@ -19,9 +19,9 @@ import type { AnswerSource, MarkdownBlock, MarkdownInline, MarkdownListItem } fr
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DataTable } from "@/features/library/document-table";
 import { Marker } from "@/features/search/answer";
 import { copyText } from "@/lib/clipboard";
+import { DataTable } from "@/lib/markdown/document-table";
 import { isLookup, LookupMarker } from "./looked-at";
 import "./chat.css";
 

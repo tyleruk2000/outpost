@@ -6,10 +6,10 @@ import { ErrorState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api } from "@/lib/api";
+import { MarkdownDocument } from "@/lib/markdown/document-markdown";
+import { DataTable } from "@/lib/markdown/document-table";
 import { ChapterPlace, ChapterTurn, useChapter } from "./chapter-nav";
-import { MarkdownDocument } from "./document-markdown";
 import { documentKeys, isReading, kindOfDocument } from "./document-meta";
-import { DataTable } from "./document-table";
 import { ViewerMessage } from "./document-viewer-message";
 import { SavedFromLine } from "./saved-from";
 

@@ -442,9 +442,9 @@ package with its licence text, written by `scripts/build-app.mjs`.
 | SatNOGS DB satellites (names, launch, countries, website) | CC BY-SA 4.0 (db.satnogs.org/about, read 22 Nov 2026) | Not shipped. Fetched on the same press, at most daily, credited on screen. |
 | Wikipedia article summaries | CC BY-SA 4.0 (Wikipedia:Reusing Wikipedia content, read 22 Nov 2026) | Not shipped. Fetched for one satellite on its own press, kept until discarded, shown with a link to the article and the licence. |
 | Handbook and radio guides (`catalog/bundled/logbook73/`) | MIT, © 2026 Tyler Allen | Bundled; each book's last chapter carries the licence. |
-| Signal figures (`features/library/figures/radio-viz*`) | MIT, © 2026 Tyler Allen | Ported from LogBook73's `RadioViz`. |
+| Signal figures (`lib/markdown/figures/radio-viz*`) | MIT, © 2026 Tyler Allen | Ported from LogBook73's `RadioViz`. |
 | Mermaid 12 | MIT | Bundled; diagrams in Markdown. Dependencies within the four, with DOMPurify used under Apache-2.0 and `robust-predicates` public domain (Unlicense). |
-| elkjs (Mermaid's optional ELK layout) | EPL-2.0 or GPL-3.0+ | Not shipped; replaced by a stand-in (`figures/no-elk.ts`); diagrams use dagre. |
+| elkjs (Mermaid's optional ELK layout) | EPL-2.0 or GPL-3.0+ | Not shipped; replaced by a stand-in (`lib/markdown/figures/no-elk.ts`); diagrams use dagre. |
 | `jsqr` 1.4.0 | Apache-2.0 | Development dependency only: the tests read Outpost's QR encoder (`features/qr/encoder.ts`) back with it. |
 | IEEE registry of hardware-address prefixes (`oui.csv`) | **Not one of the four.** No licence; IEEE pages "all rights reserved" | Not shipped. Fetched (~3.9 MB) on "Fetch the registry", kept in the data directory. |
 | OpenPGP.js 6.3.2 | LGPL-3.0-or-later | **The one exception.** The published file is copied unchanged to `web/vendor/openpgp/openpgp.min.mjs` with `LGPL-3.0.txt`, `GPL-3.0.txt` and `NOTICE.txt`, loaded at run time only by Encryption and encrypted pages. Replaceable. |

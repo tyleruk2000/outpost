@@ -3,7 +3,7 @@
  *
  * The book's front page is its contents: cover, title, author, where to start (or carry
  * on), and its table of contents. A chapter is drawn from the plain values the server
- * sends (`document-markdown.tsx`), in Outpost's own type; nothing of the book's own
+ * sends (`lib/markdown/document-markdown.tsx`), in Outpost's own type; nothing of the book's own
  * markup, styling or scripts is ever put in the page. Finding your way round is the same
  * as in a book from the catalogue (`chapter-nav.tsx`).
  *
@@ -20,9 +20,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { ExternalLinkNotice } from "@/features/reader/linked-files";
 import { ApiError } from "@/lib/api";
+import { type BookLinks, BookLinksContext, MarkdownDocument } from "@/lib/markdown/document-markdown";
 import { cn } from "@/lib/utils";
 import { BookPlace, BookTurn, type TurnTo } from "./chapter-nav";
-import { type BookLinks, BookLinksContext, MarkdownDocument } from "./document-markdown";
 import { TextViewer } from "./document-text";
 import { ViewerMessage } from "./document-viewer-message";
 import {

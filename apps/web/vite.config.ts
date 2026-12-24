@@ -101,7 +101,7 @@ export default defineConfig({
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
       // Mermaid's optional ELK layout engine (elkjs, EPL-2.0) is not shipped; see the file this points at.
-      "elkjs/lib/elk.bundled.js": path.resolve(import.meta.dirname, "src/features/library/figures/no-elk.ts"),
+      "elkjs/lib/elk.bundled.js": path.resolve(import.meta.dirname, "src/lib/markdown/figures/no-elk.ts"),
       // The block handle's shared-editing peers (Yjs and what it needs) are not shipped; see the file these point at.
       "@tiptap/y-tiptap": path.resolve(import.meta.dirname, "src/features/notes/editor/no-collaboration.ts"),
       "@tiptap/extension-collaboration": path.resolve(import.meta.dirname, "src/features/notes/editor/no-collaboration.ts"),

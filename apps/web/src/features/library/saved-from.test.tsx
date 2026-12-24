@@ -2,8 +2,8 @@ import type { MarkdownBlock } from "@outpost/shared";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { MarkdownDocument, pictureAddress } from "@/lib/markdown/document-markdown";
 import { ThemeProvider } from "@/lib/theme";
-import { MarkdownDocument, pictureAddress } from "./document-markdown";
 import { SavedFromLine, webAddress } from "./saved-from";
 
 const show = (blocks: MarkdownBlock[], documentId?: string) =>

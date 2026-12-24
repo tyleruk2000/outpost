@@ -181,7 +181,7 @@ When `@types/better-sqlite3` catches up, move to it and take this section out.
 
 ## Mermaid: kept whole
 
-Mermaid draws the diagrams in documents (`features/library/figures/mermaid-render.ts`).
+Mermaid draws the diagrams in documents (`lib/markdown/figures/mermaid-render.ts`).
 It is the largest dependency of the web app: the audit of 6 December 2026 measured 120 MB
 installed and about 3.8 MB of JavaScript in the built app, about 16% of it, and the
 catalogue's own pages use only two of its diagram types (flowcharts and sequence
