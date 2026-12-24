@@ -164,8 +164,9 @@ works** choose the NAS to spare the card. On the Pi 5 measured, the build took *
 minutes for the United Kingdom** (56 for Great Britain); routes keep working on what is
 in use meanwhile. Those times are without hills: where hills and heights are installed for
 the place, heights are made from them first and the build uses them, which takes longer
-and needs about 2 GB more where it works for Great Britain (expected; not measured on a Pi
-yet). The screen says which it will be before you start.
+(making them took about 7 minutes for the United Kingdom on a Pi 5; how much longer the
+build itself takes with them is not measured yet) and needs about 2.2 GB more where it
+works. The screen says which it will be before you start.
 
 ### 9. A reference library
 
@@ -546,16 +547,21 @@ place** ([map-getting-around.md](map-getting-around.md#walking-and-cycling)). On
 disk as the place it works to spare the SD card. That location must be mounted read-write
 in the `valhalla` service: a NAS connected with `deploy/pi/nas-share.sh` is (if it was
 connected by an older copy of the script, run it again with the same options); for a USB
-disk, add the mount to the `valhalla` service in `compose.override.yaml`. Drives keep
-planning on Outpost's own routes whether or not the add-on is there.
+disk, add the mount to the `valhalla` service in `compose.override.yaml`. Only the large
+files go there: Valhalla's boundaries database (SQLite, which cannot be saved reliably on
+an SMB share) is kept on the streets' own disk, the `valhalla-tiles` volume, while it
+builds (tens of megabytes; it asks for 256 MB free), and removed afterwards. In the work
+location the build makes a folder `outpost-streets-work` and works in its `build` and
+`elevation` folders, which are removed when it ends; the folder itself is left there,
+empty. Drives keep planning on Outpost's own routes whether or not the add-on is there.
 
 Where hills and heights are installed for the place, the build has hills in it: Outpost
 makes heights from its own terrain in the work folder first (nothing is downloaded, and the
 streets service is never given an address to fetch any from), the service builds with them
 and removes them. Walks and rides then prefer gentler ways. The figures above were measured
-without hills; with them, expect 15 to 20 minutes more on a Pi 5 for Great Britain and
-about 2 GB more in the work folder while it builds (not measured yet:
-[the measurements](development/street-routes-measurements.md#hills-in-a-build)). A streets
+without hills; making the heights took about 7 minutes on a Pi 5 for the United Kingdom
+and 2.2 GB in the work folder; how much longer Valhalla's own build then takes is not
+measured yet ([the measurements](development/street-routes-measurements.md#hills-in-a-build)). A streets
 service older than this Outpost does not know of heights: Outpost then makes none, builds
 as before, and says where the build is started and on Offline maps to rebuild and restart
 the service, as below, to have hills.

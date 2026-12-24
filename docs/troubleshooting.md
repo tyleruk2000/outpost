@@ -376,7 +376,19 @@ cut Outpost gives the service three minutes to start again and asks it again for
 it lost; "restarted during this build 3 times" means it keeps stopping: read its log.
 "Still busy with another build after 3 hours" is the one wait: the service was building
 something else all that time. "The disk ran out of space" or "Not enough free space" name
-the disk to free space on; the half-built files are removed.
+the disk to free space on; the half-built files are removed. A build working on a NAS or
+USB disk also needs about 256 MB free on the streets' own disk (the `valhalla-tiles`
+volume), where it keeps its boundaries database.
+
+"Valhalla stopped at "tiles": …" (or another step) gives the line of Valhalla's log that
+says what failed. The whole log of the last build is kept in the `valhalla-tiles` volume:
+
+```bash
+docker compose --profile routes exec valhalla cat /tiles/last-build.log
+```
+
+Lines marked `[WARN]`, such as "NOT NULL constraint failed: admin_access.admin_id", are
+printed by good builds too.
 
 ### "No way joins these points", "That is too far for this way of travelling", or "away from every street"
 

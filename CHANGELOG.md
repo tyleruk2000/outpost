@@ -23,7 +23,8 @@ entry below says so where it applies; in short:
 - Hills in a walking and cycling build have not been run against a real Valhalla. On a
   Raspberry Pi 5 the heights were made (about 7 minutes for the United Kingdom), but the
   one build tried with them failed for another reason: it worked on a NAS over SMB, where
-  Valhalla could not save its boundaries database.
+  Valhalla could not save its boundaries database. That database is now kept on the
+  streets' own disk; a build on a NAS has not been tried again since.
 - The Raspberry Pi installer was run on a Raspberry Pi 5, and `nas-share.sh` was tried
   against a Synology NAS; no other hardware is recorded.
 - The models for answers and Chat were compared on a Mac; one, `lfm3:1.7b`, has been timed
@@ -235,9 +236,13 @@ entry below says so where it applies; in short:
   Where hills and heights are installed a build uses them, so walks and rides prefer
   gentler ways where that costs little, and Directions shows the climb and the steepest
   stretch. Hills in the build have not yet been run against a real Valhalla. On a
-  Raspberry Pi 5 the heights for the United Kingdom took about 7 minutes and 2.2 GB, but
-  the build tried with them failed: it worked on a NAS over SMB, where Valhalla could not
-  save its boundaries database, so building on such a share does not work yet.
+  Raspberry Pi 5 the heights for the United Kingdom took about 7 minutes and 2.2 GB (the
+  screen now says so before the button; it said 27), but the build tried with them failed:
+  it worked on a NAS over SMB, where Valhalla could not save its boundaries database.
+  A build working on another disk now keeps that database (SQLite, tens of megabytes) on
+  the streets' own disk and only the large files on the other; not yet tried on the NAS
+  again. A failed build says the line of Valhalla's log that names the cause, not its
+  last three lines.
 - **Sun and daylight.** First and last light, sunrise, sunset, noon, day length, nautical
   twilight and moon phase for any place and date, worked out on the device; the grey line
   over the map; and sun times on paper for two weeks, a month or a year.

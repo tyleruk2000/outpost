@@ -195,15 +195,20 @@ again to have the hills in the choice.
 covered by made-up terrain (66 PNG tiles of 512 cells at zoom 11) took 4.6 s to make, in a
 process of 0.4 GB; a square the terrain does not reach is skipped after one look.
 
-**Expected on a Pi 5 for Great Britain, not measured**: Geofabrik's box for Great Britain
-holds about 140 squares, of which about 75 have land. At a guess of 12 s a square with
-land, 15 to 20 minutes before the build proper, at `nice` 19 (and `ionice` idle where the
-container allows it); about 2 GB of `.hgt` files in the work folder while the build runs
-(the check before it starts asks for the upper bound, every square, 3.6 GB, plus the
-build's own three times the source file). How much longer Valhalla's own build takes with
-heights, how much more it writes and how much memory it takes are **not known**. The
-estimate shown before the button says "about N more minutes … (a guess: not measured
-yet)" from `HEIGHTS_SECONDS_PER_CELL` in `apps/server/src/modules/streets/heights.ts`; the
+**Expected on a Pi 5 for Great Britain** (written 19 Dec, before the measurement below):
+Geofabrik's box for Great Britain holds about 140 squares, of which about 75 have land.
+Making them was guessed at 12 s a square, 15 to 20 minutes; the Pi took 3.1 s a square
+planned (below). They are made at `nice` 19 (and `ionice` idle where the container allows
+it); about 2 GB of `.hgt` files in the work folder while the build runs (the check before
+it starts asks for the upper bound, every square, 3.6 GB, plus the build's own three
+times the source file). How much longer Valhalla's own build takes with heights, how much
+more it writes and how much memory it takes are **not known**. The estimate shown before
+the button says "Making them takes about N more minutes …; how much longer the build
+itself then takes is not measured yet", from `HEIGHTS_SECONDS_PER_CELL` in
+`apps/server/src/modules/streets/heights.ts`, **3.1 s a square planned since 24 Dec 2026**:
+the 22 Dec run's 6 min 50 s (410 s) over its 132 squares planned. It is counted per
+square planned, not per square written (4.9 s), because the estimate is made before
+anyone knows which squares hold land; 132 squares then read "about 7 more minutes". The
 countdown during the build still uses the figures measured without heights, so it will
 say "taking longer than usual" towards the end until the table above is measured again.
 
@@ -245,11 +250,30 @@ that succeeded), so the real cause was cut off part of the way through its path;
 NAS's free space stayed about 2.2 GB lower after the work folder was removed, as though the
 share keeps deleted files (a recycle bin), which was not looked at.
 
+**What changed after it (24 Dec 2026), not yet run on the Pi.** A build working on
+another disk keeps Valhalla's boundaries database, the one SQLite file a build writes
+(`valhalla_build_timezones` is never run, and the timezones file the configuration names
+is never made), in the streets' own work folder, `/tiles/work` in the `valhalla-tiles`
+volume, and removes it once the tiles are packed, or with that folder when the build
+fails or is stopped, or when the service starts again after a restart cut one short. The
+large files stay in `outpost-streets-work/build`: the tiles, the joined source file, the
+packed tar, and `valhalla_build_tiles`'s own working files (`ways.bin`, `nodes.bin`,
+`edges.bin` and the rest), which are plain files it maps into memory, with no locks;
+whether those behave on an SMB share has **not been tried**. The size of `admins.sqlite`
+for Great Britain was not recorded (it was removed after the 23 Nov build); tens of
+megabytes are expected, and the service asks for 256 MB free on the streets' own volume
+before such a build starts. A failed step now says one line of the log: the last marked
+`[ERROR]` or `[FATAL]`, else a crash's own words (after `what():`), else the last line that
+reads as an error and is not marked `[WARN]` or `[INFO]`; at most 300 characters, keeping
+the start and the end. The whole log stays in `last-build.log` in the volume.
+`outpost-streets-work` itself is kept, empty, when a build ends: only its `build` and
+`elevation` folders, which the build made, are removed (the comments had said the folder
+was deleted).
+
 So still **not measured**: how much longer Valhalla's build takes with heights, what it
 writes, how much memory it takes, the tiles' size with heights, and routes chosen with the
-hills. `HEIGHTS_SECONDS_PER_CELL` (12 s a square planned) is about four times what the Pi took
-(3.1 s), hence the screen's 27 minutes against about 7: worth setting from this once the
-build itself has been measured.
+hills. `HEIGHTS_SECONDS_PER_CELL` was 12 s a square planned, about four times what the Pi
+took (3.1 s), hence the screen's 27 minutes against about 7; it is 3.1 s now.
 
 **To run on a computer with the image** (a few minutes; builds a made-up village round a
 made-up hill twice, without and with heights, and prints a table):
@@ -268,7 +292,27 @@ not) is wrong; that last is taken from reading Valhalla's source, not yet from a
 
 1. Before: `free -m`; `cat /sys/block/mmcblk0/stat` (seventh field, sectors written); the
    NAS share's free space; `docker compose --profile routes up -d --build valhalla` so the
-   sidecar is this branch's.
+   sidecar is this branch's. `nas-share.sh` today gives the streets service the whole NAS
+   folder read-write; a `compose.nas.yaml` written by an older copy has `read_only: true`
+   under `valhalla`. To let it write only to the one folder the build uses, keep that file
+   as it is and add one of your own, `compose.streets-work.yaml` (with the NAS mounted at
+   `/mnt/outpost-nas/docs` and the work location `/storage/nas/docs`):
+
+   ```yaml
+   services:
+     valhalla:
+       volumes:
+         - type: bind
+           source: /mnt/outpost-nas/docs/outpost-streets-work
+           target: /storage/nas/docs/outpost-streets-work
+   ```
+
+   Make the folder first (`mkdir /mnt/outpost-nas/docs/outpost-streets-work`), start the
+   service with it for this run only,
+   `COMPOSE_FILE="$(sed -n 's/^COMPOSE_FILE=//p' .env):compose.streets-work.yaml" docker compose --profile routes up -d valhalla`,
+   and afterwards `docker compose --profile routes up -d valhalla` without it. The service
+   then will not start while the NAS is off, which is why `nas-share.sh` gives the whole
+   folder instead.
 2. **Offline maps → Add a place → Great Britain → Walking and cycling**, **Where it works**
    on the NAS. Write down the last line under "What building it takes" (the squares'
    minutes and room it guesses).
@@ -286,9 +330,11 @@ not) is wrong; that last is taken from reading Valhalla's source, not yet from a
    bicycle, a walk across the Lake District or Snowdonia) with their times in the table
    under Serving, and the same routes' distance and climb against the build without
    heights, if their figures were kept.
-6. Put the figures in the tables above, set `HEIGHTS_SECONDS_PER_CELL` to what was
+6. Put the figures in the tables above, check `HEIGHTS_SECONDS_PER_CELL` against what was
    measured, add Great Britain with heights to `MEASURED` in `tiles.ts`, and take "not
-   measured" out of the estimate's sentence.
+   measured" out of the estimate's sentence. While the boundaries stage runs, note the size
+   of `/tiles/work/admins.sqlite` in the streets service
+   (`docker compose --profile routes exec valhalla ls -l /tiles/work`).
 
 ## The sidecar
 
