@@ -12,50 +12,30 @@
  *  - hybrid: every source's ranked list fused with reciprocal rank fusion.
  */
 import { REFERENCE_BESIDE_OWN, type SearchCard, type SearchResponse, type SearchResult } from "@outpost/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
-import { chunks, searchEntities } from "../../db/schema.ts";
-import { emptyLog } from "../database/erase.ts";
+import { chunks } from "../../db/schema.ts";
 import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type CardSource, cardQuery, collapseSameTitles, firstCard, waterCard } from "./cards.ts";
-import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
-import { reciprocalRankFusion } from "./fusion.ts";
+import type { Section } from "./chunker.ts";
+import { createErasing } from "./erasing.ts";
 import { createSearchHeld, type SearchHeld } from "./held.ts";
-import { adjusted, adjustFor, applied, type Intent, intentOf, plainIntent, saysWhatItIs } from "./intent.ts";
-import {
-  countTerms,
-  FEW,
-  forgetPassageCount,
-  markInstructions,
-  markPassages,
-  passageCount,
-  prepared,
-  type RankedItem,
-  RELAXED_COVERAGE,
-  rankKeyword,
-  weighTerms,
-} from "./keyword.ts";
-import { belongsTo, createOwners, householdsOf } from "./owners.ts";
-import {
-  alternateQuery,
-  expandQuery,
-  groupExpression,
-  type ParsedQuery,
-  parseQuery,
-  plainQuery,
-  type Segment,
-  STOP_WORDS,
-  titleWords,
-  toFtsQuery,
-  toSegments,
-} from "./query.ts";
+import { createHiddenHere } from "./hidden.ts";
+import { countTerms, FEW, RELAXED_COVERAGE, weighTerms } from "./keyword.ts";
+import { belongsTo, createOwners, householdsOf, type Owners } from "./owners.ts";
+import { createPassageSearch, SIMILARITY_FLOOR, SIMILARITY_WINDOW } from "./passages.ts";
+import { alternateQuery, type ParsedQuery, plainQuery, type Segment, STOP_WORDS, titleWords } from "./query.ts";
 import { gatherParts, missingMessage, referenceBudgets } from "./reference-parts.ts";
-import { holdsExcluded, reasonFor, type ScoringTerm, scoreFields, tokenize } from "./score.ts";
+import { reasonFor, scoreFields } from "./score.ts";
 import { createSuggester, type Suggestion } from "./suggest.ts";
+import { createWordSearch, intentFor, resultKey, TO_DOWNLOAD } from "./words.ts";
+import { createIndexWriting } from "./writing.ts";
 
-/** Bumped when chunking or indexing rules change in a way that needs a rebuild. */
-export const INDEX_VERSION = 1;
+// What moved to the parts' own files and is still read from here, by other modules and by tests.
+export { SIMILARITY_FLOOR, SIMILARITY_WINDOW } from "./passages.ts";
+export { intentFor, resultKey, TITLE_MATCH_BONUS, TO_DOWNLOAD, titleIsAnswer, withNotes } from "./words.ts";
+export { ENCRYPTABLE_KINDS, INDEX_VERSION } from "./writing.ts";
 
 export interface IndexEntity {
   kind: string;
@@ -155,21 +135,6 @@ export interface PassageSearchResponse {
  * all the same.
  */
 export { RELAXED_COVERAGE };
-
-/**
- * A passage found by meaning alone is kept only when it is at least this similar to the
- * question. The model that comes with Outpost scores unrelated text at about 0.1 to 0.3
- * and a passage on the subject at 0.4 and more, with exceptions both ways; this cuts the
- * clearly unrelated and no more.
- */
-export const SIMILARITY_FLOOR = 0.3;
-
-/**
- * A passage found by meaning alone is also dropped when it is this much less similar to
- * the question than the nearest passage is: when one passage is clearly the one, the
- * also-rans are left out, and a small model reads less that is beside the point.
- */
-export const SIMILARITY_WINDOW = 0.2;
 
 export interface SearchSource {
   id: string;
@@ -284,36 +249,12 @@ export interface ReferenceOutcome {
 }
 
 /**
- * What a reference article whose title is the answer ("Bowline" for "how to tie a bowline": every
- * word of the title is a word of the question, and it holds every word a title would)
- * gains on top of its score. kiwix-serve's title search finds these; its full text often
- * ranks them below long pages that mention the words many times.
- */
-export const TITLE_MATCH_BONUS = 0.15;
-
-/**
  * Among results that are nearly as good, a person's own come first: where reference
  * articles and the library's own items are one list, an article's score counts this much
  * of itself. A reference article has to be clearly better to come above a page the person
  * chose to keep. The reference collections' own list is not changed.
  */
 export const OWN_FIRST = REFERENCE_BESIDE_OWN;
-
-/** True when a title is the answer by its words alone (see `TITLE_MATCH_BONUS`). */
-export function titleIsAnswer(title: string, terms: ScoringTerm[], nouns: string[]): boolean {
-  const words = tokenize(title).filter((token) => !STOP_WORDS.has(token.raw));
-  if (words.length === 0 || nouns.length === 0) return false;
-  const query = new Set(terms.flatMap((term) => term.forms.flatMap((form) => form.stems)));
-  const inTitle = new Set(words.map((token) => token.stem));
-  // Each noun, or another way of saying it ("tire" for "tyre"), in the title.
-  const held = (noun: string) => {
-    const stems = tokenize(noun).map((token) => token.stem);
-    if (stems.every((one) => inTitle.has(one))) return true;
-    const term = terms.find((candidate) => candidate.forms[0]?.stems.join(" ") === stems.join(" "));
-    return Boolean(term?.forms.some((form) => form.stems.every((one) => inTitle.has(one))));
-  };
-  return words.every((token) => query.has(token.stem)) && nouns.every(held);
-}
 
 export interface ChunkRecord {
   chunkId: number;
@@ -397,31 +338,11 @@ export interface SearchService extends SearchHeld<ChunkRecord> {
   setEraseInlineBytes(bytes: number | undefined): void;
 }
 
-/**
- * Kinds whose text can be replaced by an encrypted message: their passages are always taken
- * out of the index with erasing on, so that when one is encrypted no word it ever held is left
- * in the index's own tables (an ordinary delete leaves entries that hold the words it removed).
- */
-export const ENCRYPTABLE_KINDS = new Set(["note", "medical", "plan", "supply"]);
-/** Freed space an encrypting save writes over at once, on the server's thread; more goes to a job. */
-const ERASE_INLINE_BYTES = 16 * 1024 * 1024;
-/** How long apart the write-ahead log is tried again when a reader kept it from being emptied. */
-const EMPTY_LOG_WAITS_MS = [250, 1000, 2000, 5000, 10_000, 30_000, 60_000, 120_000, 300_000];
-
 declare module "../../core/context.ts" {
   interface Services {
     search: SearchService;
   }
 }
-
-const TAG_SEPARATOR = " , ";
-
-/**
- * The one kind of result that is not on this device: an entry of the catalogue, which would have to be
- * downloaded first. However well it matches, it comes after everything that can be opened now, so that
- * with the internet down the top of the list is still of use. Each part keeps its own order.
- */
-export const TO_DOWNLOAD = "catalog";
 
 /** `results` with what is on this device first, each part in the order it had. */
 export function onDeviceFirst<T extends { kind: string }>(results: T[]): T[] {
@@ -589,8 +510,6 @@ export interface WordsHeld {
   otherSense?: Set<string>;
 }
 
-export const resultKey = (result: { kind: string; entityId: string }) => `${result.kind}:${result.entityId}`;
-
 /**
  * Words and meaning on one scale. A result found both ways scores 1 - (1 - words)(1 - (meaning - typical)
  * × `MEANING_LIFT`), typical being `typicalMeaning` and the difference never below 0: never less than by words alone,
@@ -657,21 +576,6 @@ export function blendMeaning(
   return blended.sort((a, b) => tier(a) - tier(b) || b.score - a.score);
 }
 
-/** What kind of question it is (intent.ts), from the words that matter, their other ways of being said, and the small words. */
-export function intentFor(parsed: ParsedQuery): Intent {
-  return intentOf({
-    words: parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]),
-    ignored: parsed.ignored ?? [],
-    practical: parsed.practical,
-    typed: parsed.required,
-  });
-}
-
-/** The reason for a result, and what the priors did to it: "All 3 words; favoured: first aid source". */
-export function withNotes(why: string, notes: string[]): string {
-  return [why, ...notes].filter(Boolean).join("; ");
-}
-
 /**
  * A place on the map whose name is exactly what was typed, when it is the only one and
  * the library itself has almost nothing holding the words: then the map is the answer.
@@ -685,10 +589,19 @@ export function placeCard(q: string, places: SearchResult[], everyWord: number):
   return { kind: "place", title: place.title, about: place.subtitle ? `On the map: ${place.subtitle}` : "On the map", url: place.url };
 }
 
-/** Appends the page to a document URL so the viewer opens where the match is. */
-function withPage(url: string, page: number | null): string {
-  if (page === null) return url;
-  return `${url}${url.includes("?") ? "&" : "?"}page=${page}`;
+/**
+ * What the parts of the search service share (words.ts, passages.ts), made once by `createSearchService`: one object,
+ * so that what they hold in common is written down. `sources` is the list `addSource` adds to.
+ */
+export interface SearchShared {
+  ctx: AppContext;
+  sources: SearchSource[];
+  owners: Owners;
+  /** True when an item is the current household's to find (`belongsTo`). */
+  ownedHere(entityRowId: number): boolean;
+  /** The passages the current household may not see (hidden.ts). */
+  unseen(): ReadonlySet<number>;
+  suggester: ReturnType<typeof createSuggester>;
 }
 
 export function createSearchService(ctx: AppContext): SearchService {
@@ -697,30 +610,6 @@ export function createSearchService(ctx: AppContext): SearchService {
   const cardSources: CardSource[] = [waterCard];
   /** What `syncKind` was last given, by kind and item, so that an unchanged item is not written again. */
   const synced = new Map<string, Map<string, string>>();
-  const chunkListeners: Array<(entityRowId: number) => void> = [];
-  const renumberListeners: Array<(moves: Array<[from: number, to: number]>) => void> = [];
-
-  const chunkOptions = (): ChunkOptions => ({
-    size: ctx.services.settings.get("indexing.chunkSize"),
-    overlap: ctx.services.settings.get("indexing.chunkOverlap"),
-  });
-
-  const insertChunk = sqlite.prepare(
-    `INSERT INTO chunks (entity_row_id, ordinal, title, tags, heading, text, page, char_start, char_end, content_hash, index_version)
-     VALUES (@entityRowId, @ordinal, @title, @tags, @heading, @text, @page, @charStart, @charEnd, @contentHash, @indexVersion)`,
-  );
-  /** A passage again under a new number, with its vectors; then the old one taken out. */
-  const renumberChunk = {
-    copy: sqlite.prepare(
-      `INSERT INTO chunks (entity_row_id, ordinal, title, tags, heading, text, page, char_start, char_end, content_hash, index_version)
-       SELECT entity_row_id, ordinal, @title, @tags, heading, text, page, char_start, char_end, content_hash, index_version FROM chunks WHERE id = @id`,
-    ),
-    vectors: sqlite.prepare(
-      `INSERT INTO embeddings (chunk_id, model_id, vector, content_hash, created_at)
-       SELECT @to, model_id, vector, content_hash, created_at FROM embeddings WHERE chunk_id = @id`,
-    ),
-    remove: sqlite.prepare("DELETE FROM chunks WHERE id = ?"),
-  };
 
   const owners = createOwners(sqlite);
   /** True when an item is the current household's to find (`belongsTo`): another's plans, supplies and sheets are not. */
@@ -734,159 +623,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     const id = rowIdOf.get(result.kind, result.entityId) as number | undefined;
     return id === undefined || ownedHere(id);
   };
-  /** The passages `upsert` gave new numbers (old → new), for the listeners once it returns. */
-  let renumbered: Array<[from: number, to: number]> = [];
-
-  const upsert = sqlite.transaction((entity: IndexEntity) => {
-    const now = Date.now();
-    const tags = (entity.tags ?? []).join(TAG_SEPARATOR);
-    const existing = db
-      .select()
-      .from(searchEntities)
-      .where(and(eq(searchEntities.kind, entity.kind), eq(searchEntities.entityId, entity.entityId)))
-      .get();
-
-    const values = {
-      kind: entity.kind,
-      entityId: entity.entityId,
-      title: entity.title,
-      subtitle: entity.subtitle ?? null,
-      collection: entity.collection ?? null,
-      url: entity.url,
-      sourcePath: entity.sourcePath ?? null,
-      meta: {
-        ...entity.meta,
-        tags: entity.tags ?? [],
-        ...(entity.household ? { household: entity.household } : entity.households ? { households: entity.households } : {}),
-      },
-      updatedAt: now,
-    };
-    let rowId: number;
-    if (existing) {
-      rowId = existing.id;
-      db.update(searchEntities).set(values).where(eq(searchEntities.id, rowId)).run();
-    } else {
-      rowId = Number(db.insert(searchEntities).values(values).run().lastInsertRowid);
-    }
-    owners.noteItem(rowId, { kind: entity.kind, households: householdsOf(entity.household, entity.households) });
-
-    let passages = chunkSections(entity.sections, chunkOptions());
-    if (passages.length === 0) {
-      // Keep the entity findable by title and tags even when it has no body text.
-      passages = [{ ordinal: 0, text: "", heading: "", page: null, charStart: 0, charEnd: 0, contentHash: "" }];
-    }
-
-    const current = existing
-      ? db
-          .select({
-            id: chunks.id,
-            title: chunks.title,
-            tags: chunks.tags,
-            ordinal: chunks.ordinal,
-            contentHash: chunks.contentHash,
-            indexVersion: chunks.indexVersion,
-            heading: chunks.heading,
-            page: chunks.page,
-          })
-          .from(chunks)
-          .where(eq(chunks.entityRowId, rowId))
-          .orderBy(chunks.ordinal)
-          .all()
-      : [];
-    const sameContent =
-      current.length === passages.length &&
-      current.every((row, index) => {
-        const passage = passages[index]!;
-        return (
-          row.contentHash === passage.contentHash &&
-          row.indexVersion === INDEX_VERSION &&
-          row.heading === passage.heading &&
-          row.page === passage.page
-        );
-      });
-
-    if (sameContent) {
-      // Text is unchanged, so the vectors made from it still hold. Only a new title or new
-      // tags need the passages indexed again, and then each is put back under a new number
-      // with its vectors, never updated in place: a passage taken out of the full-text index
-      // and put back under the same number cannot later be erased from it safely (in SQLite
-      // 3.54, erasing it with secure-delete on, as an encrypting save does, breaks the index).
-      const stale = current.filter((row) => row.title !== entity.title || row.tags !== tags);
-      for (const row of stale) {
-        const to = Number(renumberChunk.copy.run({ id: row.id, title: entity.title, tags }).lastInsertRowid);
-        renumberChunk.vectors.run({ id: row.id, to });
-        renumberChunk.remove.run(row.id);
-        owners.notePassage(to, rowId);
-        renumbered.push([row.id, to]);
-      }
-      return { chunks: passages.length, changed: false, rowId };
-    }
-
-    db.delete(chunks).where(eq(chunks.entityRowId, rowId)).run();
-    for (const passage of passages) {
-      const inserted = insertChunk.run({
-        entityRowId: rowId,
-        ordinal: passage.ordinal,
-        title: entity.title,
-        tags,
-        heading: passage.heading,
-        text: passage.text,
-        page: passage.page,
-        charStart: passage.charStart,
-        charEnd: passage.charEnd,
-        contentHash: passage.contentHash,
-        indexVersion: INDEX_VERSION,
-      });
-      owners.notePassage(Number(inserted.lastInsertRowid), rowId);
-    }
-    return { chunks: passages.length, changed: true, rowId };
-  });
-
-  /**
-   * The passages the current household may not see (another household's plans, supplies and medical sheets), and how
-   * many of them hold each word as written. Everything that tells what the library holds (how many passages hold a
-   * word, the word list for "Did you mean", which items hold every word) leaves them out, or a search in one household
-   * would say what another's sheets say. Read again whenever the database or the current household has changed: few
-   * items are kept per household, so it is quick.
-   */
-  const privatePassages = sqlite.prepare(
-    `SELECT c.id AS id, c.title AS title, c.heading AS heading, c.text AS text,
-            json_extract(e.meta, '$.household') AS household, json_extract(e.meta, '$.households') AS households
-     FROM search_entities e JOIN chunks c ON c.entity_row_id = e.id
-     WHERE json_extract(e.meta, '$.household') IS NOT NULL OR json_extract(e.meta, '$.households') IS NOT NULL`,
-  );
-  const changesSoFar = sqlite.prepare("SELECT total_changes() AS n").pluck();
-  let hiddenKept: { key: string; passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } | null = null;
-  function hiddenHere(): { passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } {
-    const household = ctx.services.households.currentId();
-    const key = `${household} ${changesSoFar.get() as number}`;
-    if (hiddenKept?.key === key) return hiddenKept;
-    const passages = new Set<number>();
-    const words = new Map<string, number>();
-    for (const row of privatePassages.all() as Array<{
-      id: number;
-      title: string;
-      heading: string;
-      text: string;
-      household: unknown;
-      households: unknown;
-    }>) {
-      if (belongsTo({ kind: "", households: householdsOf(row.household, row.households) }, household)) continue;
-      passages.add(row.id);
-      // As the word list reads them (unicode61, diacritics removed): each word once per passage.
-      const seen = new Set(
-        `${row.title} ${row.heading} ${row.text}`
-          .normalize("NFKD")
-          .replace(/\p{M}/gu, "")
-          .toLowerCase()
-          .split(/[^\p{L}\p{N}]+/u)
-          .filter(Boolean),
-      );
-      for (const word of seen) words.set(word, (words.get(word) ?? 0) + 1);
-    }
-    hiddenKept = { key, passages, words };
-    return hiddenKept;
-  }
+  const hiddenHere = createHiddenHere(ctx);
   const unseen = () => hiddenHere().passages;
   const semanticSource = () => sources.find((source) => source.layer === "semantic");
   const unmeasuredNoted = new Set<string>();
@@ -903,575 +640,17 @@ export function createSearchService(ctx: AppContext): SearchService {
     () => hiddenHere().words,
   );
 
-  /**
-   * The question as reference collections are asked it. A word typed that no passage of the
-   * library holds, with a near word that some do ("purifiy" and "purify", as "Did you mean"
-   * finds it), is asked for both ways: kiwix-serve knows nothing of typing slips, and a slip
-   * finds nothing there either. The word as typed stays first and counts in full, so a
-   * real word the library happens not to hold ("bowline") still finds its articles first.
-   */
-  function forReference(q: string, parsed: ParsedQuery): { parsed: ParsedQuery; instead: Suggestion | null } {
-    if (parsed.required.length === 0) return { parsed, instead: null };
-    const counts = countTerms(sqlite, parsed, unseen());
-    if (!counts.some((count) => count === 0)) return { parsed, instead: null };
-    const alternatives = parsed.required.map((_, index) => [...(parsed.alternatives?.[index] ?? [])]);
-    let changed = false;
-    parsed.required.forEach((term, index) => {
-      if (counts[index] !== 0 || parsed.quoted?.[index] || parsed.joined?.[index] || term.includes(" ")) return;
-      const word = suggester.nearest(term, 0, parsed.required);
-      if (!word) return;
-      alternatives[index] = [word, ...alternatives[index]!.filter((other) => other !== word)];
-      changed = true;
-    });
-    if (!changed) return { parsed, instead: null };
-    return { parsed: { ...parsed, alternatives }, instead: suggester.suggest(q, parsed, counts, false) };
-  }
-
-  /** What was typed, ready to search: the words that matter and, unless asked not to, other ways of saying them. */
-  function understand(q: string, exact?: boolean): { parsed: ParsedQuery; also: string[] } {
-    const parsed = parseQuery(q);
-    return exact ? { parsed, also: [] } : expandQuery(parsed, (word) => suggester.holds(word));
-  }
-
-  /** How many of the person's own items hold every word, counted up to `FEW`: enough to know whether they have plenty. */
-  function ownWithEveryWord(parsed: ParsedQuery): number {
-    const all = toFtsQuery(parsed, "all", undefined, false);
-    if (!all) return 0;
-    const row = prepared(
-      sqlite,
-      `SELECT count(*) AS n FROM (SELECT DISTINCT c.entity_row_id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
-          JOIN search_entities e ON e.id = c.entity_row_id
-          WHERE chunks_fts MATCH ? AND e.kind <> ? AND c.id NOT IN (SELECT value FROM json_each(?)) LIMIT ${FEW})`,
-    ).get(all, TO_DOWNLOAD, JSON.stringify([...unseen()])) as { n: number };
-    return row.n;
-  }
-
-  function keywordSearch(
-    params: SearchParams,
-    parsed: ParsedQuery,
-    window: number,
-  ): {
-    results: SearchResult[];
-    relaxed: boolean;
-    everyWord: number;
-    facets: Record<string, number>;
-    total: number;
-    terms: ScoringTerm[];
-    didYouMean: Suggestion | null;
-    held: WordsHeld;
-    notInLibrary?: string[];
-    apart?: boolean;
-  } {
-    // Passages holding each word: for its weight, and to see whether a word is in the library at all.
-    const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed, unseen()) : undefined;
-    const intent = intentFor(parsed);
-    const ranking = rankKeyword(sqlite, parsed, {
-      whatToDo: intent.whatToDo ? intent.subject : undefined,
-      kinds: params.kinds,
-      tag: params.tag,
-      window,
-      toDownload: TO_DOWNLOAD,
-      counts,
-      owners,
-      household: ctx.services.households.currentId(),
-      // A short word is a letter away from some word or other ("kid" from "kit"): that it has a neighbour says nothing.
-      hidden: unseen(),
-      misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0, parsed.required) !== null,
-    });
-    const didYouMean =
-      ranking.total < FEW && parsed.required.length > 0
-        ? suggester.suggest(params.q, parsed, counts ?? countTerms(sqlite, parsed, unseen()), ranking.everyWord === 0)
-        : counts?.some((count) => count === 0)
-          ? suggester.suggest(params.q, parsed, counts, false)
-          : null;
-    if (ranking.items.length === 0) {
-      return {
-        results: [],
-        relaxed: false,
-        everyWord: 0,
-        facets: ranking.facets,
-        total: 0,
-        terms: ranking.terms,
-        didYouMean,
-        held: { everyWord: new Set(), trusted: new Set() },
-        notInLibrary: ranking.notInLibrary,
-      };
-    }
-
-    // Every candidate's title, collection and tags: what kind of source it is decides the mild priors (intent.ts).
-    const ids = ranking.items.map((item) => item.entityRowId);
-    const entities = new Map(
-      (
-        prepared(
-          sqlite,
-          `SELECT e.id AS id, e.kind AS kind, e.entity_id AS entityId, e.title AS title, e.subtitle AS subtitle,
-                    e.collection AS collection, e.url AS url,
-                    (SELECT c.tags FROM chunks c WHERE c.entity_row_id = e.id LIMIT 1) AS tags
-             FROM search_entities e WHERE e.id IN (SELECT value FROM json_each(?))`,
-        ).all(JSON.stringify(ids)) as Array<{
-          id: number;
-          kind: string;
-          entityId: string;
-          title: string;
-          subtitle: string | null;
-          collection: string | null;
-          url: string;
-          tags: string | null;
-        }>
-      ).map((row) => [row.id, row]),
-    );
-    const adjustments = new Map(
-      ranking.items.map((item) => {
-        const entity = entities.get(item.entityRowId);
-        const tags = entity?.tags ? entity.tags.split(TAG_SEPARATOR) : [];
-        // Whether a passage of it says what to do, for a question that asks (keyword.ts `whatToDo`).
-        const saysWhatToDo = item.passages.some((passage) => passage.does);
-        return [
-          item.entityRowId,
-          entity ? adjustFor(intent, { title: entity.title, collection: entity.collection, tags, saysWhatToDo }) : { factor: 1, notes: [] },
-        ];
-      }),
-    );
-    const scoreOf = (item: RankedItem) => applied(item.parts.score, adjustments.get(item.entityRowId) ?? { factor: 1 });
-    // The priors reorder within each part of the list only: what can be opened now before what must be downloaded,
-    // items with every word before those with most, the word as typed before words it begins.
-    const part = (item: RankedItem) =>
-      Number(item.kind === TO_DOWNLOAD) * 4 + Number(!item.everyWord) * 2 + Number(Boolean(item.prefixOnly));
-    const ordered = plainIntent(intent)
-      ? ranking.items
-      : ranking.items
-          .map((item, index) => ({ item, index }))
-          .sort((a, b) => part(a.item) - part(b.item) || scoreOf(b.item) - scoreOf(a.item) || a.index - b.index)
-          .map(({ item }) => item);
-    const page = ordered.slice(0, window);
-    // Snippets only for what is shown: every word that matters is marked, whichever of them a passage holds.
-    // The words as typed for most; the few that hold the last word only as a beginning are marked with
-    // every word, so that the beginning is matched among passages holding the rest, not across the library.
-    const shownOf = (items: RankedItem[]) => items.flatMap((item) => item.passages.slice(0, 3).map((passage) => passage.chunkId));
-    const begun = page.filter((item) => item.prefixOnly);
-    const marked = markPassages(sqlite, toFtsQuery(parsed, "any", undefined, false)!, shownOf(page.filter((item) => !item.prefixOnly)));
-    if (begun.length > 0) {
-      for (const [chunkId, mark] of markPassages(sqlite, toFtsQuery(parsed, "all", undefined, true)!, shownOf(begun)))
-        marked.set(chunkId, mark);
-    }
-    // A passage that says what to do (for a question that asks) is shown from where it says so.
-    const instructions = intent.whatToDo
-      ? markInstructions(
-          sqlite,
-          toFtsQuery(parsed, "any", undefined, false)!,
-          page.flatMap((item) =>
-            item.passages
-              .slice(0, 3)
-              .filter((passage) => passage.does)
-              .map((passage) => passage.chunkId),
-          ),
-          intent.subject ?? new Set(),
-        )
-      : new Map<number, string>();
-    const held: WordsHeld = { everyWord: new Set(), trusted: new Set(), otherSense: new Set() };
-    const results = page.flatMap((item): SearchResult[] => {
-      const entity = entities.get(item.entityRowId);
-      if (!entity) return [];
-      const key = resultKey(entity);
-      if (item.everyWord) held.everyWord.add(key);
-      // Put first only when it is about the question: a word of it in the title, a heading or a tag. A whole nursing
-      // book that mentions hypothermia on one page means the same as the question too, and is not what to open first.
-      if (adjustments.get(item.entityRowId)?.trusted && item.parts.title > 0) held.trusted.add(key);
-      if (adjustments.get(item.entityRowId)?.otherSense) held.otherSense?.add(key);
-      const best = item.passages[0]!;
-      const shown = item.passages.slice(0, 3).flatMap((passage) => {
-        const snippet = instructions.get(passage.chunkId) ?? marked.get(passage.chunkId)?.snippet ?? "";
-        return snippet.trim()
-          ? [{ chunkId: passage.chunkId, segments: toSegments(snippet), page: passage.page, heading: passage.heading || null }]
-          : [];
-      });
-      const titleMarked = marked.get(best.chunkId)?.titleMarked;
-      return [
-        {
-          kind: entity.kind,
-          entityId: entity.entityId,
-          title: entity.title,
-          titleSegments: titleMarked ? toSegments(titleMarked) : [{ text: entity.title, hit: false }],
-          subtitle: entity.subtitle,
-          collection: entity.collection,
-          url: withPage(entity.url, best.page),
-          tags: entity.tags ? entity.tags.split(TAG_SEPARATOR) : [],
-          score: scoreOf(item),
-          why: withNotes(reasonFor(item.parts), adjustments.get(item.entityRowId)?.notes ?? []),
-          passages: shown,
-          sources: ["keyword"],
-        },
-      ];
-    });
-    return {
-      results,
-      relaxed: ranking.relaxed,
-      notInLibrary: ranking.notInLibrary,
-      apart: ranking.apart,
-      everyWord: ranking.everyWord,
-      facets: ranking.facets,
-      total: ranking.total,
-      terms: ranking.terms,
-      didYouMean,
-      held,
-    };
-  }
-
-  /**
-   * Results another engine found (kiwix-serve, a module's table), scored again on the
-   * shared scale from what they show. One that shows a word that was excluded is dropped,
-   * and so is one showing less than `RELAXED_COVERAGE` of what the query is about: the
-   * same rule as for Outpost's own items that lack a word.
-   */
-  function rescore(
-    results: SearchResult[],
-    terms: ScoringTerm[],
-    excluded: string[],
-    nouns?: string[],
-    intent?: Intent,
-    /** Filled with the results that hold every word. */
-    everyWord?: Set<string>,
-  ): SearchResult[] {
-    /** The mild priors of intent.ts: a reference article's kind of source is its collection. */
-    const prior = (result: SearchResult, text: string): SearchResult => {
-      if (!intent || plainIntent(intent)) return result;
-      const { factor, notes } = adjustFor(intent, {
-        title: result.title,
-        collection: result.collection,
-        tags: result.tags,
-        text,
-        article: result.kind === "reference",
-      });
-      return { ...result, score: adjusted(result.score, factor), why: withNotes(result.why ?? "", notes) };
-    };
-    return results
-      .flatMap((result) => {
-        const fields = {
-          title: result.title,
-          heading: result.subtitle,
-          tags: result.tags.join(" "),
-          text: result.passages.map((passage) => passage.segments.map((segment) => segment.text).join("")).join(" … "),
-        };
-        if (holdsExcluded(excluded, fields)) return [];
-        const parts = scoreFields(terms, fields);
-        if (parts.found === 0 || parts.coverage < RELAXED_COVERAGE) return [];
-        if (parts.found === parts.of) everyWord?.add(resultKey(result));
-        const answers =
-          nouns && !(intent?.medical && saysWhatItIs(intent, { collection: result.collection, article: result.kind === "reference" }));
-        if (answers && titleIsAnswer(result.title, terms, nouns)) {
-          // The words it lacks only say what to do ("treat"): scored on the words a title would hold, it holds them all.
-          const held = new Set(nouns.map((noun) => noun.toLowerCase()));
-          const titled = terms.filter((term) => term.term.split(" ").every((word) => held.has(word.toLowerCase())));
-          const asTitle = titled.length > 0 && titled.length < terms.length ? scoreFields(titled, fields).score : 0;
-          const score = Math.min(1, Math.round(Math.max(parts.score + TITLE_MATCH_BONUS, asTitle) * 1000) / 1000);
-          // "All 3 words in the title" says more, when it is so.
-          const why = parts.inTitle === parts.of ? reasonFor(parts) : "The title is what was asked";
-          return [prior({ ...result, score, why }, fields.text)];
-        }
-        return [prior({ ...result, score: parts.score, why: reasonFor(parts) }, fields.text)];
-      })
-      .sort((a, b) => b.score - a.score);
-  }
-
-  /** The passages whose words match, best first, with the share of the question's words each holds. */
-  function keywordPassages(
-    params: PassageSearchParams,
-    pool: number,
-    /** With this many passages holding every word, no others are looked for. */
-    enough: number,
-  ): { rows: Array<{ chunkId: number; entityRowId: number; contentHash: string; coverage: number }>; relaxed: boolean } {
-    const { parsed } = understand(params.q);
-    const all = toFtsQuery(parsed, "all");
-    if (!all) return { rows: [], relaxed: false };
-    const kinds = params.kinds?.length ? params.kinds : undefined;
-    // Another household's passages are not candidates at all: they would take the places of this one's.
-    const hidden = unseen();
-    const hiddenIds = JSON.stringify([...hidden]);
-    const filters = [
-      kinds ? `AND e.kind IN (${kinds.map(() => "?").join(",")})` : "",
-      params.within ? "AND e.kind = ? AND e.entity_id = ?" : "",
-      "AND c.id NOT IN (SELECT value FROM json_each(?))",
-    ].join(" ");
-    const bound = [...(kinds ?? []), ...(params.within ? [params.within.kind, params.within.entityId] : []), hiddenIds];
-    const statement = sqlite.prepare(
-      `SELECT c.id AS chunkId, c.entity_row_id AS entityRowId, c.content_hash AS contentHash
-       FROM chunks_fts
-       JOIN chunks c ON c.id = chunks_fts.rowid
-       JOIN search_entities e ON e.id = c.entity_row_id
-       WHERE chunks_fts MATCH ? AND c.text <> '' ${filters}
-       ORDER BY bm25(chunks_fts, 8.0, 3.0, 1.0, 4.0)
-       LIMIT ?`,
-    );
-    type Row = { chunkId: number; entityRowId: number; contentHash: string };
-    const strict = (statement.all(all, ...bound, pool) as Row[]).map((row) => ({ ...row, coverage: 1 }));
-    if (strict.length >= enough || parsed.required.length < 2) return { rows: strict, relaxed: false };
-
-    // Too few passages hold every word. Passages holding any of them are candidates, and each is
-    // weighed: which of the words does it hold, and how much do those words say?
-    const taken = new Set(strict.map((row) => row.chunkId));
-    const candidates = (statement.all(toFtsQuery(parsed, "any")!, ...bound, pool) as Row[]).filter((row) => !taken.has(row.chunkId));
-    if (candidates.length === 0) return { rows: strict, relaxed: false };
-    const total = passageCount(sqlite, hidden);
-    const ids = candidates.map((row) => row.chunkId);
-    const held = new Map<number, number>(ids.map((id) => [id, 0]));
-    let whole = 0;
-    parsed.required.forEach((_, index) => {
-      const single = groupExpression(parsed, index, parsed.prefixLast && index === parsed.required.length - 1);
-      const containing =
-        (prepared(sqlite, "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
-        (
-          prepared(
-            sqlite,
-            "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))",
-          ).get(single, hiddenIds) as { n: number }
-        ).n;
-      // The index's own measure of how much a word says: a word in few passages says a lot. A word the
-      // library does not hold at all counts as one found in a single passage: as much as a word can say,
-      // though no passage can earn it. (Counted by the formula alone it would outweigh everything in a
-      // library of a few pages, and a question with one unknown word in it would find nothing.)
-      const weight = Math.max(0.05, Math.log((total - Math.max(containing, 1) + 0.5) / (Math.max(containing, 1) + 0.5)));
-      whole += weight;
-      if (containing === 0) return;
-      const with_ = sqlite
-        .prepare(`SELECT rowid AS id FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (${ids.map(() => "?").join(",")})`)
-        .all(single, ...ids) as Array<{ id: number }>;
-      for (const { id } of with_) held.set(id, (held.get(id) ?? 0) + weight);
-    });
-    const partial = candidates
-      .map((row) => ({ ...row, coverage: whole > 0 ? (held.get(row.chunkId) ?? 0) / whole : 0 }))
-      .filter((row) => row.coverage >= RELAXED_COVERAGE);
-    // Those that hold every word first, in the index's order; then the others, in theirs.
-    return { rows: [...strict, ...partial], relaxed: strict.length === 0 && partial.length > 0 };
-  }
-
-  async function searchPassages(params: PassageSearchParams): Promise<PassageSearchResponse> {
-    const limit = Math.min(Math.max(params.limit ?? 8, 1), 100);
-    const q = params.q.trim();
-    const semantic = sources.find((source) => source.layer === "semantic" && source.searchPassages && source.isAvailable());
-    let mode = params.mode ?? (semantic ? "hybrid" : "keyword");
-    if (mode !== "keyword" && !semantic) mode = "keyword";
-    if (!q) return { mode, relaxed: false, hits: [] };
-    // More than is wanted is fetched from each side: fusion, the limit on passages from one item and
-    // the removal of repeated text all take some away.
-    const pool = Math.max(limit * 4, 24);
-
-    // Passages holding every word are topped up, to `limit`, with ones that hold most of them.
-    const keyword = mode === "semantic" ? { rows: [], relaxed: false } : keywordPassages({ ...params, q }, pool, limit);
-    const byWords = new Set(keyword.rows.map((row) => row.chunkId));
-    const strict = keyword.rows.filter((row) => row.coverage === 1);
-    const partial = keyword.rows.filter((row) => row.coverage < 1);
-    const nearest =
-      mode === "keyword" || !semantic
-        ? []
-        : await semantic.searchPassages!({
-            q,
-            kinds: params.kinds,
-            limit: pool,
-            within: params.within,
-            exclude: unseen(),
-            signal: params.signal,
-          });
-    const closest = nearest[0]?.similarity ?? 0;
-    // A passage found by meaning alone must be on the subject, and not far behind the nearest one.
-    const near = nearest.filter(
-      (hit) => byWords.has(hit.chunkId) || (hit.similarity >= SIMILARITY_FLOOR && hit.similarity >= closest - SIMILARITY_WINDOW),
-    );
-
-    const coverage = new Map(keyword.rows.map((row) => [row.chunkId, row.coverage]));
-    const similarity = new Map(near.map((hit) => [hit.chunkId, hit.similarity]));
-    // Fused passage by passage: those holding every word, and those near in meaning. A passage holding
-    // only some of the words is weak evidence, so it does not count as found by words here; it stays in
-    // only if meaning found it too, and such passages are otherwise used when there is nothing better.
-    const useMeaning = mode !== "keyword" && Boolean(semantic);
-    let fused = reciprocalRankFusion(
-      [
-        {
-          weight: ctx.services.settings.get("search.hybrid.keywordWeight"),
-          items: (useMeaning ? strict : keyword.rows).map((row) => row.chunkId),
-        },
-        { weight: useMeaning ? semantic!.weight() : 0, items: near.map((hit) => hit.chunkId) },
-      ],
-      (chunkId) => String(chunkId),
-      ctx.services.settings.get("search.hybrid.rrfK"),
-    );
-    if (useMeaning && fused.length === 0 && partial.length > 0) {
-      fused = reciprocalRankFusion(
-        [
-          { weight: 1, items: partial.map((row) => row.chunkId) },
-          { weight: 0, items: [] },
-        ],
-        String,
-      );
-    }
-
-    // Which item each passage belongs to, and the fingerprint of its text.
-    const owner = new Map<number, { entityRowId: number; contentHash: string }>();
-    const ids = fused.map((entry) => entry.item);
-    if (ids.length > 0) {
-      const rows = sqlite
-        .prepare(
-          `SELECT id AS chunkId, entity_row_id AS entityRowId, content_hash AS contentHash FROM chunks WHERE id IN (${ids.map(() => "?").join(",")})`,
-        )
-        .all(...ids) as Array<{ chunkId: number; entityRowId: number; contentHash: string }>;
-      for (const row of rows) owner.set(row.chunkId, row);
-    }
-
-    const perItem = params.within || !params.perItem ? Number.POSITIVE_INFINITY : Math.max(1, params.perItem);
-    const fromItem = new Map<number, number>();
-    const seenText = new Set<string>();
-    const top = fused[0]?.score ?? 1;
-    const hits: PassageHit[] = [];
-    for (const entry of fused) {
-      if (hits.length >= limit) break;
-      const row = owner.get(entry.item);
-      if (!row || !ownedHere(row.entityRowId)) continue;
-      // The same text twice (a file kept in two places) tells a model nothing the first copy did not.
-      if (row.contentHash && seenText.has(row.contentHash)) continue;
-      const taken = fromItem.get(row.entityRowId) ?? 0;
-      if (taken >= perItem) continue;
-      fromItem.set(row.entityRowId, taken + 1);
-      if (row.contentHash) seenText.add(row.contentHash);
-      const [keywordRank, semanticRank] = entry.ranks as [number | null, number | null];
-      hits.push({
-        chunkId: entry.item,
-        keywordRank,
-        semanticRank,
-        similarity: similarity.get(entry.item) ?? null,
-        coverage: coverage.get(entry.item) ?? null,
-        score: top > 0 ? entry.score / top : 0,
-      });
-    }
-    return { mode, relaxed: keyword.relaxed, hits };
-  }
-
-  let eraseInlineBytes = ERASE_INLINE_BYTES;
-
-  /**
-   * Writes zeros over every page on the database's free list, when there is little of it
-   * (`eraseInlineBytes`). SQLite has no command for it, so the pages are taken into use by a
-   * blob of zeros, which SQLite writes into them, and freed again. More than that is left to a
-   * `database.erase` job, which does the same in the worker a step at a time (database/erase.ts).
-   */
-  function eraseFreePages(): void {
-    const free = () => Number(sqlite.pragma("freelist_count", { simple: true }));
-    if (free() === 0) return;
-    const pageSize = Number(sqlite.pragma("page_size", { simple: true }));
-    if (free() * pageSize <= eraseInlineBytes) {
-      try {
-        sqlite.transaction(() => {
-          sqlite.exec("DROP TABLE IF EXISTS outpost_erasing_now; CREATE TABLE outpost_erasing_now (zeros BLOB)");
-          const fill = sqlite.prepare("INSERT INTO outpost_erasing_now (zeros) VALUES (zeroblob(?))");
-          for (let left = free(), rounds = 0; left > 0 && rounds < 1000; left = free(), rounds += 1) fill.run(left * pageSize);
-          sqlite.exec("DROP TABLE outpost_erasing_now");
-        })();
-        return;
-      } catch (error) {
-        // The zeros did not fit (the disk full): undone, and left to the job, which takes the pages a step at a time
-        // and is tried again until it has finished. What was saved stays saved.
-        ctx.log.warn({ err: error }, "freed space could not be erased at once; it is left to a task");
-      }
-    }
-    try {
-      ctx.services.database.erase({ mergeIndex: false });
-    } catch (error) {
-      ctx.log.warn({ err: error }, "erasing freed space could not be queued; it is tried at the next start");
-    }
-  }
-
-  /** Whether the log could not be emptied after the last erasing save, and is being tried again. */
-  let logPending = false;
-  let logTimer: NodeJS.Timeout | undefined;
-  let logClosed = false;
-  ctx.onClose.push(() => {
-    logClosed = true;
-    if (logTimer) clearTimeout(logTimer);
-  });
-  /**
-   * Empties the log once, if nothing keeps it from that. Never waits holding the write lock for a reader (which
-   * would hold up this thread and every other writer for the busy timeout): kept busy, it says so and is tried later.
-   */
-  function emptyLogNow(): boolean {
-    try {
-      return emptyLog(sqlite, [0]);
-    } catch {
-      return false;
-    }
-  }
-  function emptyLogSoon(): void {
-    if (emptyLogNow()) {
-      logPending = false;
-      return;
-    }
-    logPending = true;
-    if (logTimer) return;
-    let attempt = 0;
-    const next = () => {
-      if (logClosed) return;
-      const wait = EMPTY_LOG_WAITS_MS[attempt];
-      if (wait === undefined) {
-        logTimer = undefined;
-        ctx.log.warn(
-          "Something kept reading the database for over eight minutes, so the write-ahead log still holds what an encrypting save removed. It is folded in and emptied at the next erasing save or restart.",
-        );
-        return;
-      }
-      attempt += 1;
-      logTimer = setTimeout(() => {
-        if (logClosed) return;
-        if (emptyLogNow()) {
-          logPending = false;
-          logTimer = undefined;
-          return;
-        }
-        next();
-      }, wait);
-      logTimer.unref();
-    };
-    ctx.log.warn("Something was reading the database, so the write-ahead log is emptied once it has finished.");
-    next();
-  }
-
-  /** How many saves are erasing as they go: the settings are turned on by the first and back by the last. */
-  let erasingDepth = 0;
-  const indexSecureDelete = (on: boolean) => {
-    // Written out, not bound: the index only takes this setting as a whole number, and a bound number arrives as a real.
-    // Both indexes: the keyword index, and the words as written that "Did you mean" chooses from.
-    for (const index of ["chunks_fts", "chunks_words"]) {
-      sqlite.exec(`INSERT INTO ${index}(${index}, rank) VALUES('secure-delete', ${on ? 1 : 0})`);
-    }
-  };
-  /** Runs `work` with whatever it deletes erased: freed pages zeroed, passages taken out of the index rather than marked gone. */
-  function erasing<T>(work: () => T): T {
-    if (erasingDepth > 0) return work();
-    const secureDeleteWas = Number(sqlite.pragma("secure_delete", { simple: true }));
-    sqlite.pragma("secure_delete = ON");
-    indexSecureDelete(true);
-    erasingDepth += 1;
-    try {
-      return work();
-    } finally {
-      erasingDepth -= 1;
-      // Put back: erasing costs more than unlinking, and what cannot be encrypted does not need it.
-      try {
-        indexSecureDelete(false);
-      } catch (error) {
-        ctx.log.error({ err: error }, "the search index's erasing could not be turned off again");
-      }
-      sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : secureDeleteWas === 2 ? "FAST" : "OFF"}`);
-    }
-  }
+  const shared: SearchShared = { ctx, sources, owners, ownedHere, unseen, suggester };
+  const { forReference, understand, ownWithEveryWord, keywordSearch, rescore } = createWordSearch(shared);
+  const searchPassages = createPassageSearch(shared, understand);
+  const erase = createErasing(ctx);
+  const writing = createIndexWriting(ctx, { owners, erasing: erase.erasing });
 
   const service: SearchService = {
     searchPassages,
 
     upsert(entity) {
-      renumbered = [];
-      const write = () => upsert(entity);
-      const { rowId, ...outcome } = ENCRYPTABLE_KINDS.has(entity.kind) ? erasing(write) : write();
-      if (outcome.changed) forgetPassageCount(sqlite);
-      if (outcome.changed) for (const listener of chunkListeners) listener(rowId);
-      if (renumbered.length > 0) for (const listener of renumberListeners) listener(renumbered);
-      return outcome;
+      return writing.upsert(entity);
     },
 
     syncKind(kind, entities) {
@@ -1495,34 +674,13 @@ export function createSearchService(ctx: AppContext): SearchService {
 
     remove(kind, entityId) {
       synced.get(kind)?.delete(entityId);
-      const write = () =>
-        db
-          .delete(searchEntities)
-          .where(and(eq(searchEntities.kind, kind), eq(searchEntities.entityId, entityId)))
-          .run();
-      if (ENCRYPTABLE_KINDS.has(kind)) erasing(write);
-      else write();
-      forgetPassageCount(sqlite);
+      writing.remove(kind, entityId);
     },
 
-    scrubbing(work) {
-      try {
-        return erasing(() => {
-          const result = work();
-          eraseFreePages();
-          return result;
-        });
-      } finally {
-        // The log still holds the old pages until it is folded in and emptied; a reader can keep it from that for a while.
-        emptyLogSoon();
-      }
-    },
-
-    erasePending: () => logPending || ctx.services.database.erasing(),
-    emptyLogSoon,
-    setEraseInlineBytes(bytes) {
-      eraseInlineBytes = bytes ?? ERASE_INLINE_BYTES;
-    },
+    scrubbing: erase.scrubbing,
+    erasePending: erase.erasePending,
+    emptyLogSoon: erase.emptyLogSoon,
+    setEraseInlineBytes: erase.setEraseInlineBytes,
 
     async search(params) {
       const started = performance.now();
@@ -1836,13 +994,8 @@ export function createSearchService(ctx: AppContext): SearchService {
       return { entities, chunks: total - unseen().size };
     },
 
-    onChunksChanged(listener) {
-      chunkListeners.push(listener);
-    },
-
-    onChunksRenumbered(listener) {
-      renumberListeners.push(listener);
-    },
+    onChunksChanged: writing.onChunksChanged,
+    onChunksRenumbered: writing.onChunksRenumbered,
   };
 
   return service;
