@@ -8,8 +8,8 @@
  * lists in the panel still work.
  */
 import "./maps.css";
-import { ACTIVE_DOWNLOAD_STATES, type MarkerDto, type NearestKind } from "@outpost/shared";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ACTIVE_DOWNLOAD_STATES, type MarkerDto } from "@outpost/shared";
+import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
@@ -32,7 +32,7 @@ import { useDraw } from "./draw/use-draw";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { useGreyLine } from "./grey-line/grey-line";
-import { setNightShading, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
+import { setNightShading, useIsDesktop, useMapTheme, useSheetAtSide } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { useKeepMap } from "./keep/use-keep-map";
 import { formatPosition } from "./lib/coords";
@@ -48,7 +48,6 @@ import { DropHint, LoadNotice, MapStatusNotice } from "./map-notices";
 import { MapFoot, MapSearchBar } from "./map-slots";
 import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
-import { isNearestKind } from "./nearest/nearest";
 import type { OfflineIntent } from "./panels/offline";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
@@ -59,6 +58,7 @@ import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/re
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
 import { DesktopPanel } from "./side-panel";
+import { useAskState } from "./state/asks";
 import { useHandState } from "./state/hand";
 import { useLayerState } from "./state/layers";
 import { useSheetState } from "./state/sheet";
@@ -69,7 +69,7 @@ import { useContourLines } from "./use-contour-lines";
 import { useAddressAsks, useAddressOpens } from "./use-map-address";
 import { useMapDrop } from "./use-map-drop";
 import { useMapEngine } from "./use-map-engine";
-import { type MapMenu, useMapGestures } from "./use-map-gestures";
+import { useMapGestures } from "./use-map-gestures";
 import { useMapInHand } from "./use-map-in-hand";
 import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
@@ -120,20 +120,14 @@ export default function MapsPage() {
   const hand = useHandState();
   const { tool, setTool, reveal, setReveal, sightStart, setSightStart, draft, setDraft, moving, setMoving, pin, setPin } = hand;
   const { trackId, setTrackId, finding, setFinding, routePreview, setRoutePreview, profilePoint, setProfilePoint } = hand;
-  /** The page to print was asked for in the address (/maps?print=1, from the quick search): taken up once the map is drawn. */
-  const [printAsked, setPrintAsked] = useState(false);
+  /** The page to print asked for, the map's menu, files dropped, Offline maps' intent, Nearest (state/asks.ts). */
+  const asks = useAskState();
+  const { printAsked, setPrintAsked, contextMenu, setContextMenu, importFiles, setImportFiles, offlineIntent, setOfflineIntent } = asks;
+  const { clearIntent, firstUseDismissed, setFirstUseDismissed, hereDismissed, setHereDismissed } = asks;
+  const { nearestOpen, setNearestOpen, nearestKind, setNearestKind } = asks;
   /** The lines Directions and a saved road route's page or card draw, each its own (directions/shown-line.ts). */
   const lines = useShownLines();
   const showRoadRoute = lines.showSaved;
-  /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
-  const [contextMenu, setContextMenu] = useState<MapMenu | null>(null);
-  const [importFiles, setImportFiles] = useState<File[] | null>(null);
-  const [offlineIntent, setOfflineIntent] = useState<OfflineIntent>(null);
-  const [firstUseDismissed, setFirstUseDismissed] = useState(false);
-  const [hereDismissed, setHereDismissed] = useState(false);
-  /** Maps' Nearest (nearest/nearest.tsx): open, and the kind shown, kept on this device. */
-  const [nearestOpen, setNearestOpen] = useState(false);
-  const [nearestKind, setNearestKind] = useStoredState<NearestKind>("outpost.maps.nearest.kind", isNearestKind, "hospital");
 
   const area = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -478,7 +472,6 @@ export default function MapsPage() {
     setOfflineIntent(intent);
     showPanel("offline");
   };
-  const clearIntent = useCallback(() => setOfflineIntent(null), []);
 
   // ── Contour lines ──
 
