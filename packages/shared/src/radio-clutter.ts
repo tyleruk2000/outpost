@@ -146,8 +146,8 @@ export const LANDUSE_OPEN: readonly string[] = [
  *     `buildings` layer, whatever the land use there). (a) and (b) both miss a small town of which only the buildings
  *     are mapped: it has no `urban_area`, and with no land use there is nothing for (b) to count (24 December 2026).
  *     The map Outpost installs carries buildings in its tiles of zoom 11 and finer, the smaller left out and those
- *     close together merged into one shape below zoom 15 (as the Protomaps basemap's layers are built; not measured
- *     on an installed map), so they reach the ground read to 25 km and not beyond; a map downloaded to zoom 10 has
+ *     close together merged into one shape below zoom 15 (as the Protomaps basemap's layers are built; on an installed
+ *     map of Great Britain a city centre's tiles had a `buildings` layer at zoom 11, 12 and 13 and none at 10), so they reach the ground read to 25 km and not beyond; a map downloaded to zoom 10 has
  *     none. A third, because a band of buildings crossing the circle is under a third
  *     of it up to about 75 m wide (2w / πr): houses on both sides of a country road, merged across it, stay open, as
  *     does a farmyard (about a tenth); a terraced town drawn that way is about half under buildings. Evidence of both
