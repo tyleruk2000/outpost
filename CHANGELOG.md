@@ -208,7 +208,10 @@ entry below says so where it applies; in short:
 - **Offline maps of the places you choose.** A map is cut from a remote archive for a
   ready-made region or a box you draw, with the exact size shown first, and served with
   styles, fonts and icons that ship with Outpost. A `.pmtiles` file can be imported.
-  New downloads depend on the map source staying available.
+  New downloads depend on the map source staying available. How large an area can be
+  worked out follows the memory left: on a Raspberry Pi given 1 GiB, about 4 million
+  tiles (Great Britain to zoom 15 is about 2 million); a larger one is refused first, in
+  words. A damaged or hostile map file is refused before it can take much memory.
 - **Offline maps, managed place by place.** Each place lists what it holds (the map and
   its detail, hills and heights, routes, nearby places by kind) with how much, how old
   and where; each kind is added or removed on its own, and **Remove…** says what goes and
