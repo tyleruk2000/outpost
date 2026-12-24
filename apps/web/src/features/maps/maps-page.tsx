@@ -7,7 +7,6 @@
  * (MapLibre) is loaded on demand; until it arrives, and if it cannot start at all, the
  * lists in the panel still work.
  */
-import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
 import { ACTIVE_DOWNLOAD_STATES, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,17 +16,7 @@ import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
-import { contoursSupported } from "@/lib/map/contours";
 import type { LatLon } from "@/lib/map/geo";
-import {
-  DEFAULT_MAP_STYLE,
-  isMapStyleId,
-  MAP_STYLE_KEY,
-  MAP_STYLES,
-  type MapStyleId,
-  NIGHT_STYLE_NOTE,
-  ROAD_NUMBERS_KEY,
-} from "@/lib/map/map-styles";
 import { STORAGE_KEYS } from "@/lib/map/view";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
@@ -49,7 +38,7 @@ import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { useKeepMap } from "./keep/use-keep-map";
-import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
+import { formatPosition } from "./lib/coords";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
@@ -75,6 +64,7 @@ import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/re
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
 import { DesktopPanel, type Detent, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
+import { useLayerState } from "./state/layers";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
@@ -95,7 +85,6 @@ const isPanelState = (value: unknown): value is PanelState =>
   Boolean(value) &&
   typeof (value as PanelState).open === "boolean" &&
   ([...PANEL_TABS, "maps"] as readonly unknown[]).includes((value as PanelState).tab);
-const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 export default function MapsPage() {
   const location = useLocation();
@@ -115,18 +104,15 @@ export default function MapsPage() {
   const deleteMarker = useDeleteMarker();
   const saveRoute = useSaveRoute();
 
-  const [format, setFormat] = useStoredState<ReadoutFormat>(STORAGE_KEYS.coordinateFormat, isReadoutFormat, "decimal");
-  const [hillshade, setHillshade] = useStoredState(STORAGE_KEYS.hillshade, isBoolean, true);
-  const [contours, setContours] = useStoredFlag(STORAGE_KEYS.contours);
-  /** The map's style and road numbers (lib/map-styles.ts): the standard map without numbers unless chosen. */
-  const [mapStyle, setMapStyle] = useStoredState<MapStyleId>(MAP_STYLE_KEY, isMapStyleId, DEFAULT_MAP_STYLE);
-  const [roadNumbers, setRoadNumbers] = useStoredFlag(ROAD_NUMBERS_KEY);
+  /** The map's style, shading, contours, road numbers, hidden routes and readout format (state/layers.ts). */
+  const layers = useLayerState({ hasTerrain: sources.data?.hasTerrain ?? false });
+  const { format, setFormat, hillshade, setHillshade, contours, setContours, mapStyle, changeMapStyle } = layers;
+  const { roadNumbers, setRoadNumbers, hiddenTracks, setHiddenTracks } = layers;
   // The night style paints the shading (the range, the walk) in its own reds; the pictures are painted in the page.
   useEffect(() => {
     setNightShading(mapStyle === "night");
     return () => setNightShading(false);
   }, [mapStyle]);
-  const [hiddenTracks, setHiddenTracks] = useStoredState(STORAGE_KEYS.hiddenTracks, isStringArray, []);
   const [panel, setPanel] = useStoredState<PanelState>(STORAGE_KEYS.panel, isPanelState, {
     open: true,
     tab: "maps",
@@ -539,23 +525,6 @@ export default function MapsPage() {
     setContours,
     onOpenOffline: () => openOffline({ type: "add" }),
   });
-
-  /** A style may switch on what it is made to show (the walking map its hill shading and contours); each can be switched off again. */
-  const changeMapStyle = (next: MapStyleId) => {
-    setMapStyle(next);
-    // The night style is dim on purpose, its names under the contrast the rest of the app keeps (docs/testing-status.md):
-    // said when it is chosen, with the readable style a press away.
-    if (next === "night" && mapStyle !== "night")
-      toast(NIGHT_STYLE_NOTE, {
-        id: NIGHT_STYLE_NOTE,
-        duration: 12_000,
-        action: { label: "Use High contrast", onClick: () => setMapStyle("high-contrast") },
-      });
-    const turnsOn = MAP_STYLES[next].turnsOn;
-    if (turnsOn?.hillshade) setHillshade(true);
-    if (turnsOn?.contours && sources.data?.hasTerrain && contoursSupported()) setContours(true);
-    if (turnsOn?.roadNumbers) setRoadNumbers(true);
-  };
 
   /** From the list: whatever tool is in hand is put down first, asking if that would lose a route. */
   const moveFromList = (marker: MarkerDto) => {
