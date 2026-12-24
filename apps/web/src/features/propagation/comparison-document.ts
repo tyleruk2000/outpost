@@ -9,8 +9,8 @@
  * out twice is the same file.
  */
 import { bandOf, COMPARISONS, type CompareResult, type PredictionResult } from "@outpost/shared";
+import { type Block, toMarkdown } from "@/lib/pdf/blocks";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
-import { type Block, toMarkdown } from "./plans/document";
 import { APPROXIMATE, APPROXIMATE_KEY, NO_FIGURE, NOT_MODELLED } from "./prediction-document";
 import { mhz } from "./words";
 

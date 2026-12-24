@@ -14,8 +14,8 @@ import { comparisonPrint } from "./print/comparison-print";
 import { readPdf } from "./print/read-pdf";
 
 const saved: Array<{ name: string; type: string; content: Uint8Array | string }> = [];
-vi.mock("./plans/document", async (original) => ({
-  ...(await original<typeof import("./plans/document")>()),
+vi.mock("@/lib/pdf/blocks", async (original) => ({
+  ...(await original<typeof import("@/lib/pdf/blocks")>()),
   saveFile: (name: string, type: string, content: Uint8Array | string) => saved.push({ name, type, content }),
 }));
 

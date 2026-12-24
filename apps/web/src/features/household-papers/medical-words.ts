@@ -14,7 +14,7 @@ import {
   medicineLeft,
   type ResolvedContact,
 } from "@outpost/shared";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import { formatShortDate } from "@/lib/utils";
 import type { OpenedSheet } from "./medical-crypto";
 

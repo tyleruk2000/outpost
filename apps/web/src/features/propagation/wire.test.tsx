@@ -26,12 +26,13 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oneHouseholdOf } from "@/features/households/test-support";
 import { formatTimeOfDay } from "@/lib/clock";
+import { toMarkdown } from "@/lib/pdf/blocks";
 import { HourGrid, ShareBars } from "./charts";
 import { coverageRequestOf, emptyCoverageForm } from "./coverage-map/data";
 import { AS_SAVED, antennaOf, antennaSummary, exampleForm, formOf, openSaved, requestOf, wireBandsNote, wireHint } from "./data";
 import { Equipment } from "./equipment";
 import { Planner } from "./planner";
-import { pairNotModelled, planDocument, toMarkdown } from "./plans/document";
+import { pairNotModelled, planDocument } from "./plans/document";
 import { bestHour, Results } from "./results";
 
 afterEach(() => {

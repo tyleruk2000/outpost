@@ -19,7 +19,7 @@ import {
   paceMeansLabel,
   planBandLabel,
 } from "@outpost/shared";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 
 /** The screen of the household check-in (outpost-7s31), when this version of Outpost has it. */
 export const CHECK_IN_PATH = "/prepare/check-in";

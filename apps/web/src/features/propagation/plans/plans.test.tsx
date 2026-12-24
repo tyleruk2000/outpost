@@ -4,10 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contentText, renderPdf } from "@/features/print-kit";
+import { toMarkdown, toSheets, unwritable } from "@/lib/pdf/blocks";
 import { planPrint } from "../print/plan-print";
 import { readPdf } from "../print/read-pdf";
 import { newPlan } from "./data";
-import { planDocument, planMarkdown, toMarkdown, toSheets, unwritable } from "./document";
+import { planDocument, planMarkdown } from "./document";
 import PlanPage from "./plan-page";
 import PlansPage from "./plans-page";
 
@@ -15,8 +16,8 @@ import PlansPage from "./plans-page";
 vi.mock("../map/plan-map", () => ({ PlanMap: () => null }));
 
 const saved: Array<{ name: string; type: string; content: Uint8Array | string }> = [];
-vi.mock("./document", async (original) => ({
-  ...(await original<typeof import("./document")>()),
+vi.mock("@/lib/pdf/blocks", async (original) => ({
+  ...(await original<typeof import("@/lib/pdf/blocks")>()),
   saveFile: (name: string, type: string, content: Uint8Array | string) => saved.push({ name, type, content }),
 }));
 

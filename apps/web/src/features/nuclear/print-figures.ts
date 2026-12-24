@@ -8,8 +8,8 @@
  * of it and a reader that speaks the page have the caveat as well as the eye does.
  */
 import { EFFECTS_CAVEAT, type EffectFamily, type EffectsResult, roundDistance, type ScenarioLetter } from "@outpost/shared";
-import type { Block } from "@/features/propagation/plans/document";
 import { type Frame, formatScale, scaleBars, scaleForZoom } from "@/lib/map/scale";
+import type { Block } from "@/lib/pdf/blocks";
 import { wrapText } from "@/lib/pdf/helvetica";
 import { bar, INK, MUTED, type Rgb, type SheetItem } from "@/lib/pdf/sheet";
 import { printHue } from "./document";

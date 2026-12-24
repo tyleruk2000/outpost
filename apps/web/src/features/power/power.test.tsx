@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ONE_HOUSEHOLD, oneHouseholdOf, TWO_HOUSEHOLDS } from "@/features/households/test-support";
-import { toMarkdown } from "@/features/propagation/plans/document";
+import { toMarkdown } from "@/lib/pdf/blocks";
 import { workOut } from "./calc/plan";
 import { planBlocks } from "./document";
 import PowerPlanPage from "./plan-page";

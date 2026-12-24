@@ -1,6 +1,6 @@
 /**
  * The old page model, brought into the new one, so that a paper made of `Block`s
- * (propagation/plans/document.ts) can be printed with the print kit as it is and moved
+ * (lib/pdf/blocks.ts) can be printed with the print kit as it is and moved
  * to the kit's components a piece at a time.
  *
  * - A title becomes a heading (a section's own header is the kit's), a heading a label.
@@ -9,7 +9,7 @@
  */
 import { escapeXml } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import type { SheetItem } from "@/lib/pdf/sheet";
 import { bullets, dataTable, figure, heading, label, para, printable } from "./components";
 import { PRINT_FONT } from "./tokens";

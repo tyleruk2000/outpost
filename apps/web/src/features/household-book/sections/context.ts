@@ -42,7 +42,7 @@ import type { OpenedSheet } from "@/features/household-papers/medical-crypto";
 import type { ContactsNow } from "@/features/household-papers/medical-words";
 import type { PaperHousehold } from "@/features/household-papers/paper-household";
 import { blocksToContent, dataTable, note } from "@/features/print-kit";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import type { PdfPicture } from "@/lib/pdf/pdf";
 import type { BookRadioPlan } from "../book-radio";
 import type { BookRepeaterRange } from "../book-repeaters";

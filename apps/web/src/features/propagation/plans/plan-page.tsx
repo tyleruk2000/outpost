@@ -40,6 +40,7 @@ import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { ScrollBox } from "@/features/radio/scroll-box";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { saveFile } from "@/lib/pdf/blocks";
 import { pdfFileName } from "@/lib/pdf/pdf";
 import { PdfButtons } from "@/lib/pdf/pdf-actions";
 import { formatDateTime } from "@/lib/utils";
@@ -48,7 +49,7 @@ import { useEngines, usePlaces, useProfiles } from "../data";
 import { EngineNotReady } from "../engine-data";
 import { BasisNotice } from "../results";
 import { planKeys, useKeptMatrix, useLinkSearch, usePlan, useRemovePlan, useSavePlan, useWorkOut } from "./data";
-import { bandApproximate, choiceWords, pairApproximate, pairNotModelled, planBest, planMarkdown, saveFile } from "./document";
+import { bandApproximate, choiceWords, pairApproximate, pairNotModelled, planBest, planMarkdown } from "./document";
 import { PlanPdfStatus, usePlanPdf } from "./plan-export";
 import { StationDialog } from "./station-dialog";
 

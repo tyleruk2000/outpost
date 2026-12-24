@@ -20,7 +20,7 @@ import {
   printDocument,
   sectionHeader,
 } from "@/features/print-kit";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import type { Source } from "./result";
 
 export type { Block };

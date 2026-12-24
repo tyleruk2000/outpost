@@ -2,7 +2,7 @@
  * The list of frequencies on paper, for keeping by the radio: the entries the screen is
  * showing, kind by kind, each with its frequencies, mode, hours and place, a time
  * signal's layout, and where each came from and when it was checked. Set with the same
- * blocks and pages as a communication plan (features/propagation/plans/document.ts).
+ * blocks and pages as a communication plan (lib/pdf/blocks.ts).
  */
 import {
   checkedOn,
@@ -16,7 +16,7 @@ import {
   scheduleState,
   setChecked,
 } from "@outpost/shared";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import { formatLongDate } from "@/lib/utils";
 
 /** One frequency as it is written on paper: value, channel and anything particular to it. */

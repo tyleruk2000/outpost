@@ -22,9 +22,10 @@ import {
   steps,
   PRINT_TYPE as T,
 } from "@/features/print-kit";
+import type { Block } from "@/lib/pdf/blocks";
 import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
-import { type Block, planDocument } from "../plans/document";
+import { planDocument } from "../plans/document";
 import { groupsOf } from "./prediction-print";
 import type { LandShapes } from "./radio-diagrams";
 import { greyLineFigure, heatGrid, heatKey, howHfTravels, kept, shareLevel } from "./radio-parts";

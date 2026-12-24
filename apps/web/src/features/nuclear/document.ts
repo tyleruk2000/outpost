@@ -18,7 +18,7 @@ import {
   type ScenarioLetter,
 } from "@outpost/shared";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
-import { type Block, toMarkdown } from "@/features/propagation/plans/document";
+import { type Block, toMarkdown } from "@/lib/pdf/blocks";
 import type { Rgb, SheetItem } from "@/lib/pdf/sheet";
 import { FAMILY_HUE, FAMILY_LINES } from "./layers";
 import { burstText, distanceText, listText, windText, yieldText } from "./words";

@@ -5,9 +5,9 @@
 import { ANTENNA_PRESETS, type CoverageCell, type CoverageResult, coverageGrid } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
+import { toMarkdown, toSheets } from "@/lib/pdf/blocks";
 import { PAPERS } from "@/lib/pdf/paper";
 import { writePdfPages } from "@/lib/pdf/pdf";
-import { toMarkdown, toSheets } from "../plans/document";
 import { wordsOf } from "../prediction-fixture";
 import { cellMarks, coverageDocument, coverageFooter, coverageTitle, gridBox, mapBox, quantityMeaning } from "./coverage-document";
 import { EXAMPLE_AREA } from "./data";

@@ -38,7 +38,7 @@ import {
   sheetItemsToSvg,
   twoColumns,
 } from "@/features/print-kit";
-import type { Block } from "@/features/propagation/plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 import type { PdfPicture } from "@/lib/pdf/pdf";
 import type { SheetItem } from "@/lib/pdf/sheet";
 import { formatLongDate } from "@/lib/utils";

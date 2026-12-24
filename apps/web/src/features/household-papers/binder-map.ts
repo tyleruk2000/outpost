@@ -19,11 +19,11 @@ import { GET_A_MAP, type MapFigure, mapFigureBlock } from "@/features/nuclear/pr
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { measureOf } from "@/features/print-kit/tokens";
-import type { Block } from "@/features/propagation/plans/document";
 import { errorMessage } from "@/lib/api";
 import type { Frame, PixelSize } from "@/lib/map/scale";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
 import type { StyleSpecification } from "@/lib/map/style-types";
+import type { Block } from "@/lib/pdf/blocks";
 import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/lib/pdf/paper";
 import type { PdfPicture } from "@/lib/pdf/pdf";
 import { INK, type SheetItem } from "@/lib/pdf/sheet";

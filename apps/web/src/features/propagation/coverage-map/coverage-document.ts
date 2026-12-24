@@ -24,10 +24,10 @@ import {
   utcLabel,
 } from "@outpost/shared";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
+import type { Block } from "@/lib/pdf/blocks";
 import { INK, MUTED, type Rgb, type SheetItem } from "@/lib/pdf/sheet";
 import { appLocale } from "@/lib/region";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
-import type { Block } from "../plans/document";
 import { mhz } from "../words";
 
 /**

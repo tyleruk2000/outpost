@@ -38,9 +38,9 @@ import {
   sMeter,
   utcLabel,
 } from "@outpost/shared";
+import { type Block, toMarkdown } from "@/lib/pdf/blocks";
 import { appLocale } from "@/lib/region";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
-import { type Block, toMarkdown } from "./plans/document";
 import { mhz } from "./words";
 
 export type PredictionPaper = "a4" | "letter";

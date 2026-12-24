@@ -67,7 +67,7 @@ real text in the PDF. Callout symbols are shapes, not letters, so a search finds
 
 ## Moving an old paper across
 
-- `blocksToContent(blocks, measure)` prints a `Block[]` (propagation/plans/document.ts) in
+- `blocksToContent(blocks, measure)` prints a `Block[]` (lib/pdf/blocks.ts) in
   the kit's look; `sheetItemsToSvg(items, box, pictures)` turns a drawing's `SheetItem`s
   into SVG, with map pictures as data addresses.
 - Then replace blocks with components where they read better.

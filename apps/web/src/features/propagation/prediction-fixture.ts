@@ -3,7 +3,7 @@
  * so that each can be found again in what is made from it.
  */
 import { HF_BANDS, type PredictionCell, type PredictionHour, type PredictionResult } from "@outpost/shared";
-import type { Block } from "./plans/document";
+import type { Block } from "@/lib/pdf/blocks";
 
 export const cell = (mhz: number, reliability: number, change: Partial<PredictionCell> = {}): PredictionCell => ({
   mhz,

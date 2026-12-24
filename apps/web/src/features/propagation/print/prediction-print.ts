@@ -25,9 +25,9 @@ import {
   printDocument,
   sectionHeader,
 } from "@/features/print-kit";
+import type { Block } from "@/lib/pdf/blocks";
 import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
-import type { Block } from "../plans/document";
 import { bestHourOf, NO_FIGURE, NOT_MODELLED, type PredictionPaper, predictionDocument, predictionTitle } from "../prediction-document";
 import { type LandShapes, pathSection } from "./radio-diagrams";
 import {
