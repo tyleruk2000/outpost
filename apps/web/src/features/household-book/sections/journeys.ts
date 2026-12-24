@@ -1,7 +1,7 @@
 /** The household book's section “Journeys”. */
 import { type BookJourney, metresWords, WALK_PACES } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { bullets, callout, dataTable, figure, heading, label, note, para, sheetItemsToSvg, twoColumns } from "@/features/print-kit";
+import { bullets, callout, dataTable, figure, heading, label, note, para, sheetItemsToSvg, twoColumns } from "@/lib/print-kit";
 import { journeyFigure, journeyMapMostHeight } from "../journey-map";
 import { routeDrawing } from "../route-drawing";
 import { at4, type Context, direction, type Section } from "./context";

@@ -22,7 +22,7 @@ import {
   PRINT_COLOURS,
   PRINT_TYPE,
   printable,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import type { Context, Section } from "./context";
 import { repeaterContent } from "./repeaters";
 

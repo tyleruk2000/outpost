@@ -1,8 +1,8 @@
 /** The household book's last numbered part, “Sources”: every source a section used, with the date it was read. */
 import { energyTableOf, energyTableSource, FNNE_SOURCE, type PlanSource, REFERENCE_LAYER_INFO, sourceById, termsOf } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { bullets, label, note } from "@/features/print-kit";
 import { WATER_SOURCES } from "@/features/tools/water/guidance";
+import { bullets, label, note } from "@/lib/print-kit";
 import { CDC_HYGIENE, FIRST_AID_PAGES, NHS_CREDIT, NHS_READ, RECOVERY_POSITION } from "../first-aid";
 import { CDC_SAFE_WATER, FM_21_76 } from "../water-words";
 import { breakLong, type Context, type Section } from "./context";

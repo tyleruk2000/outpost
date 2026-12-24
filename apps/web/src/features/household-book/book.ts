@@ -12,7 +12,7 @@
  * own words say only what a thing is, where it is, how a figure was worked out and what
  * is not known. The drawings show what the words beside them say and no more.
  *
- * Laid out with the print kit (features/print-kit). Pure: what Outpost holds in, a
+ * Laid out with the print kit (lib/print-kit). Pure: what Outpost holds in, a
  * document out. Nothing touches the page or the network; render.ts makes the PDF.
  *
  * Each section is made by a file of its own in sections/, from the `Context` that
@@ -51,7 +51,7 @@ import {
   sheetItemsToSvg,
   steps as stepList,
   twoColumns,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import { checklists } from "./sections/checklists";
 import { childCards } from "./sections/children";

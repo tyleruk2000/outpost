@@ -2,7 +2,7 @@
 import { type FrequencyEntry, filterFrequencies, placeName, RECEIVER_PROFILES } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { frequencyBlocks } from "@/features/frequencies/document";
-import { bullets, callout, heading, label, note, para, twoColumns } from "@/features/print-kit";
+import { bullets, callout, heading, label, note, para, twoColumns } from "@/lib/print-kit";
 import { type Context, fromBlocks, type Section, steps } from "./context";
 
 export function warmthRadio(c: Context): Section {

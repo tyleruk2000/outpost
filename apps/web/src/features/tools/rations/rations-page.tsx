@@ -42,9 +42,9 @@ import { Field, Input } from "@/components/ui/input";
 import { Checkbox, Select } from "@/components/ui/misc";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { useHousehold } from "@/features/households/use-household";
-import type { PrintPaper } from "@/features/print-kit";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import type { PrintPaper } from "@/lib/print-kit";
 import { deviceRegion, isUkRegion } from "@/lib/region";
 import { formatDate, plural } from "@/lib/utils";
 import {

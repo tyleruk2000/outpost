@@ -39,7 +39,6 @@ import { Checkbox, Segmented, Select, Skeleton, Tabs, TabsContent, TabsList, Tab
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { HomeAsOf, NoHome, useHome } from "@/features/households/home";
 import { useMarkers } from "@/features/maps/data";
-import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import type { PlaceField } from "@/features/propagation/data";
 import { PlaceInput } from "@/features/propagation/place-field";
 import { useLand } from "@/features/propagation/print/use-land";
@@ -47,6 +46,7 @@ import { LicenceLine, useRadioLicence } from "@/features/radio/licence";
 import { useClockStyle } from "@/lib/clock";
 import { usePageVisible } from "@/lib/page-visible";
 import { PdfActions } from "@/lib/pdf/pdf-actions";
+import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { cn, formatDate, plural, timeAgo } from "@/lib/utils";
 import { AboutSatellite } from "./about-satellite";

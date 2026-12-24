@@ -13,7 +13,7 @@ import {
   para,
   recoveryPosition,
   twoColumns,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { FIRST_AID_PAGES, FIRST_AID_POINTERS, NHS_CREDIT, NHS_READ, RECOVERY_POSITION } from "../first-aid";
 import type { Context, Section } from "./context";
 

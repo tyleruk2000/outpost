@@ -1228,11 +1228,11 @@ For **Settings → Updates** ([updating.md](updating.md)).
 - **Typeface.** Atkinson Hyperlegible Next (Braille Institute of America), SIL Open Font
   License 1.1, static TTFs from https://github.com/googlefonts/atkinson-hyperlegible-next at
   commit 7925f50f649b3813257faf2f4c0b381011f434f1, with `OFL.txt` beside them in
-  `apps/web/src/features/print-kit/fonts/`.
+  `apps/web/src/lib/print-kit/fonts/`.
 - **Fallback typefaces.** Noto Sans, Noto Sans Arabic, Hebrew, Devanagari, Thai, SC and KR
   (The Noto Project Authors), SIL Open Font License 1.1, from the variable files in
   https://github.com/google/fonts (`ofl/notosans*`, read 2026-11-22), instanced and subset
-  for print; `OFL.txt` in `apps/web/src/features/print-kit/fonts/noto/`. Which fontTools
+  for print; `OFL.txt` in `apps/web/src/lib/print-kit/fonts/noto/`. Which fontTools
   made the regulars was not recorded (an earlier note said 4.68, which is not borne out: the
   steps below with 4.60.1 make the same files). The bolds (`NotoSans-Bold.ttf`,
   `NotoSansArabic-Bold.ttf`, `NotoSansHebrew-Bold.ttf`) are made by

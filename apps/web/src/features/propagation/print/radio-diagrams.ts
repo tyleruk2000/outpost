@@ -19,7 +19,7 @@
  *   arithmetic (maps/grey-line/geometry.ts, Meeus), over Natural Earth's outline.
  */
 import { greyLineData } from "@/features/maps/grey-line/geometry";
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
 
 /** The regions by day, in km (BoM section 1.1). F2 is "over 210 km"; it is drawn to 400. */
 export const REGIONS = [

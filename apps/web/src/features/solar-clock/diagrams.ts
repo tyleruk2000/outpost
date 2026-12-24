@@ -6,7 +6,7 @@
  * through the centre, the arm through the Plough's two pointer stars). Schematic: the
  * gnomon's angle is the latitude; nothing else is to scale.
  */
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgLeader, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgLeader, svgText } from "@/lib/print-kit";
 
 const DEG = Math.PI / 180;
 

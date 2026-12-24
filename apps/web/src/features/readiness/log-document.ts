@@ -7,6 +7,7 @@
  */
 import type { EventLogLine } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { formatTimeOfDay } from "@/lib/clock";
 import {
   PRINT_COLOURS as C,
   type Drawing,
@@ -19,8 +20,7 @@ import {
   type PrintPaper,
   printDocument,
   svgText,
-} from "@/features/print-kit";
-import { formatTimeOfDay } from "@/lib/clock";
+} from "@/lib/print-kit";
 import { formatDate, plural } from "@/lib/utils";
 
 type Kind = EventLogLine["kind"];

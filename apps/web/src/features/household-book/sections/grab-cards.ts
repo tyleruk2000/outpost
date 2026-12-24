@@ -1,7 +1,7 @@
 import type { Content } from "pdfmake/interfaces";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/features/emergency-plans/cards";
 import { gridLines } from "@/features/household-papers/grab-cards";
-import { cutCard, note, PRINT_COLOURS, para, printable } from "@/features/print-kit";
+import { cutCard, note, PRINT_COLOURS, para, printable } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import type { Context, Section } from "./context";
 

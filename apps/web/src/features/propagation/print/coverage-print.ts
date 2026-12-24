@@ -22,7 +22,7 @@ import {
   sectionHeader,
   sheetItemsToSvg,
   svgText,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 import {
   cellMarks,

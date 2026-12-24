@@ -1,5 +1,5 @@
 import type { Content } from "pdfmake/interfaces";
-import { card, note, PRINT_COLOURS, para, twoColumns } from "@/features/print-kit";
+import { card, note, PRINT_COLOURS, para, twoColumns } from "@/lib/print-kit";
 import { type Context, type Section, steps } from "./context";
 
 export function childCards(c: Context): Section {

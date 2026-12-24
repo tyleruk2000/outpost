@@ -1,5 +1,5 @@
 /**
- * A plan's cards laid out with the print kit (features/print-kit): the same three papers
+ * A plan's cards laid out with the print kit (lib/print-kit): the same three papers
  * as cards.ts.
  *
  * - Wallet cards: each a strip two bank cards tall (85.6 by 53.98 mm a half, exactly as
@@ -33,7 +33,7 @@ import {
   stepDisc,
   svgArrowHead,
   svgText,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { formatShortDate } from "@/lib/utils";
 import { CARD_HEIGHT, CARD_WIDTH, type CardPaper } from "./cards";
 import type { Readable, ReadContact, ReadPerson } from "./printable";

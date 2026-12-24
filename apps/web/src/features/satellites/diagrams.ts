@@ -4,8 +4,8 @@
  * sets marked and timed, and its height above the horizon minute by minute.
  */
 import { compassPoint } from "@outpost/shared";
-import { PRINT_COLOURS as C, chart, type Drawing, drawing, round, svgArrowHead, svgText } from "@/features/print-kit";
 import type { LandShapes } from "@/features/propagation/print/radio-diagrams";
+import { PRINT_COLOURS as C, chart, type Drawing, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
 import type { SatellitePass, SatelliteState } from "./engine";
 import { type LonLat, NORTH, pointAt, project, SOUTH, type TrackSample, trackFigure } from "./ground-track";
 import { skyPoint } from "./sky-plot";

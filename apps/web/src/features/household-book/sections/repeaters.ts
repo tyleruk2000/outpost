@@ -2,7 +2,7 @@
 import { bookPlanIds, compassPoint, licenceLine, metresWords, modeName, NO_RADIO_LICENCE, type RepeaterDto } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { paperHomePlace } from "@/features/household-papers/paper-household";
-import { dataTable, figure, heading, label, licenceStatus, type NoteList, note, PRINT_TYPE, para, rich } from "@/features/print-kit";
+import { dataTable, figure, heading, label, licenceStatus, type NoteList, note, PRINT_TYPE, para, rich } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import { type RepeaterExample, repeaterHowDrawing } from "../book-figures";
 import {

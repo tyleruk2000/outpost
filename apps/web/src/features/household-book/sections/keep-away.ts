@@ -1,7 +1,7 @@
 /** The household book's section “Places to keep away from”. */
 import { compassPoint, MONTH_NAMES, type ReferenceLayerId } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { bullets, callout, dataTable, label, note, para } from "@/features/print-kit";
+import { bullets, callout, dataTable, label, note, para } from "@/lib/print-kit";
 import { type Context, direction, notHeld, placesTable, type Section } from "./context";
 
 export function keepAway(c: Context): Section {

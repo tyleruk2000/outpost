@@ -15,8 +15,8 @@ import {
 } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, measureOf, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, measureOf, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { type BookInputs, makeBook } from "./book";
 import { gatherJourneyMaps, journeyRoutes, NO_MAP_DRAWN, NO_MAP_HERE, NO_MAP_INSTALLED, NO_MAP_TOO_MANY } from "./journey-gather";
 import {

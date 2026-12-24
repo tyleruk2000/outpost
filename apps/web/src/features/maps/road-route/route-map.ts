@@ -19,11 +19,11 @@ import { printedCredits } from "@/features/maps/print/credits";
 import { type MapFigure, mapFigureBlock } from "@/features/nuclear/print-figures";
 import { frameFor, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
-import { PRINT_COLOURS as C, escapeSvg, PRINT_FONT, type PrintPaper, round, sheetItemsToSvg } from "@/features/print-kit";
-import { measureOf } from "@/features/print-kit/tokens";
 import { errorMessage } from "@/lib/api";
 import type { Frame } from "@/lib/map/scale";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
+import { PRINT_COLOURS as C, escapeSvg, PRINT_FONT, type PrintPaper, round, sheetItemsToSvg } from "@/lib/print-kit";
+import { measureOf } from "@/lib/print-kit/tokens";
 import { legLines, routeBounds } from "./words";
 
 /** What the map is drawn from: what is installed, as the Maps screen reads it. */

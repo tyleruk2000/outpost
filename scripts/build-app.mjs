@@ -364,7 +364,7 @@ const sections = [...packages.values()]
   });
 if (sections.length < 50) throw new Error("The list of third-party licences came out almost empty; refusing to ship without it.");
 // The print kit's fonts are files of this repository, built into the web app's JavaScript, so no package lists them.
-const fontSections = printFontNotices(path.join(root, "apps/web/src/features/print-kit/fonts"));
+const fontSections = printFontNotices(path.join(root, "apps/web/src/lib/print-kit/fonts"));
 fs.writeFileSync(
   path.join(out, "THIRD-PARTY-LICENSES.txt"),
   [

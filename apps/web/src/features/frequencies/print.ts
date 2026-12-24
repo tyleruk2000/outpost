@@ -11,6 +11,8 @@
  */
 import { FREQUENCY_KINDS, type FrequencyEntry, kindLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { groupsOf } from "@/features/propagation/print/prediction-print";
+import { kept } from "@/features/propagation/print/radio-parts";
 import {
   bullets,
   PRINT_COLOURS as C,
@@ -26,9 +28,7 @@ import {
   round,
   sectionHeader,
   svgText,
-} from "@/features/print-kit";
-import { groupsOf } from "@/features/propagation/print/prediction-print";
-import { kept } from "@/features/propagation/print/radio-parts";
+} from "@/lib/print-kit";
 import { frequenciesTitle, frequencyBlocks, type Written } from "./document";
 
 /** The ITU's bands, in kHz (Radio Regulations No. 2.1). */

@@ -17,7 +17,7 @@
  * When fallout arrives is not drawn: the workspace cites no figure for it.
  */
 import { type FalloutContour, templateStep } from "@outpost/shared";
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
 import { distanceText } from "./words";
 
 /** The template's words each part of the shelter drawing shows, by step. */

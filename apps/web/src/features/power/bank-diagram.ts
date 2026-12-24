@@ -5,7 +5,7 @@
  * in the printed plan (`bankDrawing`). A bank too big to draw battery by battery is drawn
  * as one box named for its shape, "8S3P".
  */
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgText } from "@/lib/print-kit";
 import { bank } from "./calc/energy";
 import { figure } from "./inputs";
 

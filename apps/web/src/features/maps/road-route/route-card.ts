@@ -10,7 +10,7 @@
  */
 import { type RoadRouteResult, roadDistanceText, roadDurationText, type StreetDirections, type StreetsRouteResult } from "@outpost/shared";
 import type { Content, TableCell } from "pdfmake/interfaces";
-import { PRINT_COLOURS as C, callout, chart, measureOf, type PrintPaper, para, printable, printDocument } from "@/features/print-kit";
+import { PRINT_COLOURS as C, callout, chart, measureOf, type PrintPaper, para, printable, printDocument } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import type { CardRoute, RouteMap } from "./route-map";
 import { climbText, endTurnsTitle, steepestText, streetsTitle, streetsTotals, turnsSummary } from "./street-words";

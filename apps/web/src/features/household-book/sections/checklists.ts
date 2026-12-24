@@ -1,5 +1,5 @@
 import type { Content } from "pdfmake/interfaces";
-import { bullets, type ChecklistGroup, checklist, heading, note } from "@/features/print-kit";
+import { bullets, type ChecklistGroup, checklist, heading, note } from "@/lib/print-kit";
 import { KIT_FROM_PAGES } from "../first-aid";
 import { type Context, needs, type Section, steps, supplyLines } from "./context";
 

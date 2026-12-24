@@ -6,7 +6,7 @@
  * prints, from the same sources, and adds nothing of its own. Labels are real text; every
  * mark differs in grey and in shape, not only in colour.
  */
-import { PRINT_COLOURS as C, drawing, round, svgArrowHead, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
 
 /** Roughly how wide words are in the book's typeface: a little over half the size a letter. */
 const wordsWidth = (words: string, size: number) => words.length * size * 0.52;

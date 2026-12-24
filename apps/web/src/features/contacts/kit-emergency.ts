@@ -1,5 +1,5 @@
 /**
- * The emergency sheet laid out with the print kit (features/print-kit): the same entries,
+ * The emergency sheet laid out with the print kit (lib/print-kit): the same entries,
  * rows and words as emergency-document.ts. Each contact is a block kept on one page: the name in bold beside a bar in the
  * accent, their role and note under it, then a table of what each thing is and the thing.
  * Phone numbers and callsigns are large, bold, shaded and never broken: one too long for
@@ -10,8 +10,8 @@
  */
 import type { ContactDto } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
-import { PRINT_COLOURS as C, callout, measureOf, para, printable, printDocument } from "@/features/print-kit";
 import type { ClockStyle } from "@/lib/clock";
+import { PRINT_COLOURS as C, callout, measureOf, para, printable, printDocument } from "@/lib/print-kit";
 import { plural } from "@/lib/utils";
 import { type Entry, entryOf, madeWords, measure, type SheetPaper } from "./emergency-document";
 

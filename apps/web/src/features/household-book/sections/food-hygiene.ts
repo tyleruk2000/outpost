@@ -1,7 +1,7 @@
 /** The household book's section “Food, toilet and hygiene”. */
 import { daysWords } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { bullets, callout, figure, label, note, para, steps as stepList, twoColumns } from "@/features/print-kit";
+import { bullets, callout, figure, label, note, para, steps as stepList, twoColumns } from "@/lib/print-kit";
 import { powerCutTimeline } from "../book-figures";
 import { CDC_HYGIENE } from "../first-aid";
 import { breakLong, type Context, needs, type Section, steps } from "./context";

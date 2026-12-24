@@ -1,6 +1,6 @@
 # Printed pages: the print kit
 
-The household book is laid out with the print kit, `apps/web/src/features/print-kit/`:
+The household book is laid out with the print kit, `apps/web/src/lib/print-kit/`:
 pdfmake (MIT) in its browser build, Atkinson Hyperlegible Next (OFL) in four styles, and a
 small set of components. pdfmake and the fonts load only when a PDF is made. So is every
 other paper Outpost makes, except the printed map page, which keeps the hand-written
@@ -9,7 +9,7 @@ writer in `lib/pdf/pdf.ts` to place its picture at exact scale.
 ## Making a document
 
 ```ts
-import { callout, para, printDocument, renderPdf, sectionHeader, measureOf } from "@/features/print-kit";
+import { callout, para, printDocument, renderPdf, sectionHeader, measureOf } from "@/lib/print-kit";
 
 const measure = measureOf(paper);
 const doc = printDocument({

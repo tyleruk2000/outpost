@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error: a plain JavaScript module shared with scripts/build-app.mjs
 import { fontCopyright, KNOWN_LICENCES, licenceOf, printFontNotices } from "../../../scripts/third-party-notices.mjs";
 
-const fontsDir = path.resolve(import.meta.dirname, "../../web/src/features/print-kit/fonts");
+const fontsDir = path.resolve(import.meta.dirname, "../../web/src/lib/print-kit/fonts");
 
 function fontFiles(dir: string): string[] {
   return fs

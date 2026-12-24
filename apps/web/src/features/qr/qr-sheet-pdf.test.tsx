@@ -6,8 +6,8 @@ import { fakeApi, renderScreen } from "../manage/test-support";
 import QrPage from "./qr-page";
 
 const kit = vi.hoisted(() => ({ calls: 0 }));
-vi.mock("@/features/print-kit/render", async (original) => {
-  const real = await original<typeof import("@/features/print-kit/render")>();
+vi.mock("@/lib/print-kit/render", async (original) => {
+  const real = await original<typeof import("@/lib/print-kit/render")>();
   return {
     ...real,
     renderPdf: (...args: Parameters<typeof real.renderPdf>) => {

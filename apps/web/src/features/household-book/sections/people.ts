@@ -3,7 +3,7 @@ import { MEDICAL_CAVEAT, medicineLeft } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import type { PaperPerson } from "@/features/household-papers/household-data";
 import { medicalBlocks, recordOf } from "@/features/household-papers/medical-words";
-import { callout, dataTable, heading, note, para } from "@/features/print-kit";
+import { callout, dataTable, heading, note, para } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import { type Context, fromBlocks, type Section } from "./context";
 

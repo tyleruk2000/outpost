@@ -230,7 +230,7 @@ places still to fix.
 ## A screen that makes a PDF
 
 PDFs are made in the browser. Papers are laid out with the print kit
-(`features/print-kit/`, pdfmake; see [printed-pages.md](printed-pages.md)): `renderPdf`,
+(`lib/print-kit/`, pdfmake; see [printed-pages.md](printed-pages.md)): `renderPdf`,
 or `useKitPdf`, which also wraps the result. Only the printed map page uses Outpost's own
 writer (`lib/pdf/pdf.ts`), to place the map picture at exact scale; other
 features take just `pdfFileName` and the `PdfPicture` type from that file. Wrap the bytes with

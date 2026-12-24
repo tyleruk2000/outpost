@@ -10,7 +10,7 @@ ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf), any of them, and the folder t
     pip install fonttools==4.60.1
     python3 -I scripts/make-print-fonts.py --latin 'NotoSans[wdth,wght].ttf' \
         --arabic 'NotoSansArabic[wdth,wght].ttf' --hebrew 'NotoSansHebrew[wdth,wght].ttf' \
-        --out apps/web/src/features/print-kit/fonts/noto
+        --out apps/web/src/lib/print-kit/fonts/noto
 
 Each font is instanced at wdth 100 and wght 400 (Regular) or 700 (Bold), then subset to
 the code points the shipped regular already has (so a rebuild never adds or drops a

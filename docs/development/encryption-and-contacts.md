@@ -18,7 +18,7 @@
   `scrubbing`).
 - One-time pad letters come from `crypto.getRandomValues`, rejecting bytes ≥ 234.
 - The pads and the Vigenère square are drawn by the print kit
-  (`apps/web/src/features/encryption/kit-aids.ts` on `apps/web/src/features/print-kit/`; see
+  (`apps/web/src/features/encryption/kit-aids.ts` on `apps/web/src/lib/print-kit/`; see
   [printed-pages.md](printed-pages.md)). Print detection is in `apps/web/src/lib/printing.ts`.
 - `engine.test.ts` round-trips keys, messages, files, signatures and revocations with a
   throwaway GnuPG 2.5.18 keyring when `gpg` is installed; `fixtures/` holds files gpg wrote.

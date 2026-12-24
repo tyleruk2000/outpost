@@ -1,8 +1,8 @@
 import type { ShoppingLine, SupplyItem } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { shoppingDocument, shoppingGroups, shoppingTitle } from "./shopping-document";
 
 const lines: ShoppingLine[] = [

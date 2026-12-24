@@ -1,6 +1,6 @@
 /**
  * A sheet of guidance to print and keep, laid out with the print kit
- * (features/print-kit): numbered sections, callouts, steps, tables and drawings, in the
+ * (lib/print-kit): numbered sections, callouts, steps, tables and drawings, in the
  * household book's look. `guidanceDocument` makes the document from sections a screen
  * builds; `kitBlocks` prints old `Block`s in the kit's look while a sheet moves to the
  * kit's components; `sourcesBlock` sets the sources small at the end.
@@ -9,6 +9,7 @@
  * sheet made twice is the same file.
  */
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Block } from "@/lib/pdf/blocks";
 import {
   blocksToContent,
   bullets,
@@ -19,8 +20,7 @@ import {
   type PrintPaper,
   printDocument,
   sectionHeader,
-} from "@/features/print-kit";
-import type { Block } from "@/lib/pdf/blocks";
+} from "@/lib/print-kit";
 import type { Source } from "./result";
 
 export type { Block };

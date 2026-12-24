@@ -1,6 +1,6 @@
 import type { Content } from "pdfmake/interfaces";
 import { readableOf } from "@/features/emergency-plans/printable";
-import { bullets, callout, label, note, PRINT_COLOURS, para, steps as stepList, twoColumns } from "@/features/print-kit";
+import { bullets, callout, label, note, PRINT_COLOURS, para, steps as stepList, twoColumns } from "@/lib/print-kit";
 import { bookPlans, type Context, planCommsLines, type Section } from "./context";
 
 /** One page for each plan, to put on the fridge: the number, what to do, who to call, where to meet. */

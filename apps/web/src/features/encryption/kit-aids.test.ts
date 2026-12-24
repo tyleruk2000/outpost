@@ -4,8 +4,8 @@
  */
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { ALPHABET, vigenereSquare } from "./ciphers";
 import { PAD_PITCH, padLetters, padLetterX, padsDocument, squareDocument, squareDrawing, squareExample } from "./kit-aids";
 import { PAD_RULE, type Pad, padHeading, SQUARE_TITLE } from "./paper-aids";

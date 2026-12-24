@@ -1,5 +1,5 @@
 /**
- * The printed sheet of a code laid out with the print kit (features/print-kit): a heading,
+ * The printed sheet of a code laid out with the print kit (lib/print-kit): a heading,
  * the code in a frame to cut out, what it holds in a table, and how to use it in two steps.
  *
  * The code is drawn as filled rectangles, one to a run of dark modules, inside a drawing
@@ -11,17 +11,7 @@
  */
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { AidPaper } from "@/features/encryption/paper-aids";
-import {
-  PRINT_COLOURS as C,
-  callout,
-  type Drawing,
-  dataTable,
-  drawing,
-  printable,
-  printDocument,
-  round,
-  steps,
-} from "@/features/print-kit";
+import { PRINT_COLOURS as C, callout, type Drawing, dataTable, drawing, printable, printDocument, round, steps } from "@/lib/print-kit";
 import type { Described } from "./content";
 import type { QrCode } from "./encoder";
 import { darkRuns, QUIET_ZONE } from "./render";

@@ -9,6 +9,7 @@
  * A4, as before: every piece also lies inside what US Letter holds.
  */
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Rgb, Sheet } from "@/lib/pdf/sheet";
 import {
   PRINT_COLOURS as C,
   callout,
@@ -23,8 +24,7 @@ import {
   sheetItemsToSvg,
   steps,
   twoColumns,
-} from "@/features/print-kit";
-import type { Rgb, Sheet } from "@/lib/pdf/sheet";
+} from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 import { findNorth, gnomonSide, nocturnalSighting } from "./diagrams";
 import { signedMinutes, sundialToClock, tableDates } from "./sundial";

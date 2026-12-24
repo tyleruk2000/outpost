@@ -18,9 +18,9 @@
 import { bandName, bandOfHz, destinationPoint, rangeGrid, rangeRadio, rangeSampleIndex, reachGrid, type SightRange } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { mapFigureBlock, type PicturePiece } from "@/features/nuclear/print-figures";
-import { PRINT_COLOURS as C, escapeSvg, figure, PRINT_FONT, round, sheetItemsToSvg } from "@/features/print-kit";
 import { latitudeAt, longitudeAt, mercatorX, mercatorY, paperPoints, scaleForZoom } from "@/lib/map/scale";
 import { PT_PER_MAP_PX } from "@/lib/pdf/paper";
+import { PRINT_COLOURS as C, escapeSvg, figure, PRINT_FONT, round, sheetItemsToSvg } from "@/lib/print-kit";
 import {
   type BookRepeaterRange,
   horizonRange,

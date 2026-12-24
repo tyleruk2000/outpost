@@ -7,6 +7,7 @@
  */
 import { toMaidenhead } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { clockText } from "@/lib/clock";
 import {
   bullets,
   PRINT_COLOURS as C,
@@ -22,8 +23,7 @@ import {
   para,
   printable,
   printDocument,
-} from "@/features/print-kit";
-import { clockText } from "@/lib/clock";
+} from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { dateToUtc, type IsoDate, type SunDay, sunDay } from "./sun";

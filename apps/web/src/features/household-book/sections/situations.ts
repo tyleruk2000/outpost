@@ -2,7 +2,7 @@
 import { bookPlanIds, type EmergencyPlanResponse, PLAN_PHASES, type TemplateStep, templateById, templateStep } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { readableOf } from "@/features/emergency-plans/printable";
-import { bullets, callout, checklist, dataTable, label, note, PRINT_COLOURS, para, steps as stepList } from "@/features/print-kit";
+import { bullets, callout, checklist, dataTable, label, note, PRINT_COLOURS, para, steps as stepList } from "@/lib/print-kit";
 import { type Context, planCommsLines, type Section, ukWordsNote } from "./context";
 
 /** One of the household's emergency plans, in full and as written: their plan, with what it links to as it is now. */

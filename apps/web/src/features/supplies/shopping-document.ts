@@ -16,7 +16,7 @@ import {
   type PrintPaper,
   printDocument,
   steps,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { amount, quantityWords, REASON_WORDS } from "./words";
 

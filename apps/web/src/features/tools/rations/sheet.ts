@@ -7,7 +7,7 @@
  */
 import { type PersonNeed, RATION_QUOTES, RATION_SOURCES, type ShareLine } from "@outpost/shared";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
-import { callout, dataTable, figure, heading, measureOf, PRINT_COLOURS, type PrintPaper, para, quote } from "@/features/print-kit";
+import { callout, dataTable, figure, heading, measureOf, PRINT_COLOURS, type PrintPaper, para, quote } from "@/lib/print-kit";
 import { type Block, guidanceDocument, sourcesBlock } from "../kit/sheet";
 import { shareBars } from "./diagrams";
 

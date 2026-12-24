@@ -4,7 +4,7 @@
  * share goes; those kept on a full ration marked. Nothing but the sheet's own figures.
  */
 import type { ShareLine } from "@outpost/shared";
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgText } from "@/lib/print-kit";
 
 const whole = (value: number) => Math.round(value).toLocaleString("en-GB");
 

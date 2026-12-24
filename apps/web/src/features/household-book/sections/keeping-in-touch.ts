@@ -1,6 +1,6 @@
 import type { Content } from "pdfmake/interfaces";
 import { commsBlocks, RADIO_PLAN_IN_OUTPOST } from "@/features/household-papers/comms-words";
-import { callout, dataTable, heading, note, para } from "@/features/print-kit";
+import { callout, dataTable, heading, note, para } from "@/lib/print-kit";
 import { bookRadioPlans, type Context, fromBlocks, type Section } from "./context";
 
 export function keepingInTouch(c: Context): Section {

@@ -1,8 +1,8 @@
 /** Sun times on paper with the print kit: the same rows as the old sheet, and a chart of the light through the span. */
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { sunDay } from "./sun";
 import { dayCells, type SunSheetInput } from "./sun-document";
 import { lightChart, sunKitDocument } from "./sun-kit";

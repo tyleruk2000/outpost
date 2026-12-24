@@ -4,10 +4,10 @@
  */
 import { capital, escapeXml, listWords } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { sheetItemsToSvg } from "@/features/print-kit/blocks";
-import { stepDisc } from "@/features/print-kit/components";
 import { mhz } from "@/features/propagation/words";
 import { overlaps } from "@/lib/map/geo";
+import { sheetItemsToSvg } from "@/lib/print-kit/blocks";
+import { stepDisc } from "@/lib/print-kit/components";
 import { hostOf, isTypingTarget } from "./utils";
 
 describe("listWords", () => {

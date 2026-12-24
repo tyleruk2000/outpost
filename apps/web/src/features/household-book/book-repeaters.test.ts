@@ -15,9 +15,9 @@ import {
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { type BookInputs, bookRepeaterGroups, makeBook, REPEATER_KEY } from "./book";
 import { repeaterHowDrawing } from "./book-figures";
 import {

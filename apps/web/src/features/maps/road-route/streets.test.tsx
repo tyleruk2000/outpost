@@ -12,7 +12,7 @@ import userEvent from "@testing-library/user-event";
 import { type ReactElement, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { contentText } from "@/features/print-kit";
+import { contentText } from "@/lib/print-kit";
 import { StreetsNotInstalled, WalkDetails, walkCostLine } from "../data-page/streets-build";
 import { DirectionsPanel } from "../directions/directions-panel";
 import { DirectionsPicker } from "../directions/picker";

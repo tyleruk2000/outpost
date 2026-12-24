@@ -1,7 +1,7 @@
 /** The household book's section “Help near home”. */
 import { FOOD_WORDS, REFERENCE_LAYER_INFO, type ReferenceLayerId } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { label, note, para } from "@/features/print-kit";
+import { label, note, para } from "@/lib/print-kit";
 import { at4, type Context, notHeld, placesTable, type Section } from "./context";
 
 export function helpNearHome(c: Context): Section {

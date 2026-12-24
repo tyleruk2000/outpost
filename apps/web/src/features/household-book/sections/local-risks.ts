@@ -1,7 +1,7 @@
 /** The household book's section “Local risks”. */
 import { FLOOD_ZONE_WORDS, MONTH_NAMES } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { bullets, callout, dataTable, heading, note, para } from "@/features/print-kit";
+import { bullets, callout, dataTable, heading, note, para } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import type { Context, Section } from "./context";
 

@@ -2,8 +2,8 @@
 import { type ContactDto, emptyContactFields } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { emergencyDocument } from "./kit-emergency";
 
 const contact = (over: Partial<ContactDto>): ContactDto => ({

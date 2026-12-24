@@ -1,5 +1,5 @@
 /**
- * The paper aids laid out with the print kit (features/print-kit): one-time pads, each
+ * The paper aids laid out with the print kit (lib/print-kit): one-time pads, each
  * copy in a box to cut out, and the Vigenère square with a worked example on it.
  *
  * The kit's typeface is not monospaced, so the letters are not set as lines of text:
@@ -12,7 +12,7 @@
  * Nothing here touches the network or keeps anything: pads in, a document out.
  */
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
-import { PRINT_COLOURS as C, callout, calloutSymbol, drawing, PRINT_FONT, para, printDocument, round, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, callout, calloutSymbol, drawing, PRINT_FONT, para, printDocument, round, svgText } from "@/lib/print-kit";
 import { ALPHABET, vigenereSquare } from "./ciphers";
 import { type AidPaper, lineNumber, PAD_LINE, PAD_RULE, type Pad, padHeading, padHolder, SQUARE_HOW, SQUARE_TITLE } from "./paper-aids";
 

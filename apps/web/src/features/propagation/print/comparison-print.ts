@@ -20,7 +20,7 @@ import {
   para,
   printDocument,
   sectionHeader,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 import { comparisonDocument, comparisonTitle } from "../comparison-document";
 import { NO_FIGURE, NOT_MODELLED, type PredictionPaper } from "../prediction-document";

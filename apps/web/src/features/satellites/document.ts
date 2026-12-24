@@ -7,6 +7,7 @@
  */
 import { compassPoint, elementsAgeWarning, type SatelliteTransmitter } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { formatTimeOfDay } from "@/lib/clock";
 import {
   PRINT_COLOURS as C,
   callout,
@@ -22,8 +23,7 @@ import {
   printDocument,
   steps,
   twoColumns,
-} from "@/features/print-kit";
-import { formatTimeOfDay } from "@/lib/clock";
+} from "@/lib/print-kit";
 import { formatDate } from "@/lib/utils";
 import { elevationChart, MOMENT, momentWords, overTheGround, type PassGround, skyPlot } from "./diagrams";
 import { dopplerTuning, type SatellitePass, type SatelliteState } from "./engine";

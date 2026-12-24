@@ -23,7 +23,7 @@ import {
   printable,
   quote,
   twoColumns,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { type Block, guidanceDocument, sourcesBlock } from "../kit/sheet";
 import { BLEACH_STEPS, BLEACH_TABLES, EFFECT_LEGEND, METHODS, WATER_SOURCES, WHAT_NONE_REMOVE } from "./guidance";
 

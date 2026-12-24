@@ -1,7 +1,7 @@
 /** The household book's section “Supplies”. */
 import { categoryLabel, daysWords } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import { callout, dataTable, figure, para } from "@/features/print-kit";
+import { callout, dataTable, figure, para } from "@/lib/print-kit";
 import type { LastingRow } from "../book-figures";
 import { lastingDrawing } from "../book-figures";
 import type { Context, Section } from "./context";

@@ -30,7 +30,7 @@ const ALLOWED: Record<string, string> = {
   // Draws lines as pictures and hands the pages to the writer; the screens that call it are checked themselves.
   "lib/pdf/lettering.ts": "the writer's lettering",
   // Hands a print-kit PDF to a screen; the screens that call it are checked themselves.
-  "features/print-kit/use-kit-pdf.ts": "the print kit's hook; the screens that call it are checked themselves",
+  "lib/print-kit/use-kit-pdf.ts": "the print kit's hook; the screens that call it are checked themselves",
 };
 
 const MAKES = /(?<!function\s+)\b(usePrinting|writePdfPages|writePdf|toSheets|writeLettered|renderPdf|useKitPdf)\s*\(|\bwindow\.print\s*\(/;

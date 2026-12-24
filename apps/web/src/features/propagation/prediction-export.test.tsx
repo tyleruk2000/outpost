@@ -6,7 +6,7 @@ import type { CompareResult } from "@outpost/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderPdf } from "@/features/print-kit";
+import { renderPdf } from "@/lib/print-kit";
 import { comparisonDocument, comparisonTitle } from "./comparison-document";
 import { ComparisonExport, PredictionExport } from "./prediction-export";
 import { prediction, wordsOf } from "./prediction-fixture";

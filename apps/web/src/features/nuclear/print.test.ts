@@ -1,10 +1,10 @@
 import { computeEffects, type EffectsInput } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
 import { toSheets } from "@/lib/pdf/blocks";
 import { writePdfPages } from "@/lib/pdf/pdf";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { scenarioDocument, scenarioTitle, type Written } from "./document";
 import { scenarioPrint } from "./print";
 

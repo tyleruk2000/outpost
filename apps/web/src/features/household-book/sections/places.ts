@@ -3,7 +3,7 @@ import { compassPoint, GRID_FORMATS, type MarkerDto, metresWords } from "@outpos
 import type { Content } from "pdfmake/interfaces";
 import { gridLines } from "@/features/household-papers/grab-cards";
 import { paperHomePlace } from "@/features/household-papers/paper-household";
-import { bullets, dataTable, figure, heading, label, note, para, sheetItemsToSvg } from "@/features/print-kit";
+import { bullets, dataTable, figure, heading, label, note, para, sheetItemsToSvg } from "@/lib/print-kit";
 import type { GoRow } from "../book-figures";
 import { goFlow } from "../book-figures";
 import { base64Of, bookMapPlaces, bookPlans, type Context, type Section } from "./context";

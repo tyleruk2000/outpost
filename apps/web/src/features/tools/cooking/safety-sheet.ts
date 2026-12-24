@@ -17,7 +17,7 @@ import {
   printable,
   quote,
   twoColumns,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { type Block, guidanceDocument, sourcesBlock } from "../kit/sheet";
 import { temperatureScale } from "./diagrams";
 import { COOKING_SOURCES, FSA_RULE, FSA_TIME_TEMPERATURE, GAS_MARKS, SAFETY_QUOTES, TIME_IS_A_GUIDE } from "./safety";

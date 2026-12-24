@@ -2,8 +2,8 @@
 import { type EmergencyPlan, PLAN_TEMPLATES, type PlanResolved, planFromTemplate } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
-import { writeSample } from "@/features/print-kit/samples";
+import { contentText, renderPdf } from "@/lib/print-kit";
+import { writeSample } from "@/lib/print-kit/samples";
 import { CARD_HEIGHT, CARD_WIDTH } from "./cards";
 import { fridgeDocument, grabDocument, walletDocument } from "./kit-cards";
 import { readableOf } from "./printable";

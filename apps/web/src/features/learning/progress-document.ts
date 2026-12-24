@@ -19,7 +19,7 @@ import {
   printable,
   printDocument,
   PRINT_TYPE as T,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
 
 /** Whose record it is: a learner's name, "Just me", or everyone. */

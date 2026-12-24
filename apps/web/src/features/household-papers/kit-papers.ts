@@ -1,5 +1,5 @@
 /**
- * The household's own papers laid out with the print kit (features/print-kit): a person's
+ * The household's own papers laid out with the print kit (lib/print-kit): a person's
  * medical sheet, the communication plan a page a person, and the grab cards at their
  * real size. The household book prints the same sections its own way (household-book/
  * book.ts), from the same words (medical-words.ts, comms-words.ts, grab-cards.ts).
@@ -39,7 +39,7 @@ import {
   stepDisc,
   svgArrowHead,
   svgText,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { formatShortDate } from "@/lib/utils";
 import { contactLines, levelLabel, stepText } from "./comms-words";
 import { A6_HEIGHT, A6_WIDTH, type GrabHousehold, type GrabPerson, gridLines } from "./grab-cards";

@@ -17,9 +17,9 @@ import { type Bbox, type BookJourney, type BookStop, greatCirclePoint } from "@o
 import type { Content } from "pdfmake/interfaces";
 import { mapFigureBlock } from "@/features/nuclear/print-figures";
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
-import { PRINT_COLOURS as C, escapeSvg, figure, round, sheetItemsToSvg, svgText } from "@/features/print-kit";
 import { type Frame, latitudeAt, longitudeAt, mercatorX, mercatorY } from "@/lib/map/scale";
 import { PT_PER_MAP_PX } from "@/lib/pdf/paper";
+import { PRINT_COLOURS as C, escapeSvg, figure, round, sheetItemsToSvg, svgText } from "@/lib/print-kit";
 import { type BookRepeaterMap, type Box, type LabelWanted, labelSvg, type PlacedLabel, placeLabels, wordsWidth } from "./repeater-figure";
 
 /** The offline map under a journey, drawn on the screen before the book is made. */

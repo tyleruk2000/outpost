@@ -3,7 +3,7 @@ import type { RepeaterDto, RepeaterListDto } from "@outpost/shared";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
+import { contentText, renderPdf } from "@/lib/print-kit";
 import { fakeApi, renderScreen } from "../manage/test-support";
 import { bandShape, drawRepeaterImage, repeaterImageId } from "./map/band-shapes";
 import { repeatersData } from "./map/layers";

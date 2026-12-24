@@ -1,5 +1,5 @@
 import type { Content } from "pdfmake/interfaces";
-import { bullets, callout, label, para, steps as stepList, twoColumns } from "@/features/print-kit";
+import { bullets, callout, label, para, steps as stepList, twoColumns } from "@/lib/print-kit";
 import { type Context, type Section, steps, ukWordsNote } from "./context";
 
 export function firstMinutes(c: Context): Section {

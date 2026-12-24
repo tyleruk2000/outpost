@@ -1,6 +1,8 @@
 /** The household book's section “Water”. */
 import { daysWords, FOOD_WORDS, WATER_FIGURES } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
+import { BLEACH_STEPS, METHODS, PLANNING_FIGURES } from "@/features/tools/water/guidance";
+import { purificationBlocks } from "@/features/tools/water/purification-sheet";
 import {
   boiling,
   bottleFilter,
@@ -17,9 +19,7 @@ import {
   rainCatch,
   steps as stepList,
   twoColumns,
-} from "@/features/print-kit";
-import { BLEACH_STEPS, METHODS, PLANNING_FIGURES } from "@/features/tools/water/guidance";
-import { purificationBlocks } from "@/features/tools/water/purification-sheet";
+} from "@/lib/print-kit";
 import { safeWaterFlow, waterNeedsDrawing } from "../book-figures";
 import { CDC_SAFE_WATER, FM_21_76 } from "../water-words";
 import { type Context, fromBlocks, needs, notHeld, placesTable, type Section, steps } from "./context";

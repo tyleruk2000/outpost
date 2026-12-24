@@ -30,7 +30,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contentText, renderPdf } from "@/features/print-kit";
+import { contentText, renderPdf } from "@/lib/print-kit";
 import { type BookInputs, emergencyNumberFor, type MadeBook, makeBook } from "./book";
 import { BookHomeLine, BookPlansLine } from "./book-line";
 import BookPage from "./book-page";

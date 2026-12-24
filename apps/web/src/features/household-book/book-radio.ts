@@ -29,10 +29,10 @@ import {
 } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { situationsNaming } from "@/features/household-papers/comms-words";
-import { PRINT_COLOURS as C, callout, dataTable, drawing, figure, heading, label, note, para, round, svgText } from "@/features/print-kit";
 import { planDocument } from "@/features/propagation/plans/document";
 import { pairGrid } from "@/features/propagation/print/plan-print";
 import { groupsOf } from "@/features/propagation/print/prediction-print";
+import { PRINT_COLOURS as C, callout, dataTable, drawing, figure, heading, label, note, para, round, svgText } from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 
 /** A radio plan with the matrix last worked out for it as it stands; null when none is kept. */

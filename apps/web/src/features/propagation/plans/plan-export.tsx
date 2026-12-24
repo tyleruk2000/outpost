@@ -10,8 +10,8 @@
 import type { CommunicationPlan, PlanResult } from "@outpost/shared";
 import { useMemo } from "react";
 import { Notice } from "@/components/page";
-import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { type MadePdfHandle, PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
+import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 import { cn, formatShortDate } from "@/lib/utils";
 import { usePaper } from "../prediction-export";
 import { planPrint } from "../print/plan-print";

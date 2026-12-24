@@ -7,7 +7,7 @@ import { coverageClasses, HF_BANDS, type PredictionResult, utcLabel } from "@out
 import type { Content, ContentTable, TableCell } from "pdfmake/interfaces";
 import { sunAltitude } from "@/features/maps/grey-line/geometry";
 import { SUNRISE_ALTITUDE } from "@/features/maps/lib/sun";
-import { PRINT_COLOURS as C, callout, chart, figure, heading, note, para, PRINT_TYPE as T, twoColumns } from "@/features/print-kit";
+import { PRINT_COLOURS as C, callout, chart, figure, heading, note, para, PRINT_TYPE as T, twoColumns } from "@/lib/print-kit";
 import { PAPER_SHADES } from "../coverage-map/coverage-document";
 import { greyLineKey, greyLineSketch, type LandShapes, nvisDiagram, type Place, skyWaveDiagram } from "./radio-diagrams";
 

@@ -19,6 +19,9 @@ import {
   templateStep,
 } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Block } from "@/lib/pdf/blocks";
+import type { PdfPicture } from "@/lib/pdf/pdf";
+import type { SheetItem } from "@/lib/pdf/sheet";
 import {
   blocksToContent,
   bullets,
@@ -37,10 +40,7 @@ import {
   sectionHeader,
   sheetItemsToSvg,
   twoColumns,
-} from "@/features/print-kit";
-import type { Block } from "@/lib/pdf/blocks";
-import type { PdfPicture } from "@/lib/pdf/pdf";
-import type { SheetItem } from "@/lib/pdf/sheet";
+} from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import { decayDiagram, reachDiagram, shelterDiagram, shelterQuote } from "./diagrams";
 import { colourKey, type ScenarioFigures, scenarioTitle, type Written } from "./document";

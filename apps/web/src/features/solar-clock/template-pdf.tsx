@@ -1,8 +1,8 @@
 /** A template made on this device with the print kit, and the three things every PDF made in Outpost offers. */
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { Notice } from "@/components/page";
-import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { PdfActions } from "@/lib/pdf/pdf-actions";
+import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 
 export function TemplatePdf({
   make,

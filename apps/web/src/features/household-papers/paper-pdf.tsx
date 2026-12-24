@@ -8,8 +8,8 @@
 import type { ReactNode } from "react";
 import { Notice } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
-import { PdfPagesPreview } from "@/features/print-kit/preview";
-import type { KitPdf } from "@/features/print-kit/use-kit-pdf";
+import { PdfPagesPreview } from "@/lib/print-kit/preview";
+import type { KitPdf } from "@/lib/print-kit/use-kit-pdf";
 
 export function libraryQuestion(medical: boolean) {
   return {

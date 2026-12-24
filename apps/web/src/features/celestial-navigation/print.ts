@@ -25,7 +25,7 @@ import {
   svgArrowHead,
   svgText,
   twoColumns,
-} from "@/features/print-kit";
+} from "@/lib/print-kit";
 import { guidanceDocument } from "../tools/kit/sheet";
 import { EXAMPLE, FORM_TITLE, formBlocks, workedExample } from "./form";
 import { formatLatLon } from "./sights";

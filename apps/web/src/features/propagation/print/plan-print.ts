@@ -6,6 +6,7 @@
  */
 import { type CommunicationPlan, type PlanPair, type PlanResult, planHours, utcLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Block } from "@/lib/pdf/blocks";
 import {
   blocksToContent,
   bullets,
@@ -21,8 +22,7 @@ import {
   sectionHeader,
   steps,
   PRINT_TYPE as T,
-} from "@/features/print-kit";
-import type { Block } from "@/lib/pdf/blocks";
+} from "@/lib/print-kit";
 import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
 import { planDocument } from "../plans/document";

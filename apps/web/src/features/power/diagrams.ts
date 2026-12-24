@@ -6,7 +6,7 @@
  * 22 November 2026 (docs/sources.md).
  */
 import { chemistryById, MONTHS, type PowerPlanInput } from "@outpost/shared";
-import { PRINT_COLOURS as C, chart, type Drawing, drawing, round, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, chart, type Drawing, drawing, round, svgText } from "@/lib/print-kit";
 import { bank } from "./calc/energy";
 import { chargerByHour, demandByHour, loadDailyWh, loadPeakW, type PlanAnswers, SUN_SHAPE, supplyFactor, usbEfficiency } from "./calc/plan";
 import { figure } from "./inputs";

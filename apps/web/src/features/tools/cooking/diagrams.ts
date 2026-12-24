@@ -4,7 +4,7 @@
  * for the middle of the food with the time each must be held, and FSS's 75°C in the
  * thickest part of a bird. Every figure is one safety.ts quotes.
  */
-import { PRINT_COLOURS as C, type Drawing, drawing, round, svgLeader, svgText } from "@/features/print-kit";
+import { PRINT_COLOURS as C, type Drawing, drawing, round, svgLeader, svgText } from "@/lib/print-kit";
 import { FSA_TIME_TEMPERATURE } from "./safety";
 
 /** The Danger Zone's ends, from the FSA's words quoted in safety.ts. */

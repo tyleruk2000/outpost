@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { type ReactElement, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contentText } from "@/features/print-kit";
+import { contentText } from "@/lib/print-kit";
 import { DirectionsPanel } from "../directions/directions-panel";
 import { DirectionsPicker } from "../directions/picker";
 import { useDirections } from "../directions/use-directions";

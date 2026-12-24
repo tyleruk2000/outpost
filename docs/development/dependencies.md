@@ -38,7 +38,7 @@ should show the package you meant and nothing else.
 | `@huggingface/tokenizers` | server | 0.2.0 | Before 1.0, so a minor version may change how text is cut into tokens for search by meaning. |
 | `tsdav` | server, tests only | 2.5.0 | The CardDAV client the address-book tests speak to. See the `sax` override, removed, below. |
 | `openpgp` | web | 6.3.2 | LGPL. It ships unchanged as a separate file in `web/vendor/openpgp/` with a notice naming its version and where its source is, so the version is chosen on purpose. |
-| `pdfmake`, `@types/pdfmake` | web | 0.3.15, 0.3.3 | The print kit loads the package's prebuilt `pdfmake.min.js`, and its drawing code works around how that build draws SVG text (`features/print-kit/rtl.ts`). Before 1.0. The types are held with it. |
+| `pdfmake`, `@types/pdfmake` | web | 0.3.15, 0.3.3 | The print kit loads the package's prebuilt `pdfmake.min.js`, and its drawing code works around how that build draws SVG text (`lib/print-kit/rtl.ts`). Before 1.0. The types are held with it. |
 
 These six are exact with **no reason recorded** in the code or in the commit that added
 them. They were left as found by the audit of 6 December 2026 (finding DP-6), because
@@ -89,7 +89,7 @@ things it cannot read from a package are in `scripts/third-party-notices.mjs`:
   `KNOWN_LICENCES`, written there after reading the package's own licence file (today
   `khroma`, MIT). The build stops at a package that names none and is not in that list;
   nothing is listed as "Unknown".
-- **The print kit's fonts** (`apps/web/src/features/print-kit/fonts/`) are files of this
+- **The print kit's fonts** (`apps/web/src/lib/print-kit/fonts/`) are files of this
   repository, built into the web app's JavaScript. Each folder of them becomes a section
   with every font's own copyright line, read from the font, and the folder's `OFL.txt`.
   A new font needs nothing but its `.ttf` and the `OFL.txt` beside it; the build stops if
