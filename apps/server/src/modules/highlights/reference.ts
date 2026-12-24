@@ -23,7 +23,7 @@ import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import type { CollectionRow } from "../collections/service.ts";
-import { archiveKey } from "../learning/index.ts";
+import { archiveKey } from "../learning/archive-key.ts";
 
 type Row = ReferenceHighlightRow;
 

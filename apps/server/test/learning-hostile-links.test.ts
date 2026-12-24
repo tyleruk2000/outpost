@@ -58,7 +58,7 @@ describe("lists of links a page reports", () => {
     const archive = (app.ctx.sqlite.prepare("SELECT archive FROM learning_topics LIMIT 1").get() as { archive: string } | undefined)
       ?.archive;
     // Fill to the limit directly, under the key the archive's progress is kept under.
-    const { archiveKey } = await import("../src/modules/learning/index.ts");
+    const { archiveKey } = await import("../src/modules/learning/archive-key.ts");
     const key = archive ?? archiveKey(app.ctx.services.collections.get(course)!)!;
     app.ctx.sqlite.transaction(() => {
       for (let i = topicRows(); i < LEARNING_TOPICS_MAX; i++) insert.run(key, `filled/${i}`, i);

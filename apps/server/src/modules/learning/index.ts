@@ -39,6 +39,7 @@ import { AppError, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import type { Kept } from "../../core/personal.ts";
 import type { CollectionRow } from "../collections/service.ts";
+import { archiveKey } from "./archive-key.ts";
 
 export interface LearningService {
   /** The person's own: counted for "what is stored", and erased with everything else. */
@@ -54,15 +55,6 @@ declare module "../../core/context.ts" {
 /** The longest page address and title kept. */
 const PATH_MAX = 2000;
 const TITLE_MAX = 200;
-
-/** An archive's name without its date: `khanacademy_en_all_2023-03` is `khanacademy_en_all`. */
-export function archiveKey(row: Pick<CollectionRow, "meta">): string | null {
-  const kiwix = (row.meta.kiwix ?? {}) as { name?: unknown };
-  if (typeof kiwix.name === "string" && kiwix.name.trim()) return kiwix.name.trim().slice(0, 200);
-  const bookName = row.meta.zim?.bookName;
-  if (typeof bookName !== "string" || !bookName) return null;
-  return bookName.replace(/_\d{4}-\d{2}(-\d{2})?$/, "").slice(0, 200);
-}
 
 /** An address inside an archive, as the reader decoded it: no climbing out, no control characters. */
 const pagePath = z
