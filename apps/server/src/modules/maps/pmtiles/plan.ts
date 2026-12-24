@@ -13,6 +13,7 @@
 import { createHash } from "node:crypto";
 import type { Bbox } from "@outpost/shared";
 import { buildDirectoriesGently, compress, type Directory, DirectoryBuilder, decodeDirectory, decompress } from "./directory.ts";
+import { slices, sortGently } from "./gentle.ts";
 import { Compression, FIRST_READ_BYTES, HEADER_BYTES, PmtilesError, type PmtilesHeader, parseHeader, serializeHeader } from "./header.ts";
 import { bboxToTileRanges, MAX_LATITUDE, type TileRange, zoomBase } from "./tiles.ts";
 
@@ -186,23 +187,33 @@ function sortedByTileId(directory: Directory): Directory {
  *
  * Tiles that share bytes (open sea, mostly) are found by sorting on the source offset
  * rather than with a hash map: for millions of entries the map alone would need more
- * memory than the columns do.
+ * memory than the columns do. The sort and the passes give way to the event loop every
+ * few milliseconds: for a country they take seconds on a Pi.
  */
-function relocate(selected: Directory): {
+async function relocate(
+  selected: Directory,
+  signal?: AbortSignal,
+): Promise<{
   output: Directory;
   copies: CopyRange[];
   tileDataLength: number;
   tileContents: number;
   tileCount: number;
-} {
+}> {
   const count = selected.count;
+  const time = slices(signal);
   const order = new Uint32Array(count);
   for (let i = 0; i < count; i += 1) order[i] = i;
-  order.sort((a, b) => selected.offsets[a]! - selected.offsets[b]! || selected.lengths[a]! - selected.lengths[b]! || a - b);
+  await sortGently(
+    order,
+    (a, b) => selected.offsets[a]! - selected.offsets[b]! || selected.lengths[a]! - selected.lengths[b]! || a - b,
+    signal,
+  );
 
   // owner[i] is the first entry (in tile order) that uses the same bytes as entry i.
   const owner = new Uint32Array(count);
   for (let k = 0; k < count; k += 1) {
+    if ((k & 0xffff) === 0 && time.due()) await time.pause();
     const index = order[k]!;
     const previous = k > 0 ? order[k - 1]! : -1;
     const same =
@@ -216,6 +227,7 @@ function relocate(selected: Directory): {
   let tileContents = 0;
   let tileCount = 0;
   for (let i = 0; i < count; i += 1) {
+    if ((i & 0xffff) === 0 && time.due()) await time.pause();
     tileCount += selected.runLengths[i]!;
     if (owner[i] !== i) continue;
     const src = selected.offsets[i]!;
@@ -227,47 +239,66 @@ function relocate(selected: Directory): {
     position += length;
     tileContents += 1;
   }
-  for (let i = 0; i < count; i += 1) offsets[i] = offsets[owner[i]!]!;
+  for (let i = 0; i < count; i += 1) {
+    if ((i & 0xffff) === 0 && time.due()) await time.pause();
+    offsets[i] = offsets[owner[i]!]!;
+  }
 
-  copies.sort((a, b) => a.src - b.src);
   return {
     output: { count, tileIds: selected.tileIds, runLengths: selected.runLengths, lengths: selected.lengths, offsets },
-    copies,
+    copies: await sortedBySource(copies, signal),
     tileDataLength: position,
     tileContents,
     tileCount,
   };
 }
 
+/** The copies in source order, as a stable sort by `src` would give them; usually they are already. */
+async function sortedBySource(copies: CopyRange[], signal?: AbortSignal): Promise<CopyRange[]> {
+  let sorted = true;
+  for (let i = 1; i < copies.length && sorted; i += 1) sorted = copies[i - 1]!.src <= copies[i]!.src;
+  if (sorted) return copies;
+  const order = new Uint32Array(copies.length);
+  for (let i = 0; i < copies.length; i += 1) order[i] = i;
+  await sortGently(order, (a, b) => copies[a]!.src - copies[b]!.src || a - b, signal);
+  return Array.from(order, (i) => copies[i]!);
+}
+
 /**
  * Turns the copies into HTTP requests. Copies separated by a small gap are fetched in
  * one request and the gap thrown away, smallest gaps first, until `overfetch` of the
  * tile data has been spent that way. The results are then cut into pieces no bigger
- * than `maxRequestBytes` so an interrupted download loses little.
+ * than `maxRequestBytes` so an interrupted download loses little. The sort of the gaps
+ * gives way to the event loop as it goes.
  */
-export function planRequests(
+export async function planRequests(
   copies: CopyRange[],
   overfetch: number,
   maxRequestBytes: number,
-): { requests: FetchRange[]; overfetchBytes: number } {
+  signal?: AbortSignal,
+): Promise<{ requests: FetchRange[]; overfetchBytes: number }> {
   if (copies.length === 0) return { requests: [], overfetchBytes: 0 };
   let total = 0;
-  const gaps: Array<{ after: number; size: number }> = [];
+  // gaps[i] is the gap after copy i, before copy i + 1.
+  const gaps = new Float64Array(copies.length - 1);
   for (let i = 0; i < copies.length; i += 1) {
     total += copies[i]!.length;
-    if (i > 0) gaps.push({ after: i - 1, size: copies[i]!.src - (copies[i - 1]!.src + copies[i - 1]!.length) });
+    if (i > 0) gaps[i - 1] = copies[i]!.src - (copies[i - 1]!.src + copies[i - 1]!.length);
   }
   // A negative gap means two copies overlap in the source; they must travel together.
   const joined = new Uint8Array(copies.length);
   let budget = total * overfetch;
   let overfetchBytes = 0;
-  gaps.sort((a, b) => a.size - b.size);
-  for (const gap of gaps) {
-    if (gap.size > 0 && gap.size > budget) break;
-    joined[gap.after] = 1;
-    if (gap.size > 0) {
-      budget -= gap.size;
-      overfetchBytes += gap.size;
+  const bySize = new Uint32Array(gaps.length);
+  for (let i = 0; i < gaps.length; i += 1) bySize[i] = i;
+  await sortGently(bySize, (a, b) => gaps[a]! - gaps[b]! || a - b, signal);
+  for (const after of bySize) {
+    const size = gaps[after]!;
+    if (size > 0 && size > budget) break;
+    joined[after] = 1;
+    if (size > 0) {
+      budget -= size;
+      overfetchBytes += size;
     }
   }
 
@@ -347,6 +378,7 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
   };
 
   const selected = new DirectoryBuilder(4096);
+  const time = slices(signal);
   const upperBound = zoomBase(maxZoom + 1);
 
   // Leaves hold the tile entries in tile order, so they are read in order too; only
@@ -369,6 +401,7 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
       for (const [index, group] of batch.entries()) {
         const start = group[0]!.offset;
         for (const leaf of group) {
+          if (time.due()) await time.pause();
           const packed = buffers[index]!.subarray(leaf.offset - start, leaf.offset - start + leaf.length);
           const nested: LeafPointer[] = [];
           selectEntries(decodeDirectory(decompress(packed, source.internalCompression)), wanted, leaf.upper, selected, nested);
@@ -390,13 +423,14 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
     throw new PmtilesError("The map source has no tiles for that area at those zoom levels.");
   }
 
-  const { output, copies, tileDataLength, tileContents, tileCount } = relocate(entries);
+  const { output, copies, tileDataLength, tileContents, tileCount } = await relocate(entries, signal);
   // Directory offsets count from the start of the tile section; requests need file offsets.
   for (const copy of copies) copy.src += source.tileDataOffset;
-  const { requests, overfetchBytes } = planRequests(
+  const { requests, overfetchBytes } = await planRequests(
     copies,
     options.overfetch ?? DEFAULT_OVERFETCH,
     options.maxRequestBytes ?? DEFAULT_MAX_REQUEST_BYTES,
+    signal,
   );
 
   // The metadata (layer names, attribution) is carried over as it is, re-packed only

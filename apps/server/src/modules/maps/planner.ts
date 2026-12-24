@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import type { MapEstimate } from "@outpost/shared";
 import { AppError, networkSentence } from "../../core/errors.ts";
 import type { HttpClient } from "../../core/http.ts";
+import { fittedBytes, type MemoryReading, memorySource } from "../../core/memory.ts";
 import { HEADER_BYTES } from "./pmtiles/header.ts";
 import { type ExtractPlan, type ExtractRequest, type PlanOptions, planExtract } from "./pmtiles/plan.ts";
 import { createRemoteArchive, type RemoteArchive, SourceGoneError } from "./pmtiles/remote.ts";
@@ -19,12 +20,33 @@ import { hostOf } from "./source.ts";
 /** Largest extract Outpost will make in one go. */
 export const MAX_EXTRACT_BYTES = 60_000_000_000;
 /**
- * Largest box, in tile positions, that is planned at all. Planning holds the index of
- * every tile in the box in memory, at roughly 64 bytes a tile while it works. Over
- * dense land this limit is therefore a little over a gigabyte; over sea, where long
- * runs of tiles share one entry, far less. A country at full detail is a few million.
+ * Largest box, in tile positions, that is planned at all, wherever it runs. Planning holds
+ * the index of every tile in the box in memory (`PLAN_BYTES_PER_TILE`); over sea, where
+ * long runs of tiles share one entry, far less. A country at full detail is a few million.
+ * Under a container's memory limit the ceiling is lower: `planTileLimit`.
  */
 export const MAX_PLAN_TILES = 20_000_000;
+/**
+ * Memory planning holds for each tile position at its peak, in bytes: the entries'
+ * columns (24 bytes, up to twice that while the builder grows), the sort's order and its
+ * second array, the owners and the new offsets. Measured on a Mac (24 December 2026):
+ * 20 million entries took 1.6 GB resident, the server's own included, about 80 a tile.
+ */
+export const PLAN_BYTES_PER_TILE = 80;
+/** Fewest tile positions planned even when memory is short: about 80 MB, a region at a town's detail. */
+export const LEAST_PLAN_TILES = 1_000_000;
+
+/**
+ * The most tile positions planned now: `MAX_PLAN_TILES`, or under a container's memory
+ * limit what half of the memory it has left (past the worker margin) holds, at
+ * `PLAN_BYTES_PER_TILE`, when that is fewer (`fittedBytes`). On a Raspberry Pi's 1 GiB
+ * container with Outpost idle at about 250 MB that is about 4 million; the 20 million
+ * allowed before was measured at 1.6 GB and would have had the kernel stop the server.
+ */
+export function planTileLimit(reading: MemoryReading = memorySource.read()): number {
+  const bytes = fittedBytes(MAX_PLAN_TILES * PLAN_BYTES_PER_TILE, LEAST_PLAN_TILES * PLAN_BYTES_PER_TILE, reading);
+  return Math.min(MAX_PLAN_TILES, Math.floor(bytes / PLAN_BYTES_PER_TILE));
+}
 /** Full plans are kept only while they are small; larger ones are planned again when needed. */
 const MAX_CACHED_PLAN_BYTES = 48 * 1024 * 1024;
 const DEFAULT_TTL_MS = 5 * 60_000;
@@ -66,7 +88,10 @@ function gigabytes(bytes: number): string {
   return `${(bytes / 1e9).toFixed(bytes < 10e9 ? 1 : 0)} GB`;
 }
 
-/** Refuses boxes so large that even planning them would be unreasonable. */
+/**
+ * Refuses boxes so large that even planning them would be unreasonable, or would need
+ * more memory than is left.
+ */
 export function assertPlannable(request: ExtractRequest): void {
   const tiles = countTilesInBbox(request.bbox, request.minZoom, request.maxZoom);
   if (tiles > MAX_PLAN_TILES) {
@@ -76,7 +101,17 @@ export function assertPlannable(request: ExtractRequest): void {
       { tiles, maxTiles: MAX_PLAN_TILES },
     );
   }
+  const limit = planTileLimit();
+  if (tiles > limit) {
+    throw new AppError(
+      "too_large",
+      `That area is too large to download at this detail with the memory this device has free (about ${millions(tiles)} million map tiles; about ${millions(limit)} million fit now). Choose a smaller area, or less detail under More choices.`,
+      { tiles, maxTiles: limit },
+    );
+  }
 }
+
+const millions = (tiles: number) => (tiles < 10e6 ? (tiles / 1e6).toFixed(1) : String(Math.round(tiles / 1e6)));
 
 export function assertDownloadable(summary: PlanSummary): void {
   if (summary.sizeBytes > MAX_EXTRACT_BYTES) {

@@ -275,13 +275,13 @@ describe("directories", () => {
 });
 
 describe("request planning", () => {
-  it("joins nearby copies within the over-fetch budget and splits large ones", () => {
+  it("joins nearby copies within the over-fetch budget and splits large ones", async () => {
     const copies = [
       { src: 0, dst: 0, length: 1000 },
       { src: 1010, dst: 1000, length: 1000 }, // 10-byte gap: joined
       { src: 9000, dst: 2000, length: 1000 }, // far away: its own request
     ];
-    const { requests, overfetchBytes } = planRequests(copies, 0.05, 1500);
+    const { requests, overfetchBytes } = await planRequests(copies, 0.05, 1500);
     expect(overfetchBytes).toBe(10);
     expect(requests).toEqual([
       { offset: 0, length: 1500, copyFrom: 0, copyTo: 2 },

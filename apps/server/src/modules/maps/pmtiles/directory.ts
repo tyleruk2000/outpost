@@ -13,7 +13,7 @@
  */
 
 import zlib from "node:zlib";
-import { yieldToEventLoop } from "../../../core/event-loop.ts";
+import { slices } from "./gentle.ts";
 import { Compression, FIRST_READ_BYTES, HEADER_BYTES, PmtilesError } from "./header.ts";
 
 export interface Directory {
@@ -315,14 +315,15 @@ export function buildDirectories(entries: Directory, options: BuildOptions = {})
 }
 
 /**
- * The same, giving way to the event loop every few leaves. Compressing the index of a
+ * The same, giving way to the event loop every few milliseconds, between leaves. Compressing the index of a
  * whole country takes a second or two; a server should keep answering meanwhile.
  */
 export async function buildDirectoriesGently(entries: Directory, options: BuildOptions = {}): Promise<BuiltDirectories> {
   const steps = layOut(entries, options);
-  for (let leaves = 1; ; leaves += 1) {
+  const time = slices();
+  for (;;) {
     const step = steps.next();
     if (step.done) return step.value;
-    if (leaves % 8 === 0) await yieldToEventLoop();
+    if (time.due()) await time.pause();
   }
 }

@@ -1201,6 +1201,15 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: working out a large area to download fits the memory there is, and the server
+  answers meanwhile.** An area of up to 20 million tiles was planned wherever Outpost ran;
+  that was measured at 1.6 GB, past the 1 GiB a Raspberry Pi's container is given, and the
+  sort that finds shared tiles held the server for 2.5 s on a fast Mac. Under a container's
+  limit the ceiling now follows the memory left (about 4 million tiles on a Pi), and a
+  larger area is refused in words with the figures and what to choose instead. The sort,
+  the reading of the index and the laying out of the new one give way every few
+  milliseconds.
+
 - **Maps: an MGRS reference just north of 64° S is read, and so is a UTM northing of
   exactly 10 000 000.** Outpost wrote both and could not read them back: a reference in
   band E away from its zone's central meridian (the Antarctic Peninsula, the South

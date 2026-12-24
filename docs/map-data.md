@@ -319,7 +319,10 @@ an area** (drag a box on the map; Escape stops). Both open Add a place with that
 you name it. Where a map on this device (on a connected storage location) already covers the
 area at that detail, **Map** starts unticked and says so ("A map you hold already covers this
 view"), so satellite pictures of the view are one tick. A box cannot cross the 180° meridian (make two), and a map of over about 20
-million tiles is refused: choose less detail under **More choices**. The detail levels:
+million tiles is refused: choose less detail under **More choices**. Under a container's memory
+limit the ceiling is what the memory left can work out, about 80 bytes a tile: on a Raspberry Pi
+given 1 GiB, about 4 million tiles (Great Britain to zoom 15 is about 2 million). A larger area is
+refused with the figures, before anything is fetched: choose a smaller area or less detail. The detail levels:
 
 | Detail | Roughly what you see |
 | --- | --- |
