@@ -206,6 +206,16 @@ describe("how far on foot", () => {
     const expected = toblerKmh(0) * WALK_OFF_PATH_FACTOR * 8 * 1000;
     expect(Math.abs(long.furthestMeters - expected)).toBeLessThan(0.05 * expected);
     expect((await app.api<{ share: number | null }>("GET", `/api/maps/walk-reach/progress?${query}`)).body.share).toBe(1);
+    // Past 4 h 14 min the times no longer fit a byte as whole minutes: each step of the grid is two minutes, and a
+    // place 7 hours out (off-path on the flat, about 21 km north) reads about 420 minutes, not the byte's ceiling.
+    expect(long.minutesStep).toBe(2);
+    expect(four.minutesStep ?? 1).toBe(1);
+    const grid = decodeBits(long.minutesGrid);
+    const half = (long.size - 1) / 2;
+    const sevenHours = Math.round((toblerKmh(0) * WALK_OFF_PATH_FACTOR * 7 * 1000) / long.cellMeters);
+    const value = grid[(half - sevenHours) * long.size + half]!;
+    expect(value).not.toBe(255);
+    expect(Math.abs(value * long.minutesStep! - 420)).toBeLessThanOrEqual(6);
     // An hour and a half and three hours were offered before 8 hours was: a link kept from then still works.
     for (const minutes of [90, 180]) expect((await walkOf(AT, minutes)).status).toBe(200);
   });

@@ -13,7 +13,8 @@ import { paintShade, rgbOf, type ShadePicture } from "../map/shades";
 export const WALK_SOURCE = "o-walk";
 /** How solid the shading is at its strongest, within the first hour; later hours are paler. */
 export const WALK_SHADE_OPACITY = 0.5;
-const NEVER = 255;
+/** Not reached, in the grid as read (the reply's 255). */
+const NEVER = 0xffff;
 const DEG = Math.PI / 180;
 
 /** The share of full strength for each band: within the first hour (or half hour, for a short walk), the next, … */
@@ -24,13 +25,19 @@ export const ringStep = (minutes: number) => (minutes <= 60 ? 30 : 60);
 
 export interface WalkGrid {
   reach: WalkReach;
-  minutes: Uint8Array;
+  /** Minutes to each cell, in whole minutes whatever the reply's step; `0xffff` where it is not reached. */
+  minutes: Uint16Array;
   half: number;
 }
 
 export function walkGrid(reach: WalkReach): WalkGrid | null {
   if (reach.coverage === "none" || !reach.minutesGrid) return null;
-  return { reach, minutes: decodeBits(reach.minutesGrid), half: (reach.size - 1) / 2 };
+  const bytes = decodeBits(reach.minutesGrid);
+  // A walk past 254 minutes holds its times in steps of two minutes or more (a reply from before says nothing: 1).
+  const step = reach.minutesStep ?? 1;
+  const minutes = new Uint16Array(bytes.length);
+  for (let index = 0; index < bytes.length; index += 1) minutes[index] = bytes[index] === 255 ? NEVER : bytes[index]! * step;
+  return { reach, minutes, half: (reach.size - 1) / 2 };
 }
 
 /** The grid cell a place falls in, as column and row (fractional), on the plane the server laid the grid out on. */

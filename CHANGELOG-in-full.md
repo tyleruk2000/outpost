@@ -1201,6 +1201,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: a walk of 6 or 8 hours draws its later hour rings where they belong.** The grid
+  held whole minutes in a byte, so everything past 4 h 14 min read 254 minutes: the 5, 6,
+  7 and 8 hour rings all lay on the outer edge, and a place 7 hours out said 4 h 14 min.
+  A walk past 254 minutes now keeps its times in steps of two minutes (`minutesStep` in
+  the reply); shorter walks are unchanged.
+
 - **Print: in a table a document lays out by hand, a column of Arabic or Hebrew is set
   against its right,** as the print kit's own table already was.
 

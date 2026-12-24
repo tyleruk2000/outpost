@@ -23,9 +23,12 @@ const asked = vi.mocked(api.get);
 
 const AT = { lat: 54.43, lon: -3.01 };
 
-/** Flat open ground walked at 50 m a minute every way, out to `minutes`; with `paths`, as if read with a map. */
-function reach(minutes = 60, paths = true): WalkReach {
-  const cellMeters = 25;
+/**
+ * Flat open ground walked at 50 m a minute every way, out to `minutes`; with `paths`, as if read with a map. Past
+ * 254 minutes the grid holds its times in steps of `minutesStep` minutes, as the server writes them.
+ */
+function reach(minutes = 60, paths = true, cellMeters = 25): WalkReach {
+  const minutesStep = Math.ceil(minutes / 254);
   const size = 2 * Math.ceil((minutes * 60) / cellMeters) + 1;
   const half = (size - 1) / 2;
   const grid = new Uint8Array(size * size).fill(255);
@@ -35,7 +38,7 @@ function reach(minutes = 60, paths = true): WalkReach {
       const meters = Math.hypot(column - half, row - half) * cellMeters;
       const time = meters / 50;
       if (time > minutes) continue;
-      grid[row * size + column] = Math.floor(time);
+      grid[row * size + column] = Math.floor(time / minutesStep);
       furthest = Math.max(furthest, meters);
     }
   return {
@@ -49,6 +52,7 @@ function reach(minutes = 60, paths = true): WalkReach {
     minutesGrid: encodeBits(grid),
     paths,
     furthestMeters: Math.round(furthest),
+    ...(minutesStep > 1 ? { minutesStep } : {}),
   };
 }
 
@@ -71,6 +75,20 @@ describe("the walk on the map", () => {
     expect((lat - AT.lat) * 111_195).toBeLessThan(1600);
     expect(ringAt(grid, 30).length).toBeGreaterThan(100);
     expect(formatWalkTime(90)).toBe("1 h 30 min");
+  });
+
+  it("draws every hour's ring of an 8-hour walk in its own place, and reads a place 7 hours out as 7 hours", () => {
+    const grid = walkGrid(reach(480, true, 250))!;
+    // 7 hours at 50 m a minute: 21 km north.
+    const seven = minutesAt(grid, AT.lat + 21_000 / 111_195, AT.lon)!;
+    expect(Math.abs(seven - 420)).toBeLessThanOrEqual(6);
+    const northOf = (limit: number) => Math.max(...ringAt(grid, limit).flatMap((segment) => segment.map(([, lat]) => lat)));
+    const rings = [60, 120, 180, 240, 300, 360, 420, 480].map(northOf);
+    for (let index = 1; index < rings.length; index += 1) expect(rings[index]!).toBeGreaterThan(rings[index - 1]!);
+    // The 5 h ring is about 15 km out, well inside the 8 h ring at about 24 km.
+    expect((rings[4]! - AT.lat) * 111_195).toBeGreaterThan(14_000);
+    expect((rings[4]! - AT.lat) * 111_195).toBeLessThan(16_000);
+    expect(rings[4]!).toBeLessThan(rings[7]! - 5000 / 111_195);
   });
 
   it("shades the ground reached in the walk's colour, palest in the last band, and leaves the rest clear", () => {

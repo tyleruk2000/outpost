@@ -90,6 +90,11 @@ export function walkCellMeters(minutes: number): number {
   return Math.max(25, Math.round((minutes / 60) * 15));
 }
 
+/** The minutes in one step of a walk's grid: whole minutes while the walk's time fits a byte (254), coarser after. */
+export function walkMinutesStep(minutes: number): number {
+  return Math.max(1, Math.ceil(minutes / 254));
+}
+
 /** `GET /api/maps/walk-reach`. */
 export interface WalkReach {
   at: RoutePoint;
@@ -106,10 +111,16 @@ export interface WalkReach {
   cellMeters: number;
   size: number;
   /**
-   * Minutes to reach each cell, row by row, one byte each, base64: 0 to 254; 255 where it is not reached in the time
-   * (or cannot be: water, a cliff, no terrain). Empty with no terrain.
+   * The time to reach each cell, row by row, one byte each, base64, in steps of `minutesStep` minutes: 0 to 254; 255
+   * where it is not reached in the time (or cannot be: water, a cliff, no terrain). Empty with no terrain.
    */
   minutesGrid: string;
+  /**
+   * The minutes in one step of `minutesGrid`: 1 for a walk of up to 254 minutes, and `walkMinutesStep(minutes)` for a
+   * longer one (2 for 6 and 8 hours), so that its later hours fit a byte. Absent in a reply from before it was given:
+   * read as 1.
+   */
+  minutesStep?: number;
   /** Whether paths and roads were read from an installed map; without one the walk is all off-path. */
   paths: boolean;
   /** The furthest the walk reaches from the start, straight-line, in metres. */

@@ -26,6 +26,7 @@ import {
   WALK_STEEPEST_SLOPE,
   type WalkReach,
   walkCellMeters,
+  walkMinutesStep,
 } from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -329,6 +330,8 @@ export function createWalkReacher(ctx: AppContext, sampler: ElevationSampler, ti
       }
     }
 
+    // Whole minutes fit a byte up to 254; a longer walk keeps its times in steps of two minutes or more.
+    const step = walkMinutesStep(minutes) * 60;
     const grid = new Uint8Array(size * size).fill(NEVER);
     for (let index = 0; index < grid.length; index += 1) {
       if (
@@ -337,13 +340,14 @@ export function createWalkReacher(ctx: AppContext, sampler: ElevationSampler, ti
       )
         unknown = true;
       const time = times[index]!;
-      if (time <= limit) grid[index] = Math.min(254, Math.floor(time / 60));
+      if (time <= limit) grid[index] = Math.min(254, Math.floor(time / step));
     }
     return {
       ...base,
       coverage: unknown ? "partial" : "terrain",
       groundMeters: ground,
       minutesGrid: encodeBits(grid),
+      minutesStep: step / 60,
       paths,
       furthestMeters: Math.round(furthest),
     };
