@@ -65,6 +65,10 @@ describe("the Record button", () => {
       ),
     );
     expect(screen.queryByRole("button", { name: "Start recording" })).not.toBeInTheDocument();
+    // Closed again, as the first test closes it: whether the card is open is kept for the page (record-ui.tsx's
+    // `cardView`), not for the button, so a card left open here would be open when the next test starts.
+    await userEvent.click(screen.getByRole("button", { name: "Record a track: close" }));
+    expect(screen.queryByRole("region", { name: "Record a track" })).not.toBeInTheDocument();
   });
 });
 
