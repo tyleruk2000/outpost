@@ -140,7 +140,16 @@ describe("heights out of reach, from kept terrain", () => {
       terrainMaxZoom: zoom,
       sources: { sources: { terrain: { minzoom: 2, maxzoom: 13, bounds: [-180, -85, 180, 85] as [number, number, number, number] } } },
     });
-    expect(keptExtent([area([0, 0, 1, 1], 10), area([2, 2, 3, 3], 12)])).toEqual({ minzoom: 2, maxzoom: 12, bounds: [0, 0, 3, 3] });
+    // Each area with its own finest zoom, so that one kept with less detail is still read where another has more.
+    expect(keptExtent([area([0, 0, 1, 1], 10), area([2, 2, 3, 3], 12)])).toEqual({
+      minzoom: 2,
+      maxzoom: 12,
+      bounds: [0, 0, 3, 3],
+      parts: [
+        { bounds: [0, 0, 1, 1], maxzoom: 10 },
+        { bounds: [2, 2, 3, 3], maxzoom: 12 },
+      ],
+    });
     expect(keptExtent([])).toBeNull();
   });
 

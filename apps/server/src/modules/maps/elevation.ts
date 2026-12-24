@@ -65,7 +65,16 @@ export function createElevationSampler(ctx: AppContext, tiles: TileServer): Elev
     return tile;
   };
   return createTileSampler({
-    terrain: () => tiles.sources().sources.terrain ?? null,
+    terrain: () => {
+      const terrain = tiles.sources().sources.terrain;
+      if (!terrain) return null;
+      // Each terrain held, so that a place held with less detail is read from its own finest zoom.
+      const parts = tiles
+        .regions()
+        .filter((region) => region.tileType === "terrain" && region.available && (region.status === "installed" || region.status === "moving"))
+        .map((region) => ({ bounds: region.bounds, maxzoom: region.maxZoom }));
+      return { ...terrain, parts };
+    },
     async getTile(z, x, y) {
       const key = `${z}/${x}/${y}`;
       try {

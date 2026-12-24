@@ -71,6 +71,12 @@ export interface TerrainExtent {
   minzoom: number;
   maxzoom: number;
   bounds: readonly [number, number, number, number];
+  /**
+   * The boxes held and the finest zoom of each, when there are several: a place is then read from the finest zoom held
+   * there, not from `maxzoom`, so that terrain kept with less detail in one place is still read where finer terrain is
+   * held in another. A place in none of them is read as without `parts`.
+   */
+  parts?: ReadonlyArray<{ bounds: readonly [number, number, number, number]; maxzoom: number }>;
 }
 
 /** Width in metres of one cell of a terrain tile at a zoom and latitude. Outpost's terrain has tiles 512 cells across. */
@@ -136,10 +142,22 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
     // Tiles fine enough that a pixel is about half the spacing, and no finer than there are.
     const middle = latAt(count >> 1);
     const wanted = Math.ceil(Math.log2(terrainCellMeters(0, middle) / Math.max(1, spacingMeters / 2)));
-    const startZoom = Math.min(terrain.maxzoom, Math.max(terrain.minzoom, wanted));
     // Where the detailed tile is missing a coarser one is used, but only so far: a pixel
     // a kilometre wide says nothing useful about the height of a point on a hillside.
-    const lowestZoom = Math.max(terrain.minzoom, Math.min(startZoom - 2, COARSEST_USEFUL_ZOOM));
+    const zoomsFrom = (finest: number) => {
+      const start = Math.min(finest, Math.max(terrain.minzoom, wanted));
+      return { start, lowest: Math.max(terrain.minzoom, Math.min(start - 2, COARSEST_USEFUL_ZOOM)) };
+    };
+    const everywhere = zoomsFrom(terrain.maxzoom);
+    // Held with different detail in different places: each place from the finest zoom held there.
+    const parts = terrain.parts && new Set(terrain.parts.map((part) => part.maxzoom)).size > 1 ? terrain.parts : null;
+    const zoomsAt = (lon: number, lat: number) => {
+      if (!parts) return everywhere;
+      let finest = -1;
+      for (const { bounds, maxzoom } of parts)
+        if (maxzoom > finest && lon >= bounds[0] && lon <= bounds[2] && lat >= bounds[1] && lat <= bounds[3]) finest = maxzoom;
+      return finest < 0 || finest === terrain.maxzoom ? everywhere : zoomsFrom(finest);
+    };
 
     /** Decoded tiles, least recently used first; null for a tile that is not there. */
     const cache = new Map<string, HeightTile | null>();
@@ -179,6 +197,7 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
       const worldX = (lon + 180) / 360;
       const worldY = (1 - Math.log(Math.tan(lat * DEG) + 1 / Math.cos(lat * DEG)) / Math.PI) / 2;
       // The detailed tile may not exist here (another region, kept or downloaded with less detail).
+      const { start: startZoom, lowest: lowestZoom } = zoomsAt(lon, lat);
       for (let z = startZoom; z >= lowestZoom; z -= 1) {
         const scale = 2 ** z;
         const x = Math.min(scale - 1, Math.floor(worldX * scale));

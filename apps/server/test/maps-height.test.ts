@@ -63,6 +63,18 @@ describe("the height of the ground at a point", () => {
     expect(top.body.heightMeters).toBeGreaterThan(395);
   });
 
+  it("reads a place held with less detail even where finer terrain is held elsewhere", async () => {
+    // The coast in detail, to zoom 12; a plain far to the south, to zoom 8 only.
+    await installTerrain("coast", groundTiles(coast, { minZoom: 12, maxZoom: 12, bbox: BOX }), BOX);
+    const south: [number, number, number, number] = [-2.5, 50.5, -1.5, 51.5];
+    await installTerrain("south", groundTiles(() => 40, { minZoom: 6, maxZoom: 8, bbox: south }), south);
+    const there = await heightAt(51, -2);
+    expect(there.body.heightMeters).toBeCloseTo(40, 0);
+    expect(there.body.cellMeters).toBeGreaterThan(200);
+    // The coast is still read in detail.
+    expect((await heightAt(53, -3.8)).body.cellMeters).toBeCloseTo(CELL, 0);
+  });
+
   it("gives the terrain's own figure over the sea, a depth included, never a stand-in", async () => {
     await installTerrain("coast", groundTiles(coast, { minZoom: 12, maxZoom: 12, bbox: BOX }), BOX);
     expect((await heightAt(53, -4.05)).body).toMatchObject({ heightMeters: 0 });
@@ -110,7 +122,7 @@ describe("the height of the ground at a point", () => {
       });
       return answer;
     };
-    const tiles = { sources: () => sources, getTile: async () => served() } as unknown as TileServer;
+    const tiles = { sources: () => sources, regions: () => [], getTile: async () => served() } as unknown as TileServer;
     const sampler = createElevationSampler(app.ctx, tiles);
     const at = positionOf((tile!.x + 0.5) / 2 ** 12, (tile!.y + 0.5) / 2 ** 12);
     for (let index = 0; index < 10; index += 1) {

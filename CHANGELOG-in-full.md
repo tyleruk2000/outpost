@@ -1201,6 +1201,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: heights are read where terrain is held with less detail, even when finer
+  terrain is held elsewhere.** The finest zoom held anywhere decided how far down a height
+  was looked for, so a large area kept on a phone (or installed) to zoom 8 read as having
+  no terrain once another place was held to zoom 12: no point height, profile, range or
+  walk there. Each place is now read from the finest zoom held there.
+
 - **Maps: a track over the 180° meridian is shown at its own size.** Its extent was the
   least and greatest longitude, so a walk from 179.9° E to 179.9° W was the whole world
   wide and showing it zoomed out to the world. A step over the meridian is now taken the

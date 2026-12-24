@@ -72,7 +72,10 @@ export function keptExtent(areas: KeptAreaRecord[]): TerrainExtent | null {
     Math.max(...areas.map((area) => area.bbox[2])),
     Math.max(...areas.map((area) => area.bbox[3])),
   ];
-  return { minzoom, maxzoom, bounds };
+  // Each area with its own finest zoom: a large area kept with less detail is read from that, not from the finest
+  // zoom kept somewhere else.
+  const parts = areas.map((area) => ({ bounds: area.bbox, maxzoom: area.terrainMaxZoom! }));
+  return { minzoom, maxzoom, bounds, parts };
 }
 
 async function unpack(response: Response): Promise<Uint8Array> {
