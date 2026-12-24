@@ -355,7 +355,11 @@ export function createRestoreStager(ctx: AppContext): RestoreStager {
           // Told apart, so that a person who mistyped is not told their backup is ruined.
           if (error instanceof BackupLocked) throw badRequest(error.message, { reason: error.reason });
           if (error instanceof BackupDamaged) throw badRequest(`That backup cannot be restored. ${error.message}`, { reason: "damaged" });
-          throw badRequest(`That file could not be read as a backup: ${error instanceof Error ? error.message : error}`);
+          // The zip reader's own words ("End of central directory record signature not found") mean nothing to a person.
+          throw badRequest(
+            "That file is not an Outpost backup, or it is damaged. Choose the .zip file that Download backup made: its name starts with outpost-backup.",
+            { reason: "not_a_backup" },
+          );
         });
         if (path.dirname(source) === pending) await fs.promises.rm(source, { force: true });
 
