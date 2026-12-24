@@ -18,11 +18,9 @@ const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?[^;'"]*?\s*(?:from\s*
 
 /**
  * Modules whose `index.ts` another module still imports, to be emptied as each is split. Each is the module
- * imported, with the importers it is allowed. kiwix is being split under CQ-9.
+ * imported, with the importers it is allowed. Empty since kiwix was split (CQ-9).
  */
-const NOT_YET_SPLIT: Record<string, string[]> = {
-  kiwix: ["satellites/wikipedia-offline.ts"],
-};
+const NOT_YET_SPLIT: Record<string, string[]> = {};
 
 function sourceFiles(dir: string, found: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
