@@ -98,7 +98,7 @@ export default function MapsPage() {
 
   /** The map's style, shading, contours, road numbers, hidden routes and readout format (state/layers.ts). */
   const layers = useLayerState({ hasTerrain: sources.data?.hasTerrain ?? false });
-  const { format, setFormat, hillshade, setHillshade, contours, setContours, mapStyle, changeMapStyle } = layers;
+  const { format, setFormat, hillshade, setHillshade, contours, mapStyle, changeMapStyle } = layers;
   const { roadNumbers, setRoadNumbers, hiddenTracks, setHiddenTracks } = layers;
   // The night style paints the shading (the range, the walk) in its own reds; the pictures are painted in the page.
   useEffect(() => {
@@ -107,7 +107,7 @@ export default function MapsPage() {
   }, [mapStyle]);
   /** The panel or the sheet, how high it stands, the layout, a task's frame and the engine (state/sheet.ts). */
   const sheet = useSheetState();
-  const { panel, setPanel, detent, setDetent, setPeekHeight, compact, setCompact, engine } = sheet;
+  const { panel, setPanel, detent, setDetent, setPeekHeight, compact, engine } = sheet;
   const { setTaskBar, panelBox, setPanelBox, taskHeight, taskFull, taskFrame, phoneSaved, setPhoneSaved } = sheet;
   const { lowerSheet, raiseSheet, showSun } = sheet;
   /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
@@ -267,9 +267,8 @@ export default function MapsPage() {
   useAddressAsks({ location, engine, changeTool, asks });
 
   const things = useMapThings({
-    ...{ engine, location, navigate, isDesktop, tool, setTool, format, markers, directions, directionsHome, browsing, phoneTask },
-    ...{ browse, findLayers, measure, leave, startPlace, startRoadRoute, changeTool, setSightStart, setDetent, setDraft, setMoving },
-    ...{ setPin, setHereDismissed },
+    ...{ location, navigate, isDesktop, sheet, hand, layers, asks, markers, directions, directionsHome, browsing, phoneTask },
+    ...{ browse, findLayers, measure, leave, startPlace, startRoadRoute, changeTool },
     // Defined further down, with the layout.
     openOffline: (intent) => openOffline(intent),
   });
@@ -380,9 +379,7 @@ export default function MapsPage() {
   // ── Contour lines ──
 
   const { reach, changeContours } = useContourLines({
-    engine,
-    overview: overview.data,
-    setContours,
+    ...{ engine, overview: overview.data, layers },
     onOpenOffline: () => openOffline({ type: "add" }),
   });
 
@@ -521,7 +518,7 @@ export default function MapsPage() {
   });
 
   // Whether the wide screen's map is compact (see `compact`), measured (use-map-layout.ts).
-  useCompactMap({ area, isDesktop, setCompact });
+  useCompactMap({ area, isDesktop, sheet });
 
   const mapNotice =
     loadError || sources.isError ? <LoadNotice sources={sources} overview={overview} setLoadError={setLoadError} /> : undefined;

@@ -10,20 +10,23 @@ import { type ContourReach, contourReach, contoursSupported } from "@/lib/map/co
 import { notify } from "@/lib/notify";
 import type { MapEngine } from "./map/engine";
 import { CONTOUR_NOTES } from "./map-chrome";
+import type { LayerState } from "./state/layers";
 
 export function useContourLines({
   engine,
   overview,
-  setContours,
+  layers,
   onOpenOffline,
 }: {
   engine: MapEngine | null;
   /** What is installed, for the boxes of its terrain. */
   overview: MapOverview | undefined;
-  setContours: (on: boolean) => void;
+  /** The switch, kept with the map's other layers. */
+  layers: Pick<LayerState, "setContours">;
   /** Opens Offline maps at adding a region, from the message that says terrain is wanted. */
   onOpenOffline: () => void;
 }) {
+  const { setContours } = layers;
   /** The boxes of the terrain that can be read right now: what contour lines can be drawn from. */
   const terrainBoxes = useMemo(
     () =>

@@ -21,12 +21,10 @@ import type { useMarkers } from "./data";
 import type { Directions } from "./directions/use-directions";
 import type { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { useGeolocation } from "./hooks";
-import { formatPosition, type ReadoutFormat } from "./lib/coords";
-import type { MapEngine } from "./map/engine";
+import { formatPosition } from "./lib/coords";
 import { type MapCardTools, type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-screen";
 import { MAP_OVERLAY_SCREENS } from "./map/overlay-screen-list";
 import { locationData } from "./map/overlays";
-import type { Pin } from "./map-cards";
 import type { Tool } from "./map-chrome";
 import type { useMeasure } from "./measure/use-measure";
 import type { OfflineIntent } from "./panels/offline";
@@ -34,20 +32,23 @@ import { usePointRange } from "./radio/point-range";
 import { useReach } from "./reach/reach-tool";
 import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
-import type { Detent } from "./side-panel";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { LayerState } from "./state/layers";
+import type { SheetState } from "./state/sheet";
 import type { phoneTaskOf } from "./task/task";
 import { useAddressRange, useAddressReach, useAddressSatellite } from "./use-map-address";
 import type { useOpenThings } from "./use-open-things";
 import type { useToolSwitch } from "./use-tool-switch";
 
 export function useMapThings({
-  engine,
   location,
   navigate,
   isDesktop,
-  tool,
-  setTool,
-  format,
+  sheet,
+  hand,
+  layers,
+  asks,
   markers,
   directions,
   directionsHome,
@@ -61,20 +62,17 @@ export function useMapThings({
   startRoadRoute,
   changeTool,
   openOffline,
-  setSightStart,
-  setDetent,
-  setDraft,
-  setMoving,
-  setPin,
-  setHereDismissed,
 }: {
-  engine: MapEngine | null;
   location: Location;
   navigate: NavigateFunction;
   isDesktop: boolean;
-  tool: Tool;
-  setTool: (tool: Tool) => void;
-  format: ReadoutFormat;
+  sheet: Pick<SheetState, "engine" | "setDetent">;
+  /** The tool, and what a card's buttons take up or put down: line of sight's start, a place's form, a found point. */
+  hand: Pick<HandState, "tool" | "setTool" | "setSightStart" | "setDraft" | "setMoving" | "setPin">;
+  /** How a position is written. */
+  layers: Pick<LayerState, "format">;
+  /** Where I am taken up again brings its card back. */
+  asks: Pick<AskState, "setHereDismissed">;
   markers: Pick<ReturnType<typeof useMarkers>, "data">;
   directions: Pick<Directions, "takeHere" | "findingHere">;
   directionsHome: ReturnType<typeof useHome>["home"];
@@ -90,13 +88,11 @@ export function useMapThings({
   startRoadRoute: ReturnType<typeof useToolSwitch>["startRoadRoute"];
   changeTool: (next: Tool) => void;
   openOffline: (intent: OfflineIntent) => void;
-  setSightStart: (start: SightStart | null) => void;
-  setDetent: (detent: Detent) => void;
-  setDraft: (draft: null) => void;
-  setMoving: (moving: null) => void;
-  setPin: (pin: Pin | null) => void;
-  setHereDismissed: (dismissed: boolean) => void;
 }) {
+  const { engine, setDetent } = sheet;
+  const { tool, setTool, setSightStart, setDraft, setMoving, setPin } = hand;
+  const { format } = layers;
+  const { setHereDismissed } = asks;
   const locate = useGeolocation(
     (fix, first) => {
       if (first) engine?.flyTo(fix, Math.max(engine.getZoom(), 14));

@@ -5,6 +5,7 @@
  */
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { ClearSpace } from "./map-furniture";
+import type { SheetState } from "./state/sheet";
 
 /** The room kept clear on a phone, as `MapFurniture` measures it, and whether something is in hand on the map. */
 export function useClearSpace() {
@@ -35,13 +36,15 @@ export function useClearSpace() {
 export function useCompactMap({
   area,
   isDesktop,
-  setCompact,
+  sheet,
 }: {
   /** The part of the screen the map has. */
   area: RefObject<HTMLDivElement | null>;
   isDesktop: boolean;
-  setCompact: (compact: boolean) => void;
+  /** Where the answer is kept, with the rest of the layout. */
+  sheet: Pick<SheetState, "setCompact">;
 }) {
+  const { setCompact } = sheet;
   // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of named
   // buttons (six, about 3.6rem each with the gaps) above the line of credits.
   useEffect(() => {
