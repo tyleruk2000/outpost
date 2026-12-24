@@ -43,7 +43,12 @@ import { HEIGHTS_MARKER, heightsWhole } from "./heights-convert.ts";
 import { type MakeHeights, makeHeightsInWorker } from "./heights-host.ts";
 
 export const STREETS_BUILD_JOB = "streets.build";
-/** Outpost's own folder for a build's working files on another storage location. The service deletes it when done. */
+/**
+ * Outpost's own folder for a build's working files on another storage location. Outpost makes it (and the heights in
+ * its `elevation` folder); the service works in its `build` folder. Both of those are removed when the build ends,
+ * however it ends; the folder itself is kept, empty, as is anything else in it: it may be the one folder of a share
+ * the service is let write to, and it is never Outpost's to delete.
+ */
 export const WORK_FOLDER = "outpost-streets-work";
 /** The folder a build's heights are made in: in the streets' own folder, or in the work folder on another location. */
 export const HEIGHTS_FOLDER = "elevation";
@@ -190,7 +195,7 @@ export function hillsEstimate(plan: HeightsPlan | null, oldService = false): Str
     squares: plan.cells.length,
     bytes: plan.bytes,
     minutes: plan.minutes,
-    line: `Hills are in this build: heights are made first from ${from}, with nothing downloaded, so that routes prefer gentler ways. That takes about ${plan.minutes} more minute${plan.minutes === 1 ? "" : "s"} on a Raspberry Pi 5 (a guess: not measured yet) and up to ${gb(plan.bytes)} more room where the build works, freed afterwards.`,
+    line: `Hills are in this build: heights are made first from ${from}, with nothing downloaded, so that routes prefer gentler ways. Making them takes about ${plan.minutes} more minute${plan.minutes === 1 ? "" : "s"} on a Raspberry Pi 5 and up to ${gb(plan.bytes)} more room where the build works, freed afterwards; how much longer the build itself then takes is not measured yet.`,
   };
 }
 

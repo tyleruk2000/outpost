@@ -24,10 +24,11 @@
 #                  be read as another.
 #                  "work" puts a build's working files (and its ~50 GB of writes for Great Britain)
 #                  in that folder instead of /tiles/work: a USB SSD or a NAS rather than an SD card.
-#                  Its last part must be "outpost-streets-work" (it is deleted afterwards), and the
-#                  storage it is on must be mounted read-write in this service. Valhalla's
-#                  boundaries database (SQLite, which a network share cannot be trusted to save)
-#                  stays in /tiles/work.
+#                  Its last part must be "outpost-streets-work", and the storage it is on must be
+#                  mounted read-write in this service. The build works in its "build" folder,
+#                  which is deleted afterwards (with "elevation", below); the folder itself, and
+#                  anything else in it, is never deleted. Valhalla's boundaries database (SQLite,
+#                  which a network share cannot be trusted to save) stays in /tiles/work.
 #                  "elevation" says Outpost has made heights for this build from its own installed terrain
 #                  (.hgt files, one a square of a degree, as Valhalla reads them): "home" in /tiles/elevation,
 #                  "work" in the "work" folder's elevation folder. The streets are then built with them
@@ -56,7 +57,8 @@
 #
 # A build works in /tiles/work and replaces current/ only when it has finished; a failed
 # or stopped build leaves the tiles in use as they were, and its work folders (here, and
-# on another disk) are removed, also on starting again after a restart cut one short.
+# outpost-streets-work/build on another disk) are removed, also on starting again after a
+# restart cut one short.
 # Measured on a Raspberry Pi 5
 # (8 GB): Great Britain takes about an hour with two threads and writes about 53 GB to
 # the disk it works on; see docs/development/street-routes-measurements.md.

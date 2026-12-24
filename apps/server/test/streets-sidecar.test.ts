@@ -299,6 +299,9 @@ bash.describe("the streets sidecar taking a request", () => {
     const { dir, pbf } = home();
     const share = tempDir("outpost-sidecar-nas-");
     const work = path.join(share, "outpost-streets-work");
+    // Something of the person's in the folder: never the build's to remove.
+    fs.mkdirSync(work);
+    fs.writeFileSync(path.join(work, "notes.txt"), "mine");
     ask(dir, { id: "nas1", name: "Kent", extracts: [pbf], work });
     // On the share, as on an SMB share on 22 Dec 2026, SQLite cannot be saved.
     run(dir, "handle_request; stop_service", { NO_SQLITE_UNDER: share });
@@ -311,6 +314,8 @@ bash.describe("the streets sidecar taking a request", () => {
     expect(boundariesIn(dir, share)).toEqual([]);
     expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
     expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    // Only what the build made goes: the folder itself stays, with what was in it.
+    expect(fs.readdirSync(work)).toEqual(["notes.txt"]);
   });
 
   it("removes the boundaries database from the streets' own volume when a build on another disk fails", () => {

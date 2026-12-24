@@ -17,11 +17,16 @@ import type { TerrainArchive } from "./heights-convert.ts";
 import { cellsFor, HGT_BYTES, type HgtCell } from "./hgt.ts";
 
 /**
- * About how long one square takes on a Raspberry Pi 5, in seconds. NOT MEASURED on a Pi: a guess from a Mac's time
- * for a square of Great Britain's terrain (see docs/development/street-routes-measurements.md), to be put right once
- * a Pi has made them.
+ * About how long one square planned takes on a Raspberry Pi 5, in seconds. Measured on the owner's Pi 5 (8 GB, SD card)
+ * on 22 Dec 2026: the United Kingdom's 132 squares planned (84 written, 2.18 GB; the 48 others hold only sea and are
+ * skipped after a look) were made in about 6 min 50 s on a NAS work folder, 410 s / 132 = 3.1 s a square planned
+ * (4.9 s a square written). Counted per square planned, as the estimate is made before anyone knows which hold land.
+ * See docs/development/street-routes-measurements.md ("Hills in a build"). It was 12, a guess from a Mac, until then.
  */
-export const HEIGHTS_SECONDS_PER_CELL = 12;
+export const HEIGHTS_SECONDS_PER_CELL = 3.1;
+
+/** About how many minutes making heights for this many squares takes on a Raspberry Pi 5: at least one. */
+export const heightsMinutes = (squares: number) => Math.max(1, Math.ceil((squares * HEIGHTS_SECONDS_PER_CELL) / 60));
 
 export interface HeightsPlan {
   /** The squares to make, at most: those with no terrain in them, or only sea, are left out as they are met. */
@@ -31,7 +36,7 @@ export interface HeightsPlan {
   terrain: string[];
   /** The room the heights take at most, in bytes: every square is the same size. */
   bytes: number;
-  /** About how long making them takes on a Raspberry Pi 5, in minutes (a guess until measured). */
+  /** About how long making them takes on a Raspberry Pi 5, in minutes (heightsMinutes). */
   minutes: number;
   /** Names the squares and the terrain: heights already whole for the same are not made again. */
   key: string;
@@ -80,7 +85,7 @@ export function planHeights(ctx: AppContext, areas: ReadonlyArray<Bbox>): Height
     archives,
     terrain: used.map((region) => region.name),
     bytes: cells.length * HGT_BYTES,
-    minutes: Math.max(1, Math.ceil((cells.length * HEIGHTS_SECONDS_PER_CELL) / 60)),
+    minutes: heightsMinutes(cells.length),
     key: JSON.stringify([
       cells.map((cell) => [cell.lat, cell.lon]),
       used.map((region) => [region.id, region.installedAt, region.sizeBytes]),

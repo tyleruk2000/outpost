@@ -9,6 +9,7 @@ import type { MapDataResponse, StreetsEstimate, StreetsReachResult, StreetsRoute
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
 import { costingOptions, USE_HILLS } from "../src/modules/streets/client.ts";
+import { heightsMinutes } from "../src/modules/streets/heights.ts";
 import { HGT_BYTES, readHgt } from "../src/modules/streets/hgt.ts";
 import { hillsBuildNote, hillsWarnings } from "../src/modules/streets/hills-words.ts";
 import { hillsEstimate, streetsHeights, streetsTimings } from "../src/modules/streets/tiles.ts";
@@ -65,8 +66,15 @@ describe("the words for hills in a build", () => {
     });
     expect(some).toMatchObject({ included: true, squares: 80, minutes: 16, terrain: ["Great Britain (terrain)"] });
     expect(some.line).toBe(
-      "Hills are in this build: heights are made first from “Great Britain (terrain)”, with nothing downloaded, so that routes prefer gentler ways. That takes about 16 more minutes on a Raspberry Pi 5 (a guess: not measured yet) and up to 2.1 GB more room where the build works, freed afterwards.",
+      "Hills are in this build: heights are made first from “Great Britain (terrain)”, with nothing downloaded, so that routes prefer gentler ways. Making them takes about 16 more minutes on a Raspberry Pi 5 and up to 2.1 GB more room where the build works, freed afterwards; how much longer the build itself then takes is not measured yet.",
     );
+  });
+
+  it("guess the time to make the heights from what a Raspberry Pi 5 took", () => {
+    // 22 Dec 2026: the United Kingdom's 132 squares planned were made in about 6 min 50 s (the screen had said 27 minutes).
+    expect(heightsMinutes(132)).toBe(7);
+    expect(heightsMinutes(1)).toBe(1);
+    expect(heightsMinutes(140)).toBe(8);
   });
 
   it("ask the streets service to mind the hills only where the streets have heights, and never for a drive", () => {
