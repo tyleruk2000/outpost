@@ -25,7 +25,15 @@ import {
 import { type ExtractRequest, planExtract, planRequests, type RangeReader } from "../src/modules/maps/pmtiles/plan.ts";
 import { LocalArchive } from "../src/modules/maps/pmtiles/reader.ts";
 import { createRemoteArchive } from "../src/modules/maps/pmtiles/remote.ts";
-import { bboxToTileRanges, bboxToTileRect, countTiles, tileIdToZxy, zoomBase, zxyToTileId } from "../src/modules/maps/pmtiles/tiles.ts";
+import {
+  bboxToTileRanges,
+  bboxToTileRect,
+  countTiles,
+  countTilesInBbox,
+  tileIdToZxy,
+  zoomBase,
+  zxyToTileId,
+} from "../src/modules/maps/pmtiles/tiles.ts";
 import {
   type ByteServer,
   buildArchive,
@@ -131,6 +139,18 @@ describe("bbox to tile ranges", () => {
     expect(tiles).toBeGreaterThan(40_000_000);
     expect(ranges.length).toBeLessThan(60_000);
     expect(threadMs() - started).toBeLessThan(5_000);
+  });
+
+  it("takes no tile beyond a box whose east or south edge lies exactly on a tile edge", () => {
+    // Greenwich and the equator are tile edges at every zoom; 90° E is one from zoom 2.
+    expect(bboxToTileRect([0, 0, 90, 66.513], 2)).toEqual({ minX: 2, minY: 1, maxX: 2, maxY: 1 });
+    expect(bboxToTileRect([-10, 0, 0, 10], 5)).toEqual({ minX: 15, minY: 15, maxX: 15, maxY: 15 });
+    expect(countTilesInBbox([-10, 0, 0, 10], 5, 5)).toBe(1);
+    expect(countTiles(bboxToTileRanges([-10, 0, 0, 10], 5, 5))).toBe(1);
+    // A box that ends a little past the edge still takes the next tile, and a box of no width still takes one.
+    expect(bboxToTileRect([-10, -0.01, 0.01, 10], 5)).toEqual({ minX: 15, minY: 15, maxX: 16, maxY: 16 });
+    expect(bboxToTileRect([0, 0, 0, 0], 5)).toEqual({ minX: 16, minY: 16, maxX: 16, maxY: 16 });
+    expect(bboxToTileRect([-180, -85.0511, 180, 85.0511], 3)).toEqual({ minX: 0, minY: 0, maxX: 7, maxY: 7 });
   });
 
   it("covers both sides of the antimeridian when west is greater than east", () => {

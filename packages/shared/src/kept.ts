@@ -28,16 +28,21 @@ export interface TileRect {
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** The rectangle of tiles a box touches at one zoom. */
+/**
+ * The rectangle of tiles a box touches at one zoom. A box whose east or south edge lies exactly on a tile edge (as
+ * Greenwich and the equator do at every zoom) takes nothing of the tile beyond; a box of no width still takes one.
+ */
 export function tileRect(bbox: Bbox, z: number): TileRect {
   const size = 2 ** z;
-  const column = (lon: number) => clamp(Math.floor(((lon + 180) / 360) * size), 0, size - 1);
-  const row = (lat: number) => {
+  const column = (lon: number, hair: number) => clamp(Math.floor(((lon + 180) / 360) * size - hair), 0, size - 1);
+  const row = (lat: number, hair: number) => {
     const sin = Math.sin((clamp(lat, -MAX_LATITUDE, MAX_LATITUDE) * Math.PI) / 180);
-    return clamp(Math.floor((0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size), 0, size - 1);
+    return clamp(Math.floor((0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size - hair), 0, size - 1);
   };
   const [west, south, east, north] = bbox;
-  return { z, minX: column(west), minY: row(north), maxX: column(east), maxY: row(south) };
+  const minX = column(west, 0);
+  const minY = row(north, 0);
+  return { z, minX, minY, maxX: Math.max(minX, column(east, 1e-9)), maxY: Math.max(minY, row(south, 1e-9)) };
 }
 
 /** The rectangles a box touches from one zoom to another, coarsest first. */

@@ -103,22 +103,30 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(high, Math.max(low, value));
 }
 
-/** Column and row of the tile containing a position, clamped to the edge of the world. */
-export function lonLatToTile(lon: number, lat: number, z: number): { x: number; y: number } {
+/**
+ * Column and row of the tile containing a position, clamped to the edge of the world. With `before`, a position
+ * exactly on a tile's west or north edge counts as in the tile before it: the far corner of a box.
+ */
+export function lonLatToTile(lon: number, lat: number, z: number, before = false): { x: number; y: number } {
   const size = 2 ** z;
   const clampedLat = clamp(lat, -MAX_LATITUDE, MAX_LATITUDE);
   const sin = Math.sin((clampedLat * Math.PI) / 180);
-  const x = Math.floor(((lon + 180) / 360) * size);
-  const y = Math.floor((0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size);
+  const hair = before ? 1e-9 : 0;
+  const x = Math.floor(((lon + 180) / 360) * size - hair);
+  const y = Math.floor((0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size - hair);
   return { x: clamp(x, 0, size - 1), y: clamp(y, 0, size - 1) };
 }
 
-/** The rectangle of tiles a box touches at one zoom. */
+/**
+ * The rectangle of tiles a box touches at one zoom. A box whose east or south edge lies exactly on a tile edge (as
+ * Greenwich and the equator do at every zoom) stops at that edge and takes nothing of the tile beyond, as the imagery's
+ * `tileRect` does; a box of no width still takes the one tile it is in.
+ */
 export function bboxToTileRect(bbox: Bbox, z: number): TileRect {
   const [west, south, east, north] = bbox;
   const topLeft = lonLatToTile(west, north, z);
-  const bottomRight = lonLatToTile(east, south, z);
-  return { minX: topLeft.x, minY: topLeft.y, maxX: bottomRight.x, maxY: bottomRight.y };
+  const bottomRight = lonLatToTile(east, south, z, true);
+  return { minX: topLeft.x, minY: topLeft.y, maxX: Math.max(topLeft.x, bottomRight.x), maxY: Math.max(topLeft.y, bottomRight.y) };
 }
 
 /** Geographic extent of one tile. */

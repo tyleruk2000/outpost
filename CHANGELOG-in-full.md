@@ -1201,6 +1201,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: an area that ends exactly on a tile edge no longer takes a row or column more.**
+  Greenwich and the equator are tile edges at every zoom, so a box ending there planned,
+  downloaded, measured and kept one extra column or row of tiles at each zoom. The edge now
+  counts as the end, as it already did for satellite pictures.
+
 - **Maps: working out a large area to download fits the memory there is, and the server
   answers meanwhile.** An area of up to 20 million tiles was planned wherever Outpost ran;
   that was measured at 1.6 GB, past the 1 GiB a Raspberry Pi's container is given, and the
