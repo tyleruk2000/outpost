@@ -637,6 +637,29 @@ the detail.
   `games/skerry/skerry-page`, `markdown/document-markdown`, `supplies/supplies` and
   `maps/map-chrome`. Most of those in the first runs mock a module with `vi.mock`, which a
   shared module cache does not undo.
+- **TM-9 (24 December).** Two signals, written on the element and not kept in React state:
+  the map's element carries `data-map-camera`, "moving" from the start of a move and
+  "settled" a turn after the last one ends with none still owed (a press waiting to move the
+  cross, padding waiting for a fly); the Maps list sheet and the Layers and Tools sheets carry
+  `data-settled` once their own transition or animation has ended, at once with reduced
+  motion (`lib/settled-mark.ts`). `e2e/tests/settled.ts` has `mapAtRest` (camera settled,
+  map idle, no sheet sliding, checked again two frames on) and `steady` (a target's box the
+  same two frames running). Before: 76 sleeps, which the 21 December note split as 27
+  waiting for the map or a sheet, 22 the input, 15 that nothing happens and 12 unverified.
+  Counted again one by one: 34 went, 29 that waited for the map, a sheet or CSS movement and
+  5 that waited for a response, a drawn PDF page, a scroll or the focus coming to rest. The
+  42 left each carry a comment saying why: 16 are the input itself (a press or a hold of
+  that length, a finger's pace), 17 assert that nothing happens in that time, and 9 wait for
+  something with no signal, in the reading specs (10 to 15 minutes a run) and three others,
+  not run to prove a change. So the criterion is met in its second reading (every remaining
+  sleep says why), not the first (under 15). `directions-fit` and `maps-browse` passed
+  `--repeat-each=10` (210 of 210). The 22 other spec files whose waits changed ran four
+  times: 104 of 105, then 105 of 105 three times in a row. **Debt:** the 9 unproved ones.
+  The one failure: in `maps-tasks.mobile.spec.ts` at 320 by 568 with the largest text, the
+  message about an unsaved move covered the task bar's way out and did not go, so the tap
+  waited until the test's time ran out; the likeliest cause is the test's mouse, left over
+  the message by the drag before it, which holds a message open. It did not recur in seven
+  further runs of that test, two of them on the spec as it was before.
 
 ## Bead index
 
