@@ -4,13 +4,14 @@
  * is the screen's state (`moving`), as other tasks put it down too; the pin itself is drawn with the other overlays.
  */
 import { haversineMeters, type MarkerDto } from "@outpost/shared";
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { formatDistance } from "@/lib/map/geo";
 import type { useSaveMarker } from "./data";
-import type { MapEngine } from "./map/engine";
-import { draftOf, type PlaceDraft } from "./panels/places";
-import type { Detent } from "./side-panel";
+import { draftOf } from "./panels/places";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { SheetState } from "./state/sheet";
 
 /** A saved place being moved on the map without being opened: where its pin is now. Nothing is kept until it is saved. */
 export interface PlaceMove {
@@ -20,35 +21,31 @@ export interface PlaceMove {
 }
 
 export function useMovePlace({
-  engine,
   isDesktop,
   leave,
-  moving,
-  setMoving,
   movingMarker,
   markers,
   saveMarker,
-  setContextMenu,
-  setPin,
-  setDraft,
-  setDetent,
+  sheet,
+  hand,
+  asks,
 }: {
-  engine: MapEngine | null;
   isDesktop: boolean;
   /** The one gate for ending the place in hand from outside it (place/use-place-task.ts). */
   leave: (then: () => void) => unknown;
-  moving: PlaceMove | null;
-  setMoving: Dispatch<SetStateAction<PlaceMove | null>>;
   /** The saved place that is being moved, as it is kept. */
   movingMarker: MarkerDto | undefined;
   markers: MarkerDto[] | undefined;
   saveMarker: ReturnType<typeof useSaveMarker>;
-  /** What taking a place up puts down: the map's menu, a found point, a place's form. */
-  setContextMenu: (menu: null) => void;
-  setPin: (pin: null) => void;
-  setDraft: (draft: PlaceDraft | null) => void;
-  setDetent: (detent: Detent) => void;
+  sheet: Pick<SheetState, "engine" | "setDetent">;
+  /** The place being moved, and what taking one up puts down: a found point, a place's form. */
+  hand: Pick<HandState, "moving" | "setMoving" | "setPin" | "setDraft">;
+  /** And the map's menu. */
+  asks: Pick<AskState, "setContextMenu">;
 }) {
+  const { engine, setDetent } = sheet;
+  const { moving, setMoving, setPin, setDraft } = hand;
+  const { setContextMenu } = asks;
   /** What had the keyboard when a move began from the list, to give it back when the move ends. */
   const moveReturnFocus = useRef<HTMLElement | null>(null);
 

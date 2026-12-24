@@ -13,8 +13,9 @@ import type { useDraw } from "./draw/use-draw";
 import { pressWord } from "./lib/press";
 import type { Tool } from "./map-chrome";
 import type { RoutePointChoice } from "./road-route/words";
-import type { Detent } from "./side-panel";
-import type { PanelState } from "./use-open-things";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { SheetState } from "./state/sheet";
 
 /** The toast that asks for a press on the map while saving a place. */
 export const ADD_PLACE_HINT = "add-place-hint";
@@ -22,29 +23,18 @@ export const ADD_PLACE_HINT = "add-place-hint";
 type Drawing = ReturnType<typeof useDraw>;
 
 export function useToolSwitch({
-  tool,
-  setTool,
   isDesktop,
-  moving,
-  setMoving,
   leave,
   browse,
   directions,
   startDrawing,
   closeDrawing,
   hereNow,
-  setSightStart,
-  setContextMenu,
-  setPin,
-  setPanel,
-  setDetent,
+  sheet,
+  hand,
+  asks,
 }: {
-  tool: Tool;
-  setTool: (tool: Tool) => void;
   isDesktop: boolean;
-  /** A saved place being moved, which taking up a tool puts down (asking first, if it was moved with the cross). */
-  moving: object | null;
-  setMoving: (moving: null) => void;
   /** The one gate for ending the place in hand from outside it (place/use-place-task.ts). */
   leave: (then: () => void) => unknown;
   browse: Pick<ReturnType<typeof useBrowse>, "setDrawingArea">;
@@ -53,12 +43,18 @@ export function useToolSwitch({
   closeDrawing: Drawing["closeDrawing"];
   /** Where the device is, while it is being followed. */
   hereNow: () => LatLon | null;
-  setSightStart: (start: null) => void;
-  setContextMenu: (menu: null) => void;
-  setPin: (pin: null) => void;
-  setPanel: (next: (current: PanelState) => PanelState) => void;
-  setDetent: (detent: Detent) => void;
+  sheet: Pick<SheetState, "setPanel" | "setDetent">;
+  /**
+   * The tool, and what taking one up puts down: a saved place being moved (asking first, if it was moved with the
+   * cross), a found point, line of sight's start.
+   */
+  hand: Pick<HandState, "tool" | "setTool" | "moving" | "setMoving" | "setSightStart" | "setPin">;
+  /** And the map's menu. */
+  asks: Pick<AskState, "setContextMenu">;
 }) {
+  const { setPanel, setDetent } = sheet;
+  const { tool, setTool, moving, setMoving, setSightStart, setPin } = hand;
+  const { setContextMenu } = asks;
   const leaveTool = useCallback(() => {
     setTool("browse");
     setSightStart(null);

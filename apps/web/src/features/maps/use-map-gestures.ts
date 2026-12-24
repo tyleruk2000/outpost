@@ -10,9 +10,10 @@ import type { LatLon } from "@/lib/map/geo";
 import { isTypingTarget } from "@/lib/utils";
 import type { Drawing } from "./draw/use-draw";
 import { redo, removePoint, undo } from "./lib/route-edit";
-import type { MapEngine, MapHit } from "./map/engine";
-import type { Tool } from "./map-chrome";
-import type { PlaceMove } from "./use-move-place";
+import type { MapHit } from "./map/engine";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { SheetState } from "./state/sheet";
 
 /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
 export interface MapMenu {
@@ -23,8 +24,9 @@ export interface MapMenu {
 }
 
 export function useMapGestures({
-  engine,
-  tool,
+  sheet,
+  hand,
+  asks,
   inTask,
   movesCross,
   markers,
@@ -34,10 +36,8 @@ export function useMapGestures({
   startPlace,
   startMove,
   saveMove,
-  moving,
   cancelMoveNow,
   leaveTool,
-  setContextMenu,
   measureAdd,
   addRoutePoint,
   closeDrawing,
@@ -46,8 +46,11 @@ export function useMapGestures({
   latestDraft,
   setRouteDraft,
 }: {
-  engine: MapEngine | null;
-  tool: Tool;
+  sheet: Pick<SheetState, "engine">;
+  /** The tool in hand, and a saved place being moved, which Escape puts down. */
+  hand: Pick<HandState, "tool" | "moving">;
+  /** The map's menu, which a right-click, a long press or Shift F10 opens. */
+  asks: Pick<AskState, "setContextMenu">;
   /** A task is in hand on a phone: presses on the map belong to it. */
   inTask: boolean;
   /** A press brings the cross to the point pressed (task/task.ts `pressMovesCross`). */
@@ -59,11 +62,9 @@ export function useMapGestures({
   startPlace: (position: LatLon) => unknown;
   startMove: (marker: MarkerDto, from: "map" | "list") => unknown;
   saveMove: () => void;
-  moving: PlaceMove | null;
   /** Cancels the move as it is now (use-move-place.ts). */
   cancelMoveNow: () => void;
   leaveTool: () => void;
-  setContextMenu: (menu: MapMenu | null) => void;
   /** The measuring tool's "add a point". */
   measureAdd: (position: LatLon) => void;
   addRoutePoint: Drawing["addRoutePoint"];
@@ -73,6 +74,9 @@ export function useMapGestures({
   latestDraft: Drawing["latestDraft"];
   setRouteDraft: Drawing["setRouteDraft"];
 }) {
+  const { engine } = sheet;
+  const { tool, moving } = hand;
+  const { setContextMenu } = asks;
   const onMapNow = { tool, inTask, movesCross, markers, tracks, openMarker, openTrack };
   const latest = useRef({ ...onMapNow, startPlace, addRoutePoint, startMove, saveMove });
   latest.current = { ...onMapNow, startPlace, addRoutePoint, startMove, saveMove };

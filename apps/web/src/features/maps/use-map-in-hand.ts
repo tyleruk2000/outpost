@@ -6,41 +6,37 @@
  */
 import { useEffect } from "react";
 import { toast } from "sonner";
-import type { LatLon } from "@/lib/map/geo";
 import type { Directions } from "./directions/use-directions";
 import { directionsBounds } from "./directions/words";
-import type { Tool } from "./map-chrome";
+import type { HandState } from "./state/hand";
+import type { SheetState } from "./state/sheet";
 import { type PaddingInput, useMapPadding } from "./use-map-padding";
 import { ADD_PLACE_HINT } from "./use-tool-switch";
 
 export function useMapInHand({
-  engine,
-  tool,
   placesMovable,
   area,
   isDesktop,
-  compact,
   side,
-  detent,
-  peekHeight,
   clear,
   inTask,
-  taskHeight,
   phoneDirections,
   directions,
-  reveal,
-  setReveal,
-}: Omit<PaddingInput, "printing"> & {
-  tool: Tool;
+  sheet,
+  hand,
+}: Pick<PaddingInput, "area" | "isDesktop" | "side" | "clear" | "inTask"> & {
   /** Places can be picked up only while nothing else is in hand. */
   placesMovable: boolean;
   /** Directions is the task in hand on a phone. */
   phoneDirections: boolean;
   directions: Pick<Directions, "view" | "step" | "result">;
-  /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
-  reveal: LatLon | null;
-  setReveal: (position: LatLon | null) => void;
+  /** The engine, and what the room kept clear is measured from. */
+  sheet: Pick<SheetState, "engine" | "compact" | "detent" | "peekHeight" | "taskHeight">;
+  /** The tool, and a position to bring into the clear part of the map once the sheet has moved: a place being saved. */
+  hand: Pick<HandState, "tool" | "reveal" | "setReveal">;
 }) {
+  const { engine, compact, detent, peekHeight, taskHeight } = sheet;
+  const { tool, reveal, setReveal } = hand;
   useEffect(() => {
     engine?.setPlacesMovable(placesMovable);
   }, [engine, placesMovable]);

@@ -107,7 +107,7 @@ export default function MapsPage() {
   }, [mapStyle]);
   /** The panel or the sheet, how high it stands, the layout, a task's frame and the engine (state/sheet.ts). */
   const sheet = useSheetState();
-  const { panel, setPanel, detent, setDetent, peekHeight, setPeekHeight, compact, setCompact, engine } = sheet;
+  const { panel, setPanel, detent, setDetent, setPeekHeight, compact, setCompact, engine } = sheet;
   const { setTaskBar, panelBox, setPanelBox, taskHeight, taskFull, taskFrame, phoneSaved, setPhoneSaved } = sheet;
   const { lowerSheet, raiseSheet, showSun } = sheet;
   /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
@@ -118,8 +118,8 @@ export default function MapsPage() {
   const { clear, onClear, inHand } = useClearSpace();
   /** The tool, a place being saved or moved, a found point, the open route, Find a route (state/hand.ts). */
   const hand = useHandState();
-  const { tool, setTool, reveal, setReveal, sightStart, setSightStart, draft, setDraft, moving, setMoving, pin, setPin } = hand;
-  const { trackId, setTrackId, finding, setFinding, routePreview, setRoutePreview, profilePoint, setProfilePoint } = hand;
+  const { tool, setTool, setReveal, sightStart, setSightStart, draft, setDraft, moving, setMoving, pin, setPin } = hand;
+  const { setTrackId, finding, setFinding, routePreview, setRoutePreview, setProfilePoint } = hand;
   /** The page to print asked for, the map's menu, files dropped, Offline maps' intent, Nearest (state/asks.ts). */
   const asks = useAskState();
   const { contextMenu, setContextMenu, importFiles, setImportFiles, offlineIntent, setOfflineIntent } = asks;
@@ -226,44 +226,17 @@ export default function MapsPage() {
 
   const offlineVisible = browse.layersAt === "offline" || browse.drawingArea;
   const { allTracks, geometries, selectedTrack, roadShown, mapHasKeyboard } = useMapOverlays({
-    engine,
-    container,
-    markers: markers.data,
-    tracks: tracks.data,
-    hiddenTracks,
-    trackId,
+    ...{ container, markers: markers.data, tracks: tracks.data, offlineVisible, overview: overview.data, movingMarker },
+    ...{ sheet, layers, hand, primary: theme.primary, following: placeTask.following },
     // The route whose shape is being changed is drawn by the drawing tool instead, with its points.
     reshapingId: routeDraft?.trackId ?? null,
-    routePreview,
     road: { saved: lines.saved, planned: lines.planned, active: directions.active, points: directions.points },
-    profilePoint,
-    offlineVisible,
-    overview: overview.data,
-    draft,
-    setDraft,
-    moving,
-    setMoving,
-    movingMarker,
-    pin,
-    primary: theme.primary,
-    following: placeTask.following,
   });
 
   // ── Moving a saved place without opening it ──
 
   const { startMove, endMove, cancelMove, cancelMoveNow, saveMove } = useMovePlace({
-    engine,
-    isDesktop,
-    leave,
-    moving,
-    setMoving,
-    movingMarker,
-    markers: markers.data,
-    saveMarker,
-    setContextMenu,
-    setPin,
-    setDraft,
-    setDetent,
+    ...{ isDesktop, leave, movingMarker, markers: markers.data, saveMarker, sheet, hand, asks },
   });
   const deletingHere = deleteMarker.isIdle || deleteMarker.isError ? undefined : deleteMarker.variables;
   useRemovedElsewhere({ draft, setDraft, markers: markers.data, routeDraft, setRouteDraft, tracks: tracks.data, deletingHere });
@@ -273,57 +246,21 @@ export default function MapsPage() {
   /** Whether a press on the map's layers (repeaters, what was heard, reference records) opens their card. */
   const browsing = tool === "browse" && !moving && !draft && !inTask;
   // What the map does for what is in hand (use-map-in-hand.ts): "fit" and "fly" land in the part of it that is not under the chrome.
-  const dockRoom = useMapInHand({
-    ...{ engine, tool, placesMovable, area, isDesktop, compact, side, detent, peekHeight, clear, inTask, taskHeight },
-    ...{ phoneDirections, directions, reveal, setReveal },
-  });
+  const dockRoom = useMapInHand({ placesMovable, area, isDesktop, side, clear, inTask, phoneDirections, directions, sheet, hand });
 
   // ── What the person does on the map ──
 
   const movesCross = pressMovesCross(phoneTask, directions.choosing !== null, placeTask.following);
   const { leaveTool, startRoadRoute, changeTool } = useToolSwitch({
-    tool,
-    setTool,
-    isDesktop,
-    moving,
-    setMoving,
-    leave,
-    browse,
-    directions,
-    startDrawing,
-    closeDrawing,
+    ...{ isDesktop, leave, browse, directions, startDrawing, closeDrawing, sheet, hand, asks },
     // Defined further down, with the device's position.
     hereNow: () => hereNow(),
-    setSightStart,
-    setContextMenu,
-    setPin,
-    setPanel,
-    setDetent,
   });
 
   useMapGestures({
-    engine,
-    tool,
-    inTask,
-    movesCross,
-    markers: markers.data,
-    tracks: tracks.data,
-    openMarker,
-    openTrack,
-    startPlace,
-    startMove,
-    saveMove,
-    moving,
-    cancelMoveNow,
-    leaveTool,
-    setContextMenu,
-    measureAdd: measure.add,
-    addRoutePoint,
-    closeDrawing,
-    stepRoute,
-    addAtCentre,
-    latestDraft,
-    setRouteDraft,
+    ...{ sheet, hand, asks, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack, startPlace },
+    ...{ startMove, saveMove, cancelMoveNow, leaveTool, measureAdd: measure.add, addRoutePoint, closeDrawing, stepRoute },
+    ...{ addAtCentre, latestDraft, setRouteDraft },
   });
 
   // The page to print (/maps?print=1) and the nearest of a kind (/maps?nearest=pharmacy).

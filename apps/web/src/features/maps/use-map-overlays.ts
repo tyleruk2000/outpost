@@ -4,74 +4,64 @@
  * of a place in hand or a found point (which the engine reports back as it is dragged). The layers other features
  * draw (repeaters, what was heard, reference records) are their own hooks.
  */
-import type { MapOverview, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useState } from "react";
+import type { MapOverview, MarkerDto, TrackDto } from "@outpost/shared";
+import { type RefObject, useEffect, useMemo, useState } from "react";
 import { EMPTY } from "@/lib/map/feature-collection";
-import type { LatLon } from "@/lib/map/geo";
 import { MARKER_HEX } from "@/lib/map/palette";
 import { iconOf, pinGlyphOf } from "@/lib/map/place-icons";
 import { useTrackGeometries } from "./data";
 import { roadLine } from "./directions/shown-line";
 import { endsData } from "./directions/words";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
-import type { MapEngine } from "./map/engine";
 import { coverageData, markersData, pointData, tracksData } from "./map/overlays";
-import type { PlaceDraft } from "./panels/places";
 import { ROAD_ROUTE_SOURCE, shownRouteData } from "./road-route/layers";
-import type { PlaceMove } from "./use-move-place";
+import type { HandState } from "./state/hand";
+import type { LayerState } from "./state/layers";
+import type { SheetState } from "./state/sheet";
 
 export function useMapOverlays({
-  engine,
   container,
   markers,
   tracks,
-  hiddenTracks,
-  trackId,
   reshapingId,
-  routePreview,
   road,
-  profilePoint,
   offlineVisible,
   overview,
-  draft,
-  setDraft,
-  moving,
-  setMoving,
   movingMarker,
-  pin,
+  sheet,
+  layers,
+  hand,
   primary,
   following,
 }: {
-  engine: MapEngine | null;
   /** The element the map is drawn in, for whether the map itself has the keyboard. */
   container: RefObject<HTMLDivElement | null>;
   markers: MarkerDto[] | undefined;
   tracks: TrackDto[] | undefined;
-  hiddenTracks: string[];
-  /** The route that is open. */
-  trackId: string | null;
   /** The route whose shape is being changed: drawn by the drawing tool instead, with its points. */
   reshapingId: string | null;
-  /** A route being previewed in "Find a route". */
-  routePreview: TrackWithGeometryDto | null;
   /** The lines a saved road route and Directions show, and Directions' ends (directions/shown-line.ts). */
   road: Parameters<typeof roadLine>[0];
-  profilePoint: LatLon | null;
   /** Offline maps is open, or an area is being drawn to keep: what is held is outlined. */
   offlineVisible: boolean;
   overview: MapOverview | undefined;
-  draft: PlaceDraft | null;
-  setDraft: Dispatch<SetStateAction<PlaceDraft | null>>;
-  moving: PlaceMove | null;
-  setMoving: Dispatch<SetStateAction<PlaceMove | null>>;
   movingMarker: MarkerDto | undefined;
-  /** A found point that has not been saved. */
-  pin: { position: LatLon; title: string } | null;
+  sheet: Pick<SheetState, "engine">;
+  /** The routes hidden from the map. */
+  layers: Pick<LayerState, "hiddenTracks">;
+  /**
+   * The route that is open, a route previewed in Find a route, the point on a route's profile, a place being saved or
+   * moved, and a found point that has not been saved.
+   */
+  hand: Pick<HandState, "trackId" | "routePreview" | "profilePoint" | "draft" | "setDraft" | "moving" | "setMoving" | "pin">;
   /** The theme's primary colour, for a found point's pin. */
   primary: string;
   /** A place is put where the cross is on a phone: the cross is the place, and no pin is drawn. */
   following: boolean;
 }) {
+  const { engine } = sheet;
+  const { hiddenTracks } = layers;
+  const { trackId, routePreview, profilePoint, draft, setDraft, moving, setMoving, pin } = hand;
   const [mapHasKeyboard, setMapHasKeyboard] = useState(false);
 
   const allTracks = tracks ?? [];
