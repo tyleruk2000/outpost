@@ -53,6 +53,32 @@ import {
 } from "./on-drive.ts";
 import { KIWIX_DIST_HOST, kiwixSupports, localKiwix, localRuntime } from "./runtimes.ts";
 
+/** What each part of `gather` adds to, in the order the parts run: the order the plan says it in. */
+interface Gathering {
+  request: DriveRequest;
+  target: string;
+  fileSystem: Awaited<ReturnType<(typeof driveFileSystem)["of"]>>;
+  copies: FileCopy[];
+  problems: string[];
+  warnings: string[];
+}
+
+/** What the drive holds already of what is got for it, and the list of what is to be got, which the parts fill. */
+interface OnDrive {
+  record: Awaited<ReturnType<typeof readFetchRecord>>;
+  partials: Awaited<ReturnType<typeof partialsOnDrive>>;
+  located: Map<string, string>;
+  fetchPlan: PortablePlanFetch[];
+  noted: string[];
+  unchecked: string[];
+}
+
+/** The collections copied from home: what is got for the drive leaves out what they already carry. */
+interface FromHome {
+  wanted: Array<typeof collections.$inferSelect>;
+  includedCollectionIds: string[];
+}
+
 export type PortablePlanning = ReturnType<typeof createPortablePlanning>;
 
 export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: string }) {
@@ -124,64 +150,9 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
     return target;
   }
 
-  async function gather(request: DriveRequest) {
-    const target = resolveTarget(request.targetPath);
-    const problems: string[] = [];
-    const warnings: string[] = [];
-    const manifest = await readManifest(target);
-    const existing = await fs.promises.readdir(target).catch(() => undefined);
-    const exists = existing !== undefined;
-    // A new drive whose writing stopped part-way (a restart, the drive pulled out) holds only Outpost's own names.
-    const resuming =
-      !manifest &&
-      Boolean((await fs.promises.lstat(path.join(target, WRITING_MARKER)).catch(() => undefined))?.isFile()) &&
-      (existing ?? []).every((name) => name.startsWith(".") || OWN_NAMES.has(name));
-    if (exists && !manifest && !resuming && existing.filter((name) => !name.startsWith(".")).length > 0) {
-      problems.push(
-        "That folder already has files in it that are not an Outpost drive. Choose an empty folder, or make a new one, so nothing of yours is mixed up or overwritten.",
-      );
-    }
-    if (manifest && !request.replaceExisting) {
-      warnings.push(
-        "This folder is already an Outpost drive. Updating it replaces the notes and library index on the drive with this Outpost's. What the drive holds now is kept in a dated folder on the drive.",
-      );
-    }
-    const earlier = await earlierCopiesIn(target);
-    const leftOff = leftOffBy(manifest, request);
-    // Earlier versions are never left on a drive that is not said to be encrypted: the earlier copy that holds them
-    // cannot be kept. Asked to keep it, the write is refused, not the copy removed against what was asked.
-    const versionsLeftOff = leftOff.includes("earlier versions of pages");
-    if (versionsLeftOff && request.earlierCopy === "keep") {
-      problems.push(
-        'This drive carries earlier versions of pages, which travel only on an encrypted drive. The earlier copy of the drive\'s data still holds them, so it cannot be kept: choose "Remove the earlier copy", or say that the drive is encrypted.',
-      );
-    }
-    const removeEarlier = versionsLeftOff || (request.earlierCopy ? request.earlierCopy === "remove" : leftOff.length > 0);
-    if (manifest) {
-      const what = leftOff.length > 2 ? `${leftOff.slice(0, -1).join(", ")} and ${leftOff.at(-1)}` : leftOff.join(" and ");
-      warnings.push(
-        leftOff.length > 0
-          ? removeEarlier
-            ? `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them. It is removed once the new copy is in place, with any earlier copies before it, so anything written on the drive since it was last written and not yet brought back goes with it.`
-            : `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them, and is kept: anyone with the drive can read them there. Choose "Remove the earlier copy" to take them off.`
-          : removeEarlier
-            ? "The earlier copy of the drive's data, which still holds everything that was on it before, is removed once the new copy is in place, with any earlier copies before it."
-            : "What the drive holds now is kept on the drive in a dated folder, with everything that was on it, until it is removed.",
-      );
-    }
-
-    // Space is measured on the nearest existing folder: the target may not exist yet.
-    let probe = target;
-    while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-    const space = await fs.promises.statfs(probe).then(
-      (stats) => ({ freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }),
-      () => ({ freeBytes: null, totalBytes: null }),
-    );
-    const fileSystem = await driveFileSystem.of(target);
-
-    const copies: FileCopy[] = [];
-
-    // The app itself.
+  /** The app itself. */
+  async function gatherApp(g: Gathering) {
+    const { target, copies, problems } = g;
     const appFiles = bundleAvailable() ? await listFiles(config.appBundleDir) : [];
     if (!bundleAvailable()) {
       problems.push(
@@ -195,8 +166,12 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         bytes: file.bytes,
         label: "Outpost",
       });
+    return appFiles;
+  }
 
-    // Runtimes.
+  /** Runtimes, and the reader of reference collections for each system. */
+  function gatherRuntimes(g: Gathering) {
+    const { request, warnings } = g;
     const runtimes = request.platforms.map((platform) => ({
       platform,
       label: platformLabels[platform],
@@ -217,8 +192,12 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         `Reference collections such as Wikipedia cannot be opened from this drive on ${unsupportedReader.map((item) => item.label).join(" or ")}: the Kiwix project does not publish its reader for that system. Documents, notes, maps and search still work there.`,
       );
     }
+    return { runtimes, reader };
+  }
 
-    // Collections.
+  /** Collections. */
+  async function gatherCollections(g: Gathering) {
+    const { request, target, fileSystem, copies, problems, warnings } = g;
     const wanted = request.collectionIds.length
       ? db.select().from(collections).where(inArray(collections.id, request.collectionIds)).all()
       : [];
@@ -262,8 +241,12 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
       }
       collectionPlan.push({ id: row.id, title: row.title, kind: row.kind, bytes: row.sizeBytes, available, alreadyOnDrive });
     }
+    return { wanted, collectionPlan, includedCollectionIds, copiedFiles };
+  }
 
-    // Documents.
+  /** Documents. */
+  function gatherDocuments(g: Gathering) {
+    const { request, target, copies, warnings } = g;
     const documentRows = request.documents === "all" ? db.select().from(documents).all() : [];
     const includedDocumentIds: string[] = [];
     let documentBytes = 0;
@@ -294,8 +277,12 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         `${skippedDocuments} document${skippedDocuments === 1 ? " is" : "s are"} on a storage location that is not connected and will be left out.`,
       );
     for (const [reason, count] of unusedReasons) warnings.push(`${count} document${count === 1 ? " is" : "s are"} left out. ${reason}`);
+    return { includedDocumentIds, documentBytes };
+  }
 
-    // Routes: each road network ticked, a file of this Outpost's own data folder, into the drive's.
+  /** Routes: each road network ticked, a file of this Outpost's own data folder, into the drive's. */
+  async function gatherRoads(g: Gathering) {
+    const { request, target, fileSystem, copies, problems, warnings } = g;
     const roadsPlan: PortablePlan["roads"] = [];
     const includedRoadIds: string[] = [];
     if (request.roadNetworkIds.length > 0) {
@@ -335,10 +322,16 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         roadsPlan.push({ id: row.id, name: networkName(row), bytes: stat.size, alreadyOnDrive: await reusable(copy) });
       }
     }
+    return { roadsPlan, includedRoadIds };
+  }
 
-    // Notes attachments and extracted text travel with the database, and so do the covers
-    // kept for books from Calibre (named by the document's id), and the copy of VOACAP's
-    // coefficients the planner reads, so that the drive predicts offline.
+  /**
+   * Notes attachments and extracted text travel with the database, and so do the covers
+   * kept for books from Calibre (named by the document's id), and the copy of VOACAP's
+   * coefficients the planner reads, so that the drive predicts offline.
+   */
+  async function gatherCarried(g: Gathering, includedDocumentIds: string[]): Promise<void> {
+    const { target, copies } = g;
     const carried = new Set(includedDocumentIds);
     for (const folder of ["attachments", "extracted", "covers", "propagation/voacap-coefficients"]) {
       const root = path.join(config.dataDir, folder);
@@ -353,25 +346,20 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         });
       }
     }
+  }
 
-    // Catalogue entries to download straight onto the drive. Nothing here asks the network:
-    // sizes are the catalogue's, as last refreshed.
-    const library = path.join(target, "library");
-    const record = await readFetchRecord(library);
-    const partials = await partialsOnDrive(library);
-    const located = new Map<string, string>();
-    for (const item of record) {
-      const at = await locateOnDrive(library, item);
-      if (at) located.set(item.entryId, at);
-    }
+  /**
+   * Catalogue entries to download straight onto the drive. Nothing here asks the network:
+   * sizes are the catalogue's, as last refreshed.
+   */
+  function planEntries(g: Gathering, drive: OnDrive, home: FromHome): void {
+    const { request, fileSystem, problems, warnings } = g;
+    const { record, partials, located, fetchPlan, noted, unchecked } = drive;
+    const { wanted, includedCollectionIds } = home;
     const catalog = ctx.services.catalog;
     const listed = request.fetchEntryIds.length
       ? new Map(catalog.list({ adopt: false }).entries.map((entry) => [entry.id, entry]))
       : new Map();
-    const fetchPlan: PortablePlanFetch[] = [];
-    const noted: string[] = [];
-    /** Entries whose catalogue gives no checksum: taken as they arrive. */
-    const unchecked: string[] = [];
     // Entries copied from home with the collections: the drive lists each once, as copied.
     const copiedEntries = new Set(
       wanted.filter((row) => includedCollectionIds.includes(row.id) && row.catalogEntryId).map((row) => row.catalogEntryId),
@@ -414,8 +402,16 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         licenseNote: entry.licenseNote ?? null,
       });
     }
-    // Parts of ready-made map areas to cut from the map source straight onto the drive. Nothing here asks the
-    // network either: each size is the one the source gave when the person pressed Check size.
+  }
+
+  /**
+   * Parts of ready-made map areas to cut from the map source straight onto the drive. Nothing here asks the
+   * network either: each size is the one the source gave when the person pressed Check size.
+   */
+  function planMaps(g: Gathering, drive: OnDrive, home: FromHome) {
+    const { request, fileSystem, problems, warnings } = g;
+    const { record, partials, located, fetchPlan } = drive;
+    const { wanted, includedCollectionIds } = home;
     const mapsToFetch = new Map<string, MapToFetch>();
     if (request.fetchMaps.length > 0) {
       const { regions } = ctx.services.maps;
@@ -476,7 +472,14 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         });
       }
     }
-    // Lists of place names to download onto the drive and read into its database. Nothing here asks the network.
+    return mapsToFetch;
+  }
+
+  /** Lists of place names to download onto the drive and read into its database. Nothing here asks the network. */
+  function planNames(g: Gathering, drive: OnDrive, home: FromHome) {
+    const { request, fileSystem, problems, warnings } = g;
+    const { record, partials, located, fetchPlan } = drive;
+    const { wanted, includedCollectionIds } = home;
     const namesToFetch = new Map<string, NamesToFetch>();
     if (request.fetchNames.length > 0) {
       const lists = namesLists();
@@ -524,6 +527,93 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
         });
       }
     }
+    return namesToFetch;
+  }
+
+  async function gather(request: DriveRequest) {
+    const target = resolveTarget(request.targetPath);
+    const problems: string[] = [];
+    const warnings: string[] = [];
+    const manifest = await readManifest(target);
+    const existing = await fs.promises.readdir(target).catch(() => undefined);
+    const exists = existing !== undefined;
+    // A new drive whose writing stopped part-way (a restart, the drive pulled out) holds only Outpost's own names.
+    const resuming =
+      !manifest &&
+      Boolean((await fs.promises.lstat(path.join(target, WRITING_MARKER)).catch(() => undefined))?.isFile()) &&
+      (existing ?? []).every((name) => name.startsWith(".") || OWN_NAMES.has(name));
+    if (exists && !manifest && !resuming && existing.filter((name) => !name.startsWith(".")).length > 0) {
+      problems.push(
+        "That folder already has files in it that are not an Outpost drive. Choose an empty folder, or make a new one, so nothing of yours is mixed up or overwritten.",
+      );
+    }
+    if (manifest && !request.replaceExisting) {
+      warnings.push(
+        "This folder is already an Outpost drive. Updating it replaces the notes and library index on the drive with this Outpost's. What the drive holds now is kept in a dated folder on the drive.",
+      );
+    }
+    const earlier = await earlierCopiesIn(target);
+    const leftOff = leftOffBy(manifest, request);
+    // Earlier versions are never left on a drive that is not said to be encrypted: the earlier copy that holds them
+    // cannot be kept. Asked to keep it, the write is refused, not the copy removed against what was asked.
+    const versionsLeftOff = leftOff.includes("earlier versions of pages");
+    if (versionsLeftOff && request.earlierCopy === "keep") {
+      problems.push(
+        'This drive carries earlier versions of pages, which travel only on an encrypted drive. The earlier copy of the drive\'s data still holds them, so it cannot be kept: choose "Remove the earlier copy", or say that the drive is encrypted.',
+      );
+    }
+    const removeEarlier = versionsLeftOff || (request.earlierCopy ? request.earlierCopy === "remove" : leftOff.length > 0);
+    if (manifest) {
+      const what = leftOff.length > 2 ? `${leftOff.slice(0, -1).join(", ")} and ${leftOff.at(-1)}` : leftOff.join(" and ");
+      warnings.push(
+        leftOff.length > 0
+          ? removeEarlier
+            ? `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them. It is removed once the new copy is in place, with any earlier copies before it, so anything written on the drive since it was last written and not yet brought back goes with it.`
+            : `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them, and is kept: anyone with the drive can read them there. Choose "Remove the earlier copy" to take them off.`
+          : removeEarlier
+            ? "The earlier copy of the drive's data, which still holds everything that was on it before, is removed once the new copy is in place, with any earlier copies before it."
+            : "What the drive holds now is kept on the drive in a dated folder, with everything that was on it, until it is removed.",
+      );
+    }
+
+    // Space is measured on the nearest existing folder: the target may not exist yet.
+    let probe = target;
+    while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
+    const space = await fs.promises.statfs(probe).then(
+      (stats) => ({ freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }),
+      () => ({ freeBytes: null, totalBytes: null }),
+    );
+    const fileSystem = await driveFileSystem.of(target);
+
+    const copies: FileCopy[] = [];
+    const g: Gathering = { request, target, fileSystem, copies, problems, warnings };
+
+    const appFiles = await gatherApp(g);
+    const { runtimes, reader } = gatherRuntimes(g);
+    const { wanted, collectionPlan, includedCollectionIds, copiedFiles } = await gatherCollections(g);
+    const { includedDocumentIds, documentBytes } = gatherDocuments(g);
+    const { roadsPlan, includedRoadIds } = await gatherRoads(g);
+    await gatherCarried(g, includedDocumentIds);
+
+    // What the drive already holds of what is got for it, and what is got for it: catalogue entries, map areas, lists
+    // of place names.
+    const library = path.join(target, "library");
+    const record = await readFetchRecord(library);
+    const partials = await partialsOnDrive(library);
+    const located = new Map<string, string>();
+    for (const item of record) {
+      const at = await locateOnDrive(library, item);
+      if (at) located.set(item.entryId, at);
+    }
+    const fetchPlan: PortablePlanFetch[] = [];
+    const noted: string[] = [];
+    /** Entries whose catalogue gives no checksum: taken as they arrive. */
+    const unchecked: string[] = [];
+    const drive: OnDrive = { record, partials, located, fetchPlan, noted, unchecked };
+    const home: FromHome = { wanted, includedCollectionIds };
+    planEntries(g, drive, home);
+    const mapsToFetch = planMaps(g, drive, home);
+    const namesToFetch = planNames(g, drive, home);
     if (unchecked.length > 0) {
       warnings.push(
         `The catalogue gives no checksum for ${unchecked.map((name) => `"${name}"`).join(", ")}, so ${unchecked.length === 1 ? "it is" : "they are"} taken as ${unchecked.length === 1 ? "it arrives" : "they arrive"}, checked only for size and against what was written to the drive.`,
