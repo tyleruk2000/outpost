@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
 import { costingOptions, USE_HILLS } from "../src/modules/streets/client.ts";
 import { HGT_BYTES, readHgt } from "../src/modules/streets/hgt.ts";
-import { hillsBuildNote, hillsWarnings } from "../src/modules/streets/index.ts";
+import { hillsBuildNote, hillsWarnings } from "../src/modules/streets/hills-words.ts";
 import { hillsEstimate, streetsHeights, streetsTimings } from "../src/modules/streets/tiles.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { buildArchive } from "./fixtures/maps/archive.ts";
