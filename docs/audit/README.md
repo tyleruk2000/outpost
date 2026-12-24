@@ -539,6 +539,14 @@ the detail.
   `reference.open` in the dialogs, reference credits, the `SightStart` type and the place
   images.
 
+- **PF-9 (24 December): measured, nothing restructured.** The finding said to act only if
+  a phone profile showed that parse time matters. The first paint's files are 28, 1,143,267
+  bytes raw and 295,106 Brotli (27, 1,127,068 and 288,366 on 6 December). Home in Chromium
+  as a Pixel 7 with the processor slowed six times, the cache off and no service worker,
+  median of five loads from the packaged app on the development Mac while it was busy with
+  other work: first contentful paint 552 ms, load event 260 ms. That is not a wait worth
+  trading for lazy sidebar code and a regenerated keep-list, so the notes tree and shell
+  notices stay in the first bundle. **Not measured:** a real phone over Wi-Fi from the Pi.
 - **AR-13 (24 December).** Four modules that kept their service in `index.ts` now have a
   `service.ts`, and `index.ts` is routes and wiring, registering jobs, hooks and listeners in
   the order it did before: `semantic` 665 to 162 lines (service 448; writing and reading
