@@ -4,14 +4,15 @@
  * place task's gate (`leave`). What is in hand is the screen's state, handed in; nothing here has an effect of its own.
  */
 import type { MarkerDto, TrackDto } from "@outpost/shared";
-import { type Dispatch, type SetStateAction, useCallback } from "react";
+import { useCallback } from "react";
 import type { LatLon } from "@/lib/map/geo";
 import { phoneTarget, type StoredTab } from "./browse/sheet-page";
 import type { useBrowse } from "./browse/use-browse";
-import type { MapEngine } from "./map/engine";
-import type { Tool } from "./map-chrome";
-import { draftOf, type PlaceDraft } from "./panels/places";
-import type { Detent } from "./side-panel";
+import { draftOf } from "./panels/places";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { LayerState } from "./state/layers";
+import type { SheetState } from "./state/sheet";
 
 /** The panel beside the map, or the phone's sheet: open or not, and what it shows. */
 export interface PanelState {
@@ -21,43 +22,30 @@ export interface PanelState {
 }
 
 export function useOpenThings({
-  engine,
   isDesktop,
   browse,
   leave,
-  detent,
-  setDetent,
-  setPanel,
-  setPin,
-  setTrackId,
-  setMoving,
-  setDraft,
-  setReveal,
-  setFinding,
-  setHiddenTracks,
-  setContextMenu,
-  setTool,
+  sheet,
+  hand,
+  layers,
+  asks,
 }: {
-  engine: MapEngine | null;
   isDesktop: boolean;
   browse: Pick<ReturnType<typeof useBrowse>, "setLayersAt" | "pick" | "unpick">;
   /** The one gate for ending the place in hand from outside it (place/use-place-task.ts). */
   leave: (then: () => void) => unknown;
-  detent: Detent;
-  setDetent: Dispatch<SetStateAction<Detent>>;
-  setPanel: (next: PanelState) => void;
-  /** What opening a thing puts down: a found point, the route shown, a place being moved or changed, the map's menu, a tool. */
-  setPin: (pin: null) => void;
-  setTrackId: (id: string | null) => void;
-  setMoving: (moving: null) => void;
-  setDraft: (draft: PlaceDraft | null) => void;
-  /** A position to bring into the clear part of the map once the sheet has moved. */
-  setReveal: (position: LatLon | null) => void;
-  setFinding: (finding: boolean) => void;
-  setHiddenTracks: (next: (current: string[]) => string[]) => void;
-  setContextMenu: (menu: null) => void;
-  setTool: (tool: Tool) => void;
+  sheet: Pick<SheetState, "engine" | "detent" | "setDetent" | "setPanel">;
+  /** What opening a thing puts down: a found point, the route shown, a place being moved or changed, a tool. */
+  hand: Pick<HandState, "setPin" | "setTrackId" | "setMoving" | "setDraft" | "setReveal" | "setFinding" | "setTool">;
+  /** Opening a route is asking to see it. */
+  layers: Pick<LayerState, "setHiddenTracks">;
+  /** And the map's menu is put down. */
+  asks: Pick<AskState, "setContextMenu">;
 }) {
+  const { engine, detent, setDetent, setPanel } = sheet;
+  const { setPin, setTrackId, setMoving, setDraft, setReveal, setFinding, setTool } = hand;
+  const { setHiddenTracks } = layers;
+  const { setContextMenu } = asks;
   const { setLayersAt, pick, unpick } = browse;
 
   /** A page of the sheet or the wide panel; Layers and Offline maps are behind the Layers button (a sheet, or a popover). */

@@ -4,51 +4,48 @@
  * part that could not be loaded). The engine is the screen's state, handed in, because the sections called before this
  * one draw on it too.
  */
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { useHome } from "@/features/households/home";
 import { errorMessage } from "@/lib/api";
 import { readStored } from "@/lib/device-storage";
-import type { MapStyleId } from "@/lib/map/map-styles";
 import type { StyleInput } from "@/lib/map/style";
 import { regionsCacheKey } from "@/lib/map/tiles";
 import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "@/lib/map/view";
 import type { useMapOverview, useMapSources } from "./data";
 import { type useMapTheme, useOnceTrue } from "./hooks";
 import type { MapEngine } from "./map/engine";
+import type { LayerState } from "./state/layers";
+import type { SheetState } from "./state/sheet";
 
 type MapStatus = "loading" | "ready" | "unsupported" | "failed";
 
 export function useMapEngine({
   container,
-  engine,
-  setEngine,
+  sheet,
+  layers,
   sources,
   overview,
   currentHousehold,
   flavour,
   theme,
-  hillshade,
-  contours,
   satelliteOn,
-  mapStyle,
-  roadNumbers,
 }: {
   /** The element the map is drawn in. */
   container: RefObject<HTMLDivElement | null>;
-  engine: MapEngine | null;
-  setEngine: Dispatch<SetStateAction<MapEngine | null>>;
+  /** The engine, which this sets once it has started. */
+  sheet: Pick<SheetState, "engine" | "setEngine">;
+  /** What the style is drawn with. */
+  layers: Pick<LayerState, "hillshade" | "contours" | "mapStyle" | "roadNumbers">;
   sources: ReturnType<typeof useMapSources>;
   overview: ReturnType<typeof useMapOverview>;
   /** The household whose home a first visit opens on. */
   currentHousehold: ReturnType<typeof useHome>;
   flavour: ReturnType<typeof useMapTheme>["flavour"];
   theme: ReturnType<typeof useMapTheme>["theme"];
-  hillshade: boolean;
-  contours: boolean;
   satelliteOn: boolean;
-  mapStyle: MapStyleId;
-  roadNumbers: boolean;
 }) {
+  const { engine, setEngine } = sheet;
+  const { hillshade, contours, mapStyle, roadNumbers } = layers;
   const directionsHome = currentHousehold.home;
   const [rotated, setRotated] = useState(false);
   const [loadError, setLoadError] = useState<string>();

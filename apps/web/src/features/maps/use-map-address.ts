@@ -1,12 +1,3 @@
-/**
- * What an address asks of the Maps screen: /maps?tab=…, ?marker=…, ?track=…, ?print=1, ?nearest=…, a shared estimated
- * range (?range=…), ?reach=1 and ?satellite=…, each taken up once for each arrival.
- *
- * They are five hooks and not one because the screen's effects run in the order they are written, and these stand
- * between other sections' effects (the range's and the reach's own, among them): each hook is called where its
- * effects stood. What they open and set is the screen's state, handed in.
- */
-import type { NearestKind } from "@outpost/shared";
 import { useEffect, useRef } from "react";
 import type { Location, NavigateFunction } from "react-router";
 import { passFromParams, type useSatellitesOnMap } from "@/features/satellites/map";
@@ -18,11 +9,13 @@ import type { Directions } from "./directions/use-directions";
 import type { MapEngine } from "./map/engine";
 import type { Tool } from "./map-chrome";
 import { isNearestKind } from "./nearest/nearest";
-import type { OfflineIntent } from "./panels/offline";
 import { readPointRangePath, type usePointRange } from "./radio/point-range";
 import type { useReach } from "./reach/reach-tool";
 import { type Detent, PANEL_TABS, type PanelTab } from "./side-panel";
-import type { PanelState, useOpenThings } from "./use-open-things";
+import type { AskState } from "./state/asks";
+import type { HandState } from "./state/hand";
+import type { SheetState } from "./state/sheet";
+import type { useOpenThings } from "./use-open-things";
 
 type Opening = ReturnType<typeof useOpenThings>;
 
@@ -30,36 +23,33 @@ type Opening = ReturnType<typeof useOpenThings>;
 export function useAddressOpens({
   location,
   navigate,
-  engine,
   markers,
   tracks,
   openMarker,
   openTrack,
   showPanel,
-  setFinding,
-  setPanel,
   directions,
-  setPrintAsked,
   browse,
-  setDetent,
-  setOfflineIntent,
+  sheet,
+  hand,
+  asks,
 }: {
   location: Location;
   navigate: NavigateFunction;
-  engine: MapEngine | null;
   markers: Pick<ReturnType<typeof useMarkers>, "data">;
   tracks: Pick<ReturnType<typeof useTracks>, "data">;
   openMarker: Opening["openMarker"];
   openTrack: Opening["openTrack"];
   showPanel: Opening["showPanel"];
-  setFinding: (finding: boolean) => void;
-  setPanel: (next: (current: PanelState) => PanelState) => void;
   directions: Pick<Directions, "start">;
-  setPrintAsked: (asked: boolean) => void;
   browse: Pick<ReturnType<typeof useBrowse>, "setDrawingArea">;
-  setDetent: (detent: Detent) => void;
-  setOfflineIntent: (intent: OfflineIntent) => void;
+  sheet: Pick<SheetState, "engine" | "setPanel" | "setDetent">;
+  hand: Pick<HandState, "setFinding">;
+  asks: Pick<AskState, "setPrintAsked" | "setOfflineIntent">;
 }) {
+  const { engine, setPanel, setDetent } = sheet;
+  const { setFinding } = hand;
+  const { setPrintAsked, setOfflineIntent } = asks;
   // A tab named in the address (/maps?tab=layers, from the quick search) is opened, once for each arrival; with
   // road=1, the Routes tab opens at Road route, and print=1 takes up the page to print once the map is drawn.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each arrival, not on every change of the panel
@@ -124,20 +114,15 @@ export function useAddressOpens({
 export function useAddressAsks({
   location,
   engine,
-  printAsked,
-  setPrintAsked,
   changeTool,
-  setNearestKind,
-  setNearestOpen,
+  asks,
 }: {
   location: Location;
   engine: MapEngine | null;
-  printAsked: boolean;
-  setPrintAsked: (asked: boolean) => void;
   changeTool: (next: Tool) => void;
-  setNearestKind: (kind: NearestKind) => void;
-  setNearestOpen: (open: boolean) => void;
+  asks: Pick<AskState, "printAsked" | "setPrintAsked" | "setNearestKind" | "setNearestOpen">;
 }) {
+  const { printAsked, setPrintAsked, setNearestKind, setNearestOpen } = asks;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the map is there to print from
   useEffect(() => {
     if (!printAsked || !engine) return;

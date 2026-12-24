@@ -107,7 +107,7 @@ export default function MapsPage() {
   }, [mapStyle]);
   /** The panel or the sheet, how high it stands, the layout, a task's frame and the engine (state/sheet.ts). */
   const sheet = useSheetState();
-  const { panel, setPanel, detent, setDetent, peekHeight, setPeekHeight, compact, setCompact, engine, setEngine } = sheet;
+  const { panel, setPanel, detent, setDetent, peekHeight, setPeekHeight, compact, setCompact, engine } = sheet;
   const { setTaskBar, panelBox, setPanelBox, taskHeight, taskFull, taskFrame, phoneSaved, setPhoneSaved } = sheet;
   const { lowerSheet, raiseSheet, showSun } = sheet;
   /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
@@ -122,7 +122,7 @@ export default function MapsPage() {
   const { trackId, setTrackId, finding, setFinding, routePreview, setRoutePreview, profilePoint, setProfilePoint } = hand;
   /** The page to print asked for, the map's menu, files dropped, Offline maps' intent, Nearest (state/asks.ts). */
   const asks = useAskState();
-  const { printAsked, setPrintAsked, contextMenu, setContextMenu, importFiles, setImportFiles, offlineIntent, setOfflineIntent } = asks;
+  const { contextMenu, setContextMenu, importFiles, setImportFiles, offlineIntent, setOfflineIntent } = asks;
   const { clearIntent, firstUseDismissed, setFirstUseDismissed, hereDismissed, setHereDismissed } = asks;
   const { nearestOpen, setNearestOpen, nearestKind, setNearestKind } = asks;
   /** The lines Directions and a saved road route's page or card draw, each its own (directions/shown-line.ts). */
@@ -174,40 +174,20 @@ export default function MapsPage() {
   // ── The map itself ──
 
   const { styleInput, mapStatus, mapError, rotated, loadError, setLoadError } = useMapEngine({
-    container,
-    engine,
-    setEngine,
-    sources,
-    overview,
-    currentHousehold,
-    flavour,
-    theme,
-    hillshade,
-    contours,
+    ...{ container, sheet, layers, sources, overview, currentHousehold, flavour, theme },
     satelliteOn: satellite.on,
-    mapStyle,
-    roadNumbers,
   });
 
   // ── Opening things ──
 
   const { showPanel, editMarker, openMarker, openTrack, startPlace } = useOpenThings({
-    engine,
     isDesktop,
     browse,
     leave,
-    detent,
-    setDetent,
-    setPanel,
-    setPin,
-    setTrackId,
-    setMoving,
-    setDraft,
-    setReveal,
-    setFinding,
-    setHiddenTracks,
-    setContextMenu,
-    setTool,
+    sheet,
+    hand,
+    layers,
+    asks,
   });
 
   // ── Drawing a route ──
@@ -238,21 +218,8 @@ export default function MapsPage() {
 
   // What the address asks for (use-map-address.ts), each where its effects stood: a tab, a saved place, a route, a view.
   useAddressOpens({
-    location,
-    navigate,
-    engine,
-    markers,
-    tracks,
-    openMarker,
-    openTrack,
-    showPanel,
-    setFinding,
-    setPanel,
-    directions,
-    setPrintAsked,
-    browse,
-    setDetent,
-    setOfflineIntent,
+    ...{ location, navigate, markers, tracks, openMarker, openTrack, showPanel, directions, browse },
+    ...{ sheet, hand, asks },
   });
 
   // ── What is drawn over the map ──
@@ -360,7 +327,7 @@ export default function MapsPage() {
   });
 
   // The page to print (/maps?print=1) and the nearest of a kind (/maps?nearest=pharmacy).
-  useAddressAsks({ location, engine, printAsked, setPrintAsked, changeTool, setNearestKind, setNearestOpen });
+  useAddressAsks({ location, engine, changeTool, asks });
 
   const things = useMapThings({
     ...{ engine, location, navigate, isDesktop, tool, setTool, format, markers, directions, directionsHome, browsing, phoneTask },
