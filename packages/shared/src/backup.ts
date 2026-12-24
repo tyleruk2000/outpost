@@ -214,21 +214,41 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 export const weekdayName = (weekday: number): string => WEEKDAYS[weekday] ?? "Sunday";
 
 /**
+ * The scheduled time on a calendar day: built from the day and the time each time, never by moving a moment
+ * already shifted. On the night the clocks go forward a time inside the hour they skip does not exist, and is
+ * due when the clocks reach it (01:30 in London on that Sunday is 02:30 summer time); a time that comes twice when
+ * they go back is due the first time.
+ */
+function slotOn(year: number, month: number, day: number, hours: number, minutes: number): number {
+  return new Date(year, month, day, hours, minutes, 0, 0).getTime();
+}
+
+/**
  * The scheduled time at or before `now`: the most recent moment a backup was due.
  * Times are local to whoever calls this; the server calls it with its own clock.
  */
 export function previousBackupSlot(settings: Pick<BackupScheduleSettings, "frequency" | "time" | "weekday">, now: number): number {
   const [hours, minutes] = settings.time.split(":").map(Number) as [number, number];
-  const slot = new Date(now);
-  slot.setHours(hours, minutes, 0, 0);
-  if (settings.frequency === "weekly") slot.setDate(slot.getDate() - ((slot.getDay() - settings.weekday + 7) % 7));
-  if (slot.getTime() > now) slot.setDate(slot.getDate() - (settings.frequency === "weekly" ? 7 : 1));
-  return slot.getTime();
+  const today = new Date(now);
+  const [year, month] = [today.getFullYear(), today.getMonth()];
+  let day = today.getDate();
+  // Weekday by the calendar day itself (at noon, which every day has).
+  if (settings.frequency === "weekly") day -= (new Date(year, month, day, 12).getDay() - settings.weekday + 7) % 7;
+  let slot = slotOn(year, month, day, hours, minutes);
+  if (slot > now) slot = slotOn(year, month, day - (settings.frequency === "weekly" ? 7 : 1), hours, minutes);
+  return slot;
 }
 
 /** The first scheduled time after `now`. */
 export function nextBackupSlot(settings: Pick<BackupScheduleSettings, "frequency" | "time" | "weekday">, now: number): number {
+  const [hours, minutes] = settings.time.split(":").map(Number) as [number, number];
   const previous = new Date(previousBackupSlot(settings, now));
-  previous.setDate(previous.getDate() + (settings.frequency === "weekly" ? 7 : 1));
-  return previous.getTime();
+  // The day after (or the week after) the previous slot's calendar day, at the time, built afresh.
+  return slotOn(
+    previous.getFullYear(),
+    previous.getMonth(),
+    previous.getDate() + (settings.frequency === "weekly" ? 7 : 1),
+    hours,
+    minutes,
+  );
 }

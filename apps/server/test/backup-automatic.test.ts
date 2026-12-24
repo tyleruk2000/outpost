@@ -93,6 +93,34 @@ describe("when a backup is due", () => {
     expect(nextBackupSlot(weekly, at(2, 21, 31))).toBe(at(9, 21, 30));
   });
 
+  it("makes no extra backup on the night the clocks go forward, nor misses one when they go back", () => {
+    const zone = process.env.TZ;
+    process.env.TZ = "Europe/London";
+    try {
+      const daily = { frequency: "daily" as const, time: "01:30", weekday: 0 };
+      // Saturday 27 March 2027, 01:30 GMT: the backup was made. The clocks go forward at 01:00 GMT on the Sunday.
+      const made = Date.parse("2027-03-27T01:30:02Z");
+      // At 00:30 GMT on the Sunday the last time due is still Saturday's 01:30, which was made: nothing is owed.
+      expect(previousBackupSlot(daily, Date.parse("2027-03-28T00:30:00Z"))).toBe(Date.parse("2027-03-27T01:30:00Z"));
+      expect(previousBackupSlot(daily, Date.parse("2027-03-28T00:30:00Z"))).toBeLessThan(made);
+      // Sunday's 01:30 does not exist: it is due at the moment the clocks reach it, 02:30 summer time (01:30 GMT).
+      expect(nextBackupSlot(daily, made)).toBe(Date.parse("2027-03-28T01:30:00Z"));
+      expect(previousBackupSlot(daily, Date.parse("2027-03-28T01:31:00Z"))).toBe(Date.parse("2027-03-28T01:30:00Z"));
+      // And Monday's is at 01:30 summer time again.
+      expect(nextBackupSlot(daily, Date.parse("2027-03-28T01:31:00Z"))).toBe(Date.parse("2027-03-29T00:30:00Z"));
+      // The clocks go back at 01:00 GMT on 31 October 2027: 01:30 comes twice, and one backup is due, at the first.
+      expect(nextBackupSlot(daily, Date.parse("2027-10-30T01:00:00Z"))).toBe(Date.parse("2027-10-31T00:30:00Z"));
+      expect(nextBackupSlot(daily, Date.parse("2027-10-31T00:31:00Z"))).toBe(Date.parse("2027-11-01T01:30:00Z"));
+      // Weekly on Sundays at 01:30, across the spring night.
+      const weekly = { frequency: "weekly" as const, time: "01:30", weekday: 0 };
+      expect(previousBackupSlot(weekly, Date.parse("2027-03-28T00:30:00Z"))).toBe(Date.parse("2027-03-21T01:30:00Z"));
+      expect(nextBackupSlot(weekly, Date.parse("2027-03-21T01:31:00Z"))).toBe(Date.parse("2027-03-28T01:30:00Z"));
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+
   it("is off until a location is chosen, and then says when the first one will be", async () => {
     const w = await world();
     const off = await w.schedule();
