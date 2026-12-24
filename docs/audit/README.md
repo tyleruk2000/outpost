@@ -539,6 +539,21 @@ the detail.
   `reference.open` in the dialogs, reference credits, the `SightStart` type and the place
   images.
 
+- **AR-13 (24 December).** Four modules that kept their service in `index.ts` now have a
+  `service.ts`, and `index.ts` is routes and wiring, registering jobs, hooks and listeners in
+  the order it did before: `semantic` 665 to 162 lines (service 448; writing and reading
+  vectors as files in `vectors-file.ts`, 157), `database` 629 to 122 (service 586, with the
+  jobs' handlers), `emergency-plans` 670 to 233 (service 448), `streets` 656 to 152 (service
+  459; the sentences about hills in `hills-words.ts`, 61). What other modules imported from
+  the routes' files of `tools`, `retrieval`, `answers` and `learning` moved beside them
+  (`tools/types.ts`, `retrieval/context.ts`, `answers/subject.ts` and `limits.ts`,
+  `learning/archive-key.ts`), and manage reads the reclaim job's name from
+  `database/service.ts`. `test/module-index-imports.test.ts` fails when a module imports
+  another module's `index.ts`, types included. **Debt:** `satellites` still imports
+  `kiwix/index.ts`, named as the one exception in that test until kiwix is split (CQ-9);
+  `index.ts` files still over 500 lines, not in this step: `kiwix` 1,316, `maps/imagery`
+  1,133, `maps` 637, `satellites` and `update` 517, `learning` 504, `answers` 503.
+
 ## Bead index
 
 Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
