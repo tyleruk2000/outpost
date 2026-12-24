@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { ZipArchive } from "archiver";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import yauzl from "yauzl";
@@ -172,6 +173,32 @@ describe("backup and restore", () => {
       expect(answer.json().error.message).toMatch(new RegExp(`a file where the folder "${folder}" should be`));
       expect(fs.existsSync(path.join(app.ctx.config.dataDir, "restore-pending"))).toBe(false);
     }
+  });
+
+  it("refuses a restore upload that would fill the disk the database is on, before and while it arrives", async () => {
+    const source = await createTestApp();
+    apps.push(source);
+    const real = await download(source);
+    // 512 MB is kept free beside the database; this disk has a few kilobytes more than that.
+    const app = await createTestApp({}, undefined, { freeBytes: 512 * 1024 * 1024 + 4096 });
+    apps.push(app);
+    const pending = path.join(app.ctx.config.dataDir, "restore-pending");
+    const declared = await restore(app, real);
+    expect(declared.statusCode).toBe(507);
+    expect(declared.json().error.message).toMatch(/not enough free space in the data directory to receive that backup/);
+    expect(fs.existsSync(path.join(pending, "upload.zip"))).toBe(false);
+    // Sent without saying its size: stopped once it passes the room there is.
+    const unsized = await app.app.inject({
+      method: "POST",
+      url: "/api/backup/restore",
+      headers: { host: "localhost", "x-outpost-request": "1", "content-type": "application/zip", "transfer-encoding": "chunked" },
+      payload: Readable.from([real.subarray(0, 3000), real.subarray(3000)]),
+    });
+    expect(unsized.statusCode).toBe(507);
+    expect(fs.existsSync(path.join(pending, "upload.zip"))).toBe(false);
+    // With room, the same file is staged.
+    app.setFreeBytes(1e12);
+    expect((await restore(app, real)).statusCode).toBe(200);
   });
 
   it("only restarts itself when something will start it again", async () => {

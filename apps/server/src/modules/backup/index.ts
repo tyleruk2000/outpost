@@ -23,17 +23,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline as pipe, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { BackupDownloaded, BackupStatus } from "@outpost/shared";
+import { type BackupDownloaded, type BackupStatus, formatBytes } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { closeThenExit } from "../../core/stop.ts";
 import { startBackup } from "./archive.ts";
 import { registerAutomaticBackups } from "./automatic.ts";
 import { DOWNLOADED_KEY, lastDownloadedBackup } from "./downloaded.ts";
 import { assertPassphraseRight, PROTECTED_TYPE, passphraseFromHeader, registerProtection } from "./protection.ts";
-import { createRestoreStager, MAX_TOTAL_BYTES } from "./restore.ts";
+import { createRestoreStager, MAX_TOTAL_BYTES, SPACE_RESERVE } from "./restore.ts";
 import { assertBackupRight, backupRight } from "./right.ts";
 
 export { applyPendingRestore } from "./restore.ts";
@@ -118,10 +119,37 @@ export async function registerBackup(app: FastifyInstance, ctx: AppContext): Pro
     const body = request.body as NodeJS.ReadableStream | undefined;
     if (!body || typeof body.pipe !== "function")
       throw badRequest("Send the backup file as the request body with Content-Type application/zip.");
+    // The upload lands in the data directory, beside the live database: never more than leaves the room kept spare.
+    const space = await statfs(ctx.config.dataDir).catch(() => undefined);
+    const room = space ? space.bavail * space.bsize - SPACE_RESERVE : Number.POSITIVE_INFINITY;
+    const tooFull = (bytes: number | null) =>
+      new AppError(
+        "insufficient_space",
+        `There is not enough free space in the data directory to receive that backup${
+          bytes === null ? "" : ` (${formatBytes(bytes)})`
+        }: Outpost keeps ${formatBytes(SPACE_RESERVE)} free beside the database. Free some space and try again.`,
+      );
+    const declared = Number(request.headers["content-length"]);
+    if (Number.isFinite(declared) && declared > room) throw tooFull(declared);
     // Written as it arrived. A protected backup stays encrypted on disk and is opened in memory from there.
     return stager.stage(async (pending) => {
       const upload = path.join(pending, "upload.zip");
-      await pipeline(body, fs.createWriteStream(upload));
+      let received = 0;
+      let over = false;
+      const counted = new Transform({
+        transform(chunk: Buffer, _encoding, done) {
+          received += chunk.length;
+          // A body that does not say its size, or says less than it is: nothing more is written once it passes the
+          // room there is. The rest is read and let go, so that the answer is these words, not a cut connection.
+          if (received > room) over = true;
+          done(null, over ? undefined : chunk);
+        },
+      });
+      await pipeline(body, counted, fs.createWriteStream(upload));
+      if (over) {
+        await fs.promises.rm(upload, { force: true });
+        throw tooFull(received);
+      }
       return upload;
     }, passphraseFromHeader(request));
   });

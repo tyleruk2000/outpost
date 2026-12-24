@@ -556,6 +556,11 @@ cannot be recovered by anyone: set a new one and make a new backup now.
 - "A passphrase sent from this device would cross your network unencrypted": do it at the
   computer Outpost runs on, or over HTTPS with `OUTPOST_ALLOW_REMOTE_ERASE=true`.
 - "That backup was made by a newer Outpost": update Outpost first.
+- "There is not enough free space in the data directory to receive that backup…": Outpost
+  keeps 537 MB (512 MiB) free beside the database, and checks before and while the file arrives. Free
+  space on the disk the data directory is on, or restore a smaller backup.
+- "That backup holds a file where the folder … should be": the file is not a backup Outpost
+  made; nothing was staged.
 - Documents and collections unavailable after a restore: a backup holds the database, not
   the files. Add the same storage locations again.
 

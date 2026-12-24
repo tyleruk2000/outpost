@@ -39,7 +39,7 @@ const MAX_ENTRIES = 500_000;
 export const MAX_TOTAL_BYTES = 64 * 1024 * 1024 * 1024;
 /** A backup is mostly a database and images; anything that expands more than this is not one. */
 const MAX_RATIO = 200;
-const SPACE_RESERVE = 512 * 1024 * 1024;
+export const SPACE_RESERVE = 512 * 1024 * 1024;
 
 /** Written into the staging folder before anything is moved: where the data replaced goes, and what the backup brings. */
 const PLAN_FILE = "PLAN.json";
