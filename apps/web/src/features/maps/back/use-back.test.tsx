@@ -46,7 +46,9 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 
 describe("Back on Maps in the browser's history", () => {
   it("closes the card with Back, staying on Maps, and its Close takes the entry back", async () => {
-    window.history.replaceState(null, "", "/maps");
+    // A new entry at the end of the history, not the one a test before this left (which may have entries after it,
+    // after its Back): the card's own entry then adds one to the history's length, whatever ran before.
+    window.history.pushState(null, "", "/maps");
     const router = createBrowserRouter([{ path: "*", element: <Maps /> }]);
     render(<RouterProvider router={router} />);
     await settle();
