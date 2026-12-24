@@ -35,7 +35,7 @@ function sourceFiles(dir: string): string[] {
 
 describe("SQL that names another module's tables", () => {
   it("is found by this check at all (or it checks nothing)", () => {
-    const own = fs.readFileSync(path.join(MODULES, "emergency-plans/index.ts"), "utf8");
+    const own = fs.readFileSync(path.join(MODULES, "emergency-plans/service.ts"), "utf8");
     expect(/\b(FROM|JOIN|INTO|UPDATE)\s+emergency_plans\b/i.test(own)).toBe(true);
   });
 
