@@ -353,6 +353,7 @@ async function settle(page: Page): Promise<string> {
     .first()
     .waitFor({ state: "detached", timeout: 8_000 })
     .catch(() => undefined);
+  // Kept: no signal says when a screen has finished filling in; not replaced, as these runs (10 to 15 minutes each) were not made to prove a change.
   await page.waitForTimeout(500);
   return heading();
 }
@@ -402,6 +403,7 @@ export async function walk(page: Page, name: string, address: string, size: stri
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
+    // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the new theme is let reach every colour first.
     await page.waitForTimeout(150);
     axe.push(...(await accessibilityFindings(page, address, theme)));
     if (out) await page.screenshot({ path: path.join(out, `${size}-${name}-${theme}.png`), fullPage: true });
@@ -410,11 +412,13 @@ export async function walk(page: Page, name: string, address: string, size: stri
   const layout = (await page.evaluate(auditLayout, { shell: SHELL, minTarget })).filter((finding) => !finding.shell);
   // The app's own largest text size (Settings, Text size: Largest), then 200%.
   await page.evaluate(() => document.documentElement.style.setProperty("font-size", "150%", "important"));
+  // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the larger text is let lay out first.
   await page.waitForTimeout(300);
   const wide150 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const past150 = wide150 > 0 ? await pastTheEdge(page) : [];
   if (out) await page.screenshot({ path: path.join(out, `${size}-${name}-150.png`), fullPage: true });
   await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+  // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the larger text is let lay out first.
   await page.waitForTimeout(300);
   const wide200 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const past200 = wide200 > 0 ? await pastTheEdge(page) : [];

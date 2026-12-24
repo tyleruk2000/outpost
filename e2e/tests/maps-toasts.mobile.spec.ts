@@ -15,7 +15,7 @@
 import type { Page } from "@playwright/test";
 import { api, expect, test } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
-import { motionOver } from "./settled";
+import { mapAtRest, motionOver, steady } from "./settled";
 
 for (const size of [
   { width: 320, height: 568 },
@@ -51,17 +51,17 @@ const SAVED = "“Message spec fell” is saved to your routes.";
 /** Draws a route of two points and saves it by name, with touches only: its card takes the sheet's place and a message says it is saved. */
 async function saveARoute(page: Page): Promise<void> {
   await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`);
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(450);
+  await mapAtRest(page);
   await page.getByRole("button", { name: /^Tools(:|$)/ }).tap();
   const tools = page.getByRole("dialog", { name: "Tools" });
   await tools.getByRole("button", { name: /^Draw a route/ }).tap();
   await expect(tools).toBeHidden();
   const bar = page.locator("header[data-task-bar]");
   await expect(bar.getByRole("heading", { name: "Draw a route" })).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(450);
-  const cross = (await page.locator("[data-centre-mark]").boundingBox())!;
+  await mapAtRest(page);
+  const mark = page.locator("[data-centre-mark]");
+  await steady(mark);
+  const cross = (await mark.boundingBox())!;
   const centre = { x: cross.x + cross.width / 2, y: cross.y + cross.height / 2 };
   await page.touchscreen.tap(centre.x - 40, centre.y - 20);
   await page.touchscreen.tap(centre.x + 30, centre.y + 10);

@@ -15,6 +15,7 @@ import { api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, openTools, takeUpTool } from "./maps-phone";
+import { mapAtRest } from "./settled";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
 
@@ -26,10 +27,7 @@ const SIZES = [
   { name: "iPhone 15 with larger text, 390 by 664 at 125%", width: 390, height: 664, root: 20, scheme: "light" as const },
 ];
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(450);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 /** What is wrong with the screen as it stands, in words. The app's own bars, and a menu open over the page, are other tests' business. */
 async function wrong(page: Page): Promise<string[]> {

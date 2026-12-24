@@ -17,6 +17,7 @@ test("on a phone the folded readout has no height, and the opened one has the ce
     await idle(page);
     const readout = page.getByRole("button", { name: "Copy these coordinates" });
     await expect(readout).toContainText("Centre");
+    // Kept: what is asserted is that the height is not asked for, and a request not made has no state to wait for.
     await page.waitForTimeout(600);
     await expect(readout.locator("[data-ground-height]")).toHaveCount(0);
     expect(asked).toEqual([]);

@@ -11,6 +11,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { openLayers } from "./maps-phone";
+import { motionOver } from "./settled";
 
 async function picture(page: Page, info: TestInfo, name: string) {
   const body = await page.screenshot();
@@ -102,7 +103,8 @@ test.describe("layer data in Offline maps on an iPhone", () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await page.emulateMedia({ colorScheme: scheme });
-      await page.waitForTimeout(250);
+      await page.locator(`html[data-theme="${scheme}"]`).waitFor({ state: "attached" });
+      await motionOver(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await picture(page, info, `add-a-place-${width}-${scheme}`);
       await dialog.getByRole("heading", { name: /^What for / }).scrollIntoViewIfNeeded();

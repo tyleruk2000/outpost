@@ -6,15 +6,13 @@
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { mapAtRest } from "./settled";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
 const taskBar = (page: Page) => page.locator("header[data-task-bar]");
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(300);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 /** Opens a saved place's card from the search bar. */
 async function openCard(page: Page, name: string) {
@@ -165,6 +163,7 @@ test.describe("Maps on a phone, unsaved work", () => {
     await taskBar(page).getByRole("button", { name: "Stop saving a place" }).tap();
     await page.getByRole("alertdialog", { name: "Discard this place?" }).getByRole("button", { name: "Discard place" }).tap();
     await expect(taskBar(page)).toHaveCount(0);
+    // Kept: what is asserted is that no card comes up after the discard, and nothing happening has no state to wait for.
     await page.waitForTimeout(500);
     await expect(page.getByRole("region", { name: /Unsaved spec hut/ })).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -243,8 +242,10 @@ test.describe("Maps on a phone, unsaved work", () => {
       const before = await middle();
 
       // Switched elsewhere: every query is asked again.
+      // Every cached query is reset when the current household changes: the saved places are one, asked for again.
+      const askedAgain = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/maps/markers", { timeout: 20_000 });
       await api(page, "PUT", "/api/households/current", { id: other.household.id });
-      await page.waitForTimeout(2_000);
+      await askedAgain;
       await atRest(page);
       await expect(page.locator('.outpost-map canvas[data-spec="first"]')).toHaveCount(1);
       await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();

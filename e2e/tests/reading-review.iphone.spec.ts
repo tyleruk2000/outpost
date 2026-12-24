@@ -52,6 +52,7 @@ test.describe("reading on an iPhone", () => {
       await page.goBack();
       await expect(page).toHaveURL(new RegExp(`/search\\?q=${WORD}`));
       await expect(rows).toHaveCount(18);
+      // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the restored scroll is not moved again as the rows settle.
       await page.waitForTimeout(1500);
       const after = await page.evaluate(() => Math.round(scrollY));
       expect(Math.abs(after - before), `scrollY ${before} -> ${after}`).toBeLessThan(60);

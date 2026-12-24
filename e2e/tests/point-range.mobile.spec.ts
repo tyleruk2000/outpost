@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Page, Request } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { idle, ridgesAndRepeater } from "./repeater-range";
+import { mapAtRest } from "./settled";
 
 test.use({ viewport: { width: 390, height: 664 } });
 
@@ -15,8 +16,8 @@ const rangeAsked = (request: Request) => new URL(request.url()).pathname === "/a
 async function picture(page: Page, theme: "light" | "dark", name: string) {
   await page.emulateMedia({ colorScheme: theme });
   await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
-  await page.waitForTimeout(400);
-  await idle(page);
+  // The map takes the theme's style: drawn again, then at rest.
+  await mapAtRest(page);
   await page.screenshot({ path: path.join(test.info().project.outputDir, `${name}-${theme}.png`) });
 }
 
@@ -24,6 +25,7 @@ async function picture(page: Page, theme: "light" | "dark", name: string) {
 async function hold(page: Page, at: { x: number; y: number }, ms: number): Promise<void> {
   const session = await page.context().newCDPSession(page);
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  // Kept: the sleep is the input itself, a finger held down this long.
   await page.waitForTimeout(ms);
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();

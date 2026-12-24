@@ -13,6 +13,7 @@ import type { Page, Request } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { openLayers } from "./maps-phone";
 import { idle, outlineBox, ridgesAndRepeater } from "./repeater-range";
+import { mapAtRest } from "./settled";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
@@ -30,8 +31,8 @@ async function chooseStyle(page: Page, name: string) {
 async function picture(page: Page, theme: "light" | "dark", name: string) {
   await page.emulateMedia({ colorScheme: theme });
   await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
-  await page.waitForTimeout(400);
-  await idle(page);
+  // The map takes the theme's style: drawn again, then at rest.
+  await mapAtRest(page);
   await page.screenshot({ path: path.join(test.info().project.outputDir, `${name}-${theme}.png`) });
 }
 
@@ -72,8 +73,7 @@ test("a radio range from any point: from the right-click menu, said in a card an
     await page.emulateMedia({ colorScheme: "light" });
     // In the night style the reach keeps one red, graded by depth: kept for a person to look at, then back to the usual map.
     await chooseStyle(page, "Night (red)");
-    await idle(page);
-    await page.waitForTimeout(400);
+    await mapAtRest(page);
     await page.screenshot({ path: path.join(test.info().project.outputDir, "radio-reach-wide-night.png") });
     await chooseStyle(page, "Standard");
     await idle(page);

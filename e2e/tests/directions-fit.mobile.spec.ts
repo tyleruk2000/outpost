@@ -14,6 +14,7 @@ import type { RoadRouteResult } from "../../packages/shared/src/roads.ts";
 import { api, expect, test } from "./fixtures";
 import { keyboard, standInKeyboard } from "./keyboard-stand-in";
 import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
+import { mapAtRest } from "./settled";
 
 async function picture(page: Page, info: TestInfo, name: string): Promise<void> {
   await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
@@ -113,7 +114,7 @@ for (const size of FORMS) {
           await expect(sheet.getByRole("heading", { name: /\d+ km/ })).toBeVisible({ timeout: 60_000 });
           const inView = async (moment: string) => {
             // The sheet settles, then the map: the fit is a short ease.
-            await page.waitForTimeout(500);
+            await mapAtRest(page);
             await picture(page, info, `directions-fit-${size.form}-${size.width}-${trip}-${moment}`);
             const points = await onScreen(page, route.geometry.coordinates.flat());
             expect(points.length, "the route has a line to check").toBeGreaterThan(1);

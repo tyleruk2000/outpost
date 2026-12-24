@@ -122,6 +122,7 @@ test.describe("at an address that is not secure", () => {
     const box = (await paddles.boundingBox())!;
     await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
     await page.mouse.down();
+    // Kept: the sleep is the input itself: a paddle held this long is a dit.
     await page.waitForTimeout(40);
     await page.mouse.up();
     await expect(page.getByRole("log", { name: "Decoded Morse" })).toContainText("E", { timeout: 5000 });

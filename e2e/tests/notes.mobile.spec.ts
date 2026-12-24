@@ -33,6 +33,7 @@ test.describe("notes on a phone", () => {
       });
       // The phone's own menu sits over a selection; a second bar there would cover it. (The
       // floating bar waits a moment before it shows, so give it that moment.)
+      // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the floating bar, which waits a moment before it shows, does not show.
       await page.waitForTimeout(500);
       await expect(page.getByRole("toolbar", { name: "Format the selection" })).toBeHidden();
       await bar.getByRole("button", { name: "Bold" }).tap();

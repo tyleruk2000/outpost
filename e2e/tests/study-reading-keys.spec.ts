@@ -24,6 +24,7 @@ test.describe("the reading and people screens by keyboard", () => {
     const report: Record<string, { stops: Stop[]; stuck: boolean }> = {};
     for (const [name, address] of screens(seeded)) {
       await page.goto(address);
+      // Kept: no signal says when a screen has finished filling in; not replaced, as this run (up to 10 minutes) was not made to prove a change.
       await page.waitForTimeout(1200);
       const stops: Stop[] = [];
       let stuck = false;

@@ -261,6 +261,7 @@ test.describe("The country field in the map's Layers sheet", () => {
       for (let step = 1; step <= 10; step += 1)
         await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * step) / 10 }] });
       await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      // Kept: the sleep is the input itself: a pause between two swipes, so the next is not taken as the same one.
       await page.waitForTimeout(100);
     }
     expect(await inList()).toBe(true);

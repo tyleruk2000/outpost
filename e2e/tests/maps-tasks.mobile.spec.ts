@@ -14,6 +14,7 @@ import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { findInLayers, MAPS_SHEET, openLayers, openSheetPage, takeUpTool } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
+import { mapAtRest, motionOver, steady } from "./settled";
 
 test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
 
@@ -44,13 +45,12 @@ async function wrong(page: Page): Promise<string[]> {
     .map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`);
 }
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(450);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 async function cross(page: Page): Promise<{ x: number; y: number }> {
-  const box = (await page.locator("[data-centre-mark]").boundingBox())!;
+  const mark = page.locator("[data-centre-mark]");
+  await steady(mark);
+  const box = (await mark.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -113,7 +113,8 @@ async function underTheRows(page: Page): Promise<string[]> {
 async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): Promise<void> {
   if (!SHOTS) return;
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-  await page.waitForTimeout(300);
+  // The focus ring fades as it goes.
+  await motionOver(page);
   const large = setUp.root === 24 ? "-largest-text" : "";
   await page.screenshot({ path: path.join(SHOTS, `${name}-${setUp.width}x${setUp.height}-${setUp.scheme}${large}.png`) });
 }

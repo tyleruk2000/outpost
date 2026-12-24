@@ -39,6 +39,7 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   for (let step = 1; step <= 8; step += 1) {
     const at = { x: from.x + ((to.x - from.x) * step) / 8, y: from.y + ((to.y - from.y) * step) / 8 };
     await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [at] });
+    // Kept: the sleep is the input itself: a finger drawn across the map at a frame a step.
     await page.waitForTimeout(16);
   }
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -49,6 +50,7 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
 async function hold(page: Page, at: { x: number; y: number }, ms: number): Promise<void> {
   const session = await page.context().newCDPSession(page);
   await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  // Kept: the sleep is the input itself: a finger held down this long.
   await page.waitForTimeout(ms);
   await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await session.detach();
@@ -156,6 +158,7 @@ test.describe("sun times on a phone, with no saved places", () => {
     const menu = page.getByRole("menu", { name: "At this point" });
     await expect(menu).toBeVisible();
     expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(at.x - 1);
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the menu is not closed by the lifted finger.
     await page.waitForTimeout(600);
     await expect(menu).toBeVisible();
 

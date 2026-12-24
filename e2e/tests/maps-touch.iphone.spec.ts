@@ -19,6 +19,7 @@ import { aboveKeyboard, keyboard, standInKeyboard } from "./keyboard-stand-in";
 import { openLayers, openSheetPage } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
+import { steady } from "./settled";
 
 const SHEET = "section.outpost-sheet";
 
@@ -151,7 +152,7 @@ test.describe("Maps by touch on an iPhone", () => {
     await picture(page, info, "place-form");
     // Its note, scrolled to, is wholly above what is under it in the sheet (More, then Delete) and on the screen.
     await page.getByRole("textbox", { name: "Note" }).scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
+    await steady(page.getByRole("textbox", { name: "Note" }));
     await expect(page.getByRole("textbox", { name: "Note" })).toBeInViewport({ ratio: 1 });
     const note = (await page.getByRole("textbox", { name: "Note" }).boundingBox())!;
     const more = (await page.getByRole("button", { name: "More" }).boundingBox())!;
@@ -255,6 +256,7 @@ test("with six tabs open, five behind, the sixth still searches", async ({ page 
   const behind: Page[] = [];
   for (const path of ["/", "/library", "/notes", "/search", "/maps/data"]) {
     const tab = await openTab(context, path);
+    // Kept: no signal says when a tab has done its starting work before it is put away; not replaced, as no change here was run to prove it.
     await tab.waitForTimeout(500);
     await tab.evaluate(() => (window as unknown as { putAway: (away: boolean) => void }).putAway(true));
     behind.push(tab);
@@ -325,7 +327,7 @@ for (const size of [
       const field = page.getByRole("combobox", { name: /^To: / });
       // The window made shorter by the keyboard.
       await page.setViewportSize({ width: size.width, height: size.height - size.keyboard });
-      await page.waitForTimeout(300);
+      await steady(field);
       await expect(field).toBeInViewport({ ratio: 1 });
       const rows = page.getByRole("dialog", { name: "Where to?" }).getByRole("option");
       // Two whole rows even at 320 by 308: the bar of screens is put away and the picker has the screen.

@@ -70,18 +70,21 @@ test.describe("Morse trainer on a phone", () => {
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(({ id, x }) => ({ id, x: box.x + x, y })) });
     const tap = async (x: number) => {
       await fingers([{ id: 1, x }], "touchStart");
+      // Kept: the sleep is the input itself: a touch held this long is a dit.
       await page.waitForTimeout(40);
       await fingers([], "touchEnd");
     };
     const tape = page.getByRole("log", { name: "Decoded Morse" });
     await tap(box.width * 0.25);
     await expect(tape).toContainText("E", { timeout: 5000 });
+    // Kept: the sleep is the input itself: the gap between two letters is part of the keying.
     await page.waitForTimeout(800);
     await tap(box.width * 0.75);
     await expect(tape).toContainText(/E\s*T/, { timeout: 5000 });
     await page.getByRole("button", { name: "Clear decoded text" }).tap();
     // Both thumbs at once: an iambic squeeze, dit first, let go during the dit's gap. Curtis mode B adds the dah: A.
     await fingers([{ id: 1, x: box.width * 0.25 }], "touchStart");
+    // Kept: the sleep is the input itself: the second thumb comes down this long after the first.
     await page.waitForTimeout(20);
     await fingers(
       [
@@ -90,6 +93,7 @@ test.describe("Morse trainer on a phone", () => {
       ],
       "touchStart",
     );
+    // Kept: the sleep is the input itself: both thumbs held this long, letting go during the dit's gap.
     await page.waitForTimeout(90);
     await fingers([], "touchEnd");
     await expect(tape).toContainText("A", { timeout: 5000 });

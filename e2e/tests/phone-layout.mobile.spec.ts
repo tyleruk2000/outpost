@@ -21,6 +21,7 @@ import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, openLayers, openSheetPage, openTools, takeUpTool } from "./maps-phone";
+import { mapAtRest } from "./settled";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -65,11 +66,7 @@ async function wrong(page: Page): Promise<string[]> {
   );
 }
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  // The sheet and the camera take 200 ms to settle.
-  await page.waitForTimeout(450);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 /** Takes up a tool from the Tools sheet. */
 const takeUp = takeUpTool;
@@ -232,7 +229,6 @@ for (const setUp of SET_UPS) {
       await takeUp(page, "Print or save as PDF");
       await expect(page.getByRole("button", { name: "Preview the page" })).toBeAttached({ timeout: 15_000 });
       await atRest(page);
-      await page.waitForTimeout(600);
       expect(await wrong(page), "the page to print").toEqual([]);
       await page.getByRole("button", { name: "Stop: put the page away" }).tap();
 
@@ -278,7 +274,7 @@ for (const setUp of SET_UPS) {
       await expect(page.getByRole("button", { name: /^Panel height: full/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toHaveCount(0);
       await expect(page.getByLabel("Search the map")).toBeVisible();
-      await page.waitForTimeout(450);
+      await atRest(page);
       expect(await wrong(page), "the Places page, at full height").toEqual([]);
       expect(errors).toEqual([]);
     });
@@ -419,7 +415,6 @@ for (const setUp of [
     test("nothing lies over the cross and the magnetic line is whole, with north up and with the map turned", async ({ page }, info) => {
       await page.goto(VIEW);
       await atRest(page);
-      await page.waitForTimeout(400);
       const folder = process.env.OUTPOST_E2E_SHOTS;
       const shot = async (name: string) => {
         await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
@@ -443,7 +438,6 @@ for (const setUp of [
       await page.keyboard.press("Shift+ArrowRight");
       await expect(page.getByRole("button", { name: "North up" })).toBeVisible();
       await atRest(page);
-      await page.waitForTimeout(400);
       await shot("turned");
       expect(await wrong(page), "with the map turned").toEqual([]);
       expect(await overTheCross(page, "Show where I am"), "Where I am over the cross, the map turned").toBe(false);

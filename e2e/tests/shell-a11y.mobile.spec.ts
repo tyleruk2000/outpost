@@ -22,6 +22,23 @@ const coveredBy = (page: Page) =>
       : null;
   });
 
+/** Waits until the focused control stands still: the page has finished scrolling it into view. */
+const focusStill = (page: Page) =>
+  expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const box = () => JSON.stringify(document.activeElement?.getBoundingClientRect() ?? null);
+          const before = box();
+          await frame();
+          await frame();
+          return before === box();
+        }),
+      { intervals: [50, 100, 250] },
+    )
+    .toBe(true);
+
 test("each screen names the tab and is announced, and focus is never left under the phone's bars", async ({ page }) => {
   test.setTimeout(90_000);
   const errors = watchForErrors(page);
@@ -33,13 +50,13 @@ test("each screen names the tab and is announced, and focus is never left under 
   const hidden: string[] = [];
   for (let step = 0; step < 60; step++) {
     await page.keyboard.press("Tab");
-    await page.waitForTimeout(30);
+    await focusStill(page);
     const under = await coveredBy(page);
     if (under) hidden.push(under);
   }
   for (let step = 0; step < 40; step++) {
     await page.keyboard.press("Shift+Tab");
-    await page.waitForTimeout(30);
+    await focusStill(page);
     const under = await coveredBy(page);
     if (under) hidden.push(under);
   }
@@ -58,6 +75,7 @@ test("a link to a place in Settings lands right under the phone's top bar", asyn
     const heading = page.locator(`#${id}-title`);
     await expect(heading).toBeVisible();
     // The screen holds the place for a moment while the sections above it fill in.
+    // Kept: no signal says when every section above has filled in; not replaced, as no change here was run to prove it.
     await page.waitForTimeout(1200);
     const bar = await page.locator("header.sticky").boundingBox();
     const box = await page.locator(`section#${id}`).boundingBox();

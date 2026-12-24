@@ -96,6 +96,7 @@ test.describe("an estimated radio range on an iPhone", () => {
     for (const value of ["1", "1.5", "5", "12"]) await field.fill(value);
     await card.getByRole("radio", { name: "Roof aerial" }).tap();
     await expect(card.getByText(/^In sight: /)).toBeVisible({ timeout: 20_000 });
+    // Kept: what is asserted is that no later request follows the last one, and a request not made has no state to wait for.
     await page.waitForTimeout(600);
     expect(asked.slice(before).map((request) => new URL(request.url()).searchParams.get("aerial"))).toEqual(["12"]);
     expect(new URL(asked.at(-1)!.url()).searchParams.get("station")).toBe("8");

@@ -55,6 +55,7 @@ test.describe("Weather and hazards on a phone", () => {
     await expect(page.getByRole("heading", { name: "Choose a place for forecasts" })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Also update when I open this screen" })).not.toBeChecked();
     // With the tick off, opening the screen asks nobody for anything.
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: no update is asked for.
     await page.waitForTimeout(500);
     expect(updates).toEqual([]);
     expect((await api(page, "GET", "/api/weather")).kept).toEqual([]);

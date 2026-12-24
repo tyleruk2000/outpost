@@ -196,6 +196,7 @@ test.describe("notes", () => {
     await page.keyboard.type("Written in the first tab.");
     await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(textOf(other).getByText("Written in the first tab.")).toBeVisible();
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the other tab does not fetch the page again.
     await page.waitForTimeout(1500);
     expect(fetched).toEqual([]);
 

@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { api } from "./fixtures";
+import { mapAtRest } from "./settled";
 
 export const idle = (page: Page) => page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
 
@@ -56,8 +57,7 @@ export async function outlineBox(page: Page, switchOff: () => Promise<void>, sha
   });
   const on = await page.screenshot({ clip: map });
   await switchOff();
-  await page.waitForTimeout(300);
-  await idle(page);
+  await mapAtRest(page);
   const off = await page.screenshot({ clip: map });
   const box = await page.evaluate(
     async ([one, two, shading]) => {

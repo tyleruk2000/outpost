@@ -1,7 +1,7 @@
 /**
  * Waits for things the page really does, in place of a sleep "to let it settle".
  */
-import type { Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Waits until nothing on the page is part-way through a CSS animation or transition: a sheet
@@ -10,7 +10,7 @@ import type { Page } from "@playwright/test";
  * not waited for, and one that is cancelled counts as over.
  *
  * It knows nothing of movement made by a script: the map's camera is one, and is waited for by
- * the map's own `data-map-idle`.
+ * `mapAtRest`.
  */
 export async function motionOver(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -19,4 +19,57 @@ export async function motionOver(page: Page): Promise<void> {
       .filter((one) => one.playState === "running" && Number.isFinite(Number(one.effect?.getComputedTiming().endTime)));
     await Promise.allSettled(ending.map((one) => one.finished));
   });
+}
+
+/**
+ * Waits until the map is at rest: its camera has settled (`data-map-camera`, set by the map's engine once the last
+ * move has ended and none is owed), it has drawn what that view needs (`data-map-idle`), no sheet is part-way through
+ * a slide (`data-settled="false"`), and no CSS movement is under way. Each is checked again two frames on, so that a
+ * move set off by what was just pressed (a fit run from an effect) has had its turn to begin.
+ */
+export async function mapAtRest(page: Page, timeout = 20_000): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const still = () => {
+            const map = document.querySelector<HTMLElement>(".outpost-map");
+            if (!map) return "no map";
+            if (map.dataset.mapCamera !== "settled") return "camera moving";
+            if (map.dataset.mapIdle !== "true") return "map drawing";
+            if (document.querySelector('[data-settled="false"]')) return "sheet sliding";
+            return "at rest";
+          };
+          if (still() !== "at rest") return still();
+          await frame();
+          await frame();
+          return still();
+        }),
+      { timeout, intervals: [50, 100, 250] },
+    )
+    .toBe("at rest");
+  await motionOver(page);
+}
+
+/**
+ * Waits until what is about to be pressed stands still: the same box two frames running. A press on something still
+ * sliding into place lands where it was, not where it is going.
+ */
+export async function steady(target: Locator, timeout = 10_000): Promise<void> {
+  await target.waitFor({ state: "visible", timeout });
+  await expect
+    .poll(
+      () =>
+        target.evaluate(async (element) => {
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const box = () => JSON.stringify(element.getBoundingClientRect());
+          const before = box();
+          await frame();
+          await frame();
+          return before === box();
+        }),
+      { timeout, intervals: [50, 100, 250] },
+    )
+    .toBe(true);
 }

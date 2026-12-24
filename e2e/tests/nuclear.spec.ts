@@ -6,6 +6,7 @@
 import path from "node:path";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { mapAtRest } from "./settled";
 
 const shots = process.env.NUCLEAR_SHOTS;
 
@@ -72,8 +73,7 @@ test.describe("Nuclear preparedness", () => {
         await page.setViewportSize(viewport);
         await page.getByRole("button", { name: "Fit the map to it" }).click();
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(800);
-        await page.locator('.outpost-map[data-map-idle="true"]').first().waitFor({ timeout: 20_000 });
+        await mapAtRest(page);
         await page.screenshot({ path: path.join(shots, `nuclear-${name}-${scheme}.png`), fullPage: name !== "desktop" });
       }
     }

@@ -11,6 +11,7 @@ import { auditLayout, type Finding } from "./layout-audit";
 import { type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, setLayer } from "./maps-phone";
 import { imageryNamed, startAreaPictures } from "./satellite-flow";
+import { mapAtRest } from "./settled";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -49,8 +50,7 @@ test.describe("satellite imagery on a phone", () => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
     await page.goto("/maps?lat=53.06&lon=-4.09&z=13");
-    await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(450);
+    await mapAtRest(page);
 
     const dialog = await startAreaPictures(page, "Phone valley", true);
     await dialog.getByRole("radio", { name: /12 July 2026/ }).tap();
@@ -67,7 +67,7 @@ test.describe("satellite imagery on a phone", () => {
     await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
 
     await setLayer(page, "Satellite imagery", true);
-    await page.waitForTimeout(600);
+    await mapAtRest(page);
     // The picture's credit is with the others, which on a phone are one line and a press: "N more".
     await page.getByRole("button", { name: /^\d more: show all \d map credits$/ }).tap();
     await expect(page.getByRole("link", { name: "Contains modified Copernicus Sentinel data 2026" })).toBeVisible();
@@ -80,8 +80,7 @@ test.describe("satellite imagery on a phone", () => {
     const errors = watchForErrors(page);
     // Christchurch, where the stand-in for New Zealand's photographs has one sheet.
     await page.goto("/maps?lat=-43.426&lon=172.5405&z=16");
-    await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-    await page.waitForTimeout(450);
+    await mapAtRest(page);
     const dialog = await startAreaPictures(page, "Phone streets", true);
     await dialog.getByRole("radio", { name: /Aerial photograph, 2 m/ }).tap();
     expect(await wrong(page), "choosing the picture").toEqual([]);

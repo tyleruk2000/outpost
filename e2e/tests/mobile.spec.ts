@@ -365,6 +365,7 @@ test.describe("on a phone", () => {
     await expect
       .poll(async () => {
         const first = await row("Ropes").boundingBox();
+        // Kept: this measures that the row holds still over a span, while lists above it may still arrive; no signal says they all have.
         await page.waitForTimeout(150);
         const second = await row("Ropes").boundingBox();
         return first !== null && second !== null && first.y === second.y;
@@ -389,6 +390,7 @@ test.describe("on a phone", () => {
     await expect(lifted).toBeVisible();
     for (let step = 1; step <= 10; step += 1) {
       await touch("touchMove", start.x + ((end.x - start.x) * step) / 10, start.y + ((end.y - start.y) * step) / 10);
+      // Kept: the sleep is the input itself: a finger drawn down the list in steps.
       await page.waitForTimeout(20);
     }
     // The chip says in words where the page will land, and the list has not scrolled under the finger.

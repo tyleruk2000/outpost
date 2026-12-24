@@ -215,6 +215,7 @@ test.describe("printing paper aids from a phone", () => {
     // Print is still there to try, and a browser that does print is not told it failed.
     await view.getByRole("button", { name: "Print", exact: true }).tap();
     expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the browser that did print is not told it failed.
     await page.waitForTimeout(1_800);
     await expect(view.getByText(/If no print dialogue opened/)).toBeHidden();
     await view.getByRole("button", { name: "Close" }).tap();

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, jpegSize, keep, measurePatch, readPdf, removeTestMaps } from "./map-fixture";
 import { takeUpTool } from "./maps-phone";
+import { motionOver } from "./settled";
 
 /** Opens the map on a position, takes up "Print or save as PDF" and holds the page to a scale. */
 async function layOut(page: Page, at: { lat: number; lon: number }, options: { paper?: string; scale?: string } = {}) {
@@ -188,7 +189,8 @@ test.describe("printing the map", () => {
       // And it draws: the built-in viewer shows the page.
       await page.goto(`/library/documents/${documentId}`);
       await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-      await page.waitForTimeout(800);
+      await expect(page.locator('.pdf-page[data-page="1"]')).toHaveAttribute("data-drawn", "true");
+      await motionOver(page);
       await keep(testInfo, "as the library's reader draws it.png", await page.screenshot(), "image/png");
     } finally {
       await page.request.delete(`/api/documents/${documentId}`, { headers: { "X-Outpost-Request": "1" } });
@@ -339,6 +341,7 @@ test.describe("printing the map", () => {
     // The scale's menu hands the keyboard back to its button a moment after it closes; wait for that to be over.
     await expect(async () => {
       await east.focus();
+      // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the keyboard is not taken back from the handle.
       await page.waitForTimeout(150);
       await expect(east).toBeFocused({ timeout: 500 });
     }).toPass();

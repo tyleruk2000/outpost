@@ -14,14 +14,12 @@ import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { chooseEnd, MAPS_PANEL, MAPS_SHEET, openLayers, openTools, takeUpTool } from "./maps-phone";
 import { installChannelTrip, removeChannelTrip } from "./road-routes";
+import { mapAtRest } from "./settled";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`;
 const shots = process.env.OUTPOST_E2E_SHOTS;
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(450);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 const picture = async (page: Page, name: string) => {
   if (shots) await page.screenshot({ path: `${shots}/${name}.png` });

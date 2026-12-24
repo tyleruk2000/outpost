@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { lampRoomBook } from "./epub";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { steady } from "./settled";
 
 /** How far down the text has been scrolled. The text scrolls inside its own region, not the page. */
 const scrolled = (page: Page) => page.getByRole("region", { name: "Text of The Lamp Room" }).evaluate((region) => region.scrollTop);
@@ -125,7 +126,8 @@ test.describe("an EPUB book", () => {
       .toMatchObject({ [id]: { chapter: 2 } });
     // The place is the paragraph at the top of the window, so that is what is compared: the same words, at the same height.
     const height = () => mark.evaluate((element) => Math.round(element.getBoundingClientRect().top));
-    await page.waitForTimeout(400);
+    // The scroll has come to rest: the paragraph stands still.
+    await steady(mark);
     const kept = await height();
     await page.reload();
     await expect(page.getByRole("heading", { level: 1, name: "The lamp" })).toBeVisible();

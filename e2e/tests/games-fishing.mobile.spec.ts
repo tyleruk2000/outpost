@@ -38,6 +38,7 @@ async function fishOnce(page: Page): Promise<boolean> {
   const button = page.locator("button[data-fishing-keys]");
   await button.focus();
   await page.keyboard.down(" ");
+  // Kept: the sleep is the input itself: the cast is a press held this long.
   await page.waitForTimeout(350);
   await page.keyboard.up(" ");
   await expect(status(page)).toHaveText(/It's under! Strike now\.|Nothing took the bait/, { timeout: 30_000 });
@@ -55,6 +56,7 @@ async function fishOnce(page: Page): Promise<boolean> {
       await page.keyboard.down(" ");
       holding = true;
     }
+    // Kept: the sleep is the input itself: a player's pace, reading the gauge and holding or letting go.
     await page.waitForTimeout(50);
   }
   if (holding) await page.keyboard.up(" ");
@@ -139,6 +141,7 @@ test.describe("Fishing on a phone", () => {
     const button = page.locator("button[data-fishing-keys]");
     await button.focus();
     await page.keyboard.down(" ");
+    // Kept: the sleep is the input itself: the cast is a press held this long.
     await page.waitForTimeout(350);
     await page.keyboard.up(" ");
     await expect(status(page)).toHaveText(/you can leave it and come back\.$/);
@@ -154,6 +157,7 @@ test.describe("Fishing on a phone", () => {
     // Let it go, cast again, and come back an hour after the next bite: it has gone with the bait.
     await expect(status(page)).toHaveText(/shook free|went slack|Landed|broke|ran off/, { timeout: 60_000 });
     await page.keyboard.down(" ");
+    // Kept: the sleep is the input itself: the cast is a press held this long.
     await page.waitForTimeout(350);
     await page.keyboard.up(" ");
     await expect(status(page)).toHaveText(/you can leave it and come back\.$/);
@@ -183,6 +187,7 @@ test.describe("Fishing on a phone", () => {
       if (rod > 0) await page.getByRole("button", { name: "Add a rod" }).tap();
       await button.focus();
       await page.keyboard.down(" ");
+      // Kept: the sleep is the input itself: the cast is a press held this long.
       await page.waitForTimeout(350);
       await page.keyboard.up(" ");
       await expect(status(page)).toHaveText(/Wait for it to go under/);
@@ -206,6 +211,7 @@ test.describe("Fishing on a phone", () => {
     const meter = page.getByRole("meter", { name: "Line tension" });
     await expect(meter).toBeVisible();
     await page.keyboard.up(" ");
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the fish stays on a slack line.
     await page.waitForTimeout(700);
     await expect(meter).toBeVisible();
     const top = (await page.locator("header").first().boundingBox())!;
@@ -247,6 +253,7 @@ test.describe("Fishing on a phone", () => {
       const button = page.locator("button[data-fishing-keys]");
       await button.focus();
       await page.keyboard.down(" ");
+      // Kept: the sleep is the input itself: the cast is a press held this long.
       await page.waitForTimeout(350);
       await page.keyboard.up(" ");
       await expect(status(page)).toHaveText(/It's under! Strike now\./, { timeout: 30_000 });
@@ -255,6 +262,7 @@ test.describe("Fishing on a phone", () => {
       await expect(meter).toBeVisible();
       // Let go at once, so the fish stays on (a slack line holds it for a few seconds) while the layout is measured.
       await page.keyboard.up(" ");
+      // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the fish stays on a slack line.
       await page.waitForTimeout(700);
       await expect(meter).toBeVisible();
       const top = (await page.locator("header").first().boundingBox())!;

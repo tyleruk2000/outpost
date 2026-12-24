@@ -46,6 +46,7 @@ test.describe("reading from the keyboard", () => {
     await expect(second).toHaveAttribute("aria-selected", "true");
     await expect(field).toHaveAttribute("aria-activedescendant", (await second.getAttribute("id"))!);
     // Still there 500 ms on: the list is not taken away by a timer.
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the list is not taken away by a timer.
     await page.waitForTimeout(500);
     await expect(list).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("reader-combobox.png") });

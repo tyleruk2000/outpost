@@ -7,6 +7,7 @@
  */
 import type { Page } from "@playwright/test";
 import { expect } from "./fixtures";
+import { mapAtRest } from "./settled";
 
 export const mapReady = async (page: Page) => {
   await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
@@ -40,6 +41,5 @@ export async function lightnessAt(page: Page, at: { x: number; y: number }): Pro
 
 /** Waits for the map to finish drawing after a change. */
 export async function settled(page: Page) {
-  await page.waitForTimeout(150);
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 15_000 });
+  await mapAtRest(page, 15_000);
 }

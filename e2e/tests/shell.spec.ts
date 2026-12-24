@@ -211,6 +211,7 @@ test("on a 13-inch laptop the screen in view is shown clear of the sidebar's fad
     const lit = page.locator('aside[aria-label="Main"] nav [aria-current="page"]').first();
     await expect(lit).toBeInViewport();
     // The tree arrives a moment after the screen and the sidebar looks again, so it is let settle.
+    // Kept: no signal says when the sidebar has looked again after the tree arrived; not replaced, as no change here was run to prove it.
     await page.waitForTimeout(1600);
     const fade = page.locator('aside[aria-label="Main"] [data-more-below]');
     if ((await fade.count()) === 0) continue;

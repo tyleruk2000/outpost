@@ -55,6 +55,7 @@ test("a new page left untouched is removed; one typed in stays", async ({ page }
   await page.keyboard.press("Backspace");
   await page.getByRole("link", { name: "Notes" }).first().click();
   await expect(page).toHaveURL(/\/notes$/);
+  // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: the page typed in is not removed after it is left.
   await page.waitForTimeout(1000);
   expect(await count()).toBe(before + 1);
 });

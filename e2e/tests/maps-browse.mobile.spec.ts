@@ -14,7 +14,7 @@ import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, openLayers, openSheetPage, openTools } from "./maps-phone";
-import { motionOver } from "./settled";
+import { mapAtRest, motionOver, steady } from "./settled";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -56,15 +56,13 @@ async function wrong(page: Page, scope?: string): Promise<string[]> {
     .map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`);
 }
 
-const atRest = async (page: Page) => {
-  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  // The sheet and the camera take 200 ms to settle.
-  await page.waitForTimeout(450);
-};
+const atRest = (page: Page) => mapAtRest(page);
 
 /** The middle of the cross that marks the centre of the map. */
 async function cross(page: Page): Promise<{ x: number; y: number }> {
-  const box = (await page.locator("[data-centre-mark]").boundingBox())!;
+  const mark = page.locator("[data-centre-mark]");
+  await steady(mark);
+  const box = (await mark.boundingBox())!;
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
@@ -353,7 +351,9 @@ for (const setUp of SET_UPS) {
       // The same press on the same place, during Directions: neither its card nor its form.
       at = await cross(page);
       await page.touchscreen.tap(at.x, at.y);
-      await page.waitForTimeout(500);
+      // The press moves the cross to the point pressed (the camera's own move), and nothing more: once that has ended
+      // there is no card and no form.
+      await atRest(page);
       await expect(ford).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
       await page.getByRole("button", { name: "Stop choosing on the map" }).tap();

@@ -29,6 +29,7 @@ test.describe("QR codes on a phone", () => {
     await expect(page.getByRole("region", { name: "The code" }).getByText("in the code, not written here")).toBeVisible();
     // The sheet as a PDF is made on the device too: its buttons come alive without asking the server.
     await expect(page.getByRole("button", { name: "Add to library" })).toBeEnabled();
+    // Kept: what is asserted is that nothing happens in this time, and nothing happening has no state to wait for: no request with what was typed goes out.
     await page.waitForTimeout(500);
 
     // The one kind of request allowed is the browser fetching the app's own files (a typeface first used by the

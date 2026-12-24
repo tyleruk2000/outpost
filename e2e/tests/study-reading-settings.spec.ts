@@ -47,6 +47,7 @@ for (const viewport of [
               await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
               await page.goto(address);
               await page.locator(body).first().waitFor({ timeout: 15_000 });
+              // Kept: no signal says when the screen has laid out in the chosen face and size; not replaced, as this run (up to 15 minutes) was not made to prove a change.
               await page.waitForTimeout(400);
               const label = `${viewport.width}-${name}-${face}-${size}-${theme}`;
               const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
