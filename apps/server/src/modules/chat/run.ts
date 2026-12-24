@@ -27,8 +27,9 @@ import type { AnswerFailure, AnswerSource, ChatMessage, ChatPhase, ChatStreamEve
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { charsThatFit, contextTokensFor } from "../answers/fit.ts";
-import { ANSWER_PASSAGES, namesNoSubject, subjectOf } from "../answers/index.ts";
+import { ANSWER_PASSAGES } from "../answers/limits.ts";
 import { type ChatModelProvider, ModelServerError, withoutThinking } from "../answers/provider.ts";
+import { namesNoSubject, subjectOf } from "../answers/subject.ts";
 import { isSafetyCritical } from "../retrieval/context.ts";
 import { buildAnswerPrompt } from "../retrieval/prompt.ts";
 import type { AssembledContext, GenerationStep, RetrievedPassage, ToolCallRequest } from "../retrieval/types.ts";

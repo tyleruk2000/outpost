@@ -14,7 +14,7 @@ import type {
   MarkdownBlock,
 } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { namesNoSubject } from "../src/modules/answers/index.ts";
+import { namesNoSubject } from "../src/modules/answers/subject.ts";
 import { excerptOf, planHistory, type Turn, titleFrom } from "../src/modules/chat/context.ts";
 import { replyAsNote } from "../src/modules/chat/note.ts";
 import { historyBudget, turnBudget } from "../src/modules/chat/run.ts";

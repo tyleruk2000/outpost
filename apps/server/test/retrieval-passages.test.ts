@@ -3,7 +3,7 @@
  * passage, by their words and, when search by meaning is on, by meaning too.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { subjectOf } from "../src/modules/answers/index.ts";
+import { subjectOf } from "../src/modules/answers/subject.ts";
 import { demoProvider } from "../src/modules/semantic/providers.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
