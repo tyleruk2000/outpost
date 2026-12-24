@@ -1,7 +1,7 @@
 /** Settings → Message board: how long a file sent on the board is kept. */
 import type { Settings } from "@outpost/shared";
+import { SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Select } from "@/components/ui/misc";
-import { SettingRow, SettingsSection } from "@/features/settings/parts";
 import { plural } from "@/lib/utils";
 
 const DAY_CHOICES = ["1", "3", "7", "14", "30", "90", "0"] as const;

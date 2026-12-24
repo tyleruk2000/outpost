@@ -15,6 +15,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { OnThisPi } from "@/components/on-this-pi";
 import { ErrorState, Notice } from "@/components/page";
+import { SettingRow } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/input";
@@ -24,7 +25,6 @@ import { notify } from "@/lib/notify";
 import { formatDateTime } from "@/lib/utils";
 import { PassphraseInput } from "../encryption/parts";
 import { suggestPassphrase } from "../encryption/passphrase";
-import { SettingRow } from "./parts";
 
 /** How a protected backup file starts. Which kind a file is is decided by this, not by its name. */
 const MAGIC = "OPBACKUP";

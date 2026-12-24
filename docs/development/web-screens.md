@@ -134,7 +134,7 @@ the quick search's "Go to" and the "g then a letter" shortcuts are drawn from it
 - **A Settings section** is an entry of `settingsSections`, opened as
   `/settings#<id>`. Settings is drawn from the top down: a section is drawn once those
   above it have filled in, so that nothing grows above what a person is reading
-  (`features/settings/section-order.tsx`). A `Skeleton` in a section says it is still
+  (`components/settings/section-order.tsx`). A `Skeleton` in a section says it is still
   loading; a part that draws nothing until its answer is in says so with
   `useStillLoading`, or the section's `loading`. `e2e/tests/settings-steady.ts` holds
   every section still through a slow cold load.

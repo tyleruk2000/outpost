@@ -12,12 +12,12 @@ import { useRef } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
+import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Progress, Segmented } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { formatNumber, plural } from "@/lib/utils";
-import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 /**
  * Seconds the built-in model takes for every thousand passages on a recent laptop,

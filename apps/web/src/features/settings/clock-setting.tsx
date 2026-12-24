@@ -3,9 +3,10 @@
  * clock or the 12-hour one, everywhere in the app. Kept in this browser, like the theme,
  * and following the device until someone chooses (`lib/clock`).
  */
+
+import { SettingRow } from "@/components/settings/parts";
 import { Segmented } from "@/components/ui/misc";
 import { clockText, deviceClockStyle, useClockChoice } from "@/lib/clock";
-import { SettingRow } from "./parts";
 
 const STYLE_NAMES = { "24": "24-hour", "12": "12-hour" } as const;
 

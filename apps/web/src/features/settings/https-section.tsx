@@ -4,6 +4,7 @@ import { ChevronRight, CircleAlert, CircleCheck, Download, MonitorSmartphone } f
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
+import { SettingRow, SettingsSection, TextSetting } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton, Spinner, Switch } from "@/components/ui/misc";
@@ -14,7 +15,6 @@ import { usePageVisible } from "@/lib/page-visible";
 import { formatDate } from "@/lib/utils";
 import type { SecureWay } from "./https-own";
 import { guessDevice, HTTPS_STATUS_KEY as STATUS_KEY } from "./https-shared";
-import { SettingRow, SettingsSection, TextSetting } from "./parts";
 
 // Most of a visit to Settings never needs these: the steps for each kind of device show only once
 // HTTPS has been turned on, and a certificate of one's own only when asked for. They load then.

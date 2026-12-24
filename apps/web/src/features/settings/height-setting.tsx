@@ -3,9 +3,10 @@
  * under the pointer, a route's profile and climb, a line-of-sight check) are written in
  * metres or feet. Kept in this browser, like the theme and the clock (`lib/heights`).
  */
+
+import { SettingRow } from "@/components/settings/parts";
 import { Segmented } from "@/components/ui/misc";
 import { heightText, useHeightChoice } from "@/lib/heights";
-import { SettingRow } from "./parts";
 
 export function HeightSetting() {
   const [unit, setUnit] = useHeightChoice();

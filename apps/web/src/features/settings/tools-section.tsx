@@ -21,12 +21,12 @@ import { CircleAlert, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Notice } from "@/components/page";
 import { NotFromThisDevice, REMOTE_SETTINGS_SCOPE, rightReason } from "@/components/setting-right";
+import { MoreOptions, SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton, Switch } from "@/components/ui/misc";
 import { chatKeys } from "@/features/chat/chat-data";
 import { api, errorMessage } from "@/lib/api";
-import { MoreOptions, SettingRow, SettingsSection } from "./parts";
 import { useSetMcp, useToolsStatus } from "./tools-data";
 
 const mono = "font-mono text-[0.8125rem] text-ink [overflow-wrap:anywhere]";

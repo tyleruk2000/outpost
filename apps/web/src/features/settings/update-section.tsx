@@ -10,6 +10,7 @@ import { CircleAlert, Download, RefreshCw, RotateCcw, Trash2, Upload } from "luc
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ErrorState, Notice } from "@/components/page";
+import { SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Progress, Select, Skeleton } from "@/components/ui/misc";
@@ -17,7 +18,6 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { useServerEvent } from "@/lib/events";
 import { notify } from "@/lib/notify";
 import { formatDateTime } from "@/lib/utils";
-import { SettingRow, SettingsSection } from "./parts";
 
 /** What updating from here can do, said plainly for each kind of installation. */
 export const installText: Record<InstallKind, { title: string; body: string }> = {

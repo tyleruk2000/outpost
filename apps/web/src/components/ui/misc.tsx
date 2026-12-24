@@ -446,7 +446,7 @@ export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
 /**
  * How something still loading says so to whatever holds it: called when the loading starts, and what it gives back
  * is called when it is over. A section of Settings provides it, and keeps the sections below it out of sight until
- * nothing inside it is loading, so that they do not move when it fills in (features/settings/section-order.tsx).
+ * nothing inside it is loading, so that they do not move when it fills in (components/settings/section-order.tsx).
  * Nothing provides it anywhere else.
  */
 export const StillLoading = createContext<(() => () => void) | null>(null);

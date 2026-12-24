@@ -13,13 +13,13 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
+import { GuideLink, MoreOptions, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Skeleton, Switch } from "@/components/ui/misc";
 import { chatKeys } from "@/features/chat/chat-data";
 import { ModelSetup } from "@/features/setup/model-setup";
 import { api, errorMessage } from "@/lib/api";
 import { AnswersOptions } from "./answers-options";
-import { GuideLink, MoreOptions, SettingsSection } from "./parts";
 
 /** Where the model runs, for the end of a sentence: "on this computer", "on your network, at 192.168.1.20:11434". */
 export function whereWords(status: Pick<AnswersStatus, "place" | "server">): string {

@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type SettingFailure, SettingFailureContext } from "./parts";
+import { type SettingFailure, SettingFailureContext } from "@/components/settings/parts";
 import { indexCost, indexStage, SemanticSection, secondsLeft, timeLeft } from "./semantic-section";
 
 const MODEL_ID = "built-in:all-MiniLM-L6-v2-q8-245889ee";

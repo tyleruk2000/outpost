@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { OnThisPi } from "@/components/on-this-pi";
 import { ErrorState, Notice, Rows } from "@/components/page";
+import { NumberSetting, SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,6 @@ import { useStorage } from "@/lib/queries";
 import { formatDateTime } from "@/lib/utils";
 import { passphraseProblem, RestorePassphrase } from "./backup-protection";
 import { backupSummary, checkText, kindText, protectionText, retryText, scheduleText, stagedText, waitingTitle } from "./backup-text";
-import { NumberSetting, SettingRow, SettingsSection } from "./parts";
 import { RestoreTestPart } from "./restore-test";
 import { RESTORE_LABEL, RestoreWords } from "./restore-words";
 

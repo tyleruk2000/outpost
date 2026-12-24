@@ -12,8 +12,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type SettingFailure, SettingFailureContext } from "@/components/settings/parts";
 import { AnswersSection } from "./answers-section";
-import { type SettingFailure, SettingFailureContext } from "./parts";
 
 const ADDRESS = "http://127.0.0.1:11434/v1";
 

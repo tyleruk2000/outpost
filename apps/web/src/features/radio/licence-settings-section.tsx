@@ -7,8 +7,8 @@
  */
 import { LICENCE_HELP_PATH, normaliseCallsign, RADIO_LICENCE_SETTING, type Settings } from "@outpost/shared";
 import { Link } from "react-router";
+import { SettingRow, SettingsSection, TextSetting } from "@/components/settings/parts";
 import { Switch } from "@/components/ui/misc";
-import { SettingRow, SettingsSection, TextSetting } from "@/features/settings/parts";
 
 export function RadioLicenceSettingsSection({
   settings,

@@ -11,6 +11,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, Download, PackageOpen, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { ErrorState, Notice, Rows } from "@/components/page";
+import { SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Progress, Select, Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
@@ -18,7 +19,6 @@ import { useServerEvent } from "@/lib/events";
 import { notify } from "@/lib/notify";
 import { useStorage } from "@/lib/queries";
 import { formatDateTime, formatNumber } from "@/lib/utils";
-import { SettingRow, SettingsSection } from "./parts";
 
 const DOWNLOAD = "download";
 const EXPORT_JOB = "export-all.run";

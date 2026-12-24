@@ -4,6 +4,15 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router";
 import { settingsGroups, settingsSections } from "@/components/nav";
 import { ErrorState, JumpLinks, Page, PageHeader } from "@/components/page";
+import {
+  NumberSetting,
+  type SettingFailure,
+  SettingFailureContext,
+  SettingRow,
+  SettingsSection,
+  TextSetting,
+} from "@/components/settings/parts";
+import { type SectionOrder, SectionOrderContext, useSectionOrder } from "@/components/settings/section-order";
 import { Segmented, Skeleton, Switch } from "@/components/ui/misc";
 import { AccessPinSetting } from "@/features/access/access-section";
 import { useAccess } from "@/features/access/data";
@@ -24,9 +33,7 @@ import { ClockSetting } from "./clock-setting";
 import { ExportSection } from "./export-section";
 import { HeightSetting } from "./height-setting";
 import { HttpsSection } from "./https-section";
-import { NumberSetting, type SettingFailure, SettingFailureContext, SettingRow, SettingsSection, TextSetting } from "./parts";
 import { FACE_OPTIONS, SPACING_OPTIONS } from "./reading-text";
-import { type SectionOrder, SectionOrderContext, useSectionOrder } from "./section-order";
 import { SemanticSection } from "./semantic-section";
 import { TextSizeSetting } from "./text-size-setting";
 import { ToolsSection } from "./tools-section";
@@ -102,7 +109,7 @@ export default function SettingsPage() {
   const info = system.data;
 
   // The sections are drawn from the top down, each once those above it have filled in, so that nothing above a
-  // section that is on the page changes size while the screen loads (section-order.tsx).
+  // section that is on the page changes size while the screen loads (components/settings/section-order.tsx).
   const { order, waiting } = useSectionOrder();
 
   // A link such as /settings#backup (the quick search's "Settings: Backup") lands on that section once it has been

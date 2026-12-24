@@ -3,9 +3,10 @@
  * this device only, like the theme. It scales the root font size (`lib/theme`), and
  * `public/pre-paint.js` puts it on the page before anything is drawn, so nothing jumps.
  */
+
+import { SettingRow } from "@/components/settings/parts";
 import { Segmented } from "@/components/ui/misc";
 import { type TextSize, useTheme } from "@/lib/theme";
-import { SettingRow } from "./parts";
 
 const NAMES: Record<TextSize, string> = { smaller: "Smaller", default: "Default", larger: "Larger", largest: "Largest" };
 

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { OnThisPi } from "@/components/on-this-pi";
 import { Notice } from "@/components/page";
+import { SettingRow, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useAccess } from "@/features/access/data";
@@ -16,7 +17,6 @@ import { manageLink } from "../manage/manage-data";
 import { AutomaticBackups } from "./automatic-backups";
 import { BackupProtectionRow, passphraseHeader, passphraseProblem, RestorePassphrase, startsAsProtected } from "./backup-protection";
 import { stagedText } from "./backup-text";
-import { SettingRow, SettingsSection } from "./parts";
 import { RESTORE_LABEL, RestoreWords } from "./restore-words";
 
 /**

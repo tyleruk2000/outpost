@@ -14,13 +14,13 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
+import { GuideLink, MoreOptions, SettingsSection } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Progress, Skeleton, Switch } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatNumber, hostOf, plural } from "@/lib/utils";
-import { GuideLink, MoreOptions, SettingsSection } from "./parts";
 import { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, SemanticOptions } from "./semantic-options";
 
 export { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, secondsLeft };

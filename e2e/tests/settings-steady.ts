@@ -6,7 +6,7 @@
  * (2,158 of it the tools section, 891 the mesh radios). A browser with scroll anchoring keeps the place of whoever is
  * reading below (Chromium, and the WebKit these tests run, which still let it slip by 84 px); one without, as Safari
  * long was, lets what was being read jump away (found 28 Nov 2026). Now a section is drawn once those above it have
- * filled in (apps/web/src/features/settings/section-order.tsx).
+ * filled in (apps/web/src/components/settings/section-order.tsx).
  *
  * Measured by where each section starts on the page, not by where the window is, so that the check does not depend
  * on what the browser does to hide a jump from a reader.

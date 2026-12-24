@@ -10,12 +10,12 @@ import { CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { useEffect } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
+import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/misc";
 import { RecommendedModels } from "@/features/setup/recommended-models";
 import { api, errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
-import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 export const PLACE: Record<NonNullable<AnswersStatus["place"]>, string> = {
   "this-computer": "this computer",
