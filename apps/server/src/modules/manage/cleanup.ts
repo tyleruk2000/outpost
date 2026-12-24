@@ -46,7 +46,7 @@ import {
   pgpKeys,
   settings as settingsTable,
 } from "../../db/schema.ts";
-import { VACUUM_JOB } from "../database/index.ts";
+import { VACUUM_JOB } from "../database/service.ts";
 import { type Entry, fileOf, type Inventory } from "./inventory.ts";
 import { foresee, type RemovePolicy, removeEntry } from "./remove.ts";
 import type { Surveyor } from "./survey.ts";

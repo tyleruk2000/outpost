@@ -4,8 +4,8 @@ import { PassThrough } from "node:stream";
 import type { DatabaseStatus } from "@outpost/shared";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { VACUUM_JOB } from "../src/modules/database/index.ts";
 import { checkFile } from "../src/modules/database/inspect.ts";
+import { VACUUM_JOB } from "../src/modules/database/service.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 const apps: TestApp[] = [];
