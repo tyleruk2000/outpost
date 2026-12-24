@@ -357,7 +357,8 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   article and the peak of `docker stats outpost-kiwix-1`.
   *Measured 20 December 2026 on a Pi 5 (8 GB), memory cgroup off, with **Physics by
   Wikipedia** (53 MB) in its place: Kiwix's library no longer lists Wikipedia 100, and the
-  download was refused with a message saying so. Kept on the NAS share, the archive was
+  download was refused with a message saying so. (Kiwix had begun listing it as the `full`
+  edition, which the entry did not name; the entry was corrected on 24 December 2026.) Kept on the NAS share, the archive was
   served 4 s after the download finished; five articles opened in 0.02 to 0.03 s each; a
   search across all 38 installed archives took 3.8 s; `kiwix-serve`'s resident memory went
   from 277 to 281 MB. The archive was removed afterwards; `kiwix-serve` held the removed

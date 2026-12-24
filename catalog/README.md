@@ -41,9 +41,9 @@ Follow [`schema/manifest.schema.json`](schema/manifest.schema.json)
       "format": "zim",
       "license": "CC BY-SA 4.0",
       "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
-      "lastVerified": "2026-11-15",
-      "sizeBytes": 333000000,
-      "source": { "type": "kiwix", "name": "wikipedia_en_100", "flavour": "" }
+      "lastVerified": "2026-12-24",
+      "sizeBytes": 364603062,
+      "source": { "type": "kiwix", "name": "wikipedia_en_100", "flavour": "full" }
     }
   ]
 }
@@ -60,10 +60,11 @@ Follow [`schema/manifest.schema.json`](schema/manifest.schema.json)
 A `source` is one of:
 
 - `{ "type": "kiwix", "name": "...", "flavour": "..." }`: a book in the
-  [Kiwix library](https://library.kiwix.org); `flavour` is `maxi`, `nopic`, `mini` or `""`
-  for a single edition. Outpost takes the address, size and SHA-256 from the feed just
-  before downloading. Never write a `.zim` address: Kiwix rebuilds books every month or
-  two and removes old builds.
+  [Kiwix library](https://library.kiwix.org); `flavour` is `maxi`, `nopic`, `mini`, `full` or
+  `""` for a single edition, exactly as the feed gives it: when the feed changes a book's
+  edition (`wikipedia_en_100` became `full` in November 2026), the entry is not found until it
+  follows. Outpost takes the address, size and SHA-256 from the feed just before downloading.
+  Never write a `.zim` address: Kiwix rebuilds books every month or two and removes old builds.
 - `{ "type": "http", "url": "https://...", "sha256": "...", "sizeBytes": 0, "version": "..." }`:
   a file at a fixed address, with the checksum and size of the file as you checked it
   (required for shipped entries). With both, a catalogue refresh never contacts the

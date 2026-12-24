@@ -824,13 +824,13 @@
       "license": "CC BY-SA 4.0",
       "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
       "homepage": "https://en.wikipedia.org",
-      "lastVerified": "2026-11-15",
+      "lastVerified": "2026-12-24",
       "tags": ["encyclopedia"],
-      "sizeBytes": 333000000,
+      "sizeBytes": 364603062,
       "source": {
         "type": "kiwix",
         "name": "wikipedia_en_100",
-        "flavour": ""
+        "flavour": "full"
       }
     },
     {
