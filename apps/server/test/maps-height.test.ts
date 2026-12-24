@@ -67,7 +67,11 @@ describe("the height of the ground at a point", () => {
     // The coast in detail, to zoom 12; a plain far to the south, to zoom 8 only.
     await installTerrain("coast", groundTiles(coast, { minZoom: 12, maxZoom: 12, bbox: BOX }), BOX);
     const south: [number, number, number, number] = [-2.5, 50.5, -1.5, 51.5];
-    await installTerrain("south", groundTiles(() => 40, { minZoom: 6, maxZoom: 8, bbox: south }), south);
+    await installTerrain(
+      "south",
+      groundTiles(() => 40, { minZoom: 6, maxZoom: 8, bbox: south }),
+      south,
+    );
     const there = await heightAt(51, -2);
     expect(there.body.heightMeters).toBeCloseTo(40, 0);
     expect(there.body.cellMeters).toBeGreaterThan(200);

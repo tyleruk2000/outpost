@@ -9,8 +9,15 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { decodeDirectory, decompress, encodeDirectory, directoryFromEntries } from "../src/modules/maps/pmtiles/directory.ts";
-import { Compression, HEADER_BYTES, PmtilesError, type PmtilesHeader, serializeHeader, TileType } from "../src/modules/maps/pmtiles/header.ts";
+import { decodeDirectory, decompress, directoryFromEntries, encodeDirectory } from "../src/modules/maps/pmtiles/directory.ts";
+import {
+  Compression,
+  HEADER_BYTES,
+  PmtilesError,
+  type PmtilesHeader,
+  serializeHeader,
+  TileType,
+} from "../src/modules/maps/pmtiles/header.ts";
 import { planExtract, type RangeReader } from "../src/modules/maps/pmtiles/plan.ts";
 import { LocalArchive } from "../src/modules/maps/pmtiles/reader.ts";
 import { tempDir } from "./temp.ts";
@@ -97,7 +104,9 @@ describe("a damaged or hostile PMTiles archive", () => {
   it("does not set aside memory for a leaf longer than the archive's leaves, or than the file", async () => {
     // The root: one pointer (run length 0) to a leaf 2 GB long.
     const root = zlib.gzipSync(encodeDirectory(directoryFromEntries([{ tileId: 0, runLength: 0, offset: 0, length: 2_000_000_000 }])));
-    const bytes = archiveOf(root, { leaves: zlib.gzipSync(encodeDirectory(directoryFromEntries([{ tileId: 0, runLength: 1, offset: 0, length: 10 }]))) });
+    const bytes = archiveOf(root, {
+      leaves: zlib.gzipSync(encodeDirectory(directoryFromEntries([{ tileId: 0, runLength: 1, offset: 0, length: 10 }]))),
+    });
     const file = write(bytes);
     const allocations: number[] = [];
     const allocUnsafe = Buffer.allocUnsafe.bind(Buffer);

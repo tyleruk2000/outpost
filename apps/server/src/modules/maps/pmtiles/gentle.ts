@@ -37,8 +37,8 @@ export async function sortGently(order: Uint32Array, compare: (a: number, b: num
     if (time.due()) await time.pause();
   }
   if (count <= RUN) return;
-  let source = order;
-  let target = new Uint32Array(count);
+  let source: Uint32Array = order;
+  let target: Uint32Array = new Uint32Array(count);
   for (let width = RUN; width < count; width *= 2) {
     for (let left = 0; left < count; left += 2 * width) {
       const middle = Math.min(count, left + width);

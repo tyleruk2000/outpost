@@ -96,7 +96,9 @@ describe("planning a large extract", () => {
   it("keeps the server's thread answering while it plans 1.4 million entries", async () => {
     const { read, entries } = bigIndex(10);
     expect(entries).toBe(1_398_101);
-    const { value: plan, ms } = await longestHold(() => planExtract(read, { bbox: [-180, -85.0511, 180, 85.0511], minZoom: 0, maxZoom: 10 }));
+    const { value: plan, ms } = await longestHold(() =>
+      planExtract(read, { bbox: [-180, -85.0511, 180, 85.0511], minZoom: 0, maxZoom: 10 }),
+    );
     expect(plan.entries.count).toBe(entries);
     expect(plan.tileCount).toBe(entries);
     // Every third tile shares the first blob: two thirds of the tiles, and the one shared blob, are fetched.

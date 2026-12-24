@@ -5,7 +5,8 @@ import { createTileSampler, type HeightTile, type TerrainExtent, terrainCellMete
 function touches(box: readonly [number, number, number, number], z: number, x: number, y: number): boolean {
   const scale = 2 ** z;
   const column = (lon: number) => Math.floor(((lon + 180) / 360) * scale);
-  const row = (lat: number) => Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * scale);
+  const row = (lat: number) =>
+    Math.floor(((1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2) * scale);
   return x >= column(box[0]) && x <= column(box[2]) && y >= row(box[3]) && y <= row(box[1]);
 }
 
@@ -20,7 +21,14 @@ describe("heights where terrain of different detail is held in different places"
     minzoom: 0,
     maxzoom: 12,
     bounds: [0, 0, 11, 11],
-    ...(parts ? { parts: [{ bounds: A, maxzoom: 12 }, { bounds: B, maxzoom: 8 }] } : {}),
+    ...(parts
+      ? {
+          parts: [
+            { bounds: A, maxzoom: 12 },
+            { bounds: B, maxzoom: 8 },
+          ],
+        }
+      : {}),
   });
   const sampler = (parts = true) =>
     createTileSampler({

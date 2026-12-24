@@ -432,7 +432,8 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
   };
 
   const rootLeaves: LeafPointer[] = [];
-  if (source.rootDirectoryLength > MAX_INFLATED_BYTES) throw new PmtilesError("This map source is damaged: its index is unreasonably large.");
+  if (source.rootDirectoryLength > MAX_INFLATED_BYTES)
+    throw new PmtilesError("This map source is damaged: its index is unreasonably large.");
   const root = decodeDirectory(
     decompress(await section(source.rootDirectoryOffset, source.rootDirectoryLength), source.internalCompression),
     entriesAllowed(source),

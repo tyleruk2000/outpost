@@ -72,7 +72,8 @@ describe("grid references read back", () => {
       const text = formatMgrs(point.lat, point.lon, 5);
       if (!text) continue;
       const read = parseMgrs(text);
-      if (!read || metresApart(read, point) > 2) failures.push(`${point.lat},${point.lon} ${text} -> ${read ? `${read.lat},${read.lon}` : "null"}`);
+      if (!read || metresApart(read, point) > 2)
+        failures.push(`${point.lat},${point.lon} ${text} -> ${read ? `${read.lat},${read.lon}` : "null"}`);
     }
     expect(failures.slice(0, 5)).toEqual([]);
   });
