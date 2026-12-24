@@ -466,3 +466,25 @@ describe("reading a GPX file as the server does", () => {
     });
   });
 });
+
+describe("the extent of a track", () => {
+  const line = (...points: Array<[number, number]>) => ({
+    type: "FeatureCollection" as const,
+    features: [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: points } }],
+  });
+
+  it("across the 180° meridian is the narrow box over it, its east past 180 as the map fits it, not the whole world", () => {
+    // Fiji: from 179.9° E over the meridian to 179.9° W.
+    const { bounds } = trackStats(line([179.9, -17], [180, -17.05], [-179.9, -17.1]));
+    expect(bounds![0]).toBeCloseTo(179.9, 9);
+    expect(bounds![2]).toBeCloseTo(180.1, 9);
+    expect(bounds![1]).toBeCloseTo(-17.1, 9);
+    expect(bounds![3]).toBeCloseTo(-17, 9);
+  });
+
+  it("stays as it was for a track that does not cross it, however wide", () => {
+    expect(trackStats(line([-3.1, 54.5], [-3, 54.6])).bounds).toEqual([-3.1, 54.5, -3, 54.6]);
+    // Most of the way round the world, the short way east to west.
+    expect(trackStats(line([-170, 0], [0, 0], [170, 0])).bounds).toEqual([-170, 0, 170, 0]);
+  });
+});

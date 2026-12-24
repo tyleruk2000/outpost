@@ -146,15 +146,83 @@ export function trackStats(collection: TrackCollection): TrackStats {
       ? [Math.min(bounds[0], lon!), Math.min(bounds[1], lat!), Math.max(bounds[2], lon!), Math.max(bounds[3], lat!)]
       : [lon!, lat!, lon!, lat!];
   };
+  // The spans of longitude each line and point covers, a step over the 180° meridian taken the short way: for a line
+  // over it, where plain least and greatest give the whole world.
+  const spans: Array<[number, number]> = [];
+  let crosses = false;
   for (const feature of collection.features) {
-    if (feature.geometry.type === "Point") extend(feature.geometry.coordinates);
+    if (feature.geometry.type !== "Point") continue;
+    extend(feature.geometry.coordinates);
+    spans.push([feature.geometry.coordinates[0]!, feature.geometry.coordinates[0]!]);
   }
   // Outlines count for the points and the extent, though not for the distance.
   for (const segment of segmentsOf(collection, true)) {
     pointCount += segment.length;
-    for (const position of segment) extend(position);
+    if (segment.length === 0) continue;
+    let along = segment[0]![0]!;
+    let west = along;
+    let east = along;
+    for (let i = 0; i < segment.length; i += 1) {
+      extend(segment[i]!);
+      if (i === 0) continue;
+      let step = segment[i]![0]! - segment[i - 1]![0]!;
+      // A jump of most of the way round that is a short step the other way (179.99° E to 179.99° W) is a step over
+      // the meridian; any other jump is taken as it is drawn.
+      if (Math.abs(step) > 180 && 360 - Math.abs(step) < 90) {
+        crosses = true;
+        step -= Math.sign(step) * 360;
+      }
+      along += step;
+      west = Math.min(west, along);
+      east = Math.max(east, along);
+    }
+    spans.push([west, east]);
+  }
+  if (crosses && bounds) {
+    const [west, east] = narrowestSpan(spans);
+    bounds = [west, (bounds as Bbox)[1], east, (bounds as Bbox)[3]];
   }
   return { distanceMeters: round(distance, 1), ascentMeters: hasElevation ? round(ascent, 1) : null, pointCount, bounds };
+}
+
+/**
+ * The narrowest span of longitude holding every one of `spans` (each west to east, unwrapped), round the world either
+ * way: its west in -180 to 180 and its east past 180 when it crosses the meridian, as the map fits such a box.
+ */
+function narrowestSpan(spans: Array<[number, number]>): [number, number] {
+  const normal = spans
+    .map(([west, east]): [number, number] => {
+      const turns = Math.floor((west + 180) / 360);
+      return [west - turns * 360, east - turns * 360];
+    })
+    .sort((a, b) => a[0] - b[0]);
+  if (normal.some(([west, east]) => east - west >= 360)) return [-180, 180];
+  const merged: Array<[number, number]> = [];
+  for (const [west, east] of normal) {
+    const last = merged[merged.length - 1];
+    if (last && west <= last[1]) last[1] = Math.max(last[1], east);
+    else merged.push([west, east]);
+  }
+  // The widest gap between one span's east and the next one's west, round the world: the box is everything else.
+  let widest = 0;
+  let after = -1;
+  for (let i = 0; i < merged.length; i += 1) {
+    const next = i + 1 < merged.length ? merged[i + 1]![0] : merged[0]![0] + 360;
+    const gap = next - merged[i]![1];
+    if (gap > widest) {
+      widest = gap;
+      after = i;
+    }
+  }
+  if (after < 0) return [-180, 180];
+  let west = merged[(after + 1) % merged.length]![0];
+  let east = merged[after]![1];
+  if (east < west) east += 360;
+  if (west >= 180) {
+    west -= 360;
+    east -= 360;
+  }
+  return [west, east];
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────

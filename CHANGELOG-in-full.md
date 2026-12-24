@@ -1201,6 +1201,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: a track over the 180° meridian is shown at its own size.** Its extent was the
+  least and greatest longitude, so a walk from 179.9° E to 179.9° W was the whole world
+  wide and showing it zoomed out to the world. A step over the meridian is now taken the
+  short way, and the extent's east goes past 180°, as the map fits such a box.
+
 - **Maps: an area that ends exactly on a tile edge no longer takes a row or column more.**
   Greenwich and the equator are tile edges at every zoom, so a box ending there planned,
   downloaded, measured and kept one extra column or row of tiles at each zoom. The edge now
