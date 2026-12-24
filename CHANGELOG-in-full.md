@@ -1201,6 +1201,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: an MGRS reference just north of 64° S is read, and so is a UTM northing of
+  exactly 10 000 000.** Outpost wrote both and could not read them back: a reference in
+  band E away from its zone's central meridian (the Antarctic Peninsula, the South
+  Shetlands) was taken 2 000 km too far north and refused, and a point a hair south of the
+  equator has eight figures of northing. A seeded sweep of 40 000 points, weighted to zone
+  and band edges, Norway, Svalbard and the poles, now reads back everything it writes.
+
 - **Maps: a walk of 6 or 8 hours draws its later hour rings where they belong.** The grid
   held whole minutes in a byte, so everything past 4 h 14 min read 254 minutes: the 5, 6,
   7 and 8 hour rings all lay on the outer edge, and a place 7 hours out said 4 h 14 min.

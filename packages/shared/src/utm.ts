@@ -474,7 +474,10 @@ export function parseMgrs(input: string): ReadGridReference | null {
     const bandSouth = -80 + BANDS.indexOf(band) * 8;
     const bottom = toUtm(bandSouth, centralMeridian(zone), { zone, hemisphere });
     if (!bottom) return null;
-    const lowest = Math.floor(bottom.northing / 100_000) * 100_000;
+    // A parallel's northing differs across a zone (in the south it is lower away from the central meridian, by a few
+    // kilometres at 64° S), so start a 100 km square lower: no band is near 2 000 km tall, and `inBand` refuses a
+    // repeat that lands outside it.
+    const lowest = Math.floor(bottom.northing / 100_000) * 100_000 - 100_000;
     let northing = row * 100_000 + nIn;
     while (northing < lowest) northing += 2_000_000;
     const position = fromUtm(zone, hemisphere, easting, northing);
@@ -512,7 +515,8 @@ export function parseMgrs(input: string): ReadGridReference | null {
  */
 export function parseUtmReadings(input: string): ReadGridReference[] {
   const text = input.trim().toUpperCase().replace(/[,;]/g, " ").replace(/\s+/g, " ");
-  const number = String.raw`(\d{1,7}(?:\.\d+)?)\s*(?:M\b)?\s*`;
+  // Up to 8 figures: a northing of exactly 10 000 000 (the equator, from the south) is written, and so is read.
+  const number = String.raw`(\d{1,8}(?:\.\d+)?)\s*(?:M\b)?\s*`;
   const ups = new RegExp(String.raw`^UPS\s*(N|S|NORTH|SOUTH)\s+${number}E?\s+${number}N?$`).exec(text);
   if (ups) {
     const hemisphere: Hemisphere = ups[1]!.startsWith("N") ? "N" : "S";
