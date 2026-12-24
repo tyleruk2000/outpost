@@ -14,8 +14,8 @@
 import "./engine";
 import { Map as MapLibreMap } from "maplibre-gl";
 import type { LatLon } from "@/lib/map/geo";
+import { countryLabelPoints, SOURCE_IDS } from "@/lib/map/style";
 import type { StyleSpecification } from "@/lib/map/style-types";
-import { countryLabelPoints, SOURCE_IDS } from "../lib/style";
 import { providePlaceImages } from "./place-images";
 
 export type PrintMapFailure =

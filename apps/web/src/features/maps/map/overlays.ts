@@ -7,14 +7,14 @@
 import { type Bbox, haversineMeters, type InstalledRegion, type MarkerDto, type TrackWithGeometryDto } from "@outpost/shared";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import { bboxRing, circleRing, formatDistance, type LatLon, metersPerPixel } from "@/lib/map/geo";
+import { MAGNETIC_HEX, MARKER_HEX } from "@/lib/map/palette";
+import { BADGE, iconOf, isDrawn, PLACE_IMAGE_PREFIX, pageKey } from "@/lib/map/place-icons";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification, SourceSpecification } from "@/lib/map/style-types";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
 import { measure } from "../lib/measure";
-import { MAGNETIC_HEX, MARKER_HEX } from "../lib/palette";
-import { BADGE, iconOf, isDrawn, PLACE_IMAGE_PREFIX, pageKey } from "../lib/place-icons";
 import { trackAreas, trackEnds, trackLines } from "../lib/profile";
 import { midpoints } from "../lib/route-edit";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 import { utmGridLayers } from "../print/utm-grid";
 import { gridLayers, relayLayers, sightLayers } from "../radio/layers";
 import { reachLayers } from "../reach/reach-map";

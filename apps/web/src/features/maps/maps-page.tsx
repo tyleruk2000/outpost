@@ -17,7 +17,17 @@ import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
+import { contoursSupported } from "@/lib/map/contours";
 import type { LatLon } from "@/lib/map/geo";
+import {
+  DEFAULT_MAP_STYLE,
+  isMapStyleId,
+  MAP_STYLE_KEY,
+  MAP_STYLES,
+  type MapStyleId,
+  NIGHT_STYLE_NOTE,
+  ROAD_NUMBERS_KEY,
+} from "@/lib/map/map-styles";
 import { STORAGE_KEYS } from "@/lib/map/view";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
@@ -39,17 +49,7 @@ import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { useKeepMap } from "./keep/use-keep-map";
-import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
-import {
-  DEFAULT_MAP_STYLE,
-  isMapStyleId,
-  MAP_STYLE_KEY,
-  MAP_STYLES,
-  type MapStyleId,
-  NIGHT_STYLE_NOTE,
-  ROAD_NUMBERS_KEY,
-} from "./lib/map-styles";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";

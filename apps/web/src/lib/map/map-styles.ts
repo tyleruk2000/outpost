@@ -18,11 +18,11 @@
  * layer draws nothing. `roadNumberLayers` draws `ref` instead, when asked for.
  */
 import type { Flavor } from "@protomaps/basemaps";
-import type { LayerSpecification } from "@/lib/map/style-types";
-import { IMAGERY_SOURCE_PREFIX } from "../imagery/style";
+import { IMAGERY_SOURCE_PREFIX } from "./imagery-style";
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./palette";
 import { PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX } from "./place-icons";
 import type { MapFlavour, MapTheme } from "./style";
+import type { LayerSpecification } from "./style-types";
 
 export const MAP_STYLE_IDS = ["standard", "road", "road-uk", "walking", "high-contrast", "night", "low-ink"] as const;
 export type MapStyleId = (typeof MAP_STYLE_IDS)[number];

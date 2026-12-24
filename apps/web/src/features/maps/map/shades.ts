@@ -8,8 +8,8 @@
  * (`outpost-shade://`), never fetched: the bytes stay in the page.
  */
 
+import { UNDER_LABELS } from "@/lib/map/style";
 import type { LayerSpecification, SourceSpecification } from "@/lib/map/style-types";
-import { UNDER_LABELS } from "../lib/style";
 
 export const SHADE_PROTOCOL = "outpost-shade";
 

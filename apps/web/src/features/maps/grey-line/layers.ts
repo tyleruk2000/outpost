@@ -14,8 +14,8 @@
  * go above those cells and beneath everything a person has placed.
  */
 
+import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "../lib/style";
 
 export const GREY_LINE_SOURCE = "o-grey-line";
 

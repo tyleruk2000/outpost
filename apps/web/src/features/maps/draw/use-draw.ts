@@ -10,10 +10,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
 import type { LatLon } from "@/lib/map/geo";
+import { MARKER_HEX } from "@/lib/map/palette";
 import { ROUTE_DRAFT_KEY } from "@/lib/map/view";
 import type { StoredTab } from "../browse/sheet-page";
 import type { useSaveRoute } from "../data";
-import { MARKER_HEX } from "../lib/palette";
 import {
   addPoint,
   closeLoop,

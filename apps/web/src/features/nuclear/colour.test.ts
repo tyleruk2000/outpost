@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { computeEffects, type EffectFamily } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { scenarioDocument } from "./document";
 import { FAMILY_HUE, familyColour, nuclearData, nuclearLayers } from "./layers";
 import { LEGEND_FAMILIES } from "./nuclear-page";

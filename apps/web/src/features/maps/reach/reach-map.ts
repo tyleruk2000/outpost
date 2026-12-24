@@ -8,8 +8,8 @@
  */
 import type { Bbox, StreetsReachResult } from "@outpost/shared";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 import { reachTimeText } from "../road-route/street-words";
 
 export const REACH_SOURCE = "o-reach";

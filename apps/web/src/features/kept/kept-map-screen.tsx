@@ -18,8 +18,6 @@ import { Notice } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
 import { useGeolocation, useIsDesktop, useMapTheme, useReachRamp, useShadeColour } from "@/features/maps/hooks";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "@/features/maps/lib/coords";
-import { iconOf } from "@/features/maps/lib/place-icons";
-import type { StyleInput } from "@/features/maps/lib/style";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { coverageData, locationData, markersData, tracksData } from "@/features/maps/map/overlays";
 import { canShade } from "@/features/maps/map/shades";
@@ -32,6 +30,8 @@ import { RANGE_SHADE_OPACITY, RANGE_SOURCE, rangeShade, rangesData } from "@/fea
 import { errorMessage } from "@/lib/api";
 import { EMPTY } from "@/lib/map/feature-collection";
 import { bboxUnion, formatDistance } from "@/lib/map/geo";
+import { iconOf } from "@/lib/map/place-icons";
+import type { StyleInput } from "@/lib/map/style";
 import { DEFAULT_VIEW, STORAGE_KEYS } from "@/lib/map/view";
 import { notify } from "@/lib/notify";
 import { plural } from "@/lib/utils";

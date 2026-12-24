@@ -1,9 +1,9 @@
 /** Small hooks shared by the maps screen's components. */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FALLBACK_NIGHT, FALLBACK_THEME } from "@/lib/map/palette";
+import type { MapFlavour, MapTheme } from "@/lib/map/style";
 import { useTheme } from "@/lib/theme";
 import { mixOklch, oklchToHex, parseOklch, tokenToHex } from "./lib/color";
-import { FALLBACK_NIGHT, FALLBACK_THEME } from "./lib/palette";
-import type { MapFlavour, MapTheme } from "./lib/style";
 
 /**
  * Where Maps has its wide layout, the panel beside the map: from 1024 px, and from 768 px with a mouse or a trackpad.

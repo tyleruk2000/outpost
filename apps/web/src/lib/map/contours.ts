@@ -9,7 +9,7 @@
  * Nothing here touches MapLibre or a worker, so it can be checked in tests.
  */
 import type { Bbox } from "@outpost/shared";
-import { overlaps } from "@/lib/map/geo";
+import { overlaps } from "./geo";
 
 /** The address scheme the map asks for contour tiles through. It never leaves the browser. */
 export const CONTOUR_PROTOCOL = "outpost-contours";

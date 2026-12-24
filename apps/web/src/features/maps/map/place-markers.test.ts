@@ -1,7 +1,7 @@
 import type { MarkerDto } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { FALLBACK_THEME, MARKER_HEX } from "../lib/palette";
-import { parsePlaceImageId } from "../lib/place-icons";
+import { FALLBACK_THEME, MARKER_HEX } from "@/lib/map/palette";
+import { parsePlaceImageId } from "@/lib/map/place-icons";
 import { markersData, OVERLAY_LAYERS, overlayLayers } from "./overlays";
 import { drawPlaceImage, PLACE_IMAGE_SIZE } from "./place-images";
 

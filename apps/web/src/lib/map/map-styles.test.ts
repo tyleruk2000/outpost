@@ -1,9 +1,8 @@
 import type { MapSources } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { OVERLAY_LAYERS, overlayLayers } from "@/features/maps/map/overlays";
+import { walkLayers } from "@/features/maps/walk/walk-map";
 import { rangeLayers } from "@/features/repeaters/map/range";
-import type { LayerSpecification } from "@/lib/map/style-types";
-import { OVERLAY_LAYERS, overlayLayers } from "../map/overlays";
-import { walkLayers } from "../walk/walk-map";
 import {
   contrastRatio,
   MAP_STYLE_IDS,
@@ -18,6 +17,7 @@ import {
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./palette";
 import { PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX, parsePlaceImageId, placeImageId } from "./place-icons";
 import { buildStyle, type StyleInput } from "./style";
+import type { LayerSpecification } from "./style-types";
 
 const area = [-3.4, 54.3, -2.6, 54.75] as [number, number, number, number];
 const installed: MapSources = {

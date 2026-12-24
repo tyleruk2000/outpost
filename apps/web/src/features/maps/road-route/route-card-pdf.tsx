@@ -12,13 +12,13 @@ import { Button } from "@/components/ui/button";
 import { Segmented, Spinner } from "@/components/ui/misc";
 import { AID_PAPER_KEY, type AidPaper, isAidPaper, likelyPaper } from "@/features/encryption/paper-aids";
 import { errorMessage } from "@/lib/api";
+import { regionsCacheKey } from "@/lib/map/tiles";
 import { readStored, writeStored } from "@/lib/map/view";
 import { PAPERS } from "@/lib/pdf/paper";
 import { PdfActions } from "@/lib/pdf/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 import { plural } from "@/lib/utils";
 import { useMapOverview, useMapSources } from "../data";
-import { regionsCacheKey } from "../lib/tiles";
 import { routeCardDocument } from "./route-card";
 import { type CardRoute, type RouteMap, routeOverviewMap } from "./route-map";
 

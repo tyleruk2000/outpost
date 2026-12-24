@@ -4,8 +4,8 @@
  */
 import type { RoadRouteResult, StreetsRouteResult } from "@outpost/shared";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 import { legLines } from "./words";
 
 export const ROAD_ROUTE_SOURCE = "o-road-route";

@@ -11,11 +11,11 @@ import { searchRowFocus } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
 import { formatDistance, type LatLon } from "@/lib/map/geo";
+import { iconOf } from "@/lib/map/place-icons";
 import { useDebounced } from "@/lib/use-debounced";
 import { keepFieldFocus, useDismiss } from "@/lib/use-dismiss";
 import { cn } from "@/lib/utils";
 import { usePlaceSearch } from "./data";
-import { iconOf } from "./lib/place-icons";
 import { buildSearchResults, type SearchResult } from "./lib/search";
 import { mapSurface, PlaceMark } from "./ui";
 

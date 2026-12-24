@@ -8,12 +8,12 @@ import type { MapOverview, MarkerDto, TrackDto, TrackWithGeometryDto } from "@ou
 import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useState } from "react";
 import { EMPTY } from "@/lib/map/feature-collection";
 import type { LatLon } from "@/lib/map/geo";
+import { MARKER_HEX } from "@/lib/map/palette";
+import { iconOf, pinGlyphOf } from "@/lib/map/place-icons";
 import { useTrackGeometries } from "./data";
 import { roadLine } from "./directions/shown-line";
 import { endsData } from "./directions/words";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
-import { MARKER_HEX } from "./lib/palette";
-import { iconOf, pinGlyphOf } from "./lib/place-icons";
 import type { MapEngine } from "./map/engine";
 import { coverageData, markersData, pointData, tracksData } from "./map/overlays";
 import type { PlaceDraft } from "./panels/places";

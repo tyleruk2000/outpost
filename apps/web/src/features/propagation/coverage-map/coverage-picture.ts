@@ -9,12 +9,12 @@
  * so when a device cannot draw it.
  */
 import type { CoverageQuantity, CoverageResult, MapSources } from "@outpost/shared";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
-import { buildStyle } from "@/features/maps/lib/style";
 import { overlayLayers, overlaySources } from "@/features/maps/map/overlays";
 import { deviceLimits, drawPage, PrintMap } from "@/features/maps/print/export";
 import { errorMessage } from "@/lib/api";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { frameOfBox } from "@/lib/map/scale";
+import { buildStyle } from "@/lib/map/style";
 import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/lib/pdf/paper";
 import { measureOf, renderPdf } from "@/lib/print-kit";
 import { coverageFeatures, PROPAGATION_SOURCE } from "../map/layers";

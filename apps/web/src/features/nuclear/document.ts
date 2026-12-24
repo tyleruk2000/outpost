@@ -17,7 +17,7 @@ import {
   roundDistance,
   type ScenarioLetter,
 } from "@outpost/shared";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { type Block, toMarkdown } from "@/lib/pdf/blocks";
 import type { Rgb, SheetItem } from "@/lib/pdf/sheet";
 import { FAMILY_HUE, FAMILY_LINES } from "./layers";

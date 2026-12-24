@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { PLACE_ICON_NAMES } from "../lib/place-icons";
+import { PLACE_ICON_NAMES } from "@/lib/map/place-icons";
 import { draftOf, isDraftChanged, type PlaceDraft, PlaceEditor, PlacesList } from "./places";
 
 const marker = (id: string, name: string, extra: Partial<MarkerDto> = {}): MarkerDto => ({

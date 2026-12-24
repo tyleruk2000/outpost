@@ -20,10 +20,10 @@ import type { HeardSourceId } from "@outpost/shared";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import { Switch } from "@/components/ui/misc";
-import type { MapTheme } from "@/features/maps/lib/style";
-import { MAP_FONTS } from "@/features/maps/lib/style";
 import type { OverlaySource } from "@/features/maps/map/overlays";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { MapTheme } from "@/lib/map/style";
+import { MAP_FONTS } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
 import { cn, timeAgo } from "@/lib/utils";
 

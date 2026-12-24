@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { contrastRatio } from "@/features/maps/lib/map-styles";
+import { contrastRatio } from "@/lib/map/map-styles";
 import { passSkyPath, predictPasses } from "./engine";
 import { SkyPlot } from "./sky-plot";
 import { ESHAIL, FUNCUBE } from "./test-orbits";

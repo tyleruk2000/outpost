@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeServer, installBrowserStubs, location, renderScreen } from "@/features/downloads/test-support";
+import { imageryStyle, withImagery } from "@/lib/map/imagery-style";
+import type { MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import type { MapTheme } from "../lib/style";
 import { SatellitePicture } from "./panel";
-import { imageryStyle, withImagery } from "./style";
 import { imageryCredits, setsInView, useSatellite } from "./use-satellite";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));

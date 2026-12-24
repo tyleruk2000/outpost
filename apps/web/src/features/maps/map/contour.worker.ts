@@ -15,7 +15,7 @@ import {
   type ContourRequest,
   contourInterval,
   parseContourRequest,
-} from "../lib/contours";
+} from "@/lib/map/contours";
 
 export type ContourWorkerRequest = { type: "tile"; id: number; url: string } | { type: "cancel"; id: number };
 export type ContourWorkerResponse = { id: number; data: ArrayBuffer } | { id: number; error: string };

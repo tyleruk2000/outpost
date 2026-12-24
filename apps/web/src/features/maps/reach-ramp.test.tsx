@@ -10,9 +10,9 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { drawnRange, setRangesShown } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { setNightShading, useReachRamp } from "./hooks";
 import { oklchToHex, parseOklch } from "./lib/color";
-import { FALLBACK_THEME } from "./lib/palette";
 import type { PrintContext, PrintDraft } from "./print/overlays";
 
 const painted = vi.hoisted(() => ({ calls: [] as Array<{ colour: string; ramp: readonly string[] | null }> }));

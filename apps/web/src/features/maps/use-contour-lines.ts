@@ -6,8 +6,8 @@
 import type { MapOverview } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { type ContourReach, contourReach, contoursSupported } from "@/lib/map/contours";
 import { notify } from "@/lib/notify";
-import { type ContourReach, contourReach, contoursSupported } from "./lib/contours";
 import type { MapEngine } from "./map/engine";
 import { CONTOUR_NOTES } from "./map-chrome";
 

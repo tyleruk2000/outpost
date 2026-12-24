@@ -31,8 +31,8 @@ import {
 } from "@outpost/shared";
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { regionsCacheKey } from "@/features/maps/lib/tiles";
 import { ApiError, api } from "@/lib/api";
+import { regionsCacheKey } from "@/lib/map/tiles";
 import { notify } from "@/lib/notify";
 import { formatNumber, localId } from "@/lib/utils";
 import { TILE_ENCODING_HEADER } from "@/sw/rules";

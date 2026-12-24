@@ -11,9 +11,9 @@
 import type { FeatureProvenance, PopulationGridResponse, ReferenceLayerId, ReferenceOverlayResponse } from "@outpost/shared";
 import type { ExpressionSpecification } from "maplibre-gl";
 import { tokenToHex } from "@/features/maps/lib/color";
-import { pageKey } from "@/features/maps/lib/place-icons";
-import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "@/features/maps/lib/style";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import { pageKey } from "@/lib/map/place-icons";
+import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
 import { formatNumber } from "@/lib/utils";
 

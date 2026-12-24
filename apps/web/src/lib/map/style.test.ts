@@ -1,6 +1,6 @@
 import type { MapSources } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { overlayLayers, overlaySources } from "../map/overlays";
+import { overlayLayers, overlaySources } from "@/features/maps/map/overlays";
 import { CONTOUR_PROTOCOL, parseContourRequest } from "./contours";
 import { FALLBACK_THEME } from "./palette";
 import { BASE_LAYER_IDS, buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput, tunedFlavor } from "./style";

@@ -43,7 +43,7 @@ after "busy".
 - Heights: `GET /api/maps/height`; at most one request per 100 ms, last 32 cached in the page,
   last four decoded terrain tiles on the server. All heights format through
   `apps/web/src/lib/heights.ts`.
-- Place icons: `apps/web/src/features/maps/lib/place-icons.ts`, made into map images on first
+- Place icons: `apps/web/src/lib/map/place-icons.ts`, made into map images on first
   use by `map/place-images.ts`.
 - Sun and moon: `apps/web/src/features/maps/lib/sun.ts` (Meeus, as NOAA; sunrise at −0.833°)
   and `lib/moon.ts`; US Naval Observatory checks in `lib/sun.test.ts`.

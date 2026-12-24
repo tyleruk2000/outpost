@@ -38,10 +38,10 @@ import {
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
-import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
 import { paintShade, rgbOf, type ShadePicture } from "@/features/maps/map/shades";
 import { formatHeight as formatFineHeight } from "@/lib/heights";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
 import { formatNumber } from "@/lib/utils";
 

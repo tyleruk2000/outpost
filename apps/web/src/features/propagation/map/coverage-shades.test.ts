@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { CELL_OPACITY, CELL_OPACITY_DARK, cellOpacity, propagationLayers } from "./layers";
 
 const css = fs.readFileSync(path.resolve(import.meta.dirname, "../../../styles/tokens.css"), "utf8");

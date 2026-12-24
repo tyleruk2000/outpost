@@ -5,8 +5,8 @@
  */
 
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import type { MapTheme } from "../lib/style";
 
 export const RECORDING_SOURCE = "o-recording";
 

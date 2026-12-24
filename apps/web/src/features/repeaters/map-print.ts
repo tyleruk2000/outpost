@@ -3,10 +3,10 @@
  * well as the repeaters', both drawn by the repeaters' range layers. Read by the print dialog alone.
  */
 import { rangeRadio } from "@outpost/shared";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
 import { mapOverlayPrint } from "@/features/maps/map/overlay-screen";
 import { shadeStyle } from "@/features/maps/map/shades";
 import { paperShades } from "@/features/maps/print/range-paper";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { isIntoRepeater, isReachDrawn, rangesData, rangesShown, reachPromiseWords, reachSurroundingsWords } from "./map/range";
 import { repeatersOverlay } from "./map-overlay";
 

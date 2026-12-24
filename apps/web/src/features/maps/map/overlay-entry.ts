@@ -25,8 +25,8 @@
  * import it from anywhere.
  */
 
+import type { MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import type { MapTheme } from "../lib/style";
 
 /**
  * The places in the map's stack where a feature's layers may stand, from the ground up. Each is a fixed point among

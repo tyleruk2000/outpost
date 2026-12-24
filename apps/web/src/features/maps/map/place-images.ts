@@ -18,10 +18,10 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { drawFoodImage } from "@/features/layers/food-symbols";
 import { drawRepeaterImage } from "@/features/repeaters/map/band-shapes";
+import { nightRed } from "@/lib/map/map-styles";
+import { MARKER_HEX } from "@/lib/map/palette";
+import { BADGE, GLYPH_ON, PLACE_GLYPHS, parsePlaceImageId } from "@/lib/map/place-icons";
 import { drawHatchImage } from "../grey-line/layers";
-import { nightRed } from "../lib/map-styles";
-import { MARKER_HEX } from "../lib/palette";
-import { BADGE, GLYPH_ON, PLACE_GLYPHS, parsePlaceImageId } from "../lib/place-icons";
 
 /** The side of a picture in the map's own pixels: the disc, its ring, and a pixel to spare so the edge is never clipped. */
 export const PLACE_IMAGE_SIZE = (BADGE.radius + BADGE.ring + 1) * 2;

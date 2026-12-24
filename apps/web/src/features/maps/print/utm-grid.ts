@@ -9,8 +9,8 @@
  */
 import { type Bbox, fromUps, fromUtm, toGrid, toUps, toUtm } from "@outpost/shared";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 
 /** The source the map on screen draws the grid from (lib/use-utm-grid.ts). */
 export const UTM_SOURCE = "o-utm";

@@ -31,7 +31,7 @@ export const MARKER_COLOR_HEX: Record<MarkerColor, string> = {
  * map is used for: where to sleep, park, drink, eat and get help, what to head for and
  * what to keep away from. "pin" is the plain dot every place had before there were
  * icons, and what a place has until one is chosen. The drawings are in the web app
- * (`features/maps/lib/place-icons.ts`); the names GPX files use for them are in the
+ * (`lib/map/place-icons.ts`); the names GPX files use for them are in the
  * server (`modules/maps/waypoint-symbols.ts`).
  */
 export const MARKER_ICONS = [

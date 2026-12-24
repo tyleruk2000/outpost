@@ -31,14 +31,14 @@ import {
   isCornerHandle,
   moveBoxHandle,
 } from "@/lib/map/box-handles";
+import { CONTOUR_PROTOCOL } from "@/lib/map/contours";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import { type BoxResult, boxFromCorners, type LatLon, wrapLongitude } from "@/lib/map/geo";
 import { arrowNudge } from "@/lib/map/nudge";
+import { buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput } from "@/lib/map/style";
+import { createTileLoader, TILE_PROTOCOL } from "@/lib/map/tiles";
 import type { CameraView } from "@/lib/map/view";
-import { CONTOUR_PROTOCOL } from "../lib/contours";
 import { midpoints } from "../lib/route-edit";
-import { buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput } from "../lib/style";
-import { createTileLoader, TILE_PROTOCOL } from "../lib/tiles";
 import { loadContourTile } from "./contours";
 import {
   boxData,

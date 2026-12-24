@@ -1,8 +1,8 @@
 /** The colour the shading pictures are painted in follows the night style (outpost-oyny). */
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { FALLBACK_NIGHT, FALLBACK_THEME } from "@/lib/map/palette";
 import { setNightShading, useShadeColour } from "./hooks";
-import { FALLBACK_NIGHT, FALLBACK_THEME } from "./lib/palette";
 
 describe("the shading's colour", () => {
   afterEach(() => setNightShading(false));

@@ -11,8 +11,6 @@
  */
 import type { Bbox, InstalledRegion, MapSources, RoadRouteResult, StreetsRouteResult } from "@outpost/shared";
 import { drawWithMapLibre } from "@/features/household-papers/binder-map";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
-import { buildStyle } from "@/features/maps/lib/style";
 import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
@@ -20,8 +18,10 @@ import { type MapFigure, mapFigureBlock } from "@/features/nuclear/print-figures
 import { frameFor, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { errorMessage } from "@/lib/api";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import type { Frame } from "@/lib/map/scale";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
+import { buildStyle } from "@/lib/map/style";
 import { PRINT_COLOURS as C, escapeSvg, PRINT_FONT, type PrintPaper, round, sheetItemsToSvg } from "@/lib/print-kit";
 import { measureOf } from "@/lib/print-kit/tokens";
 import { legLines, routeBounds } from "./words";

@@ -2,8 +2,8 @@
 
 import type { FeatureCollection } from "@/lib/map/feature-collection";
 import type { LatLon } from "@/lib/map/geo";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 import type { Resection } from "./resection";
 
 export const RESECTION_SOURCE = "o-resection";

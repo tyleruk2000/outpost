@@ -6,9 +6,9 @@
  * give way to the map's own, so switching them on never buries the map.
  */
 import { formatMHz, type RepeaterOverlayResponse } from "@outpost/shared";
-import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { circleRing } from "@/lib/map/geo";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
 import { formatNumber } from "@/lib/utils";
 import { bandShape } from "./band-shapes";

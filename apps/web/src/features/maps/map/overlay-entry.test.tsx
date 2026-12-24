@@ -6,7 +6,7 @@
  */
 import { render, renderHook, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { FALLBACK_THEME } from "../lib/palette";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { PRINT_OVERLAYS } from "../print/overlays";
 import { type AnyMapOverlay, layersAt, mapOverlay } from "./overlay-entry";
 import { MAP_OVERLAYS } from "./overlay-list";

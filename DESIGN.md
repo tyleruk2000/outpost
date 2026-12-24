@@ -170,7 +170,7 @@ All three are bundled and served locally. Fixed rem scale, ratio about 1.2:
   that float.
 - Icons are Lucide, stroke 1.6 in navigation. The icons of saved places on the map are
   drawn for the size of a marker, in the same line style
-  (`apps/web/src/features/maps/lib/place-icons.ts`).
+  (`apps/web/src/lib/map/place-icons.ts`).
 - No side-stripe accents, gradient text, glass, or icon-in-a-tinted-square tiles.
 
 ## Layout

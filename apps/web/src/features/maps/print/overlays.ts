@@ -29,19 +29,19 @@
  */
 
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
+import { CONTOUR_MIN_ZOOM, contourInterval, contourReach } from "@/lib/map/contours";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { overlaps } from "@/lib/map/geo";
 import { type Graticule, graticuleLines } from "@/lib/map/graticule";
+import type { MapStyleId } from "@/lib/map/map-styles";
 import { formatScale, latitudeAt, longitudeAt, mercatorX, mercatorY, scaleForZoom } from "@/lib/map/scale";
+import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "@/lib/map/style";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "@/lib/map/style-types";
 import { plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
 import { mapMoment } from "../grey-line/time";
 import { imageryOnPage, SATELLITE_OVERLAY } from "../imagery/print";
-import { CONTOUR_MIN_ZOOM, contourInterval, contourReach } from "../lib/contours";
-import type { MapStyleId } from "../lib/map-styles";
-import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "../lib/style";
 import { utmGridShown } from "../lib/use-utm-grid";
 import { MAP_OVERLAY_PRINTS } from "../map/overlay-print-list";
 import { printEntriesOf } from "../map/overlay-screen";

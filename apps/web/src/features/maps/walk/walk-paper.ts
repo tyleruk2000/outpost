@@ -8,8 +8,8 @@
 import type { InstalledRegion, WalkReach } from "@outpost/shared";
 import { WALK_PACES } from "@outpost/shared";
 import { formatDistance } from "@/lib/map/geo";
+import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification, SourceSpecification } from "@/lib/map/style-types";
-import { MAP_FONTS, type MapTheme } from "../lib/style";
 import { keepShade, releaseShade, type Shade } from "../map/shades";
 import { encodeShadeNow } from "../print/range-paper";
 import { formatWalkTime, ringStep, WALK_SHADE_OPACITY, walkData, walkGrid, walkShade } from "./walk-map";

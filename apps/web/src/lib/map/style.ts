@@ -11,8 +11,6 @@
  */
 import type { MapSources } from "@outpost/shared";
 import { type Flavor, namedFlavor, layers as protomapsLayers } from "@protomaps/basemaps";
-import type { LayerSpecification, SourceSpecification, StyleSpecification } from "@/lib/map/style-types";
-import { hasImagery, imageryStyle, withImagery } from "../imagery/style";
 import {
   CONTOUR_ELEVATION_KEY,
   CONTOUR_LEVEL_KEY,
@@ -21,7 +19,9 @@ import {
   CONTOUR_SOURCE_LAYER,
   contourTemplate,
 } from "./contours";
+import { hasImagery, imageryStyle, withImagery } from "./imagery-style";
 import { type MapStyleId, readableNames, roadNumberLayers, styleVariant } from "./map-styles";
+import type { LayerSpecification, SourceSpecification, StyleSpecification } from "./style-types";
 import { tileTemplate } from "./tiles";
 
 export type MapFlavour = "light" | "dark";
@@ -87,7 +87,7 @@ export interface StyleInput {
   hillshade: boolean;
   /** Draw contour lines, traced on this device from the same terrain, if any is installed. */
   contours?: boolean;
-  /** Draw installed satellite imagery beneath the roads and names (see imagery/style.ts). */
+  /** Draw installed satellite imagery beneath the roads and names (see imagery-style.ts). */
   satellite?: boolean;
   /** The style chosen (map-styles.ts). Left out, or "standard", the map is drawn as it always was. */
   mapStyle?: MapStyleId;

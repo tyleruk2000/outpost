@@ -10,8 +10,6 @@
  * map and how to get one. Nothing is fetched from anywhere: the map is what is installed.
  */
 import type { Bbox, InstalledRegion, MapSources } from "@outpost/shared";
-import { FALLBACK_THEME } from "@/features/maps/lib/palette";
-import { buildStyle } from "@/features/maps/lib/style";
 import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
@@ -19,8 +17,10 @@ import { GET_A_MAP, type MapFigure, mapFigureBlock } from "@/features/nuclear/pr
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { errorMessage } from "@/lib/api";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import type { Frame, PixelSize } from "@/lib/map/scale";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
+import { buildStyle } from "@/lib/map/style";
 import type { StyleSpecification } from "@/lib/map/style-types";
 import type { Block } from "@/lib/pdf/blocks";
 import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/lib/pdf/paper";

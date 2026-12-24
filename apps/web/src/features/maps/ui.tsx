@@ -7,9 +7,9 @@ import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { floating } from "@/components/ui/menu";
 import { Skeleton, Tooltip } from "@/components/ui/misc";
+import { MARKER_COLOR_NAMES, MARKER_HEX } from "@/lib/map/palette";
+import { BADGE, type DrawnIcon, GLYPH_ON, isDrawn, PLACE_GLYPHS, PLACE_ICON_NAMES } from "@/lib/map/place-icons";
 import { cn } from "@/lib/utils";
-import { MARKER_COLOR_NAMES, MARKER_HEX } from "./lib/palette";
-import { BADGE, type DrawnIcon, GLYPH_ON, isDrawn, PLACE_GLYPHS, PLACE_ICON_NAMES } from "./lib/place-icons";
 
 /** The project's floating surface, for things that sit over the map. */
 export const mapSurface = cn(floating, "z-auto min-w-0 p-0");
