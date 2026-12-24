@@ -1,6 +1,6 @@
 /**
  * compose.yaml gives the container its zone as TZ (deploy/pi/install.sh writes the Pi's). The image is
- * node:26-bookworm-slim, where the system's zone files may be missing: Node keeps its own copy of the
+ * node:26-trixie-slim, where the system's zone files may be missing: Node keeps its own copy of the
  * zone database in its ICU data, and this proves TZ alone is enough, with the system's zone files out
  * of reach (TZDIR pointing at nothing), for both Intl and Date's own local time.
  */

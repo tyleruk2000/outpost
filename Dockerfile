@@ -7,8 +7,8 @@
 # The Node image is pinned by digest, here and in the runtime stage below (keep the two the
 # same): the digest of the tag's whole index, which holds linux/amd64 and linux/arm64, so
 # each platform still gets its own image. Dependabot proposes the newer digest; by hand:
-#   docker buildx imagetools inspect node:26-bookworm-slim
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
+#   docker buildx imagetools inspect node:26-trixie-slim
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Node 25 and later no longer include Corepack, so pnpm is installed at the version
@@ -29,7 +29,7 @@ FROM build AS trim
 RUN find /out/app/server/node_modules/better-sqlite3/prebuilds -type f ! -name 'linux-*' -delete
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 LABEL org.opencontainers.image.title="Outpost" \
       org.opencontainers.image.description="Knowledge beyond the network: a self-hosted, offline-first knowledge platform." \
       org.opencontainers.image.licenses="MIT" \

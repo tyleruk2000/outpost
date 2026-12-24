@@ -123,7 +123,7 @@ Every image is named by tag **and** digest, so two builds a day apart use the sa
 
 | Image | Where | Used for |
 |---|---|---|
-| `node:26-bookworm-slim` | `Dockerfile`, both stages (keep them the same) | Building Outpost, and the image people run |
+| `node:26-trixie-slim` | `Dockerfile`, both stages (keep them the same) | Building Outpost, and the image people run |
 | `ghcr.io/kiwix/kiwix-serve:3.8.2` | `compose.yaml` | Serving ZIM archives |
 | `ghcr.io/valhalla/valhalla:3.9.3` | `docker/valhalla/Dockerfile` | The optional streets service |
 | `debian:12-slim` | `engines/p533/build/Dockerfile` | Building the P.533 engine |
@@ -139,12 +139,11 @@ holds it, unless the tag has been pushed again since (the pinned image was built
 11 September 2026). `docker image inspect --format '{{.RepoDigests}}' <image>` shows what
 a machine holds.
 
-The runtime image is still on Debian 12 (bookworm), which by Debian's usual three years
-left regular security support in mid-2026 and is in long-term support (from memory; not
-checked against Debian's own pages). Moving to the Debian 13 variant is waiting for a
-test build and run on a Raspberry Pi (audit finding DP-3): a new Debian brings a new
-glibc, and the SQLite binary and the health check have to be seen working on arm64
-first.
+The runtime image is on Debian 13 (trixie). It moved from Debian 12 on 24 December 2026
+(audit finding DP-3) after a test on a Raspberry Pi 5: the image was built there on the
+new base and run beside the installed one under the same 1 GiB limit. It started, passed
+its health check, ran every migration through the SQLite binary (glibc 2.41), answered a
+search and served the web app. The image grew from 439 MB to 443 MB.
 
 ## Advisories
 
