@@ -15,10 +15,10 @@
  * Pure arithmetic, so it can be checked against values worked out by hand.
  */
 import type { Bbox } from "@outpost/shared";
-import type { BoxHandle } from "@/lib/map/box-handles";
-import { type LatLon, MAX_LATITUDE } from "@/lib/map/geo";
+import { MAP_PX_PER_INCH } from "@/lib/pdf/paper";
 import { formatNumber } from "@/lib/utils";
-import { MAP_PX_PER_INCH } from "./paper";
+import type { BoxHandle } from "./box-handles";
+import { type LatLon, MAX_LATITUDE } from "./geo";
 
 const DEG = Math.PI / 180;
 /** The same figure `metersPerPixel` uses. */

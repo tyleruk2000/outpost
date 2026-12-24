@@ -6,10 +6,13 @@
  * to the server and nothing is fetched from anywhere else; the file exists only as
  * bytes in the page until the person saves or shares it.
  */
+
+import { type Frame, latitudeAt, longitudeAt, mercatorX, mercatorY, type PixelSize } from "@/lib/map/scale";
+import { encodeWinAnsi } from "@/lib/pdf/helvetica";
+import { PT_PER_INCH } from "@/lib/pdf/paper";
+import { type PdfPicture, writePdf } from "@/lib/pdf/pdf";
+import type { Sheet, SheetItem, SheetText } from "@/lib/pdf/sheet";
 import { PrintMap, PrintMapError, type PrintView } from "../map/print-map";
-import { encodeWinAnsi } from "./helvetica";
-import { PT_PER_INCH } from "./paper";
-import { type PdfPicture, writePdf } from "./pdf";
 import {
   type Piece,
   planRaster,
@@ -20,8 +23,6 @@ import {
   SAFE_CANVAS_SIDE,
   SMALL_DEVICE_CANVAS_AREA,
 } from "./pieces";
-import { type Frame, latitudeAt, longitudeAt, mercatorX, mercatorY, type PixelSize } from "./scale";
-import type { Sheet, SheetItem, SheetText } from "./sheet";
 
 /** JPEG quality for the map: high enough that at 300 to the inch the compression does not show, and far smaller than the same picture kept exactly. */
 const JPEG_QUALITY = 0.92;

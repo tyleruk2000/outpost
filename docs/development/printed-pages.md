@@ -4,7 +4,7 @@ The household book is laid out with the print kit, `apps/web/src/features/print-
 pdfmake (MIT) in its browser build, Atkinson Hyperlegible Next (OFL) in four styles, and a
 small set of components. pdfmake and the fonts load only when a PDF is made. So is every
 other paper Outpost makes, except the printed map page, which keeps the hand-written
-writer in `features/maps/print/pdf.ts` to place its picture at exact scale.
+writer in `lib/pdf/pdf.ts` to place its picture at exact scale.
 
 ## Making a document
 

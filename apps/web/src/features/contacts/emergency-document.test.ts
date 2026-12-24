@@ -1,7 +1,7 @@
 /** The emergency sheet's entries and words. Every person here is made up. */
 import { type ContactDto, emptyContactFields } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { textWidth } from "@/features/maps/print/helvetica";
+import { textWidth } from "@/lib/pdf/helvetica";
 import { emergencyTitle, entriesWithUnwritable, entryOf, wrapLine } from "./emergency-document";
 
 const contact = (over: Partial<ContactDto>): ContactDto => ({

@@ -23,7 +23,11 @@ import type { MadePdf } from "@/features/library/made/made-pdf";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { api, errorMessage } from "@/lib/api";
 import { formatBboxSize, overlaps } from "@/lib/map/geo";
+import { graticule } from "@/lib/map/graticule";
+import { formatScale, frameOfBox } from "@/lib/map/scale";
 import { readStored, STORAGE_KEYS } from "@/lib/map/view";
+import { type PageGeometry, paperName } from "@/lib/pdf/paper";
+import { layoutSheet, type MagneticNorth } from "@/lib/pdf/sheet";
 import { usePrinting } from "@/lib/printing";
 import { formatLongDate } from "@/lib/utils";
 import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
@@ -48,13 +52,9 @@ import {
   pageDay,
   pieceView,
 } from "./export";
-import { graticule } from "./graticule";
 import { mapFileName, mapLibraryTitle, mapViewPath, mapWords, withMapWords } from "./map-words";
 import { overlayOn, PRINT_OVERLAYS, type PrintContext, type PrintSelection, partsOn, printStyle } from "./overlays";
-import { type PageGeometry, paperName } from "./paper";
 import { planNote, type RasterPlan, type Resolution } from "./pieces";
-import { formatScale, frameOfBox } from "./scale";
-import { layoutSheet, type MagneticNorth } from "./sheet";
 import { SheetView } from "./sheet-view";
 
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");

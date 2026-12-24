@@ -12,9 +12,9 @@
  * network: contacts in, entries out.
  */
 import { addressLines, type ContactDto } from "@outpost/shared";
-import { textWidth } from "@/features/maps/print/helvetica";
-import { writable } from "@/features/maps/print/lettering";
 import { type ClockStyle, clockText } from "@/lib/clock";
+import { textWidth } from "@/lib/pdf/helvetica";
+import { writable } from "@/lib/pdf/lettering";
 import { formatLongDate, formatShortDate, plural } from "@/lib/utils";
 import { labelOr } from "./contacts-data";
 

@@ -1,9 +1,9 @@
 /** The templates on the print kit: the pieces to cut out at exactly the size they always were, and a page of how to use them. */
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { writePdfPages } from "@/features/maps/print/pdf";
 import { contentText, renderPdf } from "@/features/print-kit";
 import { writeSample } from "@/features/print-kit/samples";
+import { writePdfPages } from "@/lib/pdf/pdf";
 import { nocturnalSheets, sheetText, sundialSheets } from "./templates";
 import { KIT_LOOK, nocturnalDocument, sundialDocument } from "./templates-kit";
 

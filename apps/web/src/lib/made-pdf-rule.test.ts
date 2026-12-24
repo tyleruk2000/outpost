@@ -26,9 +26,9 @@ const ALLOWED: Record<string, string> = {
   // Defines `usePrinting` and is where `window.print` is called; the screens that use it are checked themselves.
   "lib/printing.ts": "the browser's print, for the screens that use it",
   // The PDF writer itself: `writePdf` is a one-page call of `writePdfPages`.
-  "features/maps/print/pdf.ts": "the PDF writer",
+  "lib/pdf/pdf.ts": "the PDF writer",
   // Draws lines as pictures and hands the pages to the writer; the screens that call it are checked themselves.
-  "features/maps/print/lettering.ts": "the writer's lettering",
+  "lib/pdf/lettering.ts": "the writer's lettering",
   // Hands a print-kit PDF to a screen; the screens that call it are checked themselves.
   "features/print-kit/use-kit-pdf.ts": "the print kit's hook; the screens that call it are checked themselves",
 };

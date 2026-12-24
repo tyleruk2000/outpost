@@ -1,7 +1,7 @@
 import type { Bbox } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { BOX_HANDLES } from "@/lib/map/box-handles";
-import { MAP_PX_PER_INCH, pageGeometry } from "./paper";
+import { MAP_PX_PER_INCH, pageGeometry } from "@/lib/pdf/paper";
+import { BOX_HANDLES } from "./box-handles";
 import {
   boxAtScale,
   formatPercent,

@@ -9,8 +9,8 @@
  */
 import { escapeXml } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
-import type { SheetItem } from "@/features/maps/print/sheet";
 import type { Block } from "@/features/propagation/plans/document";
+import type { SheetItem } from "@/lib/pdf/sheet";
 import { bullets, dataTable, figure, heading, label, para, printable } from "./components";
 import { PRINT_FONT } from "./tokens";
 

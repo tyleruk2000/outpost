@@ -11,12 +11,12 @@
  * Black on white, so that a copy in grey reads the same. A phone number is never
  * broken across lines: one too long for its room is set smaller. A name in letters the
  * PDF's typefaces lack is drawn by the browser as a picture with the words hidden over
- * it, for search (maps/print/lettering.ts), exactly as on the contacts' emergency sheet.
+ * it, for search (lib/pdf/lettering.ts), exactly as on the contacts' emergency sheet.
  */
 import { planCaveat } from "@outpost/shared";
 import { measure, wrapLine } from "@/features/contacts/emergency-document";
-import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";
-import { INK, MUTED, type Rgb, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
+import { PAPERS, PT_PER_MM } from "@/lib/pdf/paper";
+import { INK, MUTED, type Rgb, type Sheet, type SheetItem } from "@/lib/pdf/sheet";
 import { formatShortDate } from "@/lib/utils";
 import type { Readable, ReadContact, ReadPerson } from "./printable";
 

@@ -4,12 +4,12 @@
  */
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
-import { graticule } from "./graticule";
+import { graticule } from "@/lib/map/graticule";
+import { boxAtScale } from "@/lib/map/scale";
+import { pageGeometry } from "@/lib/pdf/paper";
+import { writePdf } from "@/lib/pdf/pdf";
+import { layoutSheet } from "@/lib/pdf/sheet";
 import { mapFileName, mapLibraryTitle, mapViewPath, mapWords, withMapWords } from "./map-words";
-import { pageGeometry } from "./paper";
-import { writePdf } from "./pdf";
-import { boxAtScale } from "./scale";
-import { layoutSheet } from "./sheet";
 
 const geometry = pageGeometry("a4", "portrait");
 const bbox = boxAtScale({ lat: 54.527, lon: -3.017 }, 25_000, geometry.mapPixels);

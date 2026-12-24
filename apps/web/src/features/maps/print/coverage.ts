@@ -10,7 +10,7 @@
  * Worked out from the boxes of the installed regions, with nothing fetched.
  */
 import type { Bbox, InstalledRegion } from "@outpost/shared";
-import { mercatorX, mercatorY } from "./scale";
+import { mercatorX, mercatorY } from "@/lib/map/scale";
 
 /** Tiles are never made past this zoom at the source; closer in, the map magnifies them. */
 export const DEEPEST_TILE_ZOOM = 15;

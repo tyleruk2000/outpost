@@ -20,8 +20,8 @@
  *   address into a link (made-in-outpost.tsx).
  */
 import type { DocumentDto, UploadResponse } from "@outpost/shared";
-import { pdfFileName } from "@/features/maps/print/pdf";
 import { ApiError, errorMessage, uploadWithProgress } from "@/lib/api";
+import { pdfFileName } from "@/lib/pdf/pdf";
 
 export interface MadeFrom {
   /** What it was made from, as it reads after "from": "the HF propagation planner", "a communication plan". */

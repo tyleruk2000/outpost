@@ -4,10 +4,10 @@
  */
 import { northsAt } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { graticule } from "./graticule";
-import { PT_PER_MM, pageGeometry } from "./paper";
-import { boxAtScale } from "./scale";
-import { layoutSheet, magneticLines, magneticNote, sheetBottom, sheetWords } from "./sheet";
+import { graticule } from "@/lib/map/graticule";
+import { boxAtScale } from "@/lib/map/scale";
+import { PT_PER_MM, pageGeometry } from "@/lib/pdf/paper";
+import { layoutSheet, magneticLines, magneticNote, sheetBottom, sheetWords } from "@/lib/pdf/sheet";
 
 const geometry = pageGeometry("a4", "portrait");
 const bbox = boxAtScale({ lat: 54.5, lon: -3.1 }, 25_000, geometry.mapPixels);

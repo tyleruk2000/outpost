@@ -1,7 +1,7 @@
 import type { Bbox } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { pageGeometry } from "@/lib/pdf/paper";
 import { graticule, graticuleLines } from "./graticule";
-import { pageGeometry } from "./paper";
 import { boxAtScale } from "./scale";
 
 const a4 = pageGeometry("a4", "portrait");

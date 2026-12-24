@@ -17,6 +17,8 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Segmented, Select } from "@/components/ui/misc";
+import { formatScale, ROUND_SCALES } from "@/lib/map/scale";
+import { PAPER_IDS, PAPERS, paperName } from "@/lib/pdf/paper";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
 import type { ReadoutFormat } from "../lib/coords";
@@ -26,9 +28,7 @@ import { MapCard } from "../map-chrome";
 import { sheetPad, TaskSheet } from "../task/frame";
 import { TaskBar } from "../task/task-bar";
 import { mapCardFoot } from "../ui";
-import { PAPER_IDS, PAPERS, paperName } from "./paper";
 import { PrintDialog } from "./print-dialog";
-import { formatScale, ROUND_SCALES } from "./scale";
 import { type Print, usePrint } from "./use-print";
 
 const SCALE_USES: Record<number, string> = {

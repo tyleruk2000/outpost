@@ -2,7 +2,7 @@
  * The two things to print and cut out: a horizontal sundial for a latitude, and a
  * nocturnal for a place and its clock. Each is drawn at actual size on A4, inside the
  * part of the page that US Letter also holds, with a 100 mm bar to check the printer
- * did not scale it, as pages of drawn items (maps/print/sheet.ts). Pure: figures in,
+ * did not scale it, as pages of drawn items (lib/pdf/sheet.ts). Pure: figures in,
  * pages out. templates-kit.ts makes them a PDF with the print kit.
  *
  * The same pages in the print kit's colours, with the words that run on moved to a page
@@ -11,9 +11,9 @@
  */
 
 import type { IsoDate } from "@/features/maps/lib/sun";
-import { wrapText } from "@/features/maps/print/helvetica";
-import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";
-import { INK, MUTED, type Rgb, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
+import { wrapText } from "@/lib/pdf/helvetica";
+import { PAPERS, PT_PER_MM } from "@/lib/pdf/paper";
+import { INK, MUTED, type Rgb, type Sheet, type SheetItem } from "@/lib/pdf/sheet";
 import { appLocale } from "@/lib/region";
 import { plainForPdf } from "../tools/kit/sheet";
 import { dateRingAngle, kochabTooth } from "./nocturnal";

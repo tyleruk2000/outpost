@@ -16,12 +16,12 @@
  */
 import { type Bbox, formatMgrs, toMaidenhead } from "@outpost/shared";
 import { formatBboxSize } from "@/lib/map/geo";
+import { formatScale } from "@/lib/map/scale";
+import { encodeWinAnsi, wrapText } from "@/lib/pdf/helvetica";
+import type { Rect } from "@/lib/pdf/paper";
+import { pdfFileName } from "@/lib/pdf/pdf";
+import { MUTED, type Sheet, type SheetItem } from "@/lib/pdf/sheet";
 import { formatShortDate } from "@/lib/utils";
-import { encodeWinAnsi, wrapText } from "./helvetica";
-import type { Rect } from "./paper";
-import { pdfFileName } from "./pdf";
-import { formatScale } from "./scale";
-import { MUTED, type Sheet, type SheetItem } from "./sheet";
 
 export interface MapWordsInput {
   /** The title the person gave the page, if any. */

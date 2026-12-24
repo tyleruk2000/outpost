@@ -6,7 +6,6 @@
  */
 import { chemistryById, MONTHS, type PowerPlanInput, sunSourceText } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
-import { INK, MUTED, type SheetItem } from "@/features/maps/print/sheet";
 import {
   bullets,
   callout,
@@ -24,6 +23,7 @@ import {
   sectionHeader,
 } from "@/features/print-kit";
 import type { Block } from "@/features/propagation/plans/document";
+import { INK, MUTED, type SheetItem } from "@/lib/pdf/sheet";
 import { formatLongDate } from "@/lib/utils";
 import { bankDrawing } from "./bank-diagram";
 import { assumptions, loadDailyWh, type PlanAnswers, radioDuty, simulate } from "./calc/plan";

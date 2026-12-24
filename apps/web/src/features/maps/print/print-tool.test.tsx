@@ -3,14 +3,14 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { frameOfBox, mercatorX, mercatorY, scaleOfBox } from "@/lib/map/scale";
+import { pageGeometry } from "@/lib/pdf/paper";
 import { ToolsSheet } from "../browse/tools-sheet";
 import { FALLBACK_THEME } from "../lib/palette";
 import type { StyleInput } from "../lib/style";
 import type { MapEngine } from "../map/engine";
 import { mapTools } from "../map-chrome";
-import { pageGeometry } from "./paper";
 import PrintTool from "./print-tool";
-import { frameOfBox, mercatorX, mercatorY, scaleOfBox } from "./scale";
 import { SheetView } from "./sheet-view";
 
 const portrait = pageGeometry("a4", "portrait").mapPixels;

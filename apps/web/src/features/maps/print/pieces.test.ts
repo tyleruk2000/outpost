@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageGeometry } from "./paper";
+import { pageGeometry } from "@/lib/pdf/paper";
 import { BLEED, pieceCanvas, planNote, planRaster, SAFE_CANVAS_AREA, SAFE_CANVAS_SIDE, SMALL_DEVICE_CANVAS_AREA } from "./pieces";
 
 const desktop = { maxSide: SAFE_CANVAS_SIDE, maxArea: SAFE_CANVAS_AREA };

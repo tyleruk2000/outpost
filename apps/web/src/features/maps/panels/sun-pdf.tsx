@@ -19,12 +19,12 @@ import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import type { ClockStyle } from "@/lib/clock";
 import { readStored, writeStored } from "@/lib/map/view";
+import { PAPERS } from "@/lib/pdf/paper";
 import { plural } from "@/lib/utils";
 import type { IsoDate } from "../lib/sun";
 import { isSunSpan, type SunSheetInput, type SunSheetPlace, type SunSpan, spanWords, sunTitle } from "../lib/sun-document";
 import { sunKitDocument } from "../lib/sun-kit";
 import { dateIn } from "../lib/sun-text";
-import { PAPERS } from "../print/paper";
 
 const SPAN_KEY = "outpost.maps.sun.span";
 const SPAN_LABEL: Record<SunSpan, string> = { fortnight: "2 weeks", month: "Month", year: "Year" };

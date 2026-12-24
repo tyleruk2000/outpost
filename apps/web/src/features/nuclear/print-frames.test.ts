@@ -1,6 +1,6 @@
 import { type Bbox, computeEffects, type EffectsInput, type EffectsResult } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { frameBox, mercatorX, mercatorY } from "@/features/maps/print/scale";
+import { frameBox, mercatorX, mercatorY } from "@/lib/map/scale";
 import { fitArea } from "./fallout";
 import { destination, plumePolygon } from "./geometry";
 import {

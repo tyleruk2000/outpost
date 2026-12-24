@@ -10,7 +10,7 @@
  */
 import { type Bbox, northsAt } from "@outpost/shared";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
-import { latitudeAt, longitudeAt, mercatorX, mercatorY } from "../print/scale";
+import { latitudeAt, longitudeAt, mercatorX, mercatorY } from "@/lib/map/scale";
 
 /** How far apart the lines are on screen, in CSS pixels. */
 export const MAGNETIC_SPACING_PX = 140;

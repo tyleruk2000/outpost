@@ -15,18 +15,18 @@ import { buildStyle } from "@/features/maps/lib/style";
 import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
-import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/features/maps/print/paper";
-import type { PdfPicture } from "@/features/maps/print/pdf";
-import type { Frame, PixelSize } from "@/features/maps/print/scale";
-import { mercatorX, mercatorY } from "@/features/maps/print/scale";
-import { INK, type SheetItem } from "@/features/maps/print/sheet";
 import { GET_A_MAP, type MapFigure, mapFigureBlock } from "@/features/nuclear/print-figures";
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { measureOf } from "@/features/print-kit/tokens";
 import type { Block } from "@/features/propagation/plans/document";
 import { errorMessage } from "@/lib/api";
+import type { Frame, PixelSize } from "@/lib/map/scale";
+import { mercatorX, mercatorY } from "@/lib/map/scale";
 import type { StyleSpecification } from "@/lib/map/style-types";
+import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/lib/pdf/paper";
+import type { PdfPicture } from "@/lib/pdf/pdf";
+import { INK, type SheetItem } from "@/lib/pdf/sheet";
 import type { BinderPlace } from "./binder-places";
 
 /** What the map is drawn from: what is installed, as the Maps screen reads it. */

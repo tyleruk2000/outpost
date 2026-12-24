@@ -27,8 +27,9 @@
  *
  * Pure arithmetic: the limits are passed in, so it can be tested without a browser.
  */
-import { MAP_PX_PER_INCH, MAP_PX_STEP } from "./paper";
-import type { PixelSize } from "./scale";
+
+import type { PixelSize } from "@/lib/map/scale";
+import { MAP_PX_PER_INCH, MAP_PX_STEP } from "@/lib/pdf/paper";
 
 /** The resolutions offered, in device pixels to the inch of paper. Each is a multiple of the map's own 120. */
 export const RESOLUTIONS = [300, 150] as const;

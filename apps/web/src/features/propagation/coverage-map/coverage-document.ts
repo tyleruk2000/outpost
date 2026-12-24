@@ -23,8 +23,8 @@ import {
   NOISE_ENVIRONMENTS,
   utcLabel,
 } from "@outpost/shared";
-import { mercatorX, mercatorY } from "@/features/maps/print/scale";
-import { INK, MUTED, type Rgb, type SheetItem } from "@/features/maps/print/sheet";
+import { mercatorX, mercatorY } from "@/lib/map/scale";
+import { INK, MUTED, type Rgb, type SheetItem } from "@/lib/pdf/sheet";
 import { appLocale } from "@/lib/region";
 import { formatLongDate, formatShortDate } from "@/lib/utils";
 import type { Block } from "../plans/document";

@@ -2,15 +2,15 @@ import type { Bbox, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithG
 import { describe, expect, it } from "vitest";
 import { drawnRange, setRangesShown } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
+import { graticule } from "@/lib/map/graticule";
+import { boxAtScale, frameOfBox } from "@/lib/map/scale";
+import { pageGeometry } from "@/lib/pdf/paper";
 import { setMapMoment } from "../grey-line/time";
 import { FALLBACK_THEME } from "../lib/palette";
 import { BASE_LAYER_IDS, SOURCE_IDS } from "../lib/style";
 import { creditsFor } from "../map-footer";
 import { printedAddress, printedCredits } from "./credits";
-import { graticule } from "./graticule";
 import { overlayOn, PRINT_OVERLAYS, type PrintContext, type PrintOverlay, type PrintSelection, partsOn, printStyle } from "./overlays";
-import { pageGeometry } from "./paper";
-import { boxAtScale, frameOfBox } from "./scale";
 
 const a4 = pageGeometry("a4", "portrait");
 const bbox = boxAtScale({ lat: 54.5, lon: -3.1 }, 25_000, a4.mapPixels);

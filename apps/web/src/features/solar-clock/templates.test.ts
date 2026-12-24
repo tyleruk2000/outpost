@@ -1,9 +1,9 @@
 /** The templates to print: on the page (and on US Letter), in characters the PDF's typeface has, and the right way round. */
 import { describe, expect, it } from "vitest";
-import { writable } from "@/features/maps/print/lettering";
-import { PT_PER_MM } from "@/features/maps/print/paper";
-import { writePdfPages } from "@/features/maps/print/pdf";
-import type { Sheet } from "@/features/maps/print/sheet";
+import { writable } from "@/lib/pdf/lettering";
+import { PT_PER_MM } from "@/lib/pdf/paper";
+import { writePdfPages } from "@/lib/pdf/pdf";
+import type { Sheet } from "@/lib/pdf/sheet";
 import { canDrawSundial, nocturnalSheets, sheetText, sundialSheets } from "./templates";
 
 /** The pages through the old writer, as the templates were made before the print kit. */

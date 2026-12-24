@@ -6,7 +6,7 @@
  * kilometres), which is near enough true for the few hundred kilometres a walk can be.
  */
 import type { BookJourney, BookStop } from "@outpost/shared";
-import { INK, MUTED, type Rgb, type SheetItem } from "@/features/maps/print/sheet";
+import { INK, MUTED, type Rgb, type SheetItem } from "@/lib/pdf/sheet";
 import { shortName } from "./journey-map";
 import { wordsWidth } from "./repeater-figure";
 

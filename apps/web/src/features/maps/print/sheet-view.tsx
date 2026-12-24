@@ -7,7 +7,7 @@
  * lettering in the PDF's typeface, whatever the app's theme. That is why its colours
  * and type do not come from the design tokens.
  */
-import type { Rgb, Sheet, SheetItem } from "./sheet";
+import type { Rgb, Sheet, SheetItem } from "@/lib/pdf/sheet";
 
 /** Helvetica, or what each system draws in its place with the same widths (Arial, Liberation Sans). */
 const SHEET_FONT = "Helvetica, Arial, 'Liberation Sans', sans-serif";

@@ -31,6 +31,8 @@
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { overlaps } from "@/lib/map/geo";
+import { type Graticule, graticuleLines } from "@/lib/map/graticule";
+import { formatScale, latitudeAt, longitudeAt, mercatorX, mercatorY, scaleForZoom } from "@/lib/map/scale";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "@/lib/map/style-types";
 import { plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
@@ -52,8 +54,6 @@ import { reachTimeText } from "../road-route/street-words";
 import { formatWalkTime, walkShown } from "../walk/walk-map";
 import { WALK_PAPER_SOURCE, walkNotes, walkPaperLayers, walkPaperShade } from "../walk/walk-paper";
 import { readable } from "./coverage";
-import { type Graticule, graticuleLines } from "./graticule";
-import { formatScale, latitudeAt, longitudeAt, mercatorX, mercatorY, scaleForZoom } from "./scale";
 import { utmGrid, utmGridNote } from "./utm-grid";
 
 /** What an overlay may know about the page being made. */

@@ -7,13 +7,13 @@
 import type { Bbox } from "@outpost/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatBboxSize } from "@/lib/map/geo";
+import { boxAtScale, formatScale, frameOfBox, MAX_SCALE, MIN_SCALE, type PixelSize, scaleOfBox, shapeBox } from "@/lib/map/scale";
 import { notify } from "@/lib/notify";
+import { isOrientation, isPaperId, type Orientation, type PaperId, pageGeometry, paperName } from "@/lib/pdf/paper";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { useStoredState } from "../hooks";
 import type { MapEngine } from "../map/engine";
-import { isOrientation, isPaperId, type Orientation, type PaperId, pageGeometry, paperName } from "./paper";
 import { RESOLUTIONS, type Resolution } from "./pieces";
-import { boxAtScale, formatScale, frameOfBox, MAX_SCALE, MIN_SCALE, type PixelSize, scaleOfBox, shapeBox } from "./scale";
 
 export interface PrintPrefs {
   paper: PaperId;

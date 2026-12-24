@@ -15,10 +15,10 @@ import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
 import { readStored, writeStored } from "@/lib/map/view";
+import { PAPERS } from "@/lib/pdf/paper";
 import { plural } from "@/lib/utils";
 import { useMapOverview, useMapSources } from "../data";
 import { regionsCacheKey } from "../lib/tiles";
-import { PAPERS } from "../print/paper";
 import { routeCardDocument } from "./route-card";
 import { type CardRoute, type RouteMap, routeOverviewMap } from "./route-map";
 

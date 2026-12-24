@@ -1,8 +1,8 @@
 import type { Bbox, InstalledRegion, MapSources } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import type { SheetItem } from "@/features/maps/print/sheet";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { measureOf } from "@/features/print-kit/tokens";
+import type { SheetItem } from "@/lib/pdf/sheet";
 import { binderMap, placesBbox } from "./binder-map";
 import type { BinderPlace } from "./binder-places";
 

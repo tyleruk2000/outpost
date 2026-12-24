@@ -27,10 +27,10 @@ import {
   utcLabel,
   wireOn,
 } from "@outpost/shared";
-import { monoWidth } from "@/features/maps/print/courier";
-import { encodeWinAnsi, wrapText } from "@/features/maps/print/helvetica";
-import { PAPERS } from "@/features/maps/print/paper";
-import { INK, MUTED, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
+import { monoWidth } from "@/lib/pdf/courier";
+import { encodeWinAnsi, wrapText } from "@/lib/pdf/helvetica";
+import { PAPERS } from "@/lib/pdf/paper";
+import { INK, MUTED, type Sheet, type SheetItem } from "@/lib/pdf/sheet";
 import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
 

@@ -71,7 +71,7 @@ const rgb = (color: Rgb) => color.map(n).join(" ");
 
 /** Text as a PDF string in the page's encoding. Anything outside plain ASCII is written as an octal escape, so the page stays readable as text. */
 function pdfString(text: string): string {
-  // A character the encoding lacks should have been dealt with before now (export.ts draws such lines as pictures).
+  // A character the encoding lacks should have been dealt with before now (features/maps/print/export.ts draws such lines as pictures).
   const bytes = encodeWinAnsi(text) ?? encodeWinAnsi([...text].map((character) => (encodeWinAnsi(character) ? character : "?")).join(""))!;
   let out = "(";
   for (const byte of bytes) {

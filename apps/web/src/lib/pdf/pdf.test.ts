@@ -1,12 +1,12 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
+import { pageDay } from "@/features/maps/print/export";
+import { graticule } from "@/lib/map/graticule";
+import { boxAtScale } from "@/lib/map/scale";
 import { monoWidth } from "./courier";
-import { pageDay } from "./export";
-import { graticule } from "./graticule";
 import { encodeWinAnsi, fitText, textWidth, wrapText } from "./helvetica";
 import { pageGeometry } from "./paper";
 import { pdfFileName, visualOrder, writePdf, writePdfPages } from "./pdf";
-import { boxAtScale } from "./scale";
 import { layoutSheet, sheetBottom, sheetWords } from "./sheet";
 
 /** An 8 × 4 pixel JPEG, made with macOS's `sips` from a flat colour. */

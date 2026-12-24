@@ -232,7 +232,7 @@ places still to fix.
 PDFs are made in the browser. Papers are laid out with the print kit
 (`features/print-kit/`, pdfmake; see [printed-pages.md](printed-pages.md)): `renderPdf`,
 or `useKitPdf`, which also wraps the result. Only the printed map page uses Outpost's own
-writer (`features/maps/print/pdf.ts`), to place the map picture at exact scale; other
+writer (`lib/pdf/pdf.ts`), to place the map picture at exact scale; other
 features take just `pdfFileName` and the `PdfPicture` type from that file. Wrap the bytes with
 `madePdf(bytes, title, kind, from)` and hand them to `PdfActions` (or `useMadePdf` with
 `PdfButtons` and `PdfStatus`), in `features/library/made/`: **Save as PDF**, **Add to

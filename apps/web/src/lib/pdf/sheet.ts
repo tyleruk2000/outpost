@@ -9,11 +9,11 @@
  * the PDF's own typeface (see helvetica.ts), so lines break in the same places in both.
  */
 import type { Bbox } from "@outpost/shared";
+import type { Graticule } from "@/lib/map/graticule";
+import { formatPercent, formatScale, type ScaleBar, scaleBars, scaleVariation } from "@/lib/map/scale";
 import { formatNumber } from "@/lib/utils";
-import type { Graticule } from "./graticule";
 import { fitText, textWidth, wrapText } from "./helvetica";
 import { type PageGeometry, PT_PER_MAP_PX, PT_PER_MM } from "./paper";
-import { formatPercent, formatScale, type ScaleBar, scaleBars, scaleVariation } from "./scale";
 
 /** Red, green and blue, each from 0 to 1. Paper has no themes: these are the only colours on the page outside the map. */
 export type Rgb = readonly [number, number, number];
@@ -79,7 +79,7 @@ export interface SheetInput {
   title: string;
   /** Already written out: "16 November 2026". */
   date: string;
-  /** One line of credits for everything drawn, written out in full (see credits.ts). */
+  /** One line of credits for everything drawn, written out in full (see features/maps/print/credits.ts). */
   credits: string;
   /** Sentences about what is drawn, said after the scale and before the credits (the time the grey line is for). */
   notes?: string[];

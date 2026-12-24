@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Sheet } from "@/features/maps/print/sheet";
+import type { Sheet } from "@/lib/pdf/sheet";
 import { commsBlocks, frequencyText, stepText } from "./comms-words";
 import { type GrabHousehold, grabCard, grabSheets, gridLines } from "./grab-cards";
 import { grabHousehold, grabPerson } from "./household-data";

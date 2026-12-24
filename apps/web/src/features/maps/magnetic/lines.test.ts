@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mercatorX, mercatorY } from "../print/scale";
+import { mercatorX, mercatorY } from "@/lib/map/scale";
 import { declinationAt, MAGNETIC_SPACING_PX, magneticLines } from "./lines";
 
 const view = [-3.4, 54.3, -2.6, 54.75] as [number, number, number, number];

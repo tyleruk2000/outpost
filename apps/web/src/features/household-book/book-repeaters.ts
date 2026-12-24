@@ -25,9 +25,9 @@ import {
   type SightRange,
 } from "@outpost/shared";
 import type { BinderPlace } from "@/features/household-papers/binder-places";
-import { type Frame, shapeBox } from "@/features/maps/print/scale";
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
 import { reachSurroundingsWords } from "@/features/repeaters/map/range";
+import { type Frame, shapeBox } from "@/lib/map/scale";
 
 /** A place the book lists repeaters round. A journey is its straight line, from `lat`/`lon` to `to`. */
 export interface RepeaterLocation {

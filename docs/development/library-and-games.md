@@ -84,7 +84,7 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
 - Every paper but the printed map page is laid out with the print kit
   ([printed-pages.md](printed-pages.md)): pdfmake, Atkinson Hyperlegible Next, and Noto
   fallbacks for other scripts, Arabic and Hebrew in drawn order.
-- The map page keeps its own writer, `apps/web/src/features/maps/print/pdf.ts`
+- The map page keeps its own writer, `apps/web/src/lib/pdf/pdf.ts`
   (Helvetica and Courier, not embedded), to place its picture at exact scale. Its words
   are text in rendering mode 3 (`map-words.ts`); other scripts are drawn by
   `lettering.ts` at 300 dpi, with the words in an invisible Type 3 font with a ToUnicode
