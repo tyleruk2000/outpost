@@ -320,7 +320,7 @@ bash.describe("the streets sidecar taking a request", () => {
     ask(dir, { id: "nas2", name: "Kent", extracts: [pbf], work });
     run(dir, "handle_request; stop_service", { NO_SQLITE_UNDER: share, TILES_FAIL: "Could not open the extract" });
     expect(statusOf(dir)).toMatchObject({ state: "failed", id: "nas2" });
-    expect(statusOf(dir).message).toMatch(/^Valhalla stopped at "tiles"/);
+    expect(statusOf(dir).message).toMatch(/^Valhalla stopped at "tiles": Could not open the extract\./);
     expect(inUse(dir)).toBe("In use");
     expect(boundariesIn(dir, share)).toEqual([]);
     expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
@@ -338,6 +338,51 @@ bash.describe("the streets sidecar taking a request", () => {
     expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
     expect(fs.existsSync(path.join(work, "build"))).toBe(false);
     expect(inUse(dir)).toBe("In use");
+  });
+
+  it("says the line of the log that says what failed, not the warnings before it, and keeps the whole log", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "why1", name: "Kent", extracts: [pbf] });
+    // As on 22 Dec 2026: 28 harmless warnings, then the error.
+    run(dir, "handle_request; stop_service", { NO_SQLITE_UNDER: dir });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "why1" });
+    expect(statusOf(dir).message).toBe(
+      `Valhalla stopped at "admins": failed to save database to ${path.join(dir, "work", "admins.sqlite")}. The walking and cycling in use are as they were. The whole log is last-build.log in the streets' own folder (the valhalla-tiles volume).`,
+    );
+    const log = fs.readFileSync(path.join(dir, "last-build.log"), "utf8");
+    expect(log.match(/NOT NULL constraint failed/g)).toHaveLength(28);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("picks the cause from a build log: an error over a warning, a crash's own words, short enough to read", () => {
+    const { dir } = home();
+    const pick = (lines: string[]) => {
+      fs.writeFileSync(path.join(dir, "x.log"), lines.join("\n"));
+      return run(dir, 'failure_line "$VALHALLA_HOME/x.log"').trim();
+    };
+    const warn = "2026/12/22 14:02:13.1 [WARN] sqlite3_step() error: NOT NULL constraint failed: admin_access.admin_id.";
+    expect(
+      pick([
+        "2026/12/22 14:00:00.0 [INFO] Parsing",
+        warn,
+        "2026/12/22 14:02:26.4 [ERROR] failed to save database to /x/admins.sqlite",
+        warn,
+      ]),
+    ).toBe("failed to save database to /x/admins.sqlite");
+    expect(pick([warn, "terminate called after throwing an instance of 'std::runtime_error'", "  what():  Bad tile", "Aborted"])).toBe(
+      "Bad tile",
+    );
+    // osmium and others: their own last line, never a warning when there is anything else.
+    expect(pick(["osmium: Error: could not open file 'a.pbf'", warn])).toBe("osmium: Error: could not open file 'a.pbf'");
+    expect(pick([warn, "Killed"])).toBe("Killed");
+    expect(pick([warn])).toBe("sqlite3_step() error: NOT NULL constraint failed: admin_access.admin_id.");
+    expect(pick([])).toBe("");
+    // A long line keeps its start and its end (where a path's file is), with the middle left out.
+    const long = pick([`2026/12/22 14:02:26.4 [ERROR] failed to save database to /${"a".repeat(600)}/admins.sqlite`]);
+    expect(long.length).toBeLessThanOrEqual(300);
+    expect(long.startsWith("failed to save database to /aaa")).toBe(true);
+    expect(long.endsWith("aaa/admins.sqlite")).toBe(true);
+    expect(long).toContain("…");
   });
 
   it("says in its last status when a cancel came after the swap had begun", () => {

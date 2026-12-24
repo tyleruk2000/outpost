@@ -190,6 +190,47 @@ low_priority() {
 }
 
 AS_THEY_WERE="The walking and cycling in use are as they were."
+WHOLE_LOG="The whole log is last-build.log in the streets' own folder (the valhalla-tiles volume)."
+
+# failure_line LOG: the one line of a step's log that says what failed, for a person to read. Valhalla
+# prints harmless warnings on a good build (28 "NOT NULL constraint failed: admin_access.admin_id" for
+# Great Britain) and its error after them, so the log's last lines are not the cause. In order: the
+# last line Valhalla marks [ERROR] or [FATAL]; a crash's own words (after "what():"); the last line
+# that reads as an error and is not marked [WARN], [INFO] or [DEBUG]; the last line not so marked;
+# the last line. Its date and mark are left off, and a line over 300 characters keeps its start and
+# its end (where a path's file is). Nothing for an empty log.
+failure_line() {
+  python3 - "$1" <<'EOF' 2>/dev/null || true
+import re, sys
+try:
+    with open(sys.argv[1], errors="replace") as f:
+        lines = [line.strip() for line in f if line.strip()]
+except OSError:
+    lines = []
+stamp = re.compile(r"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d(\.\d+)?\s+")
+marked = re.compile(r"^\[(ERROR|FATAL|WARN|INFO|DEBUG|TRACE)\]\s*")
+def mark(line):
+    m = marked.match(stamp.sub("", line))
+    return m.group(1) if m else None
+def words(line):
+    return re.sub(r"^what\(\):\s*", "", marked.sub("", stamp.sub("", line)))
+quiet = ("WARN", "INFO", "DEBUG", "TRACE")
+erring = re.compile(r"error|fail|cannot|can't|could not|unable|denied|no space|killed|abort|segmentation|terminate", re.I)
+def last(test):
+    return next((line for line in reversed(lines) if test(line)), None)
+line = (
+    last(lambda l: mark(l) in ("ERROR", "FATAL"))
+    or last(lambda l: mark(l) is None and l.startswith("what():"))
+    or last(lambda l: mark(l) is None and erring.search(l))
+    or last(lambda l: mark(l) not in quiet)
+    or (lines[-1] if lines else "")
+)
+said = " ".join(words(line).split())
+if len(said) > 300:
+    said = said[:150].rstrip() + " … " + said[-145:].lstrip()
+print(said)
+EOF
+}
 
 # run_stage DIR STAGE MESSAGE COMMAND...: one step of a build, at low priority, stopped
 # when cancelled or when memory runs short. Returns 0, or 1 with REASON set. While it
@@ -228,7 +269,13 @@ run_stage() {
     if grep -q "No space left on device" "$dir/build.log" 2>/dev/null; then
       REASON="The disk ran out of space at \"$stage\". The walking and cycling in use are as they were. Free some space on it (or choose another disk under Where it works), then try again."
     else
-      REASON="Valhalla stopped at \"$stage\": $(tail -n 3 "$dir/build.log" | tr '\n' ' ' | cut -c1-400)"
+      local why
+      why=$(failure_line "$dir/build.log")
+      if [ -n "$why" ]; then
+        REASON="Valhalla stopped at \"$stage\": ${why%.}. $AS_THEY_WERE $WHOLE_LOG"
+      else
+        REASON="Valhalla stopped at \"$stage\" without saying why. $AS_THEY_WERE $WHOLE_LOG"
+      fi
     fi
     return 1
   fi
