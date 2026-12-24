@@ -1,5 +1,6 @@
 /** The search box over the map: a question for the nearest of a kind, and what it says when the words were read loosely. */
-import { screen, within } from "@testing-library/react";
+import { parseCoordinateReadings } from "@outpost/shared";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeServer, renderScreen } from "../downloads/test-support";
@@ -77,5 +78,58 @@ describe("the map's search box", () => {
     expect(options[0]).toHaveTextContent("Railway station");
     await user.click(options[0]!);
     expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ kind: "place", title: "Waterloo" }));
+  });
+});
+
+/** The server's answer for typed text, worked out as the server does for a position (outpost-d3o1). */
+function answerFor(url: URL) {
+  const q = (url.searchParams.get("q") ?? "").trim();
+  const [reading, ...otherReadings] = parseCoordinateReadings(q);
+  if (reading) return { query: q, coordinate: reading, ...(otherReadings.length > 0 ? { otherReadings } : {}), places: [] };
+  return { query: q, coordinate: null, places: "waterloo".startsWith(q.toLowerCase()) ? [place({})] : [] };
+}
+
+describe("Enter in the map's search box acts on the text as it stands (outpost-d3o1)", () => {
+  it("goes to the position typed, not the row of the text before the last key", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    const { onChoose } = box();
+    const field = screen.getByRole("combobox", { name: "Search the map" });
+    await user.type(field, "53.08, -4.0");
+    expect(await screen.findByRole("option", { name: /53\.08000, -4\.00000/ })).toBeInTheDocument();
+    await user.type(field, "6{Enter}");
+    await waitFor(() => expect(onChoose).toHaveBeenCalledTimes(1));
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ kind: "coordinate", position: { lat: 53.08, lon: -4.06 } }));
+  });
+
+  it("goes to a position pasted and entered at once, without waiting for the server", async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    const { onChoose } = box();
+    const field = screen.getByRole("combobox", { name: "Search the map" });
+    field.focus();
+    await user.paste("53.08, -4.06");
+    await user.keyboard("{Enter}");
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ kind: "coordinate", position: { lat: 53.08, lon: -4.06 } }));
+    expect(server.calls.filter((call) => call.includes("/api/maps/places"))).toEqual([]);
+  });
+
+  it("holds an Enter pressed before a name's rows arrive, then opens the first of them", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    const { onChoose } = box();
+    await user.type(screen.getByRole("combobox", { name: "Search the map" }), "Waterloo{Enter}");
+    await waitFor(() => expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ kind: "place", title: "Waterloo" })));
+    expect(onChoose).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a held Enter when more is typed before the rows arrive", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    const { onChoose } = box();
+    const field = screen.getByRole("combobox", { name: "Search the map" });
+    await user.type(field, "Water{Enter}x");
+    expect(await screen.findByText(/Nothing matches/)).toBeInTheDocument();
+    expect(onChoose).not.toHaveBeenCalled();
   });
 });

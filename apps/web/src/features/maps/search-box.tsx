@@ -3,7 +3,14 @@
  * installed), a typed position, British grid reference or Maidenhead locator, and the
  * person's own saved places and routes.
  */
-import type { MarkerDto, NearestKind, TrackDto } from "@outpost/shared";
+import {
+  type MarkerDto,
+  type NearestKind,
+  type ParsedCoordinate,
+  parseCoordinateReadings,
+  parsePostcode,
+  type TrackDto,
+} from "@outpost/shared";
 import { Crosshair, Layers, LocateFixed, MapPin, Route, Search, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
@@ -18,6 +25,17 @@ import { cn } from "@/lib/utils";
 import { usePlaceSearch } from "./data";
 import { buildSearchResults, type SearchResult } from "./lib/search";
 import { mapSurface, PlaceMark } from "./ui";
+
+/**
+ * A typed position as the server would answer it, worked out here so Enter needs no wait: the readings when the text
+ * is a position and nothing else (the server then looks for no names), else null. A locator or a postcode district
+ * ("SY23" is also a grid reference) is looked for by name as well, so its rows come from the server.
+ */
+function positionOnly(text: string): { coordinate: ParsedCoordinate; otherReadings: ParsedCoordinate[] } | null {
+  const [reading, ...otherReadings] = parseCoordinateReadings(text);
+  if (!reading || reading.format === "maidenhead" || parsePostcode(text)) return null;
+  return { coordinate: reading, otherReadings };
+}
 
 const icons: Record<SearchResult["kind"], typeof MapPin> = { coordinate: Crosshair, marker: MapPin, track: Route, place: MapPin };
 
@@ -124,6 +142,33 @@ export function SearchBox({
     onChoose(result);
   };
 
+  /** Enter on the row in hand, for rows that are the current text's. */
+  const enter = () => {
+    if (nearest && active === 0) return openNearest(nearest);
+    if (findRow && active === foundRows) return findInLayers();
+    const result = results[active - (nearest ? 1 : 0)];
+    if (result) choose(result);
+  };
+  const trimmed = text.trim();
+  /** The rows in sight are the answer for the text as it stands now, not for the text before the last key. */
+  const rowsCurrent = query === trimmed && search.data?.query === query && !search.isPlaceholderData && !waitingNow;
+  /**
+   * The text an Enter was pressed for before its rows had come (within the pause before asking, or while asked):
+   * carried out once they come, dropped if more is typed first (outpost-d3o1). A ref: holding it draws nothing.
+   */
+  const heldEnter = useRef<string | null>(null);
+  // After every render, so it sees the rows as they are; enter reads them fresh.
+  useEffect(() => {
+    const held = heldEnter.current;
+    if (held === null) return;
+    if (held !== trimmed || !open) heldEnter.current = null;
+    else if (search.isError && query === trimmed) heldEnter.current = null;
+    else if (rowsCurrent) {
+      heldEnter.current = null;
+      enter();
+    }
+  });
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
       if (text) {
@@ -133,16 +178,26 @@ export function SearchBox({
       setOpen(false);
       return;
     }
+    if (event.key === "Enter" && trimmed.length >= 2 && open && !rowsCurrent) {
+      // The rows in sight (if any) are for older text: Enter must not choose one of them.
+      event.preventDefault();
+      const position = positionOnly(trimmed);
+      if (position) {
+        // A position is read here as the server reads it, so it is chosen at once.
+        const [first] = buildSearchResults({ query: trimmed, ...position, places: [], markers, tracks, center: getCenter() });
+        if (first) choose(first);
+        return;
+      }
+      heldEnter.current = trimmed;
+      return;
+    }
     if (!showList || rowCount === 0) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + rowCount) % rowCount);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (nearest && active === 0) return openNearest(nearest);
-      if (findRow && active === foundRows) return findInLayers();
-      const result = results[active - (nearest ? 1 : 0)];
-      if (result) choose(result);
+      enter();
     }
   };
 
