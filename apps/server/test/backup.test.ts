@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ZipArchive } from "archiver";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import yauzl from "yauzl";
 import { loadConfig } from "../src/config.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
@@ -39,6 +40,30 @@ async function zipOf(entries: Record<string, string | Buffer>): Promise<Buffer> 
   await archive.finalize();
   await done;
   return fs.readFileSync(file);
+}
+
+/** Every entry of a zip, by name, as bytes. */
+function entriesOf(zipped: Buffer): Promise<Map<string, Buffer>> {
+  return new Promise((resolve, reject) => {
+    const found = new Map<string, Buffer>();
+    yauzl.fromBuffer(zipped, { lazyEntries: true }, (error, zip) => {
+      if (error) return reject(error);
+      zip.on("entry", (entry: yauzl.Entry) => {
+        zip.openReadStream(entry, (streamError, stream) => {
+          if (streamError) return reject(streamError);
+          const chunks: Buffer[] = [];
+          stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+          stream.on("end", () => {
+            found.set(entry.fileName, Buffer.concat(chunks));
+            zip.readEntry();
+          });
+        });
+      });
+      zip.on("end", () => resolve(found));
+      zip.on("error", reject);
+      zip.readEntry();
+    });
+  });
 }
 
 describe("backup and restore", () => {
@@ -134,6 +159,19 @@ describe("backup and restore", () => {
     const pending = path.join(app.ctx.config.dataDir, "restore-pending");
     expect(fs.existsSync(path.join(pending, "secret.key"))).toBe(false);
     expect(fs.existsSync(path.join(pending, "elsewhere"))).toBe(false);
+  });
+
+  it("refuses a backup with a file where a folder it restores should be, and stages nothing", async () => {
+    const app = await createTestApp();
+    apps.push(app);
+    const real = await entriesOf(await download(app));
+    for (const folder of ["attachments", "extracted"]) {
+      const odd = await zipOf({ "manifest.json": real.get("manifest.json")!, "outpost.db": real.get("outpost.db")!, [folder]: "a file" });
+      const answer = await restore(app, odd);
+      expect(answer.statusCode, folder).toBe(400);
+      expect(answer.json().error.message).toMatch(new RegExp(`a file where the folder "${folder}" should be`));
+      expect(fs.existsSync(path.join(app.ctx.config.dataDir, "restore-pending"))).toBe(false);
+    }
   });
 
   it("only restarts itself when something will start it again", async () => {

@@ -292,6 +292,10 @@ async function unpack(file: string, target: string, passphrase?: string): Promis
           const name = entry.fileName;
           if (name.endsWith("/")) return zip.readEntry();
           const top = name.split("/")[0]!;
+          // A file named as a folder that is restored would be put where that folder goes, and every write into it would fail.
+          if (RESTORED_FOLDERS.includes(name)) {
+            throw badRequest(`That backup holds a file where the folder "${name}" should be, so it was not restored.`);
+          }
           const allowed = name === "manifest.json" || name === "outpost.db" || RESTORED_FOLDERS.includes(top);
           // Unknown entries are skipped, not written: a backup cannot place files elsewhere.
           if (!allowed) return zip.readEntry();
