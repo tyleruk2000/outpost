@@ -32,6 +32,29 @@ export interface Blocks {
   from: number;
 }
 
+/** What a file going to a network share is written in: a multiple of every page size Linux uses (4, 16 and 64 KiB). */
+export const NETWORK_BLOCK_BYTES = 1024 * 1024;
+
+/**
+ * Where a file a person keeps is written, as far as how it is written goes: a storage location (its kind says
+ * whether it is a network share), or `"unknown"`, a folder the person named that may be a share (a portable drive).
+ */
+export type WritePlace = { kind: string } | "unknown";
+
+/** The whole blocks a file written at `place` needs, from `from` (its length, when appending): none on a disk of this device's own. */
+export function blocksFor(place: WritePlace, from = 0): Blocks | undefined {
+  return place === "unknown" || place.kind === "network" ? { bytes: NETWORK_BLOCK_BYTES, from } : undefined;
+}
+
+/**
+ * The one way a file is written into a storage location, or onto a drive a person named: `syncedWriteStream`,
+ * in whole blocks where the place may be a network share. `test/storage-writes.test.ts` holds every module to it.
+ * `from` is where the first write goes: the file's length, when appending.
+ */
+export function storageWriteStream(file: fs.PathLike, place: WritePlace, options?: Options, from = 0): Writable {
+  return syncedWriteStream(file, options, SYNC_EVERY_BYTES, blocksFor(place, from));
+}
+
 export function syncedWriteStream(file: fs.PathLike, options?: Options, every = SYNC_EVERY_BYTES, blocks?: Blocks): Writable {
   const out = fs.createWriteStream(file, options);
   let since = 0;

@@ -357,7 +357,7 @@ function ignoreUnsupportedSync(error: NodeJS.ErrnoException): void {
 }
 
 /** Flushes a folder's list of names where the system allows it (not on Windows, nor on some shares); otherwise nothing. */
-async function syncFolder(folder: string): Promise<void> {
+export async function syncFolder(folder: string): Promise<void> {
   const handle = await fs.promises.open(folder, fs.constants.O_RDONLY).catch(() => undefined);
   if (!handle) return;
   try {

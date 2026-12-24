@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { storageRead } from "../src/core/storage-read.ts";
+import { NETWORK_BLOCK_BYTES } from "../src/core/synced-write.ts";
+import { MOVE_PART } from "../src/modules/documents/move.ts";
 import { createTestApp, queueWaitingJobs, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 describe("moving documents between storage locations", () => {
   let app: TestApp;
@@ -16,18 +20,48 @@ describe("moving documents between storage locations", () => {
     return result.document!;
   }
 
+  let dir: string;
+
   beforeEach(async () => {
-    app = await createTestApp();
+    // A folder of the test's own, so that a test can stop the server and start it again on the same data.
+    dir = tempDir("outpost-move-");
+    app = await createTestApp({}, dir);
     first = await addDocument("tides.md", "# Tide tables\n\nHigh water at Dover is at noon.");
     await addDocument("kit.txt", "Stove, gas, lighter.");
     ssd = (
       await app.api("POST", "/api/storage/locations", { name: "Field SSD", path: path.join(app.dir, "storage", "ssd"), kind: "external" })
     ).body.location;
   });
-  afterEach(() => app.close());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /** What a move did, in order: each copy read back from the storage, each flush to the disk, each file removed. */
+  function watchSteps(): string[] {
+    const steps: string[] = [];
+    const open = storageRead.open;
+    vi.spyOn(storageRead, "open").mockImplementation(async (file: string) => {
+      steps.push(`read back ${file}`);
+      return open(file);
+    });
+    const fsync = fs.fsync;
+    vi.spyOn(fs, "fsync").mockImplementation(((fd: number, done: (error: NodeJS.ErrnoException | null) => void) => {
+      steps.push("flushed");
+      return fsync(fd, done);
+    }) as never);
+    const rm = fs.promises.rm;
+    vi.spyOn(fs.promises, "rm").mockImplementation(async (file, options) => {
+      steps.push(`removed ${String(file)}`);
+      return rm(file, options);
+    });
+    return steps;
+  }
 
   it("moves every document, keeps their ids, and removes the originals only after checking the copies", async () => {
     const before = app.ctx.services.documents.absolutePath(first.id);
+    const steps = watchSteps();
     const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id });
     expect(started.status).toBe(200);
     expect(started.body.documents).toBe(2);
@@ -39,11 +73,122 @@ describe("moving documents between storage locations", () => {
     expect(moved).toMatchObject({ id: first.id, locationId: ssd.id, relPath: first.relPath });
     expect(fs.existsSync(before)).toBe(false);
     expect(fs.readFileSync(path.join(ssd.path, first.relPath), "utf8")).toContain("Dover");
+    // The copy was flushed to the drive and read back from it before the original went.
+    const removed = steps.findIndex((step) => step.startsWith("removed ") && step.endsWith(path.basename(before)));
+    const readBack = steps.findIndex((step) => step.startsWith("read back ") && step.endsWith(`${first.relPath}${MOVE_PART}`));
+    expect(readBack).toBeGreaterThanOrEqual(0);
+    expect(removed).toBeGreaterThan(readBack);
+    expect(steps.slice(0, readBack)).toContain("flushed");
     // Search and the file itself still work from the new place.
     expect((await app.api("GET", "/api/search?q=dover ")).body.results[0].entityId).toBe(first.id);
     expect((await app.app.inject({ method: "GET", url: moved.fileUrl, headers: { host: "localhost" } })).statusCode).toBe(200);
     // Nothing left to move.
     expect((await app.api("POST", "/api/documents/move", { locationId: ssd.id })).status).toBe(409);
+  });
+
+  it("leaves the original where it was when the copy does not read back as written, and removes only that copy", async () => {
+    // A share that stores zeros for what it is sent (the first Pi's NAS lost the tail of a page this way).
+    const create = fs.createWriteStream;
+    vi.spyOn(fs, "createWriteStream").mockImplementation(((file: fs.PathLike, options?: never) => {
+      const real = create(file, options);
+      if (!String(file).endsWith(MOVE_PART)) return real;
+      const write = real.write.bind(real);
+      real.write = ((chunk: Buffer, ...rest: never[]) => write(Buffer.alloc(chunk.length), ...rest)) as never;
+      return real;
+    }) as never);
+    const original = app.ctx.services.documents.absolutePath(first.id);
+    const text = fs.readFileSync(original, "utf8");
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.state).toBe("succeeded");
+    expect(job.result).toMatchObject({
+      moved: 0,
+      left: [{ title: "Tide tables", reason: expect.stringMatching(/did not read back the same.*left where it is/) }],
+    });
+    expect(fs.readFileSync(original, "utf8")).toBe(text);
+    const destination = path.join(ssd.path, first.relPath);
+    expect(fs.existsSync(destination)).toBe(false);
+    expect(fs.existsSync(`${destination}${MOVE_PART}`)).toBe(false);
+    expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).toBe(first.locationId);
+  });
+
+  it("writes a move to a network location in whole blocks", async () => {
+    const big = await addDocument("log.txt", "The tide came in at noon and went out again.\n".repeat(60_000));
+    const share = path.join(app.dir, "storage", "nas");
+    fs.mkdirSync(share, { recursive: true });
+    const nas = await app.ctx.services.storage.add({ name: "NAS", path: share, kind: "network" });
+    const sizes: number[] = [];
+    const write = fs.write;
+    vi.spyOn(fs, "write").mockImplementation(((fd: number, buffer: Buffer, ...rest: unknown[]) => {
+      sizes.push(buffer.length);
+      return (write as (...args: unknown[]) => void)(fd, buffer, ...rest);
+    }) as never);
+    const started = await app.api("POST", "/api/documents/move", { locationId: nas.id, ids: [big.id] });
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.result).toMatchObject({ moved: 1, left: [] });
+    expect(big.sizeBytes).toBeGreaterThan(2 * NETWORK_BLOCK_BYTES);
+    // Every write but the last ends on a block boundary.
+    let at = 0;
+    const off: number[] = [];
+    for (const size of sizes) {
+      at += size;
+      if (at % NETWORK_BLOCK_BYTES !== 0) off.push(at);
+    }
+    expect(off).toEqual([big.sizeBytes]);
+  });
+
+  it("finishes a move that a power cut stopped after the copy was put in place, and loses neither file", async () => {
+    const destination = path.join(ssd.path, first.relPath);
+    const original = app.ctx.services.documents.absolutePath(first.id);
+    // As the move left it: the checked copy in place, the record still at the original, the job still running.
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(original, destination);
+    const doc = (await app.api("GET", `/api/documents/${first.id}`)).body.document;
+    const now = Date.now();
+    app.ctx.sqlite
+      .prepare(
+        "INSERT INTO jobs (id, type, queue, state, title, payload, run_after, created_at, updated_at) VALUES ('cut', 'documents.move', 'transfer', 'running', 'Move', ?, 0, ?, ?)",
+      )
+      .run(
+        JSON.stringify({ locationId: ssd.id, ids: [first.id], placing: { id: first.id, relPath: first.relPath, sha256: doc.sha256 } }),
+        now,
+        now,
+      );
+    await app.close();
+    app = await createTestApp({}, dir);
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", "/api/jobs/cut")).body.job;
+    expect(job).toMatchObject({ state: "succeeded", result: { moved: 1, left: [] } });
+    expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).toBe(ssd.id);
+    expect(fs.readFileSync(destination, "utf8")).toContain("Dover");
+    expect(fs.existsSync(original)).toBe(false);
+  });
+
+  it("removes the copy it put in place when the record cannot be pointed at it, and keeps the original", async () => {
+    vi.spyOn(app.ctx.services.documents, "relocate").mockRejectedValueOnce(new Error("the database is busy"));
+    const original = app.ctx.services.documents.absolutePath(first.id);
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.result).toMatchObject({ moved: 0, left: [{ reason: "the database is busy" }] });
+    expect((app.ctx.jobs.get(job.id)!.payload as { placing?: unknown }).placing).toBeUndefined();
+    expect(fs.readFileSync(original, "utf8")).toContain("Dover");
+    expect(fs.existsSync(path.join(ssd.path, first.relPath))).toBe(false);
+    expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).toBe(first.locationId);
+  });
+
+  it("says when what is in the way is a copy of the document itself, and still neither uses nor removes it", async () => {
+    const destination = path.join(ssd.path, first.relPath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.copyFileSync(app.ctx.services.documents.absolutePath(first.id), destination);
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.result).toMatchObject({ moved: 0, left: [{ reason: expect.stringMatching(/same contents as this document/) }] });
+    expect(fs.readFileSync(destination, "utf8")).toContain("Dover");
+    expect(fs.existsSync(app.ctx.services.documents.absolutePath(first.id))).toBe(true);
   });
 
   it("leaves a document whose file has changed exactly where it was, and says so", async () => {

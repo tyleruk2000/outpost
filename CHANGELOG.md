@@ -416,8 +416,10 @@ entry below says so where it applies; in short:
   shares and Docker volumes. A drive is known by a marker file wherever it is mounted,
   and nothing is removed while a drive is away. Free space is checked, with a reserve,
   before every download, upload and move.
-- **Moving and cleaning up.** Collections and documents are copied, read back and checked
-  before the original is deleted, and a move never replaces a file already there.
+- **Moving and cleaning up.** Collections and documents are copied, flushed to the drive,
+  read back from the drive or share itself and checked before the original is deleted, and
+  a move never replaces a file already there. A document move a power cut stops after its
+  copy is in place finishes at the next start.
   **Storage → Manage and clean up** shows space by kind and location. "Erase everything"
   needs a typed phrase and offers a backup first.
 - **The database in plain words**: its size and what is in it, a quick or full check, and

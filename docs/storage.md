@@ -176,9 +176,15 @@ drives appear are already roots; if you set the roots yourself on a Mac, include
 ## Moving collections and documents
 
 **Move** on a collection in **Library**, or **Move documents here** in a location's menu,
-runs as a task under **Downloads and tasks**. It never overwrites. Each file is copied and checked
-before the original is deleted; anything stopped part-way leaves the original as it
-was. What cannot be moved is listed with the reason.
+runs as a task under **Downloads and tasks**. It never overwrites. Each file is copied (in whole
+blocks to a network share), flushed to the drive, and read back from the drive or share itself
+and checked against its checksum before the original is deleted. A copy that does not read back
+the same is deleted and the original stays where it was, with the reason listed. Reading back
+doubles what a move reads: a 1 GB file takes the time of reading it once more. Anything stopped
+part-way leaves the original as it was; a move a power cut stops just after its copy took its
+name finishes when Outpost starts again. What cannot be moved is listed with the reason; where
+the file in the way has the same contents as the document, the reason says so, and the file is
+neither used nor removed.
 
 ## Offline maps
 
