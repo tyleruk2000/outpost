@@ -17,7 +17,6 @@ import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
 import type { LatLon } from "@/lib/map/geo";
-import { STORAGE_KEYS } from "@/lib/map/view";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
 import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
@@ -42,7 +41,6 @@ import { formatPosition } from "./lib/coords";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
-import type { MapEngine } from "./map/engine";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
@@ -63,8 +61,9 @@ import { useSight } from "./radio/use-sight";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
-import { DesktopPanel, type Detent, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
+import { DesktopPanel } from "./side-panel";
 import { useLayerState } from "./state/layers";
+import { useSheetState } from "./state/sheet";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
@@ -78,13 +77,8 @@ import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapThings } from "./use-map-things";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
-import { type PanelState, useOpenThings } from "./use-open-things";
+import { useOpenThings } from "./use-open-things";
 import { useToolSwitch } from "./use-tool-switch";
-
-const isPanelState = (value: unknown): value is PanelState =>
-  Boolean(value) &&
-  typeof (value as PanelState).open === "boolean" &&
-  ([...PANEL_TABS, "maps"] as readonly unknown[]).includes((value as PanelState).tab);
 
 export default function MapsPage() {
   const location = useLocation();
@@ -113,25 +107,17 @@ export default function MapsPage() {
     setNightShading(mapStyle === "night");
     return () => setNightShading(false);
   }, [mapStyle]);
-  const [panel, setPanel] = useStoredState<PanelState>(STORAGE_KEYS.panel, isPanelState, {
-    open: true,
-    tab: "maps",
-  });
+  /** The panel or the sheet, how high it stands, the layout, a task's frame and the engine (state/sheet.ts). */
+  const sheet = useSheetState();
+  const { panel, setPanel, detent, setDetent, peekHeight, setPeekHeight, compact, setCompact, engine, setEngine } = sheet;
+  const { setTaskBar, panelBox, setPanelBox, taskHeight, taskFull, taskFrame, phoneSaved, setPhoneSaved } = sheet;
+  const { lowerSheet, raiseSheet, showSun } = sheet;
   /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
   const page = phonePage(panel.tab);
   /** Browsing on a phone: the Layers and Tools sheets, and the card of a saved place or route that was picked. */
   const browse = useBrowse();
-  const [detent, setDetent] = useState<Detent>("peek");
-  /** How tall the lowered sheet is: its handle and the whole row of tab names, as the sheet measured them. */
-  const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
   /** On a phone: how much of the map the search box and the readout take; `inHand` is set further down, read when a measurement arrives. */
   const { clear, onClear, inHand } = useClearSpace();
-  /**
-   * On a wide screen whose map is too narrow (large text on a computer, the panel open on a small laptop) or too short
-   * for the column of tools: the phone's layout over the map, with as many tools as fit and the rest under More, and the
-   * card of what is in hand docked at the foot. Worked out from the map's measured size (below), not the window's.
-   */
-  const [compact, setCompact] = useState(false);
   const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
   /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
   const [reveal, setReveal] = useState<LatLon | null>(null);
@@ -162,7 +148,6 @@ export default function MapsPage() {
 
   const area = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const [engine, setEngine] = useState<MapEngine | null>(null);
   const currentHousehold = useHome();
   const directionsHome = currentHousehold.home;
   /** Directions (directions/): its own bar and sheet on a phone, in place of the search bar; the wide panel's head. */
@@ -194,19 +179,8 @@ export default function MapsPage() {
   const { leave } = placeTask;
   const measure = useMeasure({ engine, active: tool === "measure" });
   useHideBottomBar(phoneTask !== null);
-  /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
-  const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
-  /** The panel beside the map on a wide screen, which the picker of a route's point lies over. */
-  const [panelBox, setPanelBox] = useState<HTMLElement | null>(null);
-  const [{ height: taskHeight, full: taskFull }, setTaskSheet] = useState({ height: 0, full: false });
   const inTask = phoneTask !== null;
   useTaskFocus(phoneTask);
-  const taskFrame = useMemo(
-    () => ({ bar: taskBar, onHeight: (height: number, full: boolean) => setTaskSheet({ height, full }) }),
-    [taskBar],
-  );
-  /** On a phone, a saved route opened from Routes: shown in the sheet, its Plan it again handed to Directions. */
-  const [phoneSaved, setPhoneSaved] = useState<string | null>(null);
   const [locatorGrid, setLocatorGrid] = useLocatorGrid(engine);
   const [magneticLines, setMagneticLines] = useMagneticLines(engine);
   const [utmGridOn, setUtmGrid] = useUtmGrid(engine);
@@ -434,7 +408,7 @@ export default function MapsPage() {
   const recordOpen = Boolean(reference.card ?? heard.card);
   useEffect(() => {
     if (recordOpen && !isDesktop) setDetent("peek");
-  }, [recordOpen, isDesktop]);
+  }, [recordOpen, isDesktop, setDetent]);
 
   const chooseResult = (result: SearchResult) => {
     setContextMenu(null);
@@ -532,13 +506,6 @@ export default function MapsPage() {
     leaveTool();
     startMove(marker, "list");
   };
-  const lowerSheet = useCallback(() => setDetent("peek"), []);
-  const raiseSheet = useCallback(() => setDetent("full"), []);
-  /** Opens the Sun tab: from the line under the readout on a phone, and from the Places tab. */
-  const showSun = useCallback(() => {
-    setPanel({ open: true, tab: "sun" });
-    setDetent((current) => (current === "peek" ? "half" : current));
-  }, [setPanel]);
   const terrainBounds = sources.data?.sources.terrain?.bounds ?? null;
   /** Whether the drawing tool's panel is on screen; when it is not, a card over the map stands in for it. */
   const editorVisible = panel.tab === "routes" && (isDesktop ? panel.open : detent !== "peek");
@@ -605,7 +572,7 @@ export default function MapsPage() {
   const pickingSight = tool === "sight" && Boolean(sight.picking);
   useEffect(() => {
     if (!isDesktop && pickingSight) setDetent("peek");
-  }, [isDesktop, pickingSight]);
+  }, [isDesktop, pickingSight, setDetent]);
   const sightFromMeasure = () => {
     setSightStart([{ position: measure.points[0]! }, { position: measure.points.at(-1)! }]);
     setTool("sight");
