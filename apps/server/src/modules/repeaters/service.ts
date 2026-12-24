@@ -24,11 +24,12 @@
  *   carried onto that entry first. It comes back when the entries are separated, and
  *   by itself if the entry shown in its place goes with its list.
  *
- * The service is put together here and keeps what changes entries one at a time and
- * `bringIn`, which writes a file's rows. Its parts are beside it: `finding.ts` (the list,
- * the map and the search), `lists.ts`, `writing.ts` (the statements), `reading.ts` (a
- * file into rows and steps), `same.ts` (the same repeater twice) and `fetched.ts` (a
- * list Outpost fetched, held until the person decides).
+ * The service is put together here and keeps what changes entries one at a time. Its
+ * parts are beside it: `finding.ts` (the list, the map and the search), `lists.ts`,
+ * `writing.ts` (the statements), `reading.ts` (a file into rows and steps), `same.ts`
+ * (the same repeater twice), `bring-in.ts` (writing a file's rows), `lock.ts` (one
+ * bringing-in or "Merge all" at a time) and `fetched.ts` (a list Outpost fetched, held
+ * until the person decides).
  */
 
 import {
@@ -54,7 +55,6 @@ import {
   type RepeaterImportResult,
   type RepeaterInput,
   type RepeaterListDto,
-  type RepeaterListFetch,
   type RepeaterListResponse,
   type RepeaterMergeResult,
   type RepeaterOverlayResponse,
@@ -62,24 +62,24 @@ import {
   type RepeatersOverview,
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
-import { AppError, badRequest, conflict } from "../../core/errors.ts";
+import { AppError, badRequest } from "../../core/errors.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { newId } from "../../core/ids.ts";
 import type { SearchResult } from "../search/service.ts";
-import { fold, groupSame, isPossiblySame, isSame, metersBetween, pairsPossiblySame } from "./duplicates.ts";
+import { createBringIn } from "./bring-in.ts";
+import { groupSame, isPossiblySame, isSame, metersBetween, pairsPossiblySame } from "./duplicates.ts";
 import { toChirpCsv, toOutpostCsv } from "./export.ts";
 import type { RepeaterFetchClient } from "./fetch.ts";
 import { createRepeaterFetched } from "./fetched.ts";
 import { createRepeaterFinder, type RepeaterFilter, type RepeaterQuery, type Row, toDto, tokensOf } from "./finding.ts";
-import { fieldsOf, sameFields } from "./formats.ts";
+import { sameFields } from "./formats.ts";
 import { createRepeaterLists } from "./lists.ts";
-import { type Existing, parseSource, planOf, read, type Step, stepsOf, warningsOf } from "./reading.ts";
-import { createRepeaterSame, type Held, type Match } from "./same.ts";
+import { createImportLock } from "./lock.ts";
+import { type Existing, parseSource, planOf, read, stepsOf, warningsOf } from "./reading.ts";
+import { createRepeaterSame, type Held } from "./same.ts";
 import type { LoadedRepeaterSources } from "./sources.ts";
 import { createRepeaterWriter } from "./writing.ts";
 
-/** Rows written per transaction during an import, with a pause between so that requests are answered. */
-const WRITE_BATCH = 1000;
 const MAX_PAGE = 200;
 const SAMPLE_ROWS = 8;
 /** Groups of duplicates listed at once. */
@@ -109,11 +109,6 @@ export interface ImportOptions {
   gone?: RepeaterGoneChoice;
   /** What to do with rows that are the same repeater as one already held or as an earlier row. Without it, both are kept. */
   duplicates?: RepeaterDuplicateChoice;
-}
-
-/** What only the service may say of an import: that Outpost fetched the file, and where from. */
-interface Provenance {
-  fetched?: RepeaterListFetch;
 }
 
 export interface RepeatersService {
@@ -173,19 +168,17 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
     haversineMeters(Number(lat1), Number(lon1), Number(lat2), Number(lon2)),
   );
   const changed = () => ctx.events.publish({ type: "repeaters.changed" });
-  let importing = false;
+  const lock = createImportLock();
 
-  const { toListDto, listRows, setAside, listRow } = createRepeaterLists(sqlite);
+  const lists = createRepeaterLists(sqlite);
+  const { toListDto, listRows, listRow } = lists;
   const finder = createRepeaterFinder(sqlite);
   const { rowsByIds, select, rowOf } = finder;
 
   const writer = createRepeaterWriter(sqlite);
-  const { insert, SHOWN, setAsideRow, repoint, releaseOrphans, overwrite, setSourceRow, values, merge, fieldsOfRow } = writer;
-  const { heldEntries, listDates, sideOf, foldable, matchesOf, matchable, duplicatesOf, keepOf, mergeRows } = createRepeaterSame(
-    sqlite,
-    finder,
-    writer,
-  );
+  const { insert, SHOWN, releaseOrphans, overwrite, values, merge, fieldsOfRow } = writer;
+  const same = createRepeaterSame(sqlite, finder, writer);
+  const { heldEntries, listDates, sideOf, matchesOf, matchable, duplicatesOf, keepOf, mergeRows } = same;
 
   const existingOf = (listId: string) =>
     sqlite
@@ -196,229 +189,7 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
       )
       .all(listId) as Existing[];
 
-  // ── Bringing a file in ──
-
-  async function bringIn(upload: RepeaterUpload, options: ImportOptions, provenance: Provenance): Promise<RepeaterImportResult> {
-    if (importing) throw conflict("Another list of repeaters is being brought in. Wait for it to finish, then try again.");
-    importing = true;
-    try {
-      const existingList = options.listId ? listRow(options.listId) : null;
-      const reading = await read(upload, options, existingList);
-      if (reading.problem) throw badRequest(reading.problem);
-      if (reading.rows.length === 0) {
-        throw badRequest("None of the rows in that file could be kept as a repeater, so nothing was imported. The preview says why.");
-      }
-      const now = Date.now();
-      const result = {
-        added: 0,
-        updated: 0,
-        unchanged: 0,
-        removed: 0,
-        keptEdits: 0,
-        replacedEdits: 0,
-        duplicatesSetAside: 0,
-        heldSetAside: 0,
-        carriedEdits: 0,
-      };
-      const listId = existingList?.id ?? newId();
-      const mappingText = JSON.stringify(reading.mapping);
-      const dataDate = options.dataDate ?? now;
-      const fetchedText = provenance.fetched ? JSON.stringify(provenance.fetched) : null;
-
-      // An update is written a thousand rows at a time, so that a long list does not hold
-      // up everything else the server is doing. If it cannot be finished, a list half
-      // old and half new under the new date would be worse than either. So the list as
-      // it is now is set aside first, in a table that lasts only as long as this
-      // connection, and put back whole if anything below fails.
-      const before = existingList ? setAside(listId) : null;
-
-      if (existingList) {
-        sqlite
-          .prepare(
-            `UPDATE repeater_lists SET name = ?, source = ?, source_url = ?, format = ?, mapping = ?, file_name = ?, data_date = ?,
-               fetched = coalesce(?, fetched), updated_at = ?
-             WHERE id = ?`,
-          )
-          .run(
-            options.name?.trim() || existingList.name,
-            options.source === undefined ? existingList.source : options.source.trim(),
-            options.sourceUrl === undefined ? existingList.sourceUrl : options.sourceUrl,
-            reading.format,
-            mappingText,
-            upload.fileName,
-            dataDate,
-            // A list brought up to date from a file keeps the record of the last time Outpost fetched it.
-            fetchedText,
-            now,
-            listId,
-          );
-      } else {
-        sqlite
-          .prepare(
-            `INSERT INTO repeater_lists (id, name, source, source_url, format, mapping, file_name, data_date, fetched, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          )
-          .run(
-            listId,
-            options.name?.trim() || upload.fileName?.replace(/\.[a-z0-9]{1,5}$/i, "") || "Imported repeaters",
-            options.source?.trim() ?? "",
-            options.sourceUrl ?? null,
-            reading.format,
-            mappingText,
-            upload.fileName,
-            dataDate,
-            fetchedText,
-            now,
-            now,
-          );
-      }
-
-      try {
-        const { steps, gone } = stepsOf(reading.rows, existingList ? existingOf(listId) : []);
-
-        // What each new row is the same repeater as, and so how it goes in. Worked out before anything is written.
-        const choice = options.duplicates ?? "keep-both";
-        const matches = choice === "keep-both" ? new Map<string, Match>() : matchesOf(steps, existingList?.id ?? null);
-        const lists = listDates();
-        /** For a new row that is set aside: the entry shown in its place. */
-        const into = new Map<string, string>();
-        /** For a new row that takes the place of entries held elsewhere: those entries, to be set aside at the end. */
-        const displaces = new Map<string, Row[]>();
-        for (const step of steps) {
-          if (step.kind !== "add") continue;
-          const match = matches.get(step.id);
-          if (!match) continue;
-          if (match.earlier) {
-            // The earlier row may itself have been set aside for something held: this one goes the same way.
-            into.set(step.id, into.get(match.earlier.id) ?? match.earlier.id);
-            continue;
-          }
-          if (match.held.length === 0) continue;
-          const held = rowsByIds(match.held.map((item) => item.id)).filter((row) => row.removedAt === null);
-          if (held.length === 0) continue;
-          if (choice === "skip") {
-            into.set(step.id, held[0]!.id);
-            continue;
-          }
-          // The newer data is shown. A held entry of a list with later data than this file stays, and this row is set aside for it.
-          const newer = held
-            .filter((row) => row.listId && (lists.get(row.listId)?.dataDate ?? 0) > dataDate)
-            .sort((a, b) => (lists.get(b.listId!)?.dataDate ?? 0) - (lists.get(a.listId!)?.dataDate ?? 0))[0];
-          if (newer) into.set(step.id, newer.id);
-          else displaces.set(step.id, held);
-        }
-
-        const apply = sqlite.transaction((batch: Step[]) => {
-          for (const step of batch) {
-            if (step.kind === "same") result.unchanged += 1;
-            else if (step.kind === "edited-same") result.keptEdits += 1;
-            else if (step.kind === "add") {
-              const target = into.get(step.id);
-              const held = displaces.get(step.id);
-              // Only what the person typed is carried over: a new row is not filled in from another list's.
-              const mine = held?.map(foldable).filter((item) => item.byHand.size > 0) ?? [];
-              const fields =
-                mine.length > 0 ? fold({ fields: fieldsOf(step.row), byHand: new Set() }, mine, { fillGaps: false }) : step.row;
-              const carried = mine.length > 0 && !sameFields(fieldsOf(step.row), fields);
-              insert.run({
-                id: step.id,
-                listId,
-                sourceKey: step.row.key,
-                ...values(fields, carried ? bandOfHz(fields.outputHz) : step.row.band),
-                sourceRow: JSON.stringify(fieldsOf(step.row)),
-                editedAt: carried ? now : null,
-                removedAt: target ? now : null,
-                mergedInto: target ?? null,
-                now,
-              });
-              if (target) result.duplicatesSetAside += 1;
-              else result.added += 1;
-              if (carried) result.carriedEdits += 1;
-            } else if (step.kind === "change") {
-              overwrite.run({
-                id: step.id,
-                ...values(step.row, step.row.band),
-                sourceRow: JSON.stringify(fieldsOf(step.row)),
-                editedAt: null,
-                now,
-              });
-              result.updated += 1;
-            } else if (step.kind === "removed") {
-              // Still removed or set aside; what the list says now is remembered in case it is brought back.
-              overwrite.run({
-                id: step.id,
-                ...values(step.row, step.row.band),
-                sourceRow: JSON.stringify(fieldsOf(step.row)),
-                editedAt: null,
-                now,
-              });
-            } else if (options.edited === "replace") {
-              overwrite.run({
-                id: step.existing.id,
-                ...values(step.row, step.row.band),
-                sourceRow: JSON.stringify(fieldsOf(step.row)),
-                editedAt: null,
-                now,
-              });
-              result.replacedEdits += 1;
-            } else {
-              // The person's version stays; what the list now says is kept beside it.
-              setSourceRow.run(JSON.stringify(fieldsOf(step.row)), step.existing.id);
-              result.keptEdits += 1;
-            }
-          }
-        });
-        for (let start = 0; start < steps.length; start += WRITE_BATCH) {
-          apply(steps.slice(start, start + WRITE_BATCH));
-          await yieldToEventLoop();
-        }
-
-        // No longer in the file: marks of removal have nothing left to guard, entries the person
-        // changed are theirs and stay, and the rest go unless the person asked to keep them.
-        const drop = gone.filter((item) => item.removedAt !== null || (item.editedAt === null && options.gone !== "keep"));
-        result.removed = drop.filter((item) => item.removedAt === null).length;
-        result.keptEdits += gone.filter((item) => item.removedAt === null && item.editedAt !== null).length;
-        const remove = sqlite.prepare("DELETE FROM repeaters WHERE id = ?");
-        const removeBatch = sqlite.transaction((ids: string[]) => {
-          for (const id of ids) remove.run(id);
-        });
-        for (let start = 0; start < drop.length; start += WRITE_BATCH) {
-          removeBatch(drop.slice(start, start + WRITE_BATCH).map((item) => item.id));
-          await yieldToEventLoop();
-        }
-
-        // Last, and in one step, the only writes to entries of other lists: those this list's newer rows are
-        // shown in place of are set aside. Everything above touched this list alone, which is what is put back
-        // on failure; done here, a failure before this point leaves the other lists exactly as they were.
-        if (displaces.size > 0) {
-          result.heldSetAside = sqlite.transaction(() => {
-            let count = 0;
-            for (const [id, held] of displaces) {
-              for (const row of held) {
-                repoint.run({ into: id, from: row.id });
-                count += setAsideRow.run({ id: row.id, into: id, now }).changes;
-              }
-            }
-            return count;
-          })();
-        }
-      } catch (error) {
-        // A new list that could not be written whole is not left half there, and one
-        // that was being brought up to date is put back as it was, its date included.
-        if (before) before.putBack();
-        else sqlite.prepare("DELETE FROM repeater_lists WHERE id = ?").run(listId);
-        throw error;
-      } finally {
-        before?.discard();
-      }
-      // An entry that was shown in place of others may have left the list: those others are shown again.
-      releaseOrphans();
-      changed();
-      return { list: toListDto(listRow(listId)), ...result, skipped: reading.skippedCount };
-    } finally {
-      importing = false;
-    }
-  }
+  const bringIn = createBringIn(sqlite, { lock, lists, finder, writer, same, existingOf, changed });
 
   const fetched = createRepeaterFetched({
     sources: deps.sources,
@@ -625,8 +396,7 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
     },
 
     async mergeAll() {
-      if (importing) throw conflict("A list of repeaters is being brought in. Wait for it to finish, then try again.");
-      importing = true;
+      lock.take("A list of repeaters is being brought in. Wait for it to finish, then try again.");
       try {
         const lists = listDates();
         const groups = groupSame(heldEntries(null));
@@ -654,7 +424,7 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
         if (result.merged > 0) changed();
         return result;
       } finally {
-        importing = false;
+        lock.release();
       }
     },
 
@@ -776,7 +546,7 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
 
     async eraseAll() {
       // A file being brought in is let finish first, so that it does not write into a list that has gone.
-      for (let waited = 0; importing && waited < 600; waited += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+      for (let waited = 0; lock.held && waited < 600; waited += 1) await new Promise((resolve) => setTimeout(resolve, 100));
       const erased = service.count();
       sqlite.transaction(() => {
         // Marks of removal go too: they are rows of the same table.
