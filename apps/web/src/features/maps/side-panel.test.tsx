@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/misc";
 import { DesktopPanel, detentHeight, keyboardFit, MobileSheet, nearestDetent, PEEK_HEIGHT, typingHeight } from "./side-panel";
 
@@ -73,6 +73,65 @@ describe("the lowered sheet on a phone", () => {
       </div>,
     );
     expect(outOfReach(screen.getByText("Places"))).toBe(false);
+  });
+});
+
+describe("the sheet settled", () => {
+  afterEach(() => {
+    delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations;
+  });
+
+  /** Every element reports one running slide until `end` is called; `finished` settles then. */
+  function slides() {
+    let end!: () => void;
+    let running = true;
+    const finished = new Promise<void>((resolve) => {
+      end = () => {
+        running = false;
+        resolve();
+      };
+    });
+    const slide = { playState: "running", effect: { getComputedTiming: () => ({ endTime: 200 }) }, finished };
+    Object.defineProperty(HTMLElement.prototype, "getAnimations", {
+      configurable: true,
+      value: () => (running ? [slide] : []),
+    });
+    return { end: () => end() };
+  }
+
+  const sheetAt = (detent: "peek" | "half") => (
+    <div>
+      <MobileSheet detent={detent} onDetentChange={() => {}}>
+        <button type="button">Places</button>
+      </MobileSheet>
+    </div>
+  );
+
+  it("is settled at once when nothing slides (reduced motion)", () => {
+    const { rerender } = render(sheetAt("peek"));
+    rerender(sheetAt("half"));
+    expect(screen.getByRole("region", { name: "Maps list" })).toHaveAttribute("data-settled", "true");
+  });
+
+  it("is not settled while it slides to a new height, and settled once the slide has ended", async () => {
+    const { rerender } = render(sheetAt("peek"));
+    const { end } = slides();
+    rerender(sheetAt("half"));
+    const sheet = screen.getByRole("region", { name: "Maps list" });
+    expect(sheet).toHaveAttribute("data-settled", "false");
+    end();
+    await vi.waitFor(() => expect(sheet).toHaveAttribute("data-settled", "true"));
+  });
+
+  it("is not settled while its handle is dragged", () => {
+    render(sheetAt("half"));
+    const sheet = screen.getByRole("region", { name: "Maps list" });
+    expect(sheet).toHaveAttribute("data-settled", "true");
+    const handle = screen.getByRole("button", { name: /^Panel height/ });
+    handle.setPointerCapture = () => {};
+    fireEvent.pointerDown(handle, { clientY: 400, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 300, pointerId: 1 });
+    expect(sheet).toHaveAttribute("data-settled", "false");
   });
 });
 

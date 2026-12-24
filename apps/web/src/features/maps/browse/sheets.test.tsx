@@ -261,6 +261,28 @@ describe("the Tools sheet", () => {
     expect(rows.every((row) => row.line.length > 0)).toBe(true);
   });
 
+  it("is marked settled once it has risen into place, and not while it rises (TM-9)", async () => {
+    let end!: () => void;
+    let rising = true;
+    const finished = new Promise<void>((resolve) => {
+      end = () => {
+        rising = false;
+        resolve();
+      };
+    });
+    const rise = { playState: "running", effect: { getComputedTiming: () => ({ endTime: 200 }) }, finished };
+    Object.defineProperty(HTMLElement.prototype, "getAnimations", { configurable: true, value: () => (rising ? [rise] : []) });
+    try {
+      render(<ToolsSheet open onOpenChange={() => {}} tools={mapTools(input())} here={here} />);
+      const sheet = screen.getByRole("dialog", { name: "Tools" });
+      expect(sheet).toHaveAttribute("data-settled", "false");
+      end();
+      await waitFor(() => expect(sheet).toHaveAttribute("data-settled", "true"));
+    } finally {
+      delete (HTMLElement.prototype as { getAnimations?: unknown }).getAnimations;
+    }
+  });
+
   it("closes, then takes the tool up as the column did", async () => {
     const onToolChange = vi.fn();
     const onOpenChange = vi.fn();

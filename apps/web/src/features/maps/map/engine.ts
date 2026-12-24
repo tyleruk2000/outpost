@@ -270,6 +270,7 @@ export class MapEngine {
       throw error instanceof Error && /webgl/i.test(error.message) ? new MapUnsupportedError() : error;
     }
     container.dataset.mapIdle = "false";
+    container.dataset.mapCamera = "settled";
     providePlaceImages(this.map);
     this.bind();
     void this.loadCountryLabels();
@@ -298,6 +299,7 @@ export class MapEngine {
     map.on("move", () => this.emit("move", undefined));
     map.on("movestart", () => {
       container.dataset.mapIdle = "false";
+      container.dataset.mapCamera = "moving";
       delete container.dataset.mapBounds;
       this.cancelLongPress();
       // The map moved under the press: it was a pan, not a hold on a place.
@@ -313,6 +315,7 @@ export class MapEngine {
       this.emit("moveend", this.getView());
       // MapLibre gives a move made by a pointer, a finger or a key the event that made it; one made by code has none.
       if ((event as { originalEvent?: unknown }).originalEvent) this.emit("personmoveend", undefined);
+      this.checkCamera();
     });
     map.on("dataloading", () => {
       container.dataset.mapIdle = "false";
@@ -605,9 +608,46 @@ export class MapEngine {
       else this.map.easeTo({ padding, center, duration: 200 });
     };
     // A fly that is under way is left to finish: stopping it here would strand the map half-way.
-    if (this.map.isMoving()) this.map.once("moveend", () => this.whenStill(apply));
-    else apply();
+    if (!this.map.isMoving()) {
+      apply();
+      return;
+    }
+    // Waiting to slide counts as moving: the camera has not settled while a move it owes is still to come.
+    this.cameraOwed += 1;
+    this.markCameraMoving();
+    this.map.once("moveend", () =>
+      this.whenStill(() => {
+        this.cameraOwed -= 1;
+        apply();
+        this.checkCamera();
+      }),
+    );
   }
+
+  /**
+   * `data-map-camera` on the map's element: "moving" from the start of a move, "settled" once the last one has ended
+   * and none is owed (a press waiting to move the cross, padding waiting for a fly to end). The end-to-end tests wait
+   * for it instead of a sleep. It is set on the element, not in React state, so a move costs no render.
+   */
+  private markCameraMoving(): void {
+    window.clearTimeout(this.cameraCheck);
+    this.map.getContainer().dataset.mapCamera = "moving";
+  }
+
+  /**
+   * Settled is told a turn after the end of a move, as `whenStill` waits: a move stopped for the next one (a fit that
+   * follows a fit) ends before the next one has started.
+   */
+  private checkCamera(): void {
+    window.clearTimeout(this.cameraCheck);
+    this.cameraCheck = window.setTimeout(() => {
+      if (this.destroyed || this.map.isMoving() || this.pressTarget !== null || this.cameraOwed > 0) return;
+      this.map.getContainer().dataset.mapCamera = "settled";
+    }, 0);
+  }
+  private cameraCheck: number | undefined;
+  /** Moves the engine has promised and not yet begun (padding waiting for a fly to end). */
+  private cameraOwed = 0;
 
   /**
    * Runs `then` once the map is still. A move ends either by finishing or by being stopped for the next one (a fit
@@ -657,11 +697,17 @@ export class MapEngine {
     this.lastPress = second ? 0 : now;
     window.clearTimeout(this.pressMove);
     this.pressTarget = null;
-    if (second) return;
+    if (second) {
+      this.checkCamera();
+      return;
+    }
     this.pressTarget = position;
+    this.markCameraMoving();
     this.pressMove = window.setTimeout(() => {
       this.pressTarget = null;
       if (this.destroyed) return;
+      // A glide to where the cross already is makes no move, and so no end of one.
+      this.checkCamera();
       const center: [number, number] = [position.lon, position.lat];
       const made = { originalEvent: { type: "press" } };
       if (prefersReducedMotion()) return this.map.jumpTo({ center }, made);
@@ -691,7 +737,10 @@ export class MapEngine {
     window.clearTimeout(this.pressMove);
     this.pressTarget = null;
     this.gliding = null;
-    if (target) this.map.jumpTo({ center: [target.lon, target.lat] }, { originalEvent: { type: "press" } });
+    if (target) {
+      this.map.jumpTo({ center: [target.lon, target.lat] }, { originalEvent: { type: "press" } });
+      this.checkCamera();
+    }
     return this.getCenter();
   }
 
@@ -1288,6 +1337,7 @@ export class MapEngine {
 
   destroy(): void {
     this.destroyed = true;
+    window.clearTimeout(this.cameraCheck);
     this.abort.abort();
     this.cancelLongPress();
     window.removeEventListener("mouseup", this.releaseHandle);

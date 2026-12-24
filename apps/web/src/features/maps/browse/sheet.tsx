@@ -6,10 +6,22 @@
  */
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
-import { type ComponentProps, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { leaveToMessage, useFocusReturn } from "@/components/ui/dialog";
 import { floating } from "@/components/ui/menu";
+import { markSettled } from "@/lib/settled-mark";
 import { cn } from "@/lib/utils";
 
 /** How far the handle is dragged down before letting go closes the sheet. */
@@ -95,6 +107,27 @@ function MapPopover({ open, onOpenChange, title, back, trigger, children }: MapS
 function FootSheet({ open, onOpenChange, title, back, onCloseAutoFocus, children }: MapSheetProps) {
   const focusReturn = useFocusReturn(onCloseAutoFocus);
   const [drag, setDrag] = useState(0);
+  // `data-settled` once the sheet has risen into place (lib/settled-mark.ts); never while its handle is dragged.
+  const content = useRef<HTMLElement | null>(null);
+  const stopMarking = useRef<(() => void) | null>(null);
+  const noteFocus = focusReturn.ref;
+  const contentRef = useCallback(
+    (node: HTMLElement | null) => {
+      noteFocus(node);
+      stopMarking.current?.();
+      stopMarking.current = node ? markSettled(node) : null;
+      content.current = node;
+    },
+    [noteFocus],
+  );
+  useLayoutEffect(() => {
+    const node = content.current;
+    if (!node) return;
+    stopMarking.current?.();
+    stopMarking.current = null;
+    if (drag > 0) node.dataset.settled = "false";
+    else stopMarking.current = markSettled(node);
+  }, [drag]);
   const start = useRef<number | null>(null);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -114,7 +147,7 @@ function FootSheet({ open, onOpenChange, title, back, onCloseAutoFocus, children
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-(--z-overlay) bg-overlay data-[state=open]:animate-fade" />
         <DialogPrimitive.Content
-          ref={focusReturn.ref}
+          ref={contentRef}
           aria-describedby={undefined}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
           // A message over the sheet (location needs HTTPS, nothing downloaded yet) is hidden by its own close button, sheet open.

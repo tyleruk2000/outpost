@@ -12,7 +12,8 @@ const { MapEngine } = await import("./engine");
 
 function engineWith(reduced: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduced && query.includes("reduce"), media: query }));
-  const map = { easeTo: vi.fn(), jumpTo: vi.fn(), once: vi.fn() };
+  const container = document.createElement("div");
+  const map = { easeTo: vi.fn(), jumpTo: vi.fn(), once: vi.fn(), isMoving: () => false, getContainer: () => container };
   const engine = Object.create(MapEngine.prototype) as InstanceType<typeof MapEngine>;
   Object.assign(engine, { map });
   return { engine, map };

@@ -18,6 +18,7 @@ import {
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/misc";
+import { markSettled } from "@/lib/settled-mark";
 import { cn } from "@/lib/utils";
 
 /** What a `?tab=` link names, and what was kept as the panel's tab before the Maps list (browse/sheet-page.ts). */
@@ -282,6 +283,18 @@ export function MobileSheet({
       document.documentElement.style.removeProperty("--sheet-toast-lift");
     };
   }, [height, lift, hidden]);
+  // `data-settled` once the slide to a new height has ended (lib/settled-mark.ts); never while a finger drags it.
+  const dragging = dragHeight !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new height or showing again is what starts a slide to wait for
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!element) return;
+    if (dragging) {
+      element.dataset.settled = "false";
+      return;
+    }
+    return markSettled(element);
+  }, [height, hidden, dragging]);
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
