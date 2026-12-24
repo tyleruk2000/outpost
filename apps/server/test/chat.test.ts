@@ -877,6 +877,35 @@ describe("the model server", () => {
     await expect.poll(() => endless.model.writing()).toBe(0);
   });
 
+  it("asks a model that spent its whole allowance thinking once more, not to think, where the server can be told", async () => {
+    // lfm3:1.7b on a Pi on 2026-12-22: two replies used all 1,024 tokens thinking and wrote nothing.
+    const ollama = await station("stand-in-overthinks");
+    const conversation = await ollama.open();
+    const reply = await ollama.exchange(conversation, "Hello there");
+    expect(reply.state).toBe("complete");
+    expect(reply.text).toMatch(/^You said “Hello there”\./);
+    expect(reply.notice).toBe(
+      "The model spent its whole allowance of 1,024 tokens thinking and wrote no reply, so it was asked again to answer without thinking first.",
+    );
+    const sent = chatBodies(ollama.model) as Array<Record<string, unknown>>;
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).not.toHaveProperty("think");
+    expect(sent[1]).toMatchObject({ think: false, options: { num_predict: 1024 } });
+    // Each reply starts the model's own way: the next is let think again, and is asked twice again.
+    const next = await ollama.exchange(conversation, "And again");
+    expect(next.state).toBe("complete");
+    expect(chatBodies(ollama.model).slice(2)).toHaveLength(2);
+
+    // The OpenAI-compatible protocol has no documented way to say it, so the person is told what happened, and nothing is asked twice.
+    const plain = await station("stand-in-overthinks", { ollamaApi: false });
+    const nothing = await plain.exchange(await plain.open(), "Hello there");
+    expect(nothing).toMatchObject({ state: "failed", failure: "empty", text: "" });
+    expect(nothing.notice).toBe(
+      "The model used up its whole allowance without writing a reply. Models that think before answering can do this; try another model.",
+    );
+    expect(chatBodies(plain.model)).toHaveLength(1);
+  });
+
   it("is only ever one on this computer or the home network, for chat as for answers", async () => {
     const { app, model, open, send } = await station();
     // 203.0.113.0/24 is set aside for documentation; nothing is ever sent to it here.

@@ -28,6 +28,10 @@
  *   stand-in-thinks      reasons in a separate field before answering
  *   stand-in-think-tags  reasons inside <think> tags in the answer itself
  *   stand-in-length      stops at the length limit
+ *   stand-in-overthinks  reasons in a separate field until its whole allowance is spent (`num_predict`
+ *                        or `max_tokens`, 1,024 if not given), and ends at the length limit with no
+ *                        words; asked on Ollama's own protocol with `"think": false`, it answers as
+ *                        stand-in does, without reasoning
  *   stand-in-silent      finishes without writing anything
  *   stand-in-slow-start  takes `slowMs` to say anything at all
  *   stand-in-stalls      starts, then goes quiet for ever
@@ -170,6 +174,7 @@ const MODELS = [
   "stand-in-thinks",
   "stand-in-think-tags",
   "stand-in-length",
+  "stand-in-overthinks",
   "stand-in-silent",
   "stand-in-slow-start",
   "stand-in-stalls",
@@ -613,6 +618,7 @@ export async function startModelServer(options: StandInOptions = {}): Promise<St
       ["max_tokens", "number"],
       ["truncate", "boolean"],
       ["shift", "boolean"],
+      ["think", "boolean"],
     ] as const) {
       if (key in input && typeof input[key] !== type)
         return refuse(400, `invalid request: ${key} must be a ${type}`, "invalid_request_error");
@@ -795,6 +801,17 @@ export async function startModelServer(options: StandInOptions = {}): Promise<St
         write(piece, "reasoning");
         await sleep(chunkDelayMs);
       }
+    }
+    if (model === "stand-in-overthinks" && !(protocol === "ollama" && input.think === false)) {
+      const allowance = protocol === "ollama" ? settings.num_predict : input.max_tokens;
+      const limit = typeof allowance === "number" ? allowance : 1024;
+      for (let thought = 0; thought < limit; thought += 1) {
+        if (gone()) return;
+        write(thought === 0 ? "Let me think about this." : " And again.", "reasoning");
+        written += 1;
+        if (thought % 64 === 63) await sleep(0);
+      }
+      return end("length");
     }
     if (model === "stand-in-silent") return end("stop");
     if (nextCall) {

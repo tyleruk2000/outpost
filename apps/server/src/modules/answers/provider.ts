@@ -478,6 +478,7 @@ export function openAiChatProvider(
         messages: [...messages, ...ollamaSteps(steps)],
         ...(tools ? { tools } : {}),
         stream: true,
+        ...(request.think === false ? { think: false } : {}),
         // A prompt that does not fit is refused, not cut down behind Outpost's back; and a reply that runs
         // out of room stops there, where Ollama would otherwise make room by dropping the start of the prompt.
         truncate: false,
@@ -489,12 +490,13 @@ export function openAiChatProvider(
         },
       });
       let ended = false;
+      let thought = false;
       const calls: ToolCallRequest[] = [];
       for await (const line of linesOf(response)) {
         if (!line.trim()) continue;
         let event: {
           error?: unknown;
-          message?: { content?: unknown; tool_calls?: unknown };
+          message?: { content?: unknown; thinking?: unknown; tool_calls?: unknown };
           done?: unknown;
           done_reason?: unknown;
           prompt_eval_count?: unknown;
@@ -508,6 +510,7 @@ export function openAiChatProvider(
         if (event.error) throw failureOf(500, JSON.stringify({ error: event.error }));
         // Any line is a sign of life, including a model's private reasoning (`message.thinking`), which is not shown.
         waitFor(timeouts.idleMs, "idle");
+        if (typeof event.message?.thinking === "string" && event.message.thinking) thought = true;
         const content = event.message?.content;
         if (typeof content === "string" && content) yield content;
         // Calls can come on any line, and on more than one; they are gathered and handed on when the turn ends.
@@ -528,6 +531,8 @@ export function openAiChatProvider(
             finishReason: typeof event.done_reason === "string" ? event.done_reason : null,
             promptTokens: typeof event.prompt_eval_count === "number" ? event.prompt_eval_count : null,
             replyTokens: typeof event.eval_count === "number" ? event.eval_count : null,
+            thought,
+            thinkingCanBeOff: true,
           });
           break;
         }
@@ -582,6 +587,7 @@ export function openAiChatProvider(
 
       let finishReason: string | null = null;
       let sawDone = false;
+      let thought = false;
       /** Calls arrive in fragments, keyed by `index`: the name once, the arguments a piece at a time. */
       const fragments = new Map<number, { id: string | null; name: string; arguments: string }>();
       for await (const line of linesOf(response)) {
@@ -610,6 +616,11 @@ export function openAiChatProvider(
         waitFor(timeouts.idleMs, "idle");
         const choice = event.choices?.[0];
         if (typeof choice?.finish_reason === "string") finishReason = choice.finish_reason;
+        if (
+          (typeof choice?.delta?.reasoning === "string" && choice.delta.reasoning) ||
+          (typeof choice?.delta?.reasoning_content === "string" && choice.delta.reasoning_content)
+        )
+          thought = true;
         const content = choice?.delta?.content;
         if (typeof content === "string" && content) yield content;
         if (Array.isArray(choice?.delta?.tool_calls)) {
@@ -644,7 +655,7 @@ export function openAiChatProvider(
           .sort(([a], [b]) => a - b)
           .map(([, call]) => ({ id: call.id, name: call.name, arguments: readArguments(call.arguments) })),
       );
-      request.onFinish?.({ finishReason });
+      request.onFinish?.({ finishReason, thought, thinkingCanBeOff: false });
     }
 
     try {

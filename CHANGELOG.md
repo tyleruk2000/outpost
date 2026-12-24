@@ -187,7 +187,8 @@ entry below says so where it applies; in short:
 - **Chat** with a model you run yourself. Conversations are kept on the server for every
   device; with no accounts, anyone who can open Outpost can read them, and the screen
   says so. **Use my library**, off by default, answers from your passages with
-  citations.
+  citations. With Ollama, a model that thinks through its whole allowance and writes
+  nothing is asked once more with thinking off, and the reply says so.
 - **Looking things up in Outpost.** Chat can let a model read places, layers, supplies,
   plans, weather, sun and compass, radio, the catalogue and the library, citing where
   each fact came from: read only, off by default, by area. Contacts, keys, encrypted

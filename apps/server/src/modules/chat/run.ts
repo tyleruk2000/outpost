@@ -352,7 +352,12 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
       tell({ type: "phase", phase: "waiting", sources: run.sources, searchedFor: run.searchedFor });
 
       let finishReason: string | null = null;
-      let used: { promptTokens?: number | null; replyTokens?: number | null } = {};
+      let used: { promptTokens?: number | null; replyTokens?: number | null; thought?: boolean; thinkingCanBeOff?: boolean } = {};
+      // Set when the model spent its whole allowance thinking and wrote nothing, where the server can be told not to let it
+      // think (Ollama's own endpoint): it is asked once more, and for the rest of this reply, to answer without thinking.
+      // Tried with lfm3:1.7b on a Raspberry Pi 5 on 2026-12-22: two of sixteen replies thought through all 1,024 tokens.
+      let thinkingOff = false;
+      let rethought: string | null = null;
       // With tools, the context asked for has room for them too, so that the turn still fits it.
       const contextTokens = contextTokensFor(settings.get("answers.contextChars") + toolsChars, CHAT_MAX_TOKENS);
       /** Said with the reply when it was written from less than was planned, because the model server refused the first try. */
@@ -446,6 +451,7 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
               },
               temperature: settings.get("answers.temperature"),
               maxTokens: CHAT_MAX_TOKENS,
+              ...(thinkingOff ? { think: false as const } : {}),
               // Without tools, the same size an answer asks for, so that Ollama does not load the model afresh between the two.
               contextTokens,
               signal: controller.signal,
@@ -471,6 +477,18 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
                 finishReason = "length";
                 break;
               }
+            }
+            if (
+              finishReason === "length" &&
+              !thinkingOff &&
+              used.thought &&
+              used.thinkingCanBeOff &&
+              (calls as ToolCallRequest[] | null) === null &&
+              !text.slice(roundStart).trim()
+            ) {
+              thinkingOff = true;
+              rethought = `The model spent its whole allowance of ${CHAT_MAX_TOKENS.toLocaleString("en-GB")} tokens thinking and wrote no reply, so it was asked again to answer without thinking first.`;
+              continue;
             }
             break;
           } catch (error) {
@@ -526,7 +544,9 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
         throw new ModelServerError(
           "empty",
           finishReason === "length"
-            ? "The model used up its whole allowance without writing a reply. Models that think before answering can do this; try another model."
+            ? rethought
+              ? "The model used up its whole allowance without writing a reply, the second time asked not to think first. Try another model."
+              : "The model used up its whole allowance without writing a reply. Models that think before answering can do this; try another model."
             : "The model sent back no words. Regenerate the reply, or try another model.",
         );
       }
@@ -545,9 +565,9 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
                 outOfRoom
                   ? `The model ran out of room, so this reply stops before its end: this turn came to ${used.promptTokens} tokens, and with the reply that filled the ${contextTokens} the model reads at once. A shorter message, or a new conversation, leaves more room; with Ollama, a larger context budget in Settings asks for a larger context.`
                   : "The model reached its length limit, so this reply stops before its end."
-              }${shortened ? ` ${shortened}` : ""}`,
+              }${shortened ? ` ${shortened}` : ""}${rethought ? ` ${rethought}` : ""}`,
             }
-          : { state: "complete", notice: shortened },
+          : { state: "complete", notice: [shortened, rethought].filter(Boolean).join(" ") || null },
       );
     }
 

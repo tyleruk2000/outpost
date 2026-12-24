@@ -160,7 +160,21 @@ export interface GenerationRequest {
    * server did not say; how many tokens the prompt came to, and how many the reply did,
    * when the server says (Ollama does). Not called when generation fails or is cancelled.
    */
-  onFinish?: (info: { finishReason: string | null; promptTokens?: number | null; replyTokens?: number | null }) => void;
+  onFinish?: (info: {
+    finishReason: string | null;
+    promptTokens?: number | null;
+    replyTokens?: number | null;
+    /** The model reasoned in a field of its own (Ollama's `message.thinking`, a `reasoning` delta) during this request. */
+    thought?: boolean;
+    /** The request went where `think: false` is heard (Ollama's own `/api/chat`). */
+    thinkingCanBeOff?: boolean;
+  }) => void;
+  /**
+   * `false` asks a model that thinks before answering not to, on Ollama's own endpoint
+   * (its `think` field). Never sent elsewhere: the OpenAI-compatible protocol documents
+   * no such field. Left out, the model does as it does by default.
+   */
+  think?: false;
 }
 
 /** A locally hosted language model. Implemented for OpenAI-compatible servers in `modules/answers/provider.ts`. */

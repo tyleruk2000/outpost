@@ -285,7 +285,8 @@ everything** removes them. None of it goes to the log.
 | The model server is not answering | Start it, check the address, **Look again**. |
 | Waiting for the model to start writing / loading the model | Wait, or **Stop**. Outpost gives up after 3 minutes. |
 | The model reached its length limit | **Ask it to continue**. |
-| The model used up its whole allowance without writing a reply | A thinking model ran out; ask more simply or use another model. |
+| The model spent its whole allowance of 1,024 tokens thinking and wrote no reply, so it was asked again to answer without thinking first | Nothing to do: the reply under it was written without thinking. With Ollama's own endpoint, Chat asks a model that thought through the whole allowance and wrote nothing once more with thinking off (Ollama's `think: false`), which takes a second request. |
+| The model used up its whole allowance without writing a reply | A thinking model ran out (on a server other than Ollama, which cannot be told not to think, or even with thinking off); ask more simply or use another model. |
 | This turn was too long for the model | Shorten the message or start a new conversation. With Ollama, raise the context budget; with llama-server, a larger `-c`. |
 | Your library does not seem to cover this | Read the passages listed; a small model sometimes says this wrongly. |
 | The model is writing a reply in another conversation | Wait, or stop that one. |
@@ -345,7 +346,8 @@ On a Raspberry Pi 5 with 8 GB (22 December 2026, one run), `lfm3:1.7b` got 11 of
 right, taking 67.9 s to the first word and 109.9 s to the whole reply (medians). It missed
 the shipping forecast as on the Mac. Two replies never came: it spent its whole allowance
 of 1,024 tokens thinking (`CHAT_MAX_TOKENS`, `apps/server/src/modules/chat/run.ts`), which
-is a limit on length, not on time. Two more gave sunset as 15:53, which is what the tool
+is a limit on length, not on time. Since 24 December 2026 Chat asks such a model once more,
+with thinking off, instead of showing no reply; that has not yet been timed on a Pi. Two more gave sunset as 15:53, which is what the tool
 said that day, but were counted wrong: the evaluation's pattern for them
 (`apps/server/test/eval/tool-questions.ts`) was written in November and wanted a time just
 after 16:00. The 11 stand as measured. Since 24 December 2026 those two questions are
