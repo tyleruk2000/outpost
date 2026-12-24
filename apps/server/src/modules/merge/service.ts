@@ -32,6 +32,7 @@ import { resolveInside } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
+import { libraryId as libraryIdOf } from "../../core/library-id.ts";
 import { driveMergeActions, driveMerges } from "../../db/schema.ts";
 import { countAlongside } from "./alongside.ts";
 import { applyMerge, undoMerge } from "./apply.ts";
@@ -86,13 +87,7 @@ export function createMergeService(ctx: AppContext): MergeService {
 
   const homeMigrations = () => (sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n;
 
-  function libraryId(): string {
-    const row = sqlite.prepare("SELECT value FROM library_meta WHERE key = 'library.id'").get() as { value: string } | undefined;
-    if (row) return row.value;
-    const id = newId();
-    sqlite.prepare("INSERT OR IGNORE INTO library_meta (key, value) VALUES ('library.id', ?)").run(id);
-    return (sqlite.prepare("SELECT value FROM library_meta WHERE key = 'library.id'").get() as { value: string }).value;
-  }
+  const libraryId = (): string => libraryIdOf(sqlite);
 
   const find = (id: string) => db.select().from(driveMerges).where(eq(driveMerges.id, id)).get();
   function mustFind(id: string): MergeRow {

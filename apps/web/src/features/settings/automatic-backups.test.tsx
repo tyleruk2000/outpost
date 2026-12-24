@@ -50,6 +50,7 @@ const backup = (change: Partial<StoredBackup> = {}): StoredBackup => ({
   checkedAt: NEWER + 60_000,
   protected: false,
   currentPassphrase: null,
+  madeBy: "this",
   ...change,
 });
 
@@ -267,6 +268,30 @@ describe("automatic backups in Settings", () => {
     expect(requests).toHaveLength(1);
     await userEvent.click(within(deleting).getByRole("button", { name: "Delete backup" }));
     expect(requests[1]).toEqual({ call: "DELETE /api/backup/stored/outpost-backup-2026-11-15T03-00-00-000Z-manual.zip", body: undefined });
+  });
+
+  it("marks a backup another Outpost made in the same folder, and says so before restoring it", async () => {
+    serve({
+      schedule: schedule(),
+      backups: [
+        backup(),
+        backup({ name: "outpost-backup-2026-11-15T03-30-00-000Z-scheduled.zip", createdAt: OLDER, madeBy: "another" }),
+        backup({ name: "outpost-backup-2026-11-14T03-00-00-000Z-scheduled.zip", createdAt: OLDER - 86_400_000, madeBy: "unknown" }),
+      ],
+    });
+    const section = await show()();
+    const rows = await within(section).findAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]!).queryByText("Another Outpost's")).toBeNull();
+    expect(within(rows[1]!).getByText("Another Outpost's")).toBeVisible();
+    expect(rows[1]).toHaveTextContent("This Outpost never deletes it to keep fewer");
+    expect(within(rows[2]!).getByText("Maker not known")).toBeVisible();
+    expect(rows[2]).toHaveTextContent("It is never deleted to keep fewer");
+
+    await userEvent.click(within(rows[1]!).getByRole("button", { name: `Actions for the backup of ${formatDateTime(OLDER)}` }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Restore this one" }));
+    const asking = await screen.findByRole("alertdialog", { name: "Restore from this backup?" });
+    expect(asking).toHaveTextContent("It was made by another Outpost that keeps its backups in the same folder");
   });
 
   it("tests a restore of a stored backup from its menu, and shows what the last test found", async () => {

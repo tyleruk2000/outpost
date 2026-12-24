@@ -995,7 +995,7 @@ gives `details.reason`: `passphrase_required`, `wrong_passphrase`, `damaged`,
 | `DELETE /api/backup/restore` | Drops a staged restore. |
 | `GET /api/backup/schedule`, `PATCH` | `BackupSchedule`: `locationId` (`null` off), `frequency`, `time`, `weekday`, `keep` (1 to 60; lowering is local only), last and next run, `waiting`, `lastFailure`, `active`, `right`. |
 | `POST /api/backup/run` | Back up now. `409` no location or busy; `503` disconnected. |
-| `GET /api/backup/stored` | Backups on the chosen location, with `check`, `protected`, `currentPassphrase`. |
+| `GET /api/backup/stored` | Backups on the chosen location, with `check`, `protected`, `currentPassphrase`, and `madeBy` (`this`, `another` Outpost using the same folder, or `unknown`). |
 | `GET /api/backup/stored/:name/download` | The file. With a PIN set, `403 locked` unless this device is unlocked. |
 | `POST /api/backup/stored/:name/restore` | Local only. `{}` or `{ passphrase }`. Stages it. |
 | `DELETE /api/backup/stored/:name` | Local only. |

@@ -146,7 +146,7 @@ export function prepareDriveDatabase(
         DELETE FROM settings WHERE key = 'backup.schedule';
         DELETE FROM settings WHERE key = 'contacts.carddav';
         DELETE FROM settings WHERE key = 'tools.mcp';
-        DELETE FROM library_meta WHERE key = 'backup.state';
+        DELETE FROM library_meta WHERE key IN ('backup.state', 'backup.claimsUnnoted');
         DELETE FROM chat_conversations;
         DELETE FROM board_messages;
         DELETE FROM board_files;

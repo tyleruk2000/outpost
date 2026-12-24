@@ -187,6 +187,13 @@ export interface StoredBackup {
    * (false). Null for a backup that is not protected.
    */
   currentPassphrase: boolean | null;
+  /**
+   * Which Outpost made it, for a folder two Outposts keep their backups in. `this`: this one (as is every backup
+   * from before Outpost noted it, while no other Outpost's are in the folder). `another`: a different one, whose
+   * backups this one never deletes to keep fewer. `unknown`: one from before Outpost noted it, in a folder another
+   * Outpost uses too: never deleted to keep fewer either.
+   */
+  madeBy: "this" | "another" | "unknown";
 }
 
 export interface StoredBackupsResponse {

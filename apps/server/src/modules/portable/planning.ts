@@ -25,8 +25,8 @@ import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { statfs } from "../../core/free-space.ts";
 import { isInside, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { COUNTRIES } from "../../core/geo/countries.ts";
-import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
+import { libraryId as libraryIdOf } from "../../core/library-id.ts";
 import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { type CollectionMeta, collections, documents, roadNetworks } from "../../db/schema.ts";
 import { OS_NAMES_LICENCE } from "../maps/os-names/credit.ts";
@@ -128,8 +128,7 @@ export function createPortablePlanning(ctx: AppContext, deps: { nodeVersion: str
    * it, so that when the drive comes home Outpost knows it is its own (modules/merge).
    */
   function libraryId(): string {
-    ctx.sqlite.prepare("INSERT OR IGNORE INTO library_meta (key, value) VALUES ('library.id', ?)").run(newId());
-    return (ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = 'library.id'").get() as { value: string }).value;
+    return libraryIdOf(ctx.sqlite);
   }
 
   /** The folder must be inside a storage root, and must not be somewhere Outpost itself lives. */

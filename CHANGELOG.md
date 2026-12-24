@@ -432,7 +432,8 @@ entry below says so where it applies; in short:
   Raspberry Pi with 16 KiB pages kept zeros after a write that ended inside a page). A disconnected location is skipped, never replaced by another, and a
   backup slept through is made on waking. The newest seven scheduled and seven
   hand-started are kept by default, and only files Outpost can read as its own backups
-  are ever removed.
+  are ever removed. Two Outposts sharing one backup folder each keep and delete only their
+  own, and list the other's as such.
 - **Protected backups**, encrypted to a public key with a passphrase. Outpost keeps
   nothing that opens them.
 - **Portable drives.** A standalone Outpost written to a removable drive: the app, Node

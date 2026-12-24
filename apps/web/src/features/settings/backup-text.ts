@@ -47,6 +47,25 @@ export function protectionText(backup: Pick<StoredBackup, "protected" | "current
 
 export const kindText: Record<StoredBackup["kind"], string> = { scheduled: "Scheduled", manual: "Started by hand" };
 
+/** For a backup this Outpost did not make, or cannot tell whether it made: a badge, and what it means. Null for its own. */
+export function madeByText(backup: Pick<StoredBackup, "madeBy">): { label: string; explain: string } | null {
+  if (backup.madeBy === "another") {
+    return {
+      label: "Another Outpost's",
+      explain:
+        "Made by another Outpost that keeps its backups in this folder. This Outpost never deletes it to keep fewer, and restoring it replaces what is here with that Outpost's data.",
+    };
+  }
+  if (backup.madeBy === "unknown") {
+    return {
+      label: "Maker not known",
+      explain:
+        "Made before Outpost noted which Outpost made each backup, in a folder another Outpost also uses, so it may be that one's. It is never deleted to keep fewer: delete it here once it is not needed.",
+    };
+  }
+  return null;
+}
+
 export const checkText: Record<StoredBackup["check"], { label: string; tone: "success" | "warning" | "danger"; explain: string | null }> = {
   verified: { label: "Verified", tone: "success", explain: null },
   unverified: {

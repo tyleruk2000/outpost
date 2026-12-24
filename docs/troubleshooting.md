@@ -531,6 +531,13 @@ Raspberry Pi with 16 KiB memory pages could leave the rest of a page as zeros on
 (the check then says, for example, "too many bytes in the stream"). Backups to a network share
 are now written in whole 1 MiB blocks, as downloads are.
 
+### Fewer backups are kept than set, or a backup is marked "Another Outpost's"
+
+Another Outpost keeps its backups in the same folder. Each now keeps and deletes only its
+own. A backup marked **Maker not known** was made before Outpost noted this; it is never
+deleted to keep fewer, so delete it from the list once it is not needed. To keep them apart
+entirely, give each Outpost a storage location of its own on the share.
+
 ### A file in `outpost-backups` is not in the list, or is never removed
 
 Outpost manages only files it named (`outpost-backup-<time>-scheduled.zip`,

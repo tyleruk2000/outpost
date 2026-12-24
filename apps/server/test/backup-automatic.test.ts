@@ -382,6 +382,81 @@ describe("a location that goes away and comes back", () => {
   });
 });
 
+describe("two Outposts that keep their backups in one folder", () => {
+  /** A second Outpost, of its own, whose NAS location is the first one's folder on the same share. */
+  async function alongside(first: World): Promise<World> {
+    const app = await createTestApp({ OUTPOST_STORAGE_ROOTS: path.join(first.app.dir, "storage") });
+    apps.push(app);
+    const { storage, backups } = app.ctx.services;
+    const nas = await storage.add({ name: "NAS", path: first.nas.path, kind: "network" });
+    const clock = { now: MONDAY_10 };
+    backups.setClock(() => clock.now);
+    return {
+      app,
+      nas,
+      folder: path.join(nas.path, BACKUP_FOLDER),
+      clock,
+      async goTo(time) {
+        clock.now = time;
+        backups.tick();
+        await app.ctx.jobs.whenIdle();
+      },
+      stored: async () => (await app.api("GET", "/api/backup/stored")).body.backups,
+      schedule: async () => (await app.api("GET", "/api/backup/schedule")).body,
+    };
+  }
+
+  it("each keeps as many of its own as it is set to, and never deletes the other's", async () => {
+    const kitchen = await world();
+    const workshop = await alongside(kitchen);
+    await choose(kitchen, { keep: 1 });
+    await choose(workshop, { time: "03:30", keep: 1 });
+    for (const day of [1, 2, 3]) {
+      await kitchen.goTo(at(day, 3, 0));
+      await workshop.goTo(at(day, 3, 30));
+    }
+    const fromKitchen = await kitchen.stored();
+    // One of each, the newest: neither run took the other's.
+    expect(fromKitchen.map((backup) => [backup.createdAt, backup.madeBy])).toEqual([
+      [at(3, 3, 30), "another"],
+      [at(3, 3, 0), "this"],
+    ]);
+    expect((await workshop.stored()).map((backup) => [backup.createdAt, backup.madeBy])).toEqual([
+      [at(3, 3, 30), "this"],
+      [at(3, 3, 0), "another"],
+    ]);
+    // What this Outpost counts as kept is its own.
+    expect((await kitchen.app.api("GET", "/api/backup/schedule")).body.kept).toMatchObject({ verified: 1, newestAt: at(3, 3, 0) });
+  });
+
+  it("counts backups from before Outpost noted who made them as its own while it is the only one, and keeps them once it is not", async () => {
+    const kitchen = await world();
+    await choose(kitchen, { keep: 1 });
+    await kitchen.goTo(at(1, 3, 0));
+    // As a version that did not note it wrote the record.
+    const [old] = await kitchen.stored();
+    const record = path.join(kitchen.folder, recordName(old!.name));
+    const { libraryId: _id, ...unnoted } = JSON.parse(fs.readFileSync(record, "utf8"));
+    fs.writeFileSync(record, `${JSON.stringify(unnoted, null, 2)}\n`);
+    // And as that version left its own records: it had made backups, and had decided nothing about whose they were.
+    kitchen.app.ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = 'backup.claimsUnnoted'").run();
+    expect((await kitchen.stored())[0]).toMatchObject({ name: old!.name, madeBy: "this" });
+
+    // A second Outpost new to the folder never takes it for its own, so never deletes it to keep fewer.
+    const workshop = await alongside(kitchen);
+    await choose(workshop, { time: "03:30", keep: 1 });
+    await workshop.goTo(at(1, 3, 30));
+    expect(fs.existsSync(path.join(kitchen.folder, old!.name))).toBe(true);
+    expect((await workshop.stored()).find((backup) => backup.name === old!.name)).toMatchObject({ madeBy: "unknown" });
+    expect((await kitchen.stored()).find((backup) => backup.name === old!.name)).toMatchObject({ madeBy: "unknown" });
+    // Neither removes it to keep fewer: it cannot be told whose it is.
+    await kitchen.goTo(at(2, 3, 0));
+    await workshop.goTo(at(2, 3, 30));
+    expect(fs.existsSync(path.join(kitchen.folder, old!.name))).toBe(true);
+    expect((await kitchen.stored()).map((backup) => backup.madeBy)).toEqual(["another", "this", "unknown"]);
+  });
+});
+
 describe("keeping only so many", () => {
   it("removes its own oldest backups and leaves every other file in the folder alone", async () => {
     const w = await world();
@@ -450,6 +525,7 @@ describe("keeping only so many", () => {
       checkedAt: null,
       protected: false,
       currentPassphrase: null,
+      madeBy: "this",
     });
     const names = (days: number[]) => days.map((day) => backupFileName(at(day, 3), "scheduled"));
     // Fewer verified than the number to keep: nothing goes, however many there are.

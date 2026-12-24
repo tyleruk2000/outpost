@@ -44,6 +44,7 @@ const backup = (change: Partial<StoredBackup> = {}): StoredBackup => ({
   checkedAt: NEWER + 60_000,
   protected: true,
   currentPassphrase: true,
+  madeBy: "this",
   ...change,
 });
 

@@ -48,6 +48,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf, notFound } from "../../core/errors.ts";
 import { assertMayOpen, openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { libraryId } from "../../core/library-id.ts";
 import { storageWriteStream } from "../../core/synced-write.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
 import type { LocationRow } from "../storage/service.ts";
@@ -64,6 +65,7 @@ import {
   deleteStored,
   isBackupName,
   listStored,
+  type Owner,
   partName,
   recordName,
   setAsideFailed,
@@ -82,6 +84,8 @@ const SUBJECT = "backup";
 const SETTING_KEY = "backup.schedule";
 /** What has happened so far. A fact about this library, not a setting, so it is kept with those. */
 const STATE_KEY = "backup.state";
+/** Whether backups whose records do not say who made them are this library's own: see `owner`. */
+const CLAIMS_KEY = "backup.claimsUnnoted";
 /**
  * The longest the schedule sleeps before looking again, even when nothing is due sooner:
  * a timer counts time passing, and the clock it is set from can be changed meanwhile (a
@@ -151,7 +155,8 @@ export interface BackupOverview {
 
 /** How many verified backups there are, and how old the newest and the oldest are. */
 export function summariseKept(backups: StoredBackup[], at: number): BackupsKept {
-  const verified = backups.filter((backup) => backup.check === "verified").map((backup) => backup.createdAt);
+  // This Outpost's own: another's in the same folder are not backups of this one.
+  const verified = backups.filter((backup) => backup.check === "verified" && backup.madeBy === "this").map((backup) => backup.createdAt);
   return {
     at,
     verified: verified.length,
@@ -243,6 +248,21 @@ export function registerAutomaticBackups(
     ctx.sqlite
       .prepare("INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
       .run(STATE_KEY, JSON.stringify(state));
+  }
+
+  /**
+   * This library as its backups are told apart by (`Owner` in stored.ts). Whether it takes backups whose records say
+   * nothing of who made them for its own is decided once, the first time it is asked: yes if it had already made a
+   * backup by then (it was making them before it noted itself), no for an Outpost that had not.
+   */
+  function owner(): Owner {
+    let claims = ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").get(CLAIMS_KEY) as { value: string } | undefined;
+    if (!claims) {
+      const value = readState().lastBackupAt !== null ? "1" : "0";
+      ctx.sqlite.prepare("INSERT OR IGNORE INTO library_meta (key, value) VALUES (?, ?)").run(CLAIMS_KEY, value);
+      claims = ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").get(CLAIMS_KEY) as { value: string };
+    }
+    return { id: libraryId(ctx.sqlite), claimsUnnoted: claims.value === "1" };
   }
 
   const changed = () => ctx.events.publish({ type: "backup.changed" });
@@ -445,7 +465,7 @@ export function registerAutomaticBackups(
       // Kept under its own name, as one that did not pass, as it was before the check was made under the temporary one.
       await fs.promises.rename(part, file).catch(() => fs.promises.rm(part, { force: true }).catch(() => undefined));
       // Whether it failed its check or the check was cut short, this run's archive has not been shown to be good.
-      const aside = await setAsideFailed(folder, name, bytes, Date.now()).catch(() => ({ kept: true, removed: [] as string[] }));
+      const aside = await setAsideFailed(folder, name, bytes, Date.now(), owner()).catch(() => ({ kept: true, removed: [] as string[] }));
       if (aside.removed.length > 0) run.log.info({ removed: aside.removed }, "older backups that failed their check were removed");
       if (run.signal.aborted) throw error;
       throw new PermanentJobError(
@@ -459,7 +479,7 @@ export function registerAutomaticBackups(
     }
     backup.fileKey?.fill(0);
     try {
-      await writeRecord(folder, name, bytes, check, Date.now());
+      await writeRecord(folder, name, bytes, check, Date.now(), owner().id);
       await fs.promises.rename(part, file);
     } catch (error) {
       await fs.promises.rm(path.join(folder, recordName(name)), { force: true }).catch(() => undefined);
@@ -467,7 +487,7 @@ export function registerAutomaticBackups(
       throw error;
     }
 
-    const removed = await applyRetention(folder, kind, settings.keep).catch((error) => {
+    const removed = await applyRetention(folder, kind, settings.keep, owner()).catch((error) => {
       // The backup itself is made and checked; old ones not being cleared is not its failure.
       run.log.warn({ err: error }, "old backups could not be removed");
       return [] as string[];
@@ -477,7 +497,7 @@ export function registerAutomaticBackups(
 
   /** A count of the verified backups on the location, for the status screen, which does not read the share itself. */
   async function keptNow(): Promise<BackupsKept> {
-    const backups = await listStored(backupFolder(), readProtection(ctx)?.key.publicKey);
+    const backups = await listStored(backupFolder(), owner(), readProtection(ctx)?.key.publicKey);
     return summariseKept(backups, Date.now());
   }
 
@@ -709,7 +729,7 @@ export function registerAutomaticBackups(
       throw error;
     }
     try {
-      const backups = await listStored(folder, readProtection(ctx)?.key.publicKey);
+      const backups = await listStored(folder, owner(), readProtection(ctx)?.key.publicKey);
       writeState({ ...readState(), kept: summariseKept(backups, Date.now()) });
       return { available: true, reason: null, backups };
     } catch (error) {

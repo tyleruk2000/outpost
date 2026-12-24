@@ -16,6 +16,13 @@
  * other file that is not verified (a backup a person copied here without its record,
  * say): only the newest few with such a record are kept, see `setAsideFailed`.
  *
+ * Two Outposts may keep their backups in one folder (a shared NAS). Each record says which
+ * library made the backup (`libraryId`, `core/library-id.ts`), and only this library's own
+ * are counted and removed to keep fewer, or set aside as failed. A backup whose records
+ * say nothing of it (made before they did) is this library's while no other library's are
+ * in the folder, the one writer there has ever been; once another's are there, it cannot
+ * be told whose it is, and is listed but never removed except by hand.
+ *
  * A backup made while a passphrase is set is named `….zip.enc`. What it is is decided
  * by how the file starts, not by its name; the name only tells a person, and the
  * program they open it with, what to expect.
@@ -49,6 +56,8 @@ interface CheckRecord {
   createdAt: string;
   appVersion: string;
   entries: number;
+  /** The library that made it. Absent from records written before it was noted. */
+  libraryId?: string;
 }
 
 /**
@@ -87,13 +96,21 @@ async function readRecord(folder: string, name: string): Promise<CheckRecord | u
     const record = JSON.parse((await readRegularFile(file, MAX_RECORD_BYTES)).toString("utf8")) as Partial<CheckRecord>;
     if (record.format !== CHECK_FORMAT || record.version !== 1 || record.file !== name) return undefined;
     if (typeof record.bytes !== "number" || typeof record.checkedAt !== "number" || typeof record.appVersion !== "string") return undefined;
+    if (record.libraryId !== undefined && typeof record.libraryId !== "string") return undefined;
     return record as CheckRecord;
   } catch {
     return undefined;
   }
 }
 
-export async function writeRecord(folder: string, name: string, bytes: number, check: BackupCheck, checkedAt: number): Promise<void> {
+export async function writeRecord(
+  folder: string,
+  name: string,
+  bytes: number,
+  check: BackupCheck,
+  checkedAt: number,
+  libraryId: string,
+): Promise<void> {
   const record: CheckRecord = {
     format: CHECK_FORMAT,
     version: 1,
@@ -103,6 +120,7 @@ export async function writeRecord(folder: string, name: string, bytes: number, c
     createdAt: check.manifest.createdAt,
     appVersion: check.manifest.appVersion,
     entries: check.entries,
+    libraryId,
   };
   await fs.promises.writeFile(path.join(folder, recordName(name)), `${JSON.stringify(record, null, 2)}\n`, { flag: "wx" });
 }
@@ -155,11 +173,35 @@ async function glanceAt(file: string, stat: fs.Stats): Promise<Glance> {
 }
 
 /**
- * Outpost's own backups in `folder`, newest first. A folder that does not exist yet
- * holds none. `currentKey` is the public key backups are encrypted to now, if any, so
- * that each protected backup can say whether today's passphrase opens it.
+ * This library, as the backups in a folder are told apart by: its id, and whether it takes
+ * a backup whose records say nothing of who made it (one from before they did) for its
+ * own. It does only if it was already making backups before it began to note itself
+ * (`automatic.ts`), and then only while no other library's are in the folder: a second
+ * Outpost new to the folder never takes the first one's older backups for its own.
  */
-export async function listStored(folder: string, currentKey?: Buffer): Promise<StoredBackup[]> {
+export interface Owner {
+  id: string;
+  claimsUnnoted: boolean;
+}
+
+/** Which library the records beside a backup say made it, if they say. */
+async function notedBy(folder: string, name: string): Promise<string | undefined> {
+  return (await readRecord(folder, name))?.libraryId ?? (await readFailedRecord(folder, name))?.libraryId;
+}
+
+/** `madeBy` from what the records say: one they say nothing of is this library's only as `Owner` says. */
+function madeByOf(noted: string | undefined, owner: Owner, othersHere: boolean): StoredBackup["madeBy"] {
+  if (noted !== undefined) return noted === owner.id ? "this" : "another";
+  return owner.claimsUnnoted && !othersHere ? "this" : "unknown";
+}
+
+/**
+ * Outpost's own backups in `folder`, newest first, each with which library made it
+ * (`owner` is this one). A folder that does not exist yet holds none. `currentKey` is
+ * the public key backups are encrypted to now, if any, so that each protected backup can
+ * say whether today's passphrase opens it.
+ */
+export async function listStored(folder: string, owner: Owner, currentKey?: Buffer): Promise<StoredBackup[]> {
   let names: string[];
   try {
     names = await fs.promises.readdir(folder);
@@ -167,7 +209,7 @@ export async function listStored(folder: string, currentKey?: Buffer): Promise<S
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  const backups: StoredBackup[] = [];
+  const backups: Array<Omit<StoredBackup, "madeBy"> & { noted: string | undefined }> = [];
   for (const name of names) {
     const parsed = parseBackupName(name);
     if (!parsed) continue;
@@ -176,7 +218,9 @@ export async function listStored(folder: string, currentKey?: Buffer): Promise<S
     if (!stat) continue;
     const record = await readRecord(folder, name);
     const glance = await glanceAt(file, stat);
+    const noted = record?.libraryId ?? (await readFailedRecord(folder, name))?.libraryId;
     const base = {
+      noted,
       name,
       kind: parsed.kind,
       createdAt: parsed.createdAt,
@@ -196,22 +240,28 @@ export async function listStored(folder: string, currentKey?: Buffer): Promise<S
       checkedAt: null,
     });
   }
-  return backups.sort((a, b) => b.createdAt - a.createdAt || b.name.localeCompare(a.name));
+  const othersHere = backups.some((backup) => backup.noted !== undefined && backup.noted !== owner.id);
+  return backups
+    .map(({ noted, ...backup }) => ({ ...backup, madeBy: madeByOf(noted, owner, othersHere) }))
+    .sort((a, b) => b.createdAt - a.createdAt || b.name.localeCompare(a.name));
 }
 
 /**
- * Which backups of one kind are past keeping. The newest `keep` that passed their check
- * stay; anything of that kind older than the oldest of those goes, checked or not. A
- * backup that did not pass is not counted towards `keep`, and until there are `keep`
- * that did, nothing is removed at all. Files that do not read as backups are never in
- * the answer, and neither is the newest verified backup of any kind.
+ * Which backups of one kind are past keeping. Only this library's own count or go
+ * (`madeBy`): another Outpost's, and any that cannot be told whose they are, are never
+ * in the answer. The newest `keep` that passed their check stay; anything of that kind
+ * older than the oldest of those goes, checked or not. A backup that did not pass is not
+ * counted towards `keep`, and until there are `keep` that did, nothing is removed at all.
+ * Files that do not read as backups are never in the answer, and neither is this
+ * library's newest verified backup of any kind.
  */
 export function retentionPlan(backups: StoredBackup[], kind: StoredBackupKind, keep: number): string[] {
-  const mine = backups.filter((backup) => backup.kind === kind && backup.check !== "unreadable").sort((a, b) => b.createdAt - a.createdAt);
+  const own = backups.filter((backup) => backup.madeBy === "this");
+  const mine = own.filter((backup) => backup.kind === kind && backup.check !== "unreadable").sort((a, b) => b.createdAt - a.createdAt);
   const verified = mine.filter((backup) => backup.check === "verified");
   const oldestKept = verified[Math.max(1, Math.floor(keep)) - 1];
   if (!oldestKept) return [];
-  const newestVerified = backups.filter((backup) => backup.check === "verified").sort((a, b) => b.createdAt - a.createdAt)[0];
+  const newestVerified = own.filter((backup) => backup.check === "verified").sort((a, b) => b.createdAt - a.createdAt)[0];
   return mine
     .filter((backup) => backup.createdAt < oldestKept.createdAt && backup.name !== newestVerified?.name)
     .map((backup) => backup.name);
@@ -236,17 +286,20 @@ interface FailedRecord {
   file: string;
   bytes: number;
   failedAt: number;
+  /** The library whose run it was. Absent from records written before it was noted. */
+  libraryId?: string;
 }
 
-/** The size of the archive a failed run wrote under this name, if a record of one is there. */
-async function failedBytes(folder: string, name: string): Promise<number | undefined> {
+/** The record of a failed run that wrote this name, if one is there: the size it wrote, and whose run it was. */
+async function readFailedRecord(folder: string, name: string): Promise<{ bytes: number; libraryId?: string } | undefined> {
   const file = path.join(folder, failedRecordName(name));
   const stat = await isOrdinaryFile(file);
   if (!stat || stat.size > MAX_RECORD_BYTES) return undefined;
   try {
     const record = JSON.parse((await readRegularFile(file, MAX_RECORD_BYTES)).toString("utf8")) as Partial<FailedRecord>;
     if (record.format !== FAILED_FORMAT || record.version !== 1 || record.file !== name) return undefined;
-    return typeof record.bytes === "number" ? record.bytes : undefined;
+    if (typeof record.bytes !== "number") return undefined;
+    return typeof record.libraryId === "string" ? { bytes: record.bytes, libraryId: record.libraryId } : { bytes: record.bytes };
   } catch {
     return undefined;
   }
@@ -259,7 +312,8 @@ async function failedBytes(folder: string, name: string): Promise<number | undef
  * that a fault that lasts cannot fill the location.
  *
  * What is removed is only ever a file that a failed run of this Outpost recorded
- * writing, still the size it was written at, with no record of having passed. An
+ * writing (its record names this library, or names none and `owner` takes those, see
+ * `Owner`), still the size it was written at, with no record of having passed. An
  * archive that damage has made unreadable cannot be recognised by its contents, so the
  * record and the size are what identify it. A verified backup, a backup with no
  * record of failing, and anything not named as a backup are never candidates.
@@ -272,10 +326,11 @@ export async function setAsideFailed(
   name: string,
   bytes: number,
   failedAt: number,
+  owner: Owner,
   keep = FAILED_KEPT,
 ): Promise<{ kept: boolean; removed: string[] }> {
   if (!isBackupName(name)) return { kept: true, removed: [] };
-  const record: FailedRecord = { format: FAILED_FORMAT, version: 1, file: name, bytes, failedAt };
+  const record: FailedRecord = { format: FAILED_FORMAT, version: 1, file: name, bytes, failedAt, libraryId: owner.id };
   try {
     await fs.promises.writeFile(path.join(folder, failedRecordName(name)), `${JSON.stringify(record, null, 2)}\n`, { flag: "wx" });
   } catch {
@@ -284,19 +339,24 @@ export async function setAsideFailed(
     return { kept: false, removed: [] };
   }
 
-  const failed: Array<{ name: string; createdAt: number }> = [];
+  const failed: Array<{ name: string; createdAt: number; noted: string | undefined }> = [];
+  let othersHere = false;
   for (const other of await fs.promises.readdir(folder).catch(() => [] as string[])) {
     const parsed = parseBackupName(other);
     if (!parsed) continue;
+    const noted = await notedBy(folder, other);
+    if (noted !== undefined && noted !== owner.id) othersHere = true;
     const stat = await isOrdinaryFile(path.join(folder, other));
-    if (!stat || (await failedBytes(folder, other)) !== stat.size) continue;
+    if (!stat || (await readFailedRecord(folder, other))?.bytes !== stat.size) continue;
     // A record of passing wins: that file is a backup, whatever else is written beside it.
     if ((await readRecord(folder, other))?.bytes === stat.size) continue;
-    failed.push({ name: other, createdAt: parsed.createdAt });
+    failed.push({ name: other, createdAt: parsed.createdAt, noted });
   }
-  failed.sort((a, b) => b.createdAt - a.createdAt || b.name.localeCompare(a.name));
+  // Another library's failures are its to clear, and one that cannot be told whose it is stays.
+  const ours = failed.filter((entry) => madeByOf(entry.noted, owner, othersHere) === "this");
+  ours.sort((a, b) => b.createdAt - a.createdAt || b.name.localeCompare(a.name));
   const removed: string[] = [];
-  for (const old of failed.slice(Math.max(1, Math.floor(keep)))) {
+  for (const old of ours.slice(Math.max(1, Math.floor(keep)))) {
     if (old.name !== name && (await deleteStored(folder, old.name).catch(() => false))) removed.push(old.name);
   }
   return { kept: true, removed };
@@ -306,9 +366,9 @@ export async function setAsideFailed(
  * Removes backups past keeping, and returns the names removed. Each one is opened
  * again first: only a file that still reads as an Outpost backup is deleted.
  */
-export async function applyRetention(folder: string, kind: StoredBackupKind, keep: number): Promise<string[]> {
+export async function applyRetention(folder: string, kind: StoredBackupKind, keep: number, owner: Owner): Promise<string[]> {
   const removed: string[] = [];
-  for (const name of retentionPlan(await listStored(folder), kind, keep)) {
+  for (const name of retentionPlan(await listStored(folder, owner), kind, keep)) {
     const recognised = await readManifest(path.join(folder, name)).then(
       () => true,
       () => false,

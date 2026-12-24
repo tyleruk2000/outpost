@@ -320,6 +320,13 @@ location, in a folder `outpost-backups`.
 - **Location not connected**: the backup is made once the location is back.
 - **How many**: seven scheduled and seven by hand. Outpost deletes only its own backup
   files there, and never the newest verified one.
+- **Two Outposts, one folder**: each notes which Outpost made a backup in the record beside
+  it, and counts and deletes only its own. Another's are listed as **Another Outpost's** and
+  can still be restored (which brings that Outpost's data here). A backup from before this was
+  noted counts as this Outpost's while no other Outpost's are in the folder, and only on an
+  Outpost that was already making backups; once another's are there it shows **Maker not
+  known** and is deleted only by hand. Restoring a backup brings back the identity of the
+  Outpost it was made on.
 - **Test a restore** checks a stored backup in a scratch folder, changing nothing; the
   result shows on **Settings → Server status** ([device.md](device.md)).
 - **Who may**: any device can set the schedule, back up, test and download; restoring,

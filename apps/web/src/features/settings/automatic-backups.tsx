@@ -28,7 +28,17 @@ import { notify } from "@/lib/notify";
 import { useStorage } from "@/lib/queries";
 import { formatDateTime } from "@/lib/utils";
 import { passphraseProblem, RestorePassphrase } from "./backup-protection";
-import { backupSummary, checkText, kindText, protectionText, retryText, scheduleText, stagedText, waitingTitle } from "./backup-text";
+import {
+  backupSummary,
+  checkText,
+  kindText,
+  madeByText,
+  protectionText,
+  retryText,
+  scheduleText,
+  stagedText,
+  waitingTitle,
+} from "./backup-text";
 import { RestoreTestPart } from "./restore-test";
 import { RESTORE_LABEL, RestoreWords } from "./restore-words";
 
@@ -226,7 +236,8 @@ export function AutomaticBackups() {
                 hint={
                   <>
                     The newest {settings.keep} scheduled {settings.keep === 1 ? "backup" : "backups"} and the newest {settings.keep} started
-                    by hand are kept. Older ones are deleted after each backup; no other file in the folder is ever touched.
+                    by hand are kept. Older ones are deleted after each backup; no other file in the folder is ever touched, nor another
+                    Outpost's backups kept there.
                     {data.right.allowed ? "" : " Keeping fewer can only be set at the computer Outpost runs on."}
                   </>
                 }
@@ -366,6 +377,7 @@ function StoredBackups({
           <Rows className="mt-3">
             {backups.map((backup) => {
               const check = checkText[backup.check];
+              const maker = madeByText(backup);
               const made = formatDateTime(backup.createdAt);
               return (
                 <li key={backup.name} className="flex items-start gap-3 py-3">
@@ -379,6 +391,7 @@ function StoredBackups({
                         {backup.protected ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{" "}
                         {backup.protected ? "Protected" : "Not protected"}
                       </Badge>
+                      {maker ? <Badge tone="neutral">{maker.label}</Badge> : null}
                     </p>
                     <p className="tabular mt-0.5 text-small text-ink-muted">
                       {kindText[backup.kind]}
@@ -392,6 +405,7 @@ function StoredBackups({
                       ) : null}
                     </p>
                     {check.explain ? <p className="mt-0.5 text-small text-ink-muted">{check.explain}</p> : null}
+                    {maker ? <p className="mt-0.5 text-small text-ink-muted">{maker.explain}</p> : null}
                     {backup.check !== "unreadable" && protectionText(backup) ? (
                       <p className="mt-0.5 text-small text-ink-muted">{protectionText(backup)}</p>
                     ) : null}
@@ -451,6 +465,11 @@ function StoredBackups({
               <>
                 The backup of <span className="font-medium text-ink">{restoring ? formatDateTime(restoring.createdAt) : ""}</span>, from{" "}
                 {locationName}, is checked first.
+                {restoring?.madeBy === "another"
+                  ? " It was made by another Outpost that keeps its backups in the same folder: restoring it brings that Outpost's data here."
+                  : restoring?.madeBy === "unknown"
+                    ? " It may have been made by another Outpost that keeps its backups in the same folder."
+                    : null}
               </>
             }
           />
