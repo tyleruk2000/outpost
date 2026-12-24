@@ -13,8 +13,8 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { servingTimings } from "../src/modules/kiwix/index.ts";
 import { type LibraryBook, touchLibrary, writeLibrary } from "../src/modules/kiwix/library.ts";
+import { servingTimings } from "../src/modules/kiwix/tuning.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 

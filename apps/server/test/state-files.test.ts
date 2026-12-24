@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ownTemporaryFor, writeOwnFile, writeOwnFileSync } from "../src/core/fs-safe.ts";
-import { readerSecret } from "../src/modules/kiwix/index.ts";
+import { readerSecret } from "../src/modules/kiwix/proxy.ts";
 import { tempDir } from "./temp.ts";
 
 const src = path.join(import.meta.dirname, "../src");
@@ -75,7 +75,7 @@ writeOwnFileSync(dir + "/token", "secret", 0o600);`;
 
   it("is written through the helper wherever Outpost keeps one", () => {
     // Each of these files keeps a record of Outpost's own that is rewritten in place.
-    const files = ["modules/update/index.ts", "modules/kiwix/index.ts", "modules/propagation/solar.ts", "core/instance-lock.ts"];
+    const files = ["modules/update/index.ts", "modules/kiwix/proxy.ts", "modules/propagation/solar.ts", "core/instance-lock.ts"];
     for (const file of files) {
       const text = fs.readFileSync(path.join(src, file), "utf8");
       expect(text.match(/\bfs\.(promises\.)?writeFile(Sync)?\(/g) ?? [], file).toEqual([]);

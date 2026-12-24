@@ -107,7 +107,7 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
 
 - Tables `learning_pages`, `learning_days`, `learning_topics`. Writes are capped to the
   time since the last write plus five seconds, two minutes at most.
-- The Kiwix proxy's `BRIDGE` script (`apps/server/src/modules/kiwix/index.ts`) posts
+- The Kiwix proxy's `BRIDGE` script (`apps/server/src/modules/kiwix/proxy.ts`) posts
   video ends and same-archive links (up to 600) to the reader; the sandbox is unchanged.
   A topic's lessons are its links less the archive's first page's links.
 - Code: `apps/server/src/modules/learning/`, `apps/web/src/features/learning/`; test

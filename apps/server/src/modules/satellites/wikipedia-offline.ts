@@ -10,8 +10,9 @@
  * - with no numbers, a series article whose title begins the name is kept and said to be
  *   about the series; otherwise the article must say it is about a spacecraft.
  */
-import type { WikipediaArchiveRef as ArchiveRef, WikipediaArchives } from "../kiwix/index.ts";
+
 import { decodeEntities } from "../kiwix/library.ts";
+import type { WikipediaArchiveRef as ArchiveRef, WikipediaArchives } from "../kiwix/service.ts";
 import {
   type Found,
   isOscarDesignation,
