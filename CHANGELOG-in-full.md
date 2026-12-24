@@ -1201,6 +1201,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: a damaged or hostile map file is refused before it takes much memory.** A few
+  kilobytes of index could inflate to 512 MiB and declare 128 million entries (about
+  3 GB set aside), and a leaf of the index could say it was gigabytes long. An index now
+  inflates to 64 MiB at most, a directory may hold no more entries than the archive says
+  it has (and never more than about 4 million), a leaf must lie inside the archive's
+  leaves, and an archive whose metadata or leaves run past its end is refused on opening.
+
 - **Maps: heights are read where terrain is held with less detail, even when finer
   terrain is held elsewhere.** The finest zoom held anywhere decided how far down a height
   was looked for, so a large area kept on a phone (or installed) to zoom 8 read as having

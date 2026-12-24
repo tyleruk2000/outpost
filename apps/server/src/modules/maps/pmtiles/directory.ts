@@ -34,8 +34,16 @@ export interface Entry {
 /** Bytes the root directory may take: the first read minus the header. */
 export const ROOT_BUDGET_BYTES = FIRST_READ_BYTES - HEADER_BYTES;
 
-/** Refuse to inflate a directory or metadata block beyond this; real ones are far smaller. */
-const MAX_INFLATED_BYTES = 512 * 1024 * 1024;
+/**
+ * Refuse to inflate a directory or metadata block beyond this. Real ones are far smaller: a planet's leaves hold tens of
+ * thousands of entries, a megabyte or two; a few kilobytes of gzip can inflate to hundreds of megabytes of zeros.
+ */
+export const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
+/**
+ * Most entries one directory may hold, at 24 bytes each decoded (about 100 MB). Writers keep a planet's leaves to tens
+ * of thousands; Outpost's own to a few thousand.
+ */
+export const MAX_DIRECTORY_ENTRIES = 4_194_304;
 
 // ── Growable columns ────────────────────────────────────────────────────────
 
@@ -215,9 +223,16 @@ export function encodeDirectory(directory: Directory, from = 0, to = directory.c
   return out.subarray(0, at);
 }
 
-export function decodeDirectory(bytes: Uint8Array): Directory {
+/**
+ * Entries from the wire format. `maxEntries` is the most the archive can hold (its header's count of tile entries,
+ * when it gives one), and never more than `MAX_DIRECTORY_ENTRIES`: a directory that says it holds more is refused
+ * before anything is set aside for it.
+ */
+export function decodeDirectory(bytes: Uint8Array, maxEntries = MAX_DIRECTORY_ENTRIES): Directory {
   const cursor: Cursor = { bytes, position: 0 };
   const count = readVarint(cursor);
+  if (count > Math.min(maxEntries, MAX_DIRECTORY_ENTRIES))
+    throw new PmtilesError("This PMTiles archive is damaged: a directory says it holds more entries than the archive has.");
   // Every entry takes at least four bytes, one per column.
   if (count * 4 > bytes.length) throw new PmtilesError("This PMTiles archive is damaged: a directory is cut short.");
   const tileIds = new Float64Array(count);
@@ -247,8 +262,13 @@ export function serializeDirectory(
   return compress(encodeDirectory(directory, from, to), compression);
 }
 
-export function deserializeDirectory(bytes: Uint8Array, compression: number): Directory {
-  return decodeDirectory(decompress(bytes, compression));
+export function deserializeDirectory(bytes: Uint8Array, compression: number, maxEntries?: number): Directory {
+  return decodeDirectory(decompress(bytes, compression), maxEntries);
+}
+
+/** The most entries a directory of an archive with this header can hold: its count of tile entries, when it gives one. */
+export function entriesAllowed(header: { tileEntries: number }): number {
+  return header.tileEntries > 0 ? Math.min(header.tileEntries, MAX_DIRECTORY_ENTRIES) : MAX_DIRECTORY_ENTRIES;
 }
 
 export interface BuiltDirectories {

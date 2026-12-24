@@ -8,7 +8,7 @@
  */
 import fs from "node:fs";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
-import { type Directory, decodeDirectory, decompress, findEntryIndex } from "./directory.ts";
+import { type Directory, decodeDirectory, decompress, entriesAllowed, findEntryIndex, MAX_INFLATED_BYTES } from "./directory.ts";
 import { HEADER_BYTES, PmtilesError, type PmtilesHeader, parseHeader } from "./header.ts";
 import { zxyToTileId } from "./tiles.ts";
 
@@ -43,7 +43,13 @@ export class LocalArchive {
       const { bytesRead } = await handle.read(bytes, 0, HEADER_BYTES, 0);
       const header = parseHeader(bytes.subarray(0, bytesRead));
       const { size } = await handle.stat();
-      if (header.tileDataOffset + header.tileDataLength > size || header.rootDirectoryOffset + header.rootDirectoryLength > size) {
+      const past = (offset: number, length: number) => offset + length > size;
+      if (
+        past(header.tileDataOffset, header.tileDataLength) ||
+        past(header.rootDirectoryOffset, header.rootDirectoryLength) ||
+        past(header.metadataOffset, header.metadataLength) ||
+        past(header.leafDirectoryOffset, header.leafDirectoryLength)
+      ) {
         throw new PmtilesError("This PMTiles archive is incomplete: it is shorter than its own index says.");
       }
       return new LocalArchive(filePath, handle, header);
@@ -65,7 +71,7 @@ export class LocalArchive {
   }
 
   private async directory(offset: number, length: number): Promise<Directory> {
-    return decodeDirectory(decompress(await this.readAt(offset, length), this.header.internalCompression));
+    return decodeDirectory(decompress(await this.readAt(offset, length), this.header.internalCompression), entriesAllowed(this.header));
   }
 
   private async leaf(offset: number, length: number): Promise<Directory> {
@@ -76,6 +82,9 @@ export class LocalArchive {
       this.leaves.set(offset, cached);
       return cached;
     }
+    // A leaf lies inside the leaves' section, and packed it is no larger than any directory may inflate to.
+    if (offset + length > this.header.leafDirectoryLength || length > MAX_INFLATED_BYTES)
+      throw new PmtilesError("This PMTiles archive is damaged: a leaf of its index lies outside it.");
     const directory = await this.directory(this.header.leafDirectoryOffset + offset, length);
     this.leaves.set(offset, directory);
     this.cachedEntries += directory.count;

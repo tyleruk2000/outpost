@@ -12,7 +12,16 @@
  */
 import { createHash } from "node:crypto";
 import type { Bbox } from "@outpost/shared";
-import { buildDirectoriesGently, compress, type Directory, DirectoryBuilder, decodeDirectory, decompress } from "./directory.ts";
+import {
+  buildDirectoriesGently,
+  compress,
+  type Directory,
+  DirectoryBuilder,
+  decodeDirectory,
+  decompress,
+  entriesAllowed,
+  MAX_INFLATED_BYTES,
+} from "./directory.ts";
 import { slices, sortGently } from "./gentle.ts";
 import { Compression, FIRST_READ_BYTES, HEADER_BYTES, PmtilesError, type PmtilesHeader, parseHeader, serializeHeader } from "./header.ts";
 import { bboxToTileRanges, MAX_LATITUDE, type TileRange, zoomBase } from "./tiles.ts";
@@ -385,6 +394,11 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
   // the fetching runs ahead, a few requests at a time.
   const walk = async (leaves: LeafPointer[], depth: number): Promise<void> => {
     if (depth > MAX_DIRECTORY_DEPTH) throw new PmtilesError("This PMTiles archive nests its index deeper than the format allows.");
+    // A leaf lies inside the leaves' section, and packed it is no larger than any directory may inflate to: refused
+    // before it is asked for.
+    for (const leaf of leaves)
+      if (leaf.offset + leaf.length > source.leafDirectoryLength || leaf.length > MAX_INFLATED_BYTES)
+        throw new PmtilesError("This map source is damaged: a leaf of its index lies outside it.");
     const groups = groupLeaves(leaves);
     const concurrency = Math.max(1, options.concurrency ?? 4);
     for (let at = 0; at < groups.length; at += concurrency) {
@@ -404,7 +418,13 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
           if (time.due()) await time.pause();
           const packed = buffers[index]!.subarray(leaf.offset - start, leaf.offset - start + leaf.length);
           const nested: LeafPointer[] = [];
-          selectEntries(decodeDirectory(decompress(packed, source.internalCompression)), wanted, leaf.upper, selected, nested);
+          selectEntries(
+            decodeDirectory(decompress(packed, source.internalCompression), entriesAllowed(source)),
+            wanted,
+            leaf.upper,
+            selected,
+            nested,
+          );
           if (nested.length > 0) await walk(nested, depth + 1);
         }
       }
@@ -412,8 +432,10 @@ export async function planExtract(read: RangeReader, request: ExtractRequest, op
   };
 
   const rootLeaves: LeafPointer[] = [];
+  if (source.rootDirectoryLength > MAX_INFLATED_BYTES) throw new PmtilesError("This map source is damaged: its index is unreasonably large.");
   const root = decodeDirectory(
     decompress(await section(source.rootDirectoryOffset, source.rootDirectoryLength), source.internalCompression),
+    entriesAllowed(source),
   );
   selectEntries(root, wanted, upperBound, selected, rootLeaves);
   await walk(rootLeaves, 1);
