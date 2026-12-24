@@ -549,10 +549,30 @@ the detail.
   (`tools/types.ts`, `retrieval/context.ts`, `answers/subject.ts` and `limits.ts`,
   `learning/archive-key.ts`), and manage reads the reclaim job's name from
   `database/service.ts`. `test/module-index-imports.test.ts` fails when a module imports
-  another module's `index.ts`, types included. **Debt:** `satellites` still imports
-  `kiwix/index.ts`, named as the one exception in that test until kiwix is split (CQ-9);
-  `index.ts` files still over 500 lines, not in this step: `kiwix` 1,316, `maps/imagery`
-  1,133, `maps` 637, `satellites` and `update` 517, `learning` 504, `answers` 503.
+  another module's `index.ts`, types included, with no exceptions now that kiwix is split
+  (next entry). **Debt:** `index.ts` files still over 500 lines, not in this step:
+  `maps/imagery` 1,133, `maps` 637, `satellites` and `update` 517, `learning` 504,
+  `answers` 503.
+- **CQ-9, the leftovers (24 December), with AR-13 for kiwix.** All verbatim moves; routes,
+  responses, log lines, messages, job names and timings are unchanged, and tests changed
+  only where they import from. `kiwix/index.ts` 1,316 to 175 lines: what `registerKiwix`
+  shared became one `KiwixState` first (`state.ts`), then the service went to `service.ts`
+  (`createKiwix`, which makes the parts and pushes `ctx.onClose` in the old order), with
+  `library-sync.ts`, `serving.ts`, `book-search.ts`, `reference-source.ts`, `proxy.ts`
+  and `tuning.ts` beside it; `satellites` now imports `kiwix/service.ts`, so no module
+  imports another's `index.ts` for kiwix. The search factory 1,156 to 396 lines
+  (`service.ts` 1,849 to 1,002): `writing.ts`, `erasing.ts`, `hidden.ts`, `words.ts` and
+  `passages.ts`, sharing one `SearchShared`; what moved is still exported from
+  `service.ts`. The repeaters factory 624 to 399: the `importing` flag is `lock.ts`'s
+  `ImportLock`, and with it `bringIn` moved to `bring-in.ts`. `gather` 441 to 126 lines,
+  its sections functions beside it adding to one `Gathering`. **Left whole:** `build`
+  (434 lines), because its numbered steps share the running byte count and the checks
+  that the folder is still on the drive it was queued for (`recorded` changes when the
+  marker is noted), so splitting it would thread a mutable context through the code that
+  keeps a write off the wrong drive; `runDownload` (287), because every step reassigns the
+  one `row` the final `catch` explains and the repair and refetch loop shares its counters,
+  and downloads' behaviour is held as decided; and the search factory's `search()` (241),
+  which is the order of one search over a dozen shared locals.
 
 ## Bead index
 
