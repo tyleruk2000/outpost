@@ -145,7 +145,10 @@ const thoughtTooLong = (count: number) => `${count} of the 45 ended with no answ
  * the same tools evaluation, one run, against Ollama on a Raspberry Pi 5 with 8 GB. Its
  * sunset and two-part questions were judged by patterns written on 2026-11-17, when sunset
  * at the test home was just after 16:00; on 2026-12-22 the tool said 15:53, and both
- * replies said 15:53. They are counted wrong here, as the evaluation counted them.
+ * replies said 15:53. They are counted wrong here, as the evaluation counted them. Since
+ * 2026-12-24 the evaluation judges those two by the sunset of the day asked
+ * (apps/server/test/eval/tool-questions.ts), so a later run's count is not comparable with
+ * this one's on those two questions; the Pi run's saved replies were not judged again here.
  */
 export const MODEL_TRIALS: ModelTrials = {
   measuredOn: "2026-11-17",
@@ -210,7 +213,7 @@ export const MODEL_TRIALS: ModelTrials = {
           right: 11,
           of: 16,
           mistakes:
-            "As on the Mac, it searched the library for the shipping forecast. Two replies, the river and the haiku, never came: it spent its whole allowance of 1,024 tokens thinking, which it had not on the Mac. The sunset and the two-part question gave 15:53, which is what the tool said that day, but were marked wrong by a check written in November that wants a time just after 16:00.",
+            "As on the Mac, it searched the library for the shipping forecast. Two replies, the river and the haiku, never came: it spent its whole allowance of 1,024 tokens thinking, which it had not on the Mac. The sunset and the two-part question gave 15:53, which is what the tool said that day, but were marked wrong by a check written in November that wanted a time just after 16:00; the check now follows the date.",
         },
         timing: { firstWordS: 67.9, wholeS: 109.9 },
         memoryGb: 1.48,

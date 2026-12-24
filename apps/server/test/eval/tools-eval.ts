@@ -21,17 +21,20 @@
  *   --models a,b   the models to try (required unless --probe)
  *   --server URL   the model server (default http://127.0.0.1:11434/v1)
  *   --only id,id   only these questions
- *   --json FILE    also write every question, call and reply to FILE
+ *   --json FILE    also write every question, call and reply to FILE, with the day each was asked
+ *   --rejudge FILE judge the replies of a --json FILE again by the questions as they now stand
+ *   --on DATE      with --rejudge, the day (YYYY-MM-DD, UTC) the replies were asked, for a file
+ *                  written before each row said so (before 24 December 2026)
  */
 import "../../src/core/v8-flags.ts";
 import fs from "node:fs";
 import type { AddressInfo } from "node:net";
 import { parseArgs } from "node:util";
-import type { AnswerSource, ChatConversationDetail, ChatMessage } from "@outpost/shared";
+import { type AnswerSource, type ChatConversationDetail, type ChatMessage, type IsoDate, utcToDate } from "@outpost/shared";
 import { TOOL_QUESTIONS as SHOWN_QUESTIONS } from "../../../../packages/shared/src/model-trials.ts";
 import { filledServer } from "../fixtures/tools/filled.ts";
 import type { TestApp } from "../helpers.ts";
-import { TOOL_QUESTIONS, type ToolQuestion } from "./tool-questions.ts";
+import { judgeToolReply, TOOL_QUESTIONS, type ToolQuestion } from "./tool-questions.ts";
 
 // The Which model screen lists these questions from its own data file: they must be the same words.
 if (JSON.stringify(SHOWN_QUESTIONS) !== JSON.stringify(TOOL_QUESTIONS.map((question) => question.question))) {
@@ -46,6 +49,7 @@ const { values: options } = parseArgs({
     json: { type: "string" },
     probe: { type: "boolean", default: false },
     rejudge: { type: "string" },
+    on: { type: "string" },
   },
 });
 
@@ -102,6 +106,8 @@ interface Call {
 interface Row {
   model: string;
   question: ToolQuestion;
+  /** The day (UTC) it was asked: the sunset questions' right answer depends on it. */
+  askedOn: IsoDate;
   calls: Call[];
   text: string;
   state: string;
@@ -118,6 +124,7 @@ async function ask(
   model: string,
   question: ToolQuestion,
 ): Promise<Omit<Row, "model" | "question" | "verdict">> {
+  const askedOn = utcToDate(Date.now());
   const created = (await app.api("POST", "/api/chat/conversations", { model })).body as ChatConversationDetail;
   const id = created.conversation.id;
   const started = performance.now();
@@ -154,32 +161,7 @@ async function ask(
   const calls = (message.sources as AnswerSource[])
     .filter((source) => source.kind === "lookup" && source.lookup)
     .map((source) => ({ tool: source.lookup!.tool, arguments: source.lookup!.arguments, ok: source.lookup!.ok }));
-  return { calls, text: message.text, state: message.state, notice: message.notice, firstWordMs, totalMs };
-}
-
-function judge(question: ToolQuestion, row: Omit<Row, "model" | "question" | "verdict">): { right: boolean; why: string } {
-  // A call that was refused (no such tool, arguments that did not fit) looked nothing up.
-  const called = row.calls.filter((call) => call.ok).map((call) => call.tool);
-  const refused = row.calls.filter((call) => !call.ok).length;
-  if (row.state !== "complete" && row.state !== "cut-short") return { right: false, why: `the reply did not finish (${row.state})` };
-  if (question.tools.length === 0) {
-    if (row.calls.length > 0)
-      return { right: false, why: `called ${row.calls.map((call) => call.tool).join(", ")} for a question that needs no tool` };
-  } else {
-    for (const wanted of question.tools) {
-      const any = wanted.split("|");
-      if (!called.some((name) => any.includes(name)))
-        return {
-          right: false,
-          why: `did not call ${any.join(" or ")}${refused > 0 ? ` with arguments that fitted (${refused} refused)` : ""}`,
-        };
-    }
-  }
-  const text = row.text.replace(/\s+/g, " ");
-  if (!question.answer.some((pattern) => pattern.test(text))) return { right: false, why: "the answer does not hold what the tool said" };
-  const invented = question.mustNot?.find((pattern) => pattern.test(text));
-  if (invented) return { right: false, why: `the answer says what was not held (${invented.source})` };
-  return { right: true, why: "" };
+  return { askedOn, calls, text: message.text, state: message.state, notice: message.notice, firstWordMs, totalMs };
 }
 
 const median = (values: number[]) => {
@@ -207,12 +189,15 @@ async function memoryOf(model: string): Promise<{ bytes: number; context: number
 if (options.rejudge) {
   // Ask nothing: judge the replies saved by --json again, by the questions as they now stand.
   const saved = JSON.parse(fs.readFileSync(options.rejudge, "utf8")) as {
-    rows: Array<Omit<Row, "question" | "verdict"> & { question: { id: string } }>;
+    rows: Array<Omit<Row, "question" | "verdict" | "askedOn"> & { question: { id: string }; askedOn?: IsoDate }>;
   };
+  if (options.on && !/^\d{4}-\d{2}-\d{2}$/.test(options.on)) throw new Error("Give --on as YYYY-MM-DD.");
   const counts = new Map<string, number[]>();
   for (const row of saved.rows) {
     const question = TOOL_QUESTIONS.find((entry) => entry.id === row.question.id)!;
-    const verdict = judge(question, row);
+    const day = row.askedOn ?? options.on;
+    if (!day) throw new Error(`${options.rejudge} does not say the day its replies were asked: give it with --on YYYY-MM-DD.`);
+    const verdict = judgeToolReply(question, row, day);
     const tally = counts.get(row.model) ?? [0, 0];
     tally[0]! += verdict.right ? 1 : 0;
     tally[1]! += 1;
@@ -255,7 +240,7 @@ try {
       if (saved.status !== 200) throw new Error(JSON.stringify(saved.body));
       for (const question of questions) {
         const asked = await ask(origin, app, model, question);
-        const verdict = judge(question, asked);
+        const verdict = judgeToolReply(question, asked, asked.askedOn);
         memory[model] ??= await memoryOf(model);
         rows.push({ model, question, ...asked, verdict });
         const calls = asked.calls.map((call) => `${call.ok ? "" : "(refused) "}${call.tool} ${JSON.stringify(call.arguments)}`).join("; ");

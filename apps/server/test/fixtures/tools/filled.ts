@@ -19,6 +19,7 @@ import path from "node:path";
 import { ANTENNA_PRESETS, emptyPlanBody, type PredictionRequest } from "@outpost/shared";
 import { expect } from "vitest";
 import type { DownloadRow, InstallContext } from "../../../src/modules/downloads/types.ts";
+import { HOME } from "../../eval/tool-questions.ts";
 import { createTestApp, type TestApp } from "../../helpers.ts";
 import { buildZip, geonamesLine } from "../maps/zip.ts";
 import { serveWeatherStandIn } from "../weather/stand-in.ts";
@@ -173,7 +174,7 @@ export async function filledServer(): Promise<Filled> {
   await ok(app, "PATCH", "/api/settings", { "tools.board": true, "tools.medical": true });
 
   // Saved places.
-  const home = (await ok(app, "POST", "/api/maps/markers", { name: "Home", lat: 52.2405, lon: -0.8936, icon: "home" })).marker;
+  const home = (await ok(app, "POST", "/api/maps/markers", { name: "Home", ...HOME, icon: "home" })).marker;
   await ok(app, "POST", "/api/maps/markers", {
     name: "Spring at the allotment",
     lat: 52.2475,

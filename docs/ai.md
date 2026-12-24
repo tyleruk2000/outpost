@@ -346,8 +346,12 @@ right, taking 67.9 s to the first word and 109.9 s to the whole reply (medians).
 the shipping forecast as on the Mac. Two replies never came: it spent its whole allowance
 of 1,024 tokens thinking (`CHAT_MAX_TOKENS`, `apps/server/src/modules/chat/run.ts`), which
 is a limit on length, not on time. Two more gave sunset as 15:53, which is what the tool
-said that day, but the evaluation's pattern for them (`apps/server/test/eval/tool-questions.ts`) was
-written in November and wants a time just after 16:00.
+said that day, but were counted wrong: the evaluation's pattern for them
+(`apps/server/test/eval/tool-questions.ts`) was written in November and wanted a time just
+after 16:00. The 11 stand as measured. Since 24 December 2026 those two questions are
+judged by the sunset worked out for the day each was asked, with the app's own sun
+arithmetic, a minute either side; `tools-eval.ts --rejudge` judges a saved `--json` file
+again (`--on YYYY-MM-DD` for a file older than that, which does not record the day).
 
 ## The API
 
