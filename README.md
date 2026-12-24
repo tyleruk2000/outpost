@@ -56,7 +56,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Books from Calibre](docs/library.md#books-from-calibre) | Your Calibre e-books with their authors, series, tags and covers; the Calibre folder is only read. |
 | [Audiobooks](docs/library.md) | A zip of chapters becomes one book; each device keeps its place. |
 | [Save a web page](docs/notes-and-imports.md) | Keep a readable copy of an article from its address. |
-| [Explore and packs](docs/sources.md) | A catalogue of 432 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
+| [Explore and packs](docs/sources.md) | A catalogue of 469 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
 | [Reference collections](docs/architecture.md) | ZIM archives (Wikipedia and the like) read in the app through kiwix-serve behind a sandboxing proxy. |
 | [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts once someone has said who is learning on the device, and the tab asks. Unstarted collections are grouped by category and say **Not started**, without page counts; videos watched are counted apart from pages marked done. |
 | [Included with Outpost](docs/radio.md) | Nine radio reference sheets compiled from regulators' documents, and sixteen LogBook73 radio books. No download needed. |

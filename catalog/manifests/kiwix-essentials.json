@@ -814,6 +814,26 @@
       }
     },
     {
+      "id": "kiwix.wikipedia-en-top-nopic",
+      "name": "Best of Wikipedia (without images)",
+      "description": "A selection of the 50,000 best Wikipedia articles, each with its full text. This edition leaves out the images, which makes it much smaller than the one with them.",
+      "category": "encyclopedias",
+      "publisher": "Wikipedia",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://en.wikipedia.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["encyclopedia"],
+      "sizeBytes": 3467743184,
+      "source": {
+        "type": "kiwix",
+        "name": "wikipedia_en_top",
+        "flavour": "nopic"
+      }
+    },
+    {
       "id": "kiwix.wikipedia-en-100",
       "name": "Wikipedia 100",
       "description": "A small archive built around the top one hundred Wikipedia articles. A good first download to try Outpost with.",

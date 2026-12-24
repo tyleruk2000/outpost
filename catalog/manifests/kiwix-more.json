@@ -982,6 +982,66 @@
       }
     },
     {
+      "id": "kiwix.wikipedia-en-mathematics-nopic",
+      "name": "Mathematics by Wikipedia (without images)",
+      "description": "A selection of Wikipedia articles on mathematics, each with its full text and without images.",
+      "category": "science",
+      "publisher": "Wikipedia",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://en.wikipedia.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["mathematics"],
+      "sizeBytes": 404023954,
+      "source": {
+        "type": "kiwix",
+        "name": "wikipedia_en_mathematics",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wikipedia-en-physics-nopic",
+      "name": "Physics by Wikipedia (without images)",
+      "description": "A selection of Wikipedia articles on physics, each with its full text and without images.",
+      "category": "science",
+      "publisher": "Wikipedia",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://en.wikipedia.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["physics"],
+      "sizeBytes": 320915194,
+      "source": {
+        "type": "kiwix",
+        "name": "wikipedia_en_physics",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wikipedia-en-chemistry-nopic",
+      "name": "Chemistry by Wikipedia (without images)",
+      "description": "A selection of Wikipedia articles on chemistry, each with its full text and without images.",
+      "category": "science",
+      "publisher": "Wikipedia",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wikipedia contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://en.wikipedia.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["chemistry"],
+      "sizeBytes": 137906491,
+      "source": {
+        "type": "kiwix",
+        "name": "wikipedia_en_chemistry",
+        "flavour": "nopic"
+      }
+    },
+    {
       "id": "kiwix.wikipedia-en-geography-nopic",
       "name": "Geography by Wikipedia (without images)",
       "description": "A selection of Wikipedia articles on geography. This edition has the full text without images.",
@@ -2202,6 +2262,86 @@
       "source": {
         "type": "kiwix",
         "name": "parenting.stackexchange.com_en_all",
+        "flavour": ""
+      }
+    },
+    {
+      "id": "kiwix.pets.stackexchange.com-en-all",
+      "name": "Pets Q&A",
+      "description": "Questions and answers from the Stack Exchange site for people who keep and look after pets: dogs, cats, rabbits, birds, fish and others, their feeding, health and behaviour.",
+      "category": "agriculture",
+      "publisher": "Stack Exchange",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0 (older posts under earlier versions)",
+      "attribution": "Contributors to the Stack Exchange network. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://pets.stackexchange.com",
+      "lastVerified": "2026-12-24",
+      "tags": ["pets", "animals", "questions and answers"],
+      "sizeBytes": 86785885,
+      "source": {
+        "type": "kiwix",
+        "name": "pets.stackexchange.com_en_all",
+        "flavour": ""
+      }
+    },
+    {
+      "id": "kiwix.boardgames.stackexchange.com-en-all",
+      "name": "Board and card games Q&A",
+      "description": "Questions and answers from the Stack Exchange site on playing board and card games: rules, how to settle disputes over them, and strategy.",
+      "category": "reading",
+      "publisher": "Stack Exchange",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0 (older posts under earlier versions)",
+      "attribution": "Contributors to the Stack Exchange network. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://boardgames.stackexchange.com",
+      "lastVerified": "2026-12-24",
+      "tags": ["games", "board games", "card games", "questions and answers"],
+      "sizeBytes": 107639507,
+      "source": {
+        "type": "kiwix",
+        "name": "boardgames.stackexchange.com_en_all",
+        "flavour": ""
+      }
+    },
+    {
+      "id": "kiwix.chess.stackexchange.com-en-all",
+      "name": "Chess Q&A",
+      "description": "Questions and answers from the Stack Exchange site for chess players: rules, openings, tactics, endgames and how to improve.",
+      "category": "reading",
+      "publisher": "Stack Exchange",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0 (older posts under earlier versions)",
+      "attribution": "Contributors to the Stack Exchange network. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://chess.stackexchange.com",
+      "lastVerified": "2026-12-24",
+      "tags": ["chess", "games", "questions and answers"],
+      "sizeBytes": 82198929,
+      "source": {
+        "type": "kiwix",
+        "name": "chess.stackexchange.com_en_all",
+        "flavour": ""
+      }
+    },
+    {
+      "id": "kiwix.crafts.stackexchange.com-en-all",
+      "name": "Arts and crafts Q&A",
+      "description": "Questions and answers from the Stack Exchange site for crafters: sewing, knitting and crochet, paper, paint, clay, leather and other hand crafts.",
+      "category": "repair",
+      "publisher": "Stack Exchange",
+      "language": "en",
+      "format": "zim",
+      "license": "CC BY-SA 4.0 (older posts under earlier versions)",
+      "attribution": "Contributors to the Stack Exchange network. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://crafts.stackexchange.com",
+      "lastVerified": "2026-12-24",
+      "tags": ["crafts", "sewing", "knitting", "questions and answers"],
+      "sizeBytes": 58532200,
+      "source": {
+        "type": "kiwix",
+        "name": "crafts.stackexchange.com_en_all",
         "flavour": ""
       }
     }

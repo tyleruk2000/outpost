@@ -2,8 +2,8 @@
   "$schema": "../schema/manifest.schema.json",
   "schemaVersion": 1,
   "id": "kiwix-languages",
-  "name": "Wikipedia in other languages",
-  "description": "Wikipedia in widely spoken languages other than English, in the smallest edition the Kiwix library offers for each, so that Explore can suggest the encyclopedia in the language of the country Home is in. Every entry is fetched from Kiwix's own servers at the moment you ask for it; nothing is bundled with Outpost.",
+  "name": "Wikipedia and Wiktionary in other languages",
+  "description": "Wikipedia in widely spoken languages other than English, in the smallest edition the Kiwix library offers for each, so that Explore can suggest the encyclopedia in the language of the country Home is in, and Wiktionary in the same languages, a dictionary written in each language that also gives translations into others. Every entry is fetched from Kiwix's own servers at the moment you ask for it; nothing is bundled with Outpost.",
   "maintainers": ["Outpost maintainers"],
   "downloadHosts": ["opds.library.kiwix.org", "library.kiwix.org", "download.kiwix.org", "lb.download.kiwix.org"],
   "entries": [
@@ -245,6 +245,246 @@
         "type": "kiwix",
         "name": "wikipedia_id_all",
         "flavour": "mini"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-fr-all-nopic",
+      "name": "Wiktionary in French (without images)",
+      "description": "The French Wiktionary: a dictionary written in French, with definitions of French words and of words from many other languages, and translation tables for many entries. It is a dictionary in French, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "fr",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://fr.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "french"],
+      "sizeBytes": 4935856722,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_fr_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-es-all-nopic",
+      "name": "Wiktionary in Spanish (without images)",
+      "description": "The Spanish Wiktionary: a dictionary written in Spanish, with definitions of Spanish words and of words from many other languages, and translation tables for many entries. It is a dictionary in Spanish, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "es",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://es.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "spanish"],
+      "sizeBytes": 655846102,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_es_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-de-all-nopic",
+      "name": "Wiktionary in German (without images)",
+      "description": "The German Wiktionary: a dictionary written in German, with definitions of German words and of words from many other languages, and translation tables for many entries. It is a dictionary in German, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "de",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://de.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "german"],
+      "sizeBytes": 1603897031,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_de_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-pt-all-nopic",
+      "name": "Wiktionary in Portuguese (without images)",
+      "description": "The Portuguese Wiktionary: a dictionary written in Portuguese, with definitions of Portuguese words and of words from many other languages, and translation tables for many entries. It is a dictionary in Portuguese, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "pt",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://pt.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "portuguese"],
+      "sizeBytes": 445426584,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_pt_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-ar-all-nopic",
+      "name": "Wiktionary in Arabic (without images)",
+      "description": "The Arabic Wiktionary: a dictionary written in Arabic, with definitions of Arabic words and of words from many other languages, and translation tables for many entries. It is a dictionary in Arabic, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "ar",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://ar.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "arabic"],
+      "sizeBytes": 449415167,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_ar_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-ru-all-nopic",
+      "name": "Wiktionary in Russian (without images)",
+      "description": "The Russian Wiktionary: a dictionary written in Russian, with definitions of Russian words and of words from many other languages, and translation tables for many entries. It is a dictionary in Russian, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "ru",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://ru.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "russian"],
+      "sizeBytes": 2146353166,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_ru_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-zh-all-nopic",
+      "name": "Wiktionary in Chinese (without images)",
+      "description": "The Chinese Wiktionary: a dictionary written in Chinese, with definitions of Chinese words and of words from many other languages, and translation tables for many entries. It is a dictionary in Chinese, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "zh",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://zh.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "chinese"],
+      "sizeBytes": 3775571148,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_zh_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-hi-all-nopic",
+      "name": "Wiktionary in Hindi (without images)",
+      "description": "The Hindi Wiktionary: a dictionary written in Hindi, with definitions of Hindi words and of words from many other languages, and translation tables for many entries. It is a dictionary in Hindi, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "hi",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://hi.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "hindi"],
+      "sizeBytes": 107510708,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_hi_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-sw-all-nopic",
+      "name": "Wiktionary in Swahili (without images)",
+      "description": "The Swahili Wiktionary: a dictionary written in Swahili, with definitions of Swahili words and of words from many other languages, and translation tables for many entries. It is a dictionary in Swahili, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "sw",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://sw.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "swahili"],
+      "sizeBytes": 56428566,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_sw_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-it-all-nopic",
+      "name": "Wiktionary in Italian (without images)",
+      "description": "The Italian Wiktionary: a dictionary written in Italian, with definitions of Italian words and of words from many other languages, and translation tables for many entries. It is a dictionary in Italian, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "it",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://it.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "italian"],
+      "sizeBytes": 503318762,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_it_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-ja-all-nopic",
+      "name": "Wiktionary in Japanese (without images)",
+      "description": "The Japanese Wiktionary: a dictionary written in Japanese, with definitions of Japanese words and of words from many other languages, and translation tables for many entries. It is a dictionary in Japanese, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "ja",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://ja.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "japanese"],
+      "sizeBytes": 612991886,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_ja_all",
+        "flavour": "nopic"
+      }
+    },
+    {
+      "id": "kiwix.wiktionary-id-all-nopic",
+      "name": "Wiktionary in Indonesian (without images)",
+      "description": "The Indonesian Wiktionary: a dictionary written in Indonesian, with definitions of Indonesian words and of words from many other languages, and translation tables for many entries. It is a dictionary in Indonesian, not a phrase book; the English Wiktionary is the one written in English.",
+      "category": "reference",
+      "publisher": "Wiktionary",
+      "language": "id",
+      "format": "zim",
+      "license": "CC BY-SA 4.0",
+      "attribution": "Wiktionary contributors. Packaged as a ZIM archive by the Kiwix project.",
+      "homepage": "https://id.wiktionary.org",
+      "lastVerified": "2026-12-24",
+      "tags": ["dictionary", "translation", "indonesian"],
+      "sizeBytes": 183070070,
+      "source": {
+        "type": "kiwix",
+        "name": "wiktionary_id_all",
+        "flavour": "nopic"
       }
     }
   ]

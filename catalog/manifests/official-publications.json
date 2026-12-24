@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "official-publications",
   "name": "Official publications",
-  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a mould clean-up guide from the EPA, the USDA guide to home canning, guides to smoking, salting and drying fish from Pacific Northwest Extension, NOAA and the FAO, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, heat health brochures from Health Canada, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
+  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a chart of which foods to keep after a power cut from the USDA, a mould clean-up guide from the EPA, the USDA guide to home canning, guides to smoking, salting and drying fish from Pacific Northwest Extension, NOAA and the FAO, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks and a guide to home insulation from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, heat health brochures from Health Canada, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
   "maintainers": ["Outpost maintainers"],
   "downloadHosts": [
     "assets.openstax.org",
@@ -339,6 +339,29 @@
         "sha256": "0982174617e2b3405e966b0b1dc2838e3ce92dfad3185da3d450b525a62a7ebf",
         "sizeBytes": 1675372,
         "version": "CS310309-A"
+      }
+    },
+    {
+      "id": "fsis.consumers-guide-to-food-safety-severe-storms-hurricanes-power-outages",
+      "name": "A Consumer's Guide to Food Safety: Severe Storms, Hurricanes, Power Outages",
+      "description": "The USDA's charts of which refrigerated and frozen foods to keep and which to throw away after a power cut, food by food (meat, dairy, eggs, fruit and vegetables, sauces, bread), with what to do before the power goes, how long a fridge and freezer stay cold, and what to do after a flood. 2 pages, slightly revised April 2020.",
+      "category": "food",
+      "publisher": "USDA Food Safety and Inspection Service",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "A US Government work by the USDA's Food Safety and Inspection Service, in the public domain in the United States; the file carries no copyright statement or outside credit. It is the Federal Depository Library Program's copy on GovInfo, the US Government Publishing Office's official service, whose Public Domain & Copyright Notice says public documents \"can generally be reprinted without legal restriction\". FSIS's own website refused an automated request on the day, so its terms were not read there.",
+      "attribution": "US Department of Agriculture, Food Safety and Inspection Service. A Consumer's Guide to Food Safety: Severe Storms, Hurricanes, Power Outages (slightly revised April 2020). Copy via GovInfo.",
+      "homepage": "https://www.govinfo.gov/app/details/GOVPUB-A110-PURL-gpo140676",
+      "lastVerified": "2026-12-24",
+      "tags": ["food safety", "power cut", "refrigeration", "storage chart"],
+      "sizeBytes": 727269,
+      "source": {
+        "type": "http",
+        "url": "https://www.govinfo.gov/content/pkg/GOVPUB-A110-PURL-gpo140676/pdf/GOVPUB-A110-PURL-gpo140676.pdf",
+        "sha256": "604dbf15e8be2b8330d005aa09ce394de1edfe7c167d01046f7e93466e66f9f5",
+        "sizeBytes": 727269,
+        "version": "April 2020"
       }
     },
     {
@@ -1145,6 +1168,190 @@
         "sizeBytes": 738317,
         "version": "13 May 2016",
         "published": "2016-05-13"
+      }
+    },
+    {
+      "id": "nws.tropical-cyclones-preparedness-guide",
+      "name": "Tropical Cyclones: a preparedness guide",
+      "description": "A National Weather Service guide to hurricanes and tropical storms: storm surge, wind, inland flooding and tornadoes, the watches and warnings, and what to do before, during and after a storm, with a checklist of supplies. 12 pages, revised June 2012.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. One photograph is credited to the Orlando Sentinel (copyright 2004) and is not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "hurricane", "storm surge", "safety"],
+      "sizeBytes": 6185976,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/hun/outreach/public_safety/tropical/TropicalCyclones11.pdf",
+        "sha256": "8145e58664829ba2861c78cf59747073c52f7b729d8196146237e1ea52801619",
+        "sizeBytes": 6185976,
+        "version": "June 2012"
+      }
+    },
+    {
+      "id": "nws.introduction-to-storm-surge",
+      "name": "Introduction to Storm Surge",
+      "description": "A National Weather Service booklet on storm surge, the rise of the sea that a hurricane drives ashore: what it is, how far inland it reaches, what makes it worse, and why it is the deadliest part of a storm. 5 pages, January 2012.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. Its photographs are credited to David and Kimberly King and are not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "hurricane", "storm surge", "coast"],
+      "sizeBytes": 1393379,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/safety/surge_intro.pdf",
+        "sha256": "6f89c25225a161bea6c9d5743af2e3816b1c3d0f123f496f29793aa9479b8cfd",
+        "sizeBytes": 1393379,
+        "version": "January 2012"
+      }
+    },
+    {
+      "id": "nws.flood-safety-for-you-and-your-family",
+      "name": "Flood Safety for You and Your Family",
+      "description": "A National Weather Service leaflet on floods: how little moving water it takes to knock a person over or carry off a car, \"Turn Around Don't Drown\", and what to do before, during and after a flood. 2 pages, 2024.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. One image is from FEMA's photo library.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "flood", "safety"],
+      "sizeBytes": 6699360,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/safety/flood_brochure12A.pdf",
+        "sha256": "451e5b30e9e3dd5644ebadaf67201d7af5dff5717c1403c90857632f0779e23f",
+        "sizeBytes": 6699360,
+        "version": "October 2024"
+      }
+    },
+    {
+      "id": "nws.lightning-safety-for-you-and-your-family",
+      "name": "Lightning Safety for You and Your Family",
+      "description": "A National Weather Service leaflet on lightning: why no place outside is safe in a thunderstorm, where to shelter, what to do if you are caught outdoors, safety indoors, and first aid for someone struck. 2 pages, November 2017.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. One photograph is credited to E. Philip Krider and is not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "lightning", "thunderstorm", "safety"],
+      "sizeBytes": 2147532,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/owlie/Lightning-Brochure18.pdf",
+        "sha256": "c20046dc15a3f778254c23e513d8276cac15717bc9f16dc1e5dc35583664c0e6",
+        "sizeBytes": 2147532,
+        "version": "NOAA PA 201752"
+      }
+    },
+    {
+      "id": "nws.tornado-safety-for-you-and-your-family",
+      "name": "Tornado Safety for You and Your Family",
+      "description": "A one-sheet National Weather Service guide to tornadoes: getting warnings, a family plan and a safe room, where to shelter at home, in a mobile home, a vehicle or outdoors, and what to do afterwards. 2 pages, February 2019.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. One photograph is credited to Brad Goddard and is not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "tornado", "safety"],
+      "sizeBytes": 585808,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/owlie/TornadoSafety-OnePager-2-27-19.pdf",
+        "sha256": "bbf59ea429cc2c9049fbeab3ea9373249244cfd3f5df56ff015e33f804e1f00a",
+        "sizeBytes": 585808,
+        "version": "February 2019"
+      }
+    },
+    {
+      "id": "nws.winter-weather-safety-for-you-and-your-family",
+      "name": "Winter Weather Safety for You and Your Family",
+      "description": "A one-sheet National Weather Service guide to winter storms and cold: supplies for home, work and the car, dressing for the cold, wind chill and hypothermia, and staying safe during and after a storm. 2 pages, November 2025.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "winter", "cold", "safety"],
+      "sizeBytes": 952944,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/owlie/FLYER-Safety-Tips-WINTER-WEATHER-11-06-25-WEB.pdf",
+        "sha256": "1782d66d8af7d236365b082ca14a80bcd508cd23521e757f5a6ca42b2a71ffb2",
+        "sizeBytes": 952944,
+        "version": "November 2025"
+      }
+    },
+    {
+      "id": "nws.wildfire-safety-for-you-and-your-family",
+      "name": "Wildfire Safety for You and Your Family",
+      "description": "A one-sheet National Weather Service guide to wildfires: making a home and its surroundings harder to burn, fire weather watches and red flag warnings, leaving early, and returning safely. 2 pages, February 2019.",
+      "category": "preparedness",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. One photograph is credited to AP (Associated Press) and is not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["weather", "wildfire", "safety"],
+      "sizeBytes": 1281193,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/owlie/WildfireSafety-OnePager-2-27-2019.pdf",
+        "sha256": "8833d156eb20175e611e5ad885a75d5c1cf11436747f95d924a0fba862b8a428",
+        "sizeBytes": 1281193,
+        "version": "February 2019"
+      }
+    },
+    {
+      "id": "nws.rip-current-safety",
+      "name": "Rip Currents: break the grip of the rip",
+      "description": "A National Weather Service and US Lifesaving Association leaflet on rip currents at the beach: how to spot one, how to escape one (swimming out of it, or floating and calling for help), and how to help someone caught in one without becoming a second victim. 2 pages, May 2019.",
+      "category": "survival",
+      "publisher": "National Weather Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The National Weather Service says the information on its web pages is in the public domain unless noted otherwise, and may be used without charge so long as you do not claim it as your own, imply endorsement by NOAA or the NWS, or modify it and present it as official government material. Made with the United States Lifesaving Association; photographs credited to Chris Brewster (USLA) and to Discovery Communications are not covered.",
+      "attribution": "US Department of Commerce, National Oceanic and Atmospheric Administration, National Weather Service.",
+      "homepage": "https://www.weather.gov/owlie/publication_brochures",
+      "lastVerified": "2026-12-24",
+      "tags": ["beach", "swimming", "rip current", "safety"],
+      "sizeBytes": 3106175,
+      "source": {
+        "type": "http",
+        "url": "https://www.weather.gov/media/owlie/rip_brochure_51419b.pdf",
+        "sha256": "bb209fe4086a2480868916ee2001a311f237c671973f02b1f1a04489f050288e",
+        "sizeBytes": 3106175,
+        "version": "NOAA PA 201950"
       }
     },
     {
@@ -3949,6 +4156,29 @@
         "sizeBytes": 1008470,
         "version": "DOE-HDBK-1012/3-92",
         "published": "1992-06-01"
+      }
+    },
+    {
+      "id": "doe.consumer-guide-to-home-insulation",
+      "name": "Consumer Guide to Home Insulation",
+      "description": "The US Department of Energy's guide for householders: what insulation saves, R-values, the kinds of insulation (blankets, loose fill, foam, rigid boards, reflective), where a house needs it, and the R-values recommended for attics, walls and floors by climate zone. 2 pages, 2021. Its figures are for US climate zones and products.",
+      "category": "repair",
+      "publisher": "US Department of Energy",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "The Energy Saver guide DOE/EE-2476 from the department's Office of Energy Efficiency and Renewable Energy. The department's web policies say: \"Government information at DOE websites is in the public domain. Public domain information may be freely distributed and copied\", asking that \"U.S. Department of Energy\" be credited; third-party content needs its owners' permission. The file carries no outside credit. An earlier edition, the 2010 Guide to Home Insulation (DOE/EE-0340), was not listed: it uses a stock photograph.",
+      "attribution": "US Department of Energy, Office of Energy Efficiency and Renewable Energy. Consumer Guide to Home Insulation, DOE/EE-2476.",
+      "homepage": "https://www.energy.gov/energysaver/consumer-guide-home-insulation-fact-sheet",
+      "lastVerified": "2026-12-24",
+      "tags": ["insulation", "energy saving", "heating", "house"],
+      "sizeBytes": 1078808,
+      "source": {
+        "type": "http",
+        "url": "https://www.energy.gov/sites/default/files/2021-11/ES-HomeInsulation_081721E-a.pdf",
+        "sha256": "08f276343dbd28eccb63e8d96516424fea876ea6712c4bc15e743cae6fc38dfc",
+        "sizeBytes": 1078808,
+        "version": "DOE/EE-2476"
       }
     },
     {
