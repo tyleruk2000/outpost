@@ -528,7 +528,9 @@ if (!home && process.env.OUTPOST_TEST_STRICT === "1") {
   });
 }
 
-describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed here)"}`, { timeout: LIVE_MS }, () => {
+// The live exchange is one conversation in steps: the first imports Outpost's key into gpg and the later ones use it.
+// It keeps its written order in a shuffled run (`--sequence.shuffle`).
+describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed here)"}`, { timeout: LIVE_MS, shuffle: false }, () => {
   const work = home ? path.join(home, "work") : "";
   const gpg = (args: string[], input?: string | Buffer): Buffer =>
     execFileSync("gpg", ["--homedir", home!, "--batch", "--yes", "--pinentry-mode", "loopback", ...args], {
