@@ -11,11 +11,11 @@ import { ErrorState, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { LocationPicker } from "@/features/downloads/location-picker";
+import { STORAGE_KEYS } from "@/lib/map/view";
 import { useStorage } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { useStoredState } from "../hooks";
 import { chooseLocation } from "../lib/location-choice";
-import { STORAGE_KEYS } from "../lib/view";
 
 const isRemembered = (value: unknown): value is string | null => value === null || typeof value === "string";
 

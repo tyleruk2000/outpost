@@ -11,7 +11,7 @@ import {
   initialBearingDeg,
   type ReceiverKind,
 } from "@outpost/shared";
-import { formatBearing, formatDistance } from "@/features/maps/lib/geo";
+import { formatBearing, formatDistance } from "@/lib/map/geo";
 import { formatNumber, timeAgo } from "@/lib/utils";
 
 /** Not yet tried with a real radio: said on every screen of this epic until the owner has (rule 8). */

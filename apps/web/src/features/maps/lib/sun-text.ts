@@ -7,9 +7,9 @@
  * write on, so nothing here depends on where the tests run. Pure.
  */
 import { type ClockStyle, clockText } from "@/lib/clock";
+import { formatBearing } from "@/lib/map/geo";
 import { appLocale } from "@/lib/region";
 import { formatDayMonth } from "@/lib/utils";
-import { formatBearing } from "./geo";
 import type { MoonPhase } from "./moon";
 import { type Band, type IsoDate, type SunDay, utcToDate } from "./sun";
 

@@ -7,9 +7,9 @@
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
-import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { MapCard } from "@/features/maps/map-chrome";
+import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import type { HeardTools } from "./card";
 import { useReports } from "./data";
 import { HEARD_RANGE, rememberHeard } from "./heard";

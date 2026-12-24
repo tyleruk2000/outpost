@@ -7,9 +7,9 @@
  * print overlays (print/overlays.ts), as the radio range does.
  */
 import type { Bbox, StreetsReachResult } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 import { reachTimeText } from "../road-route/street-words";
 
 export const REACH_SOURCE = "o-reach";

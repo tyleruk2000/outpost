@@ -17,10 +17,10 @@ import { MenuItem } from "@/components/ui/menu";
 import { Checkbox, Progress, Select } from "@/components/ui/misc";
 import { useMapOverview, useMapSources } from "@/features/maps/data";
 import { detailLabel } from "@/features/maps/lib/detail";
-import { formatBboxSize, isValidBbox } from "@/features/maps/lib/geo";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { Fact, PanelHeading } from "@/features/maps/ui";
 import { errorMessage } from "@/lib/api";
+import { formatBboxSize, isValidBbox } from "@/lib/map/geo";
 import { notify } from "@/lib/notify";
 import { formatNumber, plural } from "@/lib/utils";
 import {

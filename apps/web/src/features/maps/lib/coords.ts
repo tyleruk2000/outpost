@@ -11,7 +11,7 @@ import {
   type MgrsDigits,
   toMaidenhead,
 } from "@outpost/shared";
-import { metersPerPixel } from "./geo";
+import { metersPerPixel } from "@/lib/map/geo";
 
 export const READOUT_FORMATS = ["decimal", "dms", "osgb", "irish", "itm", "utm", "mgrs", "maidenhead"] as const;
 export type ReadoutFormat = (typeof READOUT_FORMATS)[number];

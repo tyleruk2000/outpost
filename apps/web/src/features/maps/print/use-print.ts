@@ -6,10 +6,10 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatBboxSize } from "@/lib/map/geo";
 import { notify } from "@/lib/notify";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { useStoredState } from "../hooks";
-import { formatBboxSize } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import { isOrientation, isPaperId, type Orientation, type PaperId, pageGeometry, paperName } from "./paper";
 import { RESOLUTIONS, type Resolution } from "./pieces";

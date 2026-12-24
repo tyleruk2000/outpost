@@ -3,9 +3,9 @@
  * leg chosen in the directions thicker, and the start, via points and end marked.
  */
 import type { RoadRouteResult, StreetsRouteResult } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 import { legLines } from "./words";
 
 export const ROAD_ROUTE_SOURCE = "o-road-route";

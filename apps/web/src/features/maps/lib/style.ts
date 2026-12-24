@@ -11,6 +11,7 @@
  */
 import type { MapSources } from "@outpost/shared";
 import { type Flavor, namedFlavor, layers as protomapsLayers } from "@protomaps/basemaps";
+import type { LayerSpecification, SourceSpecification, StyleSpecification } from "@/lib/map/style-types";
 import { hasImagery, imageryStyle, withImagery } from "../imagery/style";
 import {
   CONTOUR_ELEVATION_KEY,
@@ -21,7 +22,6 @@ import {
   contourTemplate,
 } from "./contours";
 import { type MapStyleId, readableNames, roadNumberLayers, styleVariant } from "./map-styles";
-import type { LayerSpecification, SourceSpecification, StyleSpecification } from "./style-types";
 import { tileTemplate } from "./tiles";
 
 export type MapFlavour = "light" | "dark";

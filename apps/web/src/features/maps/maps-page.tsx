@@ -17,6 +17,8 @@ import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
 import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
+import type { LatLon } from "@/lib/map/geo";
+import { STORAGE_KEYS } from "@/lib/map/view";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
 import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
@@ -39,7 +41,6 @@ import { useSatellite } from "./imagery/use-satellite";
 import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
-import type { LatLon } from "./lib/geo";
 import {
   DEFAULT_MAP_STYLE,
   isMapStyleId,
@@ -51,7 +52,6 @@ import {
 } from "./lib/map-styles";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
-import { STORAGE_KEYS } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine } from "./map/engine";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";

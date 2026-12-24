@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClockChoice } from "@/lib/clock";
-import type { CameraView } from "../lib/view";
+import type { CameraView } from "@/lib/map/view";
 import type { MapEngine } from "../map/engine";
 import { SunGlance } from "./sun-glance";
 

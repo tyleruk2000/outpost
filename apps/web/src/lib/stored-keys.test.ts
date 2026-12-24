@@ -175,7 +175,6 @@ const DIRECT = [
   "features/maps/directions/kept.ts",
   "features/maps/directions/recent.ts",
   "features/maps/draw/use-draw.ts",
-  "features/maps/lib/view.ts",
   "features/maps/reach/reach-tool.tsx",
   "features/mesh/data.ts",
   "features/morse/prefs.ts",
@@ -195,6 +194,7 @@ const DIRECT = [
   "lib/clock.ts",
   "lib/device-storage.ts",
   "lib/heights.ts",
+  "lib/map/view.ts",
   "lib/theme.tsx",
 ];
 

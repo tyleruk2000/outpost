@@ -5,9 +5,9 @@
  */
 import type { MarkerDto, TrackDto } from "@outpost/shared";
 import { type Dispatch, type SetStateAction, useCallback } from "react";
+import type { LatLon } from "@/lib/map/geo";
 import { phoneTarget, type StoredTab } from "./browse/sheet-page";
 import type { useBrowse } from "./browse/use-browse";
-import type { LatLon } from "./lib/geo";
 import type { MapEngine } from "./map/engine";
 import type { Tool } from "./map-chrome";
 import { draftOf, type PlaceDraft } from "./panels/places";

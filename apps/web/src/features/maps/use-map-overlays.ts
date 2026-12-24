@@ -6,12 +6,12 @@
  */
 import type { MapOverview, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useState } from "react";
+import { EMPTY } from "@/lib/map/feature-collection";
+import type { LatLon } from "@/lib/map/geo";
 import { useTrackGeometries } from "./data";
 import { roadLine } from "./directions/shown-line";
 import { endsData } from "./directions/words";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
-import { EMPTY } from "./lib/feature-collection";
-import type { LatLon } from "./lib/geo";
 import { MARKER_HEX } from "./lib/palette";
 import { iconOf, pinGlyphOf } from "./lib/place-icons";
 import type { MapEngine } from "./map/engine";

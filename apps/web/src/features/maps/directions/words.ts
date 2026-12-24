@@ -13,7 +13,7 @@ import {
   roadDurationText,
   type StreetsRouteResult,
 } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { countryName, fold } from "../lib/search";
 import { geometryBounds, type RouteMode } from "../road-route/street-words";
 import { legBounds, legLines, type RoutePointChoice, routeBounds } from "../road-route/words";

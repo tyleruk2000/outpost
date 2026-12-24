@@ -20,8 +20,8 @@ import { EmptyState, ErrorState, Rows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { ProvenanceMark } from "@/features/layers/marks";
-import type { LatLon } from "@/features/maps/lib/geo";
 import { api } from "@/lib/api";
+import type { LatLon } from "@/lib/map/geo";
 import { formatNumber } from "@/lib/utils";
 
 const ALL = "all";

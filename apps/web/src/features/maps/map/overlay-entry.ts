@@ -24,8 +24,9 @@
  * This file holds types and functions over a list it is handed. It imports nothing that is drawn, so an entry may
  * import it from anywhere.
  */
+
+import type { LayerSpecification } from "@/lib/map/style-types";
 import type { MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 
 /**
  * The places in the map's stack where a feature's layers may stand, from the ground up. Each is a fixed point among

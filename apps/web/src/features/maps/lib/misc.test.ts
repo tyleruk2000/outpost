@@ -1,5 +1,6 @@
 import type { MarkerDto, PlaceDto, TrackDto } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { coordinateDigits, isCameraView, parseView, withView } from "@/lib/map/view";
 import { boxData, coverageData, markersData, measureData, tracksData } from "../map/overlays";
 import { creditsFor } from "../map-footer";
 import { parseAttribution } from "./attribution";
@@ -7,7 +8,6 @@ import { mixOklch, oklchToHex, parseOklch, tokenToHex } from "./color";
 import { formatPosition, gridFiguresFor } from "./coords";
 import { MARKER_HEX } from "./palette";
 import { buildSearchResults, fold, placeDetail } from "./search";
-import { coordinateDigits, isCameraView, parseView, withView } from "./view";
 
 describe("token colours", () => {
   it("parses OKLCH as the browser reports it", () => {

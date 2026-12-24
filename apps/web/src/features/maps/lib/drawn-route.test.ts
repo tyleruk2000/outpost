@@ -1,8 +1,8 @@
 import { haversineMeters } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { formatDistance } from "@/lib/map/geo";
 import { drawData, middleMinZoom } from "../map/overlays";
 import { hasUnsavedWork, heightsNote, type RouteDraft, terrainCover } from "../panels/route-editor";
-import { formatDistance } from "./geo";
 import { buildProfile, routeOrigin } from "./profile";
 import { addPoint, movePoint, startEdit } from "./route-edit";
 import { trackFacts } from "./tracks";

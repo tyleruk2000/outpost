@@ -2,7 +2,7 @@
 import type { TerrainProfile } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 
 const text = (position: LatLon) => `${position.lat.toFixed(6)},${position.lon.toFixed(6)}`;
 

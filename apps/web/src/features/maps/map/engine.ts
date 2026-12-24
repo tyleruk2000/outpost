@@ -30,15 +30,15 @@ import {
   edgeValue,
   isCornerHandle,
   moveBoxHandle,
-} from "../lib/box-handles";
+} from "@/lib/map/box-handles";
+import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
+import { type BoxResult, boxFromCorners, type LatLon, wrapLongitude } from "@/lib/map/geo";
+import { arrowNudge } from "@/lib/map/nudge";
+import type { CameraView } from "@/lib/map/view";
 import { CONTOUR_PROTOCOL } from "../lib/contours";
-import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
-import { type BoxResult, boxFromCorners, type LatLon, wrapLongitude } from "../lib/geo";
-import { arrowNudge } from "../lib/nudge";
 import { midpoints } from "../lib/route-edit";
 import { buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput } from "../lib/style";
 import { createTileLoader, TILE_PROTOCOL } from "../lib/tiles";
-import type { CameraView } from "../lib/view";
 import { loadContourTile } from "./contours";
 import {
   boxData,

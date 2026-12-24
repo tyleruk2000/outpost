@@ -1,7 +1,7 @@
 /** Magnetic north lines on the map: whether they are switched on (remembered in this browser, off at first), and keeping them drawn for the view. */
 import { useEffect } from "react";
 import { useStoredFlag } from "@/lib/device-storage";
-import { EMPTY } from "../lib/feature-collection";
+import { EMPTY } from "@/lib/map/feature-collection";
 import type { MapEngine } from "../map/engine";
 import { declinationAt, magneticLines } from "./lines";
 

@@ -4,8 +4,8 @@
  * feet. A list read against a map of the same country should not change units halfway.
  */
 import { useCallback } from "react";
-import { formatDistance, formatMiles } from "@/features/maps/lib/geo";
 import { type HeightUnit, useHeightUnit } from "@/lib/heights";
+import { formatDistance, formatMiles } from "@/lib/map/geo";
 
 export const distanceText = (meters: number, unit: HeightUnit) => (unit === "ft" ? formatMiles(meters) : formatDistance(meters));
 

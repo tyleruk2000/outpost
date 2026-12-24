@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
-import { formatBearing, formatDistanceWithMiles } from "@/features/maps/lib/geo";
 import { moonPhase } from "@/features/maps/lib/moon";
 import { dayLengthChange, isIsoDate, sunDay } from "@/features/maps/lib/sun";
 import { dateIn, deviceZone, sunRows } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
+import { formatBearing, formatDistanceWithMiles } from "@/lib/map/geo";
 import {
   allValues,
   Calculator,

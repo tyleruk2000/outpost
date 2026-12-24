@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { formatHeight as formatMapHeight } from "@/features/maps/lib/geo";
 import { formatMeters } from "@/features/maps/radio/sight";
 import { formatHeight as formatAerial } from "@/features/repeaters/map/range";
+import { formatHeight as formatMapHeight } from "@/lib/map/geo";
 import { FEET_PER_METRE, formatHeight, heightText, heightUnit, setHeightUnit, useHeightUnit } from "./heights";
 
 afterEach(() => setHeightUnit("m"));

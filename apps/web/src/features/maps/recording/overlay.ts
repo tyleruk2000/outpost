@@ -4,9 +4,9 @@
  * this line is ink, and the dot is the lamp, which in Outpost means "alive right now".
  */
 
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import type { MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 
 export const RECORDING_SOURCE = "o-recording";
 

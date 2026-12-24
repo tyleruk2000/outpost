@@ -1,6 +1,6 @@
 import type { Bbox } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { BOX_HANDLES } from "../lib/box-handles";
+import { BOX_HANDLES } from "@/lib/map/box-handles";
 import { MAP_PX_PER_INCH, pageGeometry } from "./paper";
 import {
   boxAtScale,

@@ -22,7 +22,7 @@
 import type { SightRange } from "@outpost/shared";
 import { Fragment, type ReactNode } from "react";
 import type { NavigateFunction } from "react-router";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 import type { PrintOverlay } from "../print/overlays";
 import type { SightEnd } from "../radio/use-sight";
 import type { MapEngine } from "./engine";

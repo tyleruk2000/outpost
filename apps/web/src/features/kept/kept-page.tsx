@@ -12,8 +12,8 @@ import { EmptyState, Notice, Page, PageHeader, Rows, Section } from "@/component
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Badge, Progress, Skeleton } from "@/components/ui/misc";
-import { formatBboxSize, formatDistance } from "@/features/maps/lib/geo";
 import { errorMessage } from "@/lib/api";
+import { formatBboxSize, formatDistance } from "@/lib/map/geo";
 import { notify } from "@/lib/notify";
 import { formatDateTime, formatNumber, plural } from "@/lib/utils";
 import { continueArea, stopArea, useAreaWork } from "./area";

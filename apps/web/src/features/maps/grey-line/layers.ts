@@ -13,8 +13,9 @@
  * map among them, so that a cell's colour is not changed by the night over it; the lines
  * go above those cells and beneath everything a person has placed.
  */
+
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 
 export const GREY_LINE_SOURCE = "o-grey-line";
 

@@ -1,6 +1,6 @@
 /** The measuring tool's arithmetic: legs between clicked points, a running total, and bearings. */
 import { haversineMeters } from "@outpost/shared";
-import { initialBearing, type LatLon } from "./geo";
+import { initialBearing, type LatLon } from "@/lib/map/geo";
 
 export interface MeasureLeg {
   from: LatLon;

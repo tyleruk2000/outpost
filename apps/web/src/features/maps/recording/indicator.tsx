@@ -11,9 +11,9 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useServerConnection } from "@/lib/events";
+import { formatDistance } from "@/lib/map/geo";
 import { cn, plural } from "@/lib/utils";
 import { mapsKeys } from "../data";
-import { formatDistance } from "../lib/geo";
 import { useRecorder } from "./browser";
 
 export function RecordingIndicator() {

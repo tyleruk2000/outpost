@@ -6,10 +6,10 @@
  */
 import { useCallback } from "react";
 import { toast } from "sonner";
+import type { LatLon } from "@/lib/map/geo";
 import type { useBrowse } from "./browse/use-browse";
 import type { Directions } from "./directions/use-directions";
 import type { useDraw } from "./draw/use-draw";
-import type { LatLon } from "./lib/geo";
 import { pressWord } from "./lib/press";
 import type { Tool } from "./map-chrome";
 import type { RoutePointChoice } from "./road-route/words";

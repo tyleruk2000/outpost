@@ -18,7 +18,7 @@ import { ErrorState, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/misc";
-import { formatDistance } from "@/features/maps/lib/geo";
+import { formatDistance } from "@/lib/map/geo";
 import { formatNumber, plural } from "@/lib/utils";
 import { useMergeAllDuplicates, useMergeDuplicates, useRepeaterDuplicates } from "./data";
 import { SideBySide } from "./side-by-side";

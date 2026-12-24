@@ -30,8 +30,8 @@ import { Button } from "@/components/ui/button";
 import { useRepeatersOverview } from "@/features/repeaters/data";
 import { isReachDrawn, rangeExtent, reachLevelAt, reachLevelWord, seenAt } from "@/features/repeaters/map/range";
 import { api, errorMessage } from "@/lib/api";
+import { formatBearing, formatDistance } from "@/lib/map/geo";
 import { cn, plural } from "@/lib/utils";
-import { formatBearing, formatDistance } from "../lib/geo";
 
 /** How many are asked for at a time: the most the list gives in one answer. */
 const PAGE = 200;

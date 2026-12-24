@@ -7,7 +7,7 @@
  * paths or roads.
  */
 import { haversineMeters, MARKER_COLORS, MAX_ROUTE_POINTS, type MarkerColor, type TrackWithGeometryDto } from "@outpost/shared";
-import type { LatLon } from "./geo";
+import type { LatLon } from "@/lib/map/geo";
 import { trackLines } from "./profile";
 
 /** Steps kept for undo. Older ones are forgotten. */

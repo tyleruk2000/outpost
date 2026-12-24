@@ -11,9 +11,9 @@ import {
   coverageClassOf,
   coverageValue,
 } from "@outpost/shared";
-import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
-import type { LayerSpecification } from "@/features/maps/lib/style-types";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 
 export const PROPAGATION_SOURCE = "o-propagation";
 

@@ -38,11 +38,11 @@ import {
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
-import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
-import type { LayerSpecification } from "@/features/maps/lib/style-types";
 import { paintShade, rgbOf, type ShadePicture } from "@/features/maps/map/shades";
 import { formatHeight as formatFineHeight } from "@/lib/heights";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { formatNumber } from "@/lib/utils";
 
 export const RANGE_SOURCE = "o-range";

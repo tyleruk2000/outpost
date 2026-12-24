@@ -1,9 +1,9 @@
 /** A position's Maidenhead locator, written beside its coordinates wherever the map shows them. */
 import { toMaidenhead } from "@outpost/shared";
 import { toast } from "sonner";
+import type { LatLon } from "@/lib/map/geo";
 import { cn } from "@/lib/utils";
 import { copyText } from "../hooks";
-import type { LatLon } from "../lib/geo";
 
 /** Six characters, the subsquare: what is exchanged on the air and written in a log. */
 export const locatorOf = (position: LatLon) => toMaidenhead(position.lat, position.lon, 6) ?? "";

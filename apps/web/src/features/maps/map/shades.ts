@@ -7,8 +7,9 @@
  * should when the map stretches it between its corners. It is handed to MapLibre through a protocol of Outpost's own
  * (`outpost-shade://`), never fetched: the bytes stay in the page.
  */
+
+import type { LayerSpecification, SourceSpecification } from "@/lib/map/style-types";
 import { UNDER_LABELS } from "../lib/style";
-import type { LayerSpecification, SourceSpecification } from "../lib/style-types";
 
 export const SHADE_PROTOCOL = "outpost-shade";
 

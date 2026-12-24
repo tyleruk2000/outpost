@@ -11,10 +11,10 @@
 import type { FeatureProvenance, PopulationGridResponse, ReferenceLayerId, ReferenceOverlayResponse } from "@outpost/shared";
 import type { ExpressionSpecification } from "maplibre-gl";
 import { tokenToHex } from "@/features/maps/lib/color";
-import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { pageKey } from "@/features/maps/lib/place-icons";
 import { MAP_FONTS, type MapTheme, UNDER_LABELS } from "@/features/maps/lib/style";
-import type { LayerSpecification } from "@/features/maps/lib/style-types";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { formatNumber } from "@/lib/utils";
 
 export const REFERENCE_SOURCE = "o-reference";

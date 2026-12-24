@@ -17,8 +17,8 @@
  * never from the internet.
  */
 import type { MapSources } from "@outpost/shared";
+import type { LayerSpecification, SourceSpecification } from "@/lib/map/style-types";
 import type { MapTheme } from "../lib/style";
-import type { LayerSpecification, SourceSpecification } from "../lib/style-types";
 import { tileTemplate } from "../lib/tiles";
 
 export const IMAGERY_SOURCE_PREFIX = "imagery-";

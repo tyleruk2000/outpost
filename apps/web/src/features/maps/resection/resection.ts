@@ -15,7 +15,7 @@
  * finer than the degree a hand compass is read to. Pure arithmetic.
  */
 import { decimalYear, magneticField, normaliseBearing, transverseMercatorForward, transverseMercatorInverse } from "@outpost/shared";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 
 const DEG = Math.PI / 180;
 

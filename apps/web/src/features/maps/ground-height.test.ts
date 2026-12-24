@@ -1,7 +1,7 @@
 import type { PointHeight } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LatLon } from "@/lib/map/geo";
 import { type GroundHeight, HeightReader, KEPT_ANSWERS, PACE_MS, STALE_MS } from "./ground-height";
-import type { LatLon } from "./lib/geo";
 
 /** A server that answers when told to, and remembers what it was asked and what was called off. */
 function fakeServer() {

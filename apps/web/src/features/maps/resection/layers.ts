@@ -1,9 +1,9 @@
 /** The back-bearings, their crossings, the triangle of error and the point found, as map data and the layers that draw them. */
 
-import type { FeatureCollection } from "../lib/feature-collection";
-import type { LatLon } from "../lib/geo";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LatLon } from "@/lib/map/geo";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 import type { Resection } from "./resection";
 
 export const RESECTION_SOURCE = "o-resection";

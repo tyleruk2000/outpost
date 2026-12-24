@@ -15,9 +15,9 @@
  * Pure arithmetic, so it can be checked against values worked out by hand.
  */
 import type { Bbox } from "@outpost/shared";
+import type { BoxHandle } from "@/lib/map/box-handles";
+import { type LatLon, MAX_LATITUDE } from "@/lib/map/geo";
 import { formatNumber } from "@/lib/utils";
-import type { BoxHandle } from "../lib/box-handles";
-import { type LatLon, MAX_LATITUDE } from "../lib/geo";
 import { MAP_PX_PER_INCH } from "./paper";
 
 const DEG = Math.PI / 180;

@@ -11,8 +11,8 @@ import {
   type TrackSource,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
+import { bboxCenter, formatDistance, initialBearing, type LatLon } from "@/lib/map/geo";
 import { formatDate, plural } from "@/lib/utils";
-import { bboxCenter, formatDistance, initialBearing, type LatLon } from "../lib/geo";
 
 export type SearchScope = "view" | "anywhere";
 

@@ -9,9 +9,10 @@ import type { TrackDto } from "@outpost/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/api";
+import type { LatLon } from "@/lib/map/geo";
+import { ROUTE_DRAFT_KEY } from "@/lib/map/view";
 import type { StoredTab } from "../browse/sheet-page";
 import type { useSaveRoute } from "../data";
-import type { LatLon } from "../lib/geo";
 import { MARKER_HEX } from "../lib/palette";
 import {
   addPoint,
@@ -23,7 +24,6 @@ import {
   startEdit,
   type undo,
 } from "../lib/route-edit";
-import { ROUTE_DRAFT_KEY } from "../lib/view";
 import type { MapEngine } from "../map/engine";
 import type { Tool } from "../map-chrome";
 import { hasUnsavedWork, type RouteDraft } from "../panels/route-editor";

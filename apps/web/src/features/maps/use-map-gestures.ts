@@ -6,9 +6,9 @@
  */
 import type { MarkerDto, TrackDto } from "@outpost/shared";
 import { useEffect, useRef } from "react";
+import type { LatLon } from "@/lib/map/geo";
 import { isTypingTarget } from "@/lib/utils";
 import type { Drawing } from "./draw/use-draw";
-import type { LatLon } from "./lib/geo";
 import { redo, removePoint, undo } from "./lib/route-edit";
 import type { MapEngine, MapHit } from "./map/engine";
 import type { Tool } from "./map-chrome";

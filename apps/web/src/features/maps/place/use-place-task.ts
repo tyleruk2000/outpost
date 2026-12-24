@@ -10,8 +10,8 @@
  */
 import { haversineMeters, type MarkerDto } from "@outpost/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { LatLon } from "@/lib/map/geo";
 import type { CloseResult } from "../back/back-stack";
-import type { LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import { isDraftChanged, type PlaceDraft } from "../panels/places";
 

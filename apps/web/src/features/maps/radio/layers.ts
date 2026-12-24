@@ -4,10 +4,10 @@
  * other overlays.
  */
 import { greatCirclePoint } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
-import type { LatLon } from "../lib/geo";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LatLon } from "@/lib/map/geo";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 
 /**
  * The grid, beneath everything else drawn over the map. Lines and names are the ink

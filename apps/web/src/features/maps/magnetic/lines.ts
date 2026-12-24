@@ -9,7 +9,7 @@
  * as the declination at the centre changes.
  */
 import { type Bbox, northsAt } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { latitudeAt, longitudeAt, mercatorX, mercatorY } from "../print/scale";
 
 /** How far apart the lines are on screen, in CSS pixels. */

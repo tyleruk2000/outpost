@@ -1,8 +1,8 @@
 import { type Bbox, computeEffects, type EffectsInput, type InstalledRegion, type MapSources, type MarkerDto } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import type { StyleSpecification } from "@/features/maps/lib/style-types";
 import { writeSample } from "@/features/print-kit/samples";
 import type { Block } from "@/features/propagation/plans/document";
+import type { StyleSpecification } from "@/lib/map/style-types";
 import type { Written } from "./document";
 import { type DrawMap, makeScenarioPdf, mapDataDate } from "./print-maps";
 

@@ -11,6 +11,7 @@ import { Fragment, type ReactNode, type RefObject, useEffect, useLayoutEffect, u
 import { toast } from "sonner";
 import { Menu, MenuCheckItem, MenuContent, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { copyText } from "@/lib/clipboard";
+import { type LatLon, metersPerPixel, scaleBar } from "@/lib/map/geo";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,6 @@ import { HeightFigure, HeightInMenu } from "./height-readout";
 import { useIsDesktop } from "./hooks";
 import { parseAttribution } from "./lib/attribution";
 import { formatPosition, READOUT_FORMATS, READOUT_LABELS, type ReadoutFormat } from "./lib/coords";
-import { type LatLon, metersPerPixel, scaleBar } from "./lib/geo";
 import type { MapEngine } from "./map/engine";
 import { mapSurface } from "./ui";
 

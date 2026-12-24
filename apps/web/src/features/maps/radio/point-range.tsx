@@ -63,11 +63,11 @@ import {
 } from "@/features/repeaters/map/range";
 import { RangeKey } from "@/features/repeaters/map/range-key";
 import { errorMessage } from "@/lib/api";
+import type { LatLon } from "@/lib/map/geo";
+import { readStored } from "@/lib/map/view";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
 import { useStoredState } from "../hooks";
-import type { LatLon } from "../lib/geo";
-import { readStored } from "../lib/view";
 import type { MapEngine } from "../map/engine";
 import { MapCard } from "../map-chrome";
 import { mapCard } from "../ui";

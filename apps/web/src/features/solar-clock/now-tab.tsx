@@ -6,9 +6,9 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { formatBearing } from "@/features/maps/lib/geo";
 import { addDays, apparentSolarHours, sunAt, sunDay } from "@/features/maps/lib/sun";
 import { clockText, useClockStyle } from "@/lib/clock";
+import { formatBearing } from "@/lib/map/geo";
 import { Formula, HowWorkedOut } from "../tools/kit";
 import { type ChosenPlace, NoPlaceYet } from "./place";
 import { SOLAR_SOURCES as S } from "./sources";

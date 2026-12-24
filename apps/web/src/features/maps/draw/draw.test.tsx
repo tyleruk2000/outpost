@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 import { DrawBar, DrawSheet, drawDetail } from "./draw-task";
 import { type Drawing, useDraw } from "./use-draw";
 

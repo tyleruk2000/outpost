@@ -4,8 +4,8 @@
  * map adds one; so do Enter on the map and "Add the centre", at the cross.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EMPTY } from "../lib/feature-collection";
-import type { LatLon } from "../lib/geo";
+import { EMPTY } from "@/lib/map/feature-collection";
+import type { LatLon } from "@/lib/map/geo";
 import { type Measurement, measure } from "../lib/measure";
 import type { MapEngine } from "../map/engine";
 import { measureData } from "../map/overlays";

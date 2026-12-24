@@ -10,7 +10,7 @@ import { MapPin, Route, Sun } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { formatDistance, type LatLon } from "../lib/geo";
+import { formatDistance, type LatLon } from "@/lib/map/geo";
 import { iconOf, isDrawn, PLACE_ICON_NAMES } from "../lib/place-icons";
 import { PlaceMark } from "../ui";
 import { SheetGroupHeading, SheetRow } from "./sheet";

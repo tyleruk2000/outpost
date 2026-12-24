@@ -18,10 +18,10 @@
  * and the selected scenario always reads first. No scenario has a hue of its own.
  */
 import { type EffectFamily, type EffectsResult, roundDistance, type ScenarioLetter } from "@outpost/shared";
-import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
-import type { LatLon } from "@/features/maps/lib/geo";
 import { type EffectHues, MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
-import type { LayerSpecification } from "@/features/maps/lib/style-types";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LatLon } from "@/lib/map/geo";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { groundCircle, plumePolygon } from "./geometry";
 import { distanceText } from "./words";
 

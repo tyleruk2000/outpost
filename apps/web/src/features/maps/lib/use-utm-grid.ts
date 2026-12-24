@@ -5,10 +5,10 @@
  */
 import { useEffect } from "react";
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
+import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
+import { readStored } from "@/lib/map/view";
 import type { MapEngine } from "../map/engine";
 import { UTM_SOURCE, utmGrid } from "../print/utm-grid";
-import { EMPTY, type FeatureCollection } from "./feature-collection";
-import { readStored } from "./view";
 
 const KEY = "outpost.maps.utmGrid";
 

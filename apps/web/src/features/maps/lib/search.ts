@@ -11,7 +11,7 @@ import {
   parseMaidenhead,
   type TrackDto,
 } from "@outpost/shared";
-import { bboxCenter, formatDistance, formatHeight, type LatLon } from "./geo";
+import { bboxCenter, formatDistance, formatHeight, type LatLon } from "@/lib/map/geo";
 import { trackSummary } from "./tracks";
 
 export type SearchResult = {

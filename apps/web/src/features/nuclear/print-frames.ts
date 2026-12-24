@@ -12,9 +12,9 @@
  * Pure arithmetic in the map's own Web Mercator, so that it can be checked by hand.
  */
 import type { Bbox, EffectsResult } from "@outpost/shared";
-import type { LatLon } from "@/features/maps/lib/geo";
 import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/features/maps/print/paper";
 import { type Frame, latitudeAt, mercatorX, mercatorY, type PixelSize } from "@/features/maps/print/scale";
+import type { LatLon } from "@/lib/map/geo";
 import { fitArea } from "./fallout";
 
 /** The contour the screen first fits a pattern to, and the outermost one it draws. */

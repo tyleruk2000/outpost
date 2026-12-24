@@ -15,8 +15,8 @@
  * name should be.
  */
 import { type Bbox, formatMgrs, toMaidenhead } from "@outpost/shared";
+import { formatBboxSize } from "@/lib/map/geo";
 import { formatShortDate } from "@/lib/utils";
-import { formatBboxSize } from "../lib/geo";
 import { encodeWinAnsi, wrapText } from "./helvetica";
 import type { Rect } from "./paper";
 import { pdfFileName } from "./pdf";

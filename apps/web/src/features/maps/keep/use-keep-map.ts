@@ -4,8 +4,8 @@
  * rest of Add a place's steps.
  */
 import { useCallback, useState } from "react";
+import type { LatLon } from "@/lib/map/geo";
 import type { AddStart } from "../data-page/add-map-data";
-import type { LatLon } from "../lib/geo";
 
 export function useKeepMap() {
   const [active, setActive] = useState(false);

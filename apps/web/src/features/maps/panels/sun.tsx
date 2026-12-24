@@ -21,10 +21,11 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
 import { useClockStyle } from "@/lib/clock";
 import { isBoolean } from "@/lib/device-storage";
+import type { LatLon } from "@/lib/map/geo";
+import { readStored, writeStored } from "@/lib/map/view";
 import { appLocale } from "@/lib/region";
 import { cn } from "@/lib/utils";
 import { useMapMoment, useSunClock, useToday } from "../grey-line/time";
-import type { LatLon } from "../lib/geo";
 import { moonPhase } from "../lib/moon";
 import { addDays, dateToUtc, dayLengthChange, type IsoDate, isIsoDate, sunDay } from "../lib/sun";
 import {
@@ -40,7 +41,6 @@ import {
   sunSummary,
   zoneOffsetMinutes,
 } from "../lib/sun-text";
-import { readStored, writeStored } from "../lib/view";
 import { Fact } from "../ui";
 import { SunPdf } from "./sun-pdf";
 

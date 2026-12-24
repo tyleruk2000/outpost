@@ -6,9 +6,9 @@
  */
 import { useEffect } from "react";
 import { toast } from "sonner";
+import type { LatLon } from "@/lib/map/geo";
 import type { Directions } from "./directions/use-directions";
 import { directionsBounds } from "./directions/words";
-import type { LatLon } from "./lib/geo";
 import type { Tool } from "./map-chrome";
 import { type PaddingInput, useMapPadding } from "./use-map-padding";
 import { ADD_PLACE_HINT } from "./use-tool-switch";

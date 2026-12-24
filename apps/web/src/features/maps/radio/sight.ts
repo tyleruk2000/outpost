@@ -6,7 +6,7 @@
  */
 import { FRESNEL_GUIDE, type SightResult, type SightSample, type TerrainProfile } from "@outpost/shared";
 import { formatHeight } from "@/lib/heights";
-import { formatDistance } from "../lib/geo";
+import { formatDistance } from "@/lib/map/geo";
 
 // ── What is asked ───────────────────────────────────────────────────────────
 

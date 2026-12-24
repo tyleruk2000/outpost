@@ -8,7 +8,7 @@
  * Nothing here works out an effect: distances come from `computeEffects`.
  */
 import type { EffectsResult, FalloutContour } from "@outpost/shared";
-import type { LatLon } from "@/features/maps/lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 
 /** The Earth's mean radius, metres (IUGG), as `circleRing` in the maps code uses. */
 export const EARTH_RADIUS_M = 6_371_008.8;

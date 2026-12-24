@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/misc";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
-import { formatBearing } from "@/features/maps/lib/geo";
+import { formatBearing } from "@/lib/map/geo";
 import { formatDate } from "@/lib/utils";
 import { useRemoveRepeater, useRepeater, useRevertRepeater, useSeparate } from "./data";
 import { OriginPicker, REPEATERS_ORIGIN_KEY, useOrigin, useStoredOrigin } from "./origin";

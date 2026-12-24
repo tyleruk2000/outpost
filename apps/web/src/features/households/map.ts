@@ -10,10 +10,10 @@
  */
 import { type HouseholdDto, homeAsOf } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
-import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
-import type { LayerSpecification } from "@/features/maps/lib/style-types";
 import type { MapEngine } from "@/features/maps/map/engine";
+import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { useHouseholds } from "./use-household";
 
 export const HOUSEHOLDS_SOURCE = "o-households";

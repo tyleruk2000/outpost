@@ -12,7 +12,7 @@ import { Rows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
-import { formatBearing, formatDistance } from "@/features/maps/lib/geo";
+import { formatBearing, formatDistance } from "@/lib/map/geo";
 import { formatDateTime, plural } from "@/lib/utils";
 import { type ReportsQuery, useRangeTests, useReceivers, useRemoveRangeTest, useReports, useSaveRangeTest, useStations } from "./data";
 import { computeRange, type RangeResult } from "./range";

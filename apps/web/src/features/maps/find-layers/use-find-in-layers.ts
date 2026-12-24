@@ -5,7 +5,7 @@
  * bar's last row with what was typed there.
  */
 import { useCallback, useState } from "react";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 
 export function useFindInLayers() {
   const [active, setActive] = useState(false);

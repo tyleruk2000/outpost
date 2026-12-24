@@ -1,7 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import type { LatLon } from "@/lib/map/geo";
 import { CentreMark } from "./centre-mark";
-import type { LatLon } from "./lib/geo";
 import type { MapEngine } from "./map/engine";
 
 /** A map that says where its centre is on screen, and tells its listeners when it moves or a pointer comes over it. */

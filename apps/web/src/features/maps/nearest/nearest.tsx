@@ -18,10 +18,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useLayersSummary, useNearest } from "@/features/layers/data";
+import { formatBearing, formatDistanceWithMiles, type LatLon } from "@/lib/map/geo";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
-import { formatBearing, formatDistanceWithMiles, type LatLon } from "../lib/geo";
 
 /** Where each kind is held: a layer, and the kind within it (or any record of the layer). */
 export const NEAREST_SPECS: Record<NearestKind, { label: string; one: string; layer: ReferenceLayerId; kind: string | null }> = {

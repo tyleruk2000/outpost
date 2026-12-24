@@ -9,9 +9,9 @@ import { Check, ChevronDown, Crosshair, ListOrdered, Redo2, Undo2 } from "lucide
 import { useEffect, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { formatDistanceWithMiles } from "@/lib/map/geo";
 import { cn, plural } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
-import { formatDistanceWithMiles } from "../lib/geo";
 import { measure } from "../lib/measure";
 import { pressWord } from "../lib/press";
 import { canRedo, canSave, canUndo, isChanged, isFull, movePoint, redo, undo } from "../lib/route-edit";

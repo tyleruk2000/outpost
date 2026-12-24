@@ -6,8 +6,8 @@
  */
 import { formatMHz, REPEATER_LICENCE_LINE, REPEATER_STATUS_LINE, type RepeaterDto, type RepeaterListDto } from "@outpost/shared";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
-import { formatBearing } from "@/features/maps/lib/geo";
 import { dataTable, heading, note, type PrintPaper, para, printable, printDocument } from "@/features/print-kit";
+import { formatBearing } from "@/lib/map/geo";
 import { formatDate, plural } from "@/lib/utils";
 import { accessParts, isApproximate, shiftWords, sourceOf } from "./words";
 

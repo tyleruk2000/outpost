@@ -7,8 +7,8 @@
 import { Crosshair, PenLine, RadioTower, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { formatBearing, formatDistance, formatDistanceWithMiles } from "@/lib/map/geo";
 import { useBackLayer } from "../back/use-back";
-import { formatBearing, formatDistance, formatDistanceWithMiles } from "../lib/geo";
 import { pressWord } from "../lib/press";
 import { PathLocators } from "../radio/locator";
 import { sheetPad, TaskSheet, taskAction } from "../task/frame";

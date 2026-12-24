@@ -6,8 +6,8 @@
 import { haversineMeters, type MarkerDto } from "@outpost/shared";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
+import { formatDistance } from "@/lib/map/geo";
 import type { useSaveMarker } from "./data";
-import { formatDistance } from "./lib/geo";
 import type { MapEngine } from "./map/engine";
 import { draftOf, type PlaceDraft } from "./panels/places";
 import type { Detent } from "./side-panel";

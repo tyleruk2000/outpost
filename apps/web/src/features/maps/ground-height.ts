@@ -19,7 +19,7 @@
 import type { PointHeight } from "@outpost/shared";
 import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
-import type { LatLon } from "./lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 import type { MapEngine } from "./map/engine";
 
 export type GroundHeight =

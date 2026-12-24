@@ -1,8 +1,8 @@
 /** Words for a track's figures, shared by the routes list, the import result and search. */
 import { roadDurationText, type TrackDto } from "@outpost/shared";
 import { naismithMinutes } from "@/features/tools/outdoors/formulas";
+import { formatDistance, formatDistanceWithMiles, formatHeight } from "@/lib/map/geo";
 import { formatDate, plural } from "@/lib/utils";
-import { formatDistance, formatDistanceWithMiles, formatHeight } from "./geo";
 
 /** "17.4 km, 1,046 m of ascent" for a list row. */
 export function trackSummary(track: Pick<TrackDto, "distanceMeters" | "ascentMeters">): string {

@@ -7,8 +7,8 @@ import type { Bbox, ImageryStyleSource } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useStoredFlag } from "@/lib/device-storage";
+import { overlaps } from "@/lib/map/geo";
 import { parseAttribution } from "../lib/attribution";
-import { overlaps } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import type { Credit } from "../map-footer";
 

@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { setHeightUnit } from "@/lib/heights";
+import type { LatLon } from "@/lib/map/geo";
 import { PACE_MS } from "./ground-height";
-import type { LatLon } from "./lib/geo";
 import type { MapEngine } from "./map/engine";
 import { MapFooter, type ReadoutHeights } from "./map-footer";
 

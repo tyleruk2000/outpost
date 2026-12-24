@@ -4,8 +4,8 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClockChoice } from "@/lib/clock";
+import type { CameraView } from "@/lib/map/view";
 import { setMapMoment } from "../grey-line/time";
-import type { CameraView } from "../lib/view";
 import type { MapEngine } from "../map/engine";
 import { SunPanel } from "./sun-panel";
 

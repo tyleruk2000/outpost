@@ -4,7 +4,7 @@
  * position so the map can show where on the route that is.
  */
 import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { formatDistance, formatHeight, type LatLon } from "../lib/geo";
+import { formatDistance, formatHeight, type LatLon } from "@/lib/map/geo";
 import { type Profile, profileGeometry, sampleAt } from "../lib/profile";
 
 const HEIGHT = 136;

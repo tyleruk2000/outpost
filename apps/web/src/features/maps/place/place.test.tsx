@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import type { LatLon } from "../lib/geo";
+import type { LatLon } from "@/lib/map/geo";
 import { draftOf, type PlaceDraft } from "../panels/places";
 import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place-task";
 import { usePlaceTask } from "./use-place-task";

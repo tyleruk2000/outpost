@@ -8,12 +8,12 @@ import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo,
 import type { useHome } from "@/features/households/home";
 import { errorMessage } from "@/lib/api";
 import { readStored } from "@/lib/device-storage";
+import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "@/lib/map/view";
 import type { useMapOverview, useMapSources } from "./data";
 import { type useMapTheme, useOnceTrue } from "./hooks";
 import type { MapStyleId } from "./lib/map-styles";
 import type { StyleInput } from "./lib/style";
 import { regionsCacheKey } from "./lib/tiles";
-import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import type { MapEngine } from "./map/engine";
 
 type MapStatus = "loading" | "ready" | "unsupported" | "failed";

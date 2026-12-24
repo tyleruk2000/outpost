@@ -4,7 +4,7 @@
  * and carries each picture's credit with the others.
  */
 import type { ImageryStyleSource } from "@outpost/shared";
-import { overlaps } from "../lib/geo";
+import { overlaps } from "@/lib/map/geo";
 import type { PrintContext, PrintOverlay } from "../print/overlays";
 
 /** The imagery sets a page shows: those over it, at a zoom they are drawn at. */

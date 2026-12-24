@@ -5,9 +5,9 @@
 
 import type { Bbox } from "@outpost/shared";
 import { decodeBits, EARTH_RADIUS_METERS, type WalkReach } from "@outpost/shared";
-import type { FeatureCollection } from "../lib/feature-collection";
+import type { FeatureCollection } from "@/lib/map/feature-collection";
+import type { LayerSpecification } from "@/lib/map/style-types";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
-import type { LayerSpecification } from "../lib/style-types";
 import { paintShade, rgbOf, type ShadePicture } from "../map/shades";
 
 export const WALK_SOURCE = "o-walk";

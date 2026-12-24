@@ -12,7 +12,6 @@
 import type { Bbox, InstalledRegion, MapSources } from "@outpost/shared";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
 import { buildStyle } from "@/features/maps/lib/style";
-import type { StyleSpecification } from "@/features/maps/lib/style-types";
 import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
@@ -27,6 +26,7 @@ import type { DrawMap } from "@/features/nuclear/print-maps";
 import { measureOf } from "@/features/print-kit/tokens";
 import type { Block } from "@/features/propagation/plans/document";
 import { errorMessage } from "@/lib/api";
+import type { StyleSpecification } from "@/lib/map/style-types";
 import type { BinderPlace } from "./binder-places";
 
 /** What the map is drawn from: what is installed, as the Maps screen reads it. */

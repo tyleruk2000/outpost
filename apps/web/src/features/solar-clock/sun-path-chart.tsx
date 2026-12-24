@@ -8,9 +8,9 @@
  */
 import { type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { Ground, SunSign } from "@/features/diagrams/plate";
-import { formatBearing } from "@/features/maps/lib/geo";
 import { sunAt } from "@/features/maps/lib/sun";
 import type { ClockStyle } from "@/lib/clock";
+import { formatBearing } from "@/lib/map/geo";
 import { useWidth } from "@/lib/use-width";
 import { clockAt, reading, type ZoneChoice } from "./zone";
 

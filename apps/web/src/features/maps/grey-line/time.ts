@@ -8,9 +8,9 @@
  * and remembered in this browser as the Sun tab always remembered it.
  */
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { readStored, writeStored } from "@/lib/map/view";
 import { addDays, dateToUtc, type IsoDate } from "../lib/sun";
 import { dateIn, zoneOffsetMinutes } from "../lib/sun-text";
-import { readStored, writeStored } from "../lib/view";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

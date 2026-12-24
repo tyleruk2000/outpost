@@ -10,7 +10,7 @@ import {
   type RepeaterListDto,
   repeaterDataAge,
 } from "@outpost/shared";
-import { formatDistance } from "@/features/maps/lib/geo";
+import { formatDistance } from "@/lib/map/geo";
 import { formatDate } from "@/lib/utils";
 
 type Access = Pick<RepeaterDto, "ctcssHz" | "dcsCode" | "dmrColourCode" | "talkgroups" | "accessNote">;

@@ -9,7 +9,7 @@
  */
 import type { SightSample } from "@outpost/shared";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { formatDistance, formatHeight } from "../lib/geo";
+import { formatDistance, formatHeight } from "@/lib/map/geo";
 import { columnAt, describeSample, formatMeters, type SightReading, sightChartGeometry } from "./sight";
 
 const HEIGHT = 176;

@@ -8,8 +8,8 @@
 import { FOOD_KINDS, FOOD_WORDS, homeLabel, type ReferenceLayerSummary } from "@outpost/shared";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
-import { formatBearing, formatDistanceWithMiles, type LatLon } from "@/features/maps/lib/geo";
 import { useStoredState } from "@/lib/device-storage";
+import { formatBearing, formatDistanceWithMiles, type LatLon } from "@/lib/map/geo";
 import { cn, formatNumber } from "@/lib/utils";
 import { useNearest } from "./data";
 import { FoodMark } from "./food-symbols";
