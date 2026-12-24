@@ -20,6 +20,7 @@ const document: DocumentDto = {
   locationId: "loc1",
   locationAvailable: true,
   relPath: "documents/d1/report.docx",
+  ownFile: true,
   category: null,
   description: null,
   author: null,

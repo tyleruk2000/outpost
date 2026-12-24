@@ -123,16 +123,20 @@ export function documentSteps(run: MergeRun) {
       record({ itemKey: item.key, kind: "document", outcome: "skipped", title: item.title, message: CHANGED_SINCE, homeItemId: id });
       return;
     }
-    await documents.remove(id);
+    const { fileKept } = await documents.remove(id);
     record({
       itemKey: item.key,
       kind: "document",
       outcome: "removed",
       title: item.title,
-      message: "Removed from your library, with its file, because you ticked it. This cannot be undone.",
+      // A file Outpost did not place (a book in a Calibre folder) is never deleted: only the record goes.
+      message: fileKept
+        ? "Removed from your library because you ticked it. Its file was left where it is, because Outpost did not put it there."
+        : "Removed from your library, with its file, because you ticked it. This cannot be undone.",
       driveItemId: item.driveItemId,
       homeItemId: id,
       driveHash: GONE,
+      ...(fileKept ? { undo: { type: "document", fileKept: true } } : {}),
     });
   }
 

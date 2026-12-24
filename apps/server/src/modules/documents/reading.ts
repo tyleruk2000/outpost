@@ -80,6 +80,7 @@ export function createDocumentReading(
       locationId: row.locationId,
       locationAvailable: connected.has(row.locationId),
       relPath: row.relPath,
+      ownFile: !row.keptInPlace,
       category: row.category,
       description: row.description,
       author: row.author,

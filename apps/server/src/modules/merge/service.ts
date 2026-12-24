@@ -47,6 +47,10 @@ const ANALYSE_JOB = "merge.analyse";
 const APPLY_JOB = "merge.apply";
 const ACTIVE = new Set(["queued", "running", "paused"]);
 const COMPARE_TEXT_LIMIT = 200_000;
+/** Said of a removal at home that will leave the file, because Outpost did not put it there. */
+const KEPT_IN_PLACE_NOTE =
+  "Removing it here removes it from your library. Its file stays where it is, because Outpost did not put it there.";
+
 /** The most changes one preview will hold. Beyond this a person cannot check it, and a browser cannot show it. */
 const MAX_ITEMS = 20_000;
 const subjectOf = (id: string) => `merge:${id}`;
@@ -284,6 +288,12 @@ export function createMergeService(ctx: AppContext): MergeService {
                 item.blocked = "Its file on the drive is not the size its record says. It may be damaged.";
               else if (source.size > config.maxUploadBytes)
                 item.blocked = `It is larger than this server accepts for one file (${formatByteLimit(config.maxUploadBytes)}).`;
+            } else if (item.kind === "document" && item.change === "deleted" && item.homeItemId) {
+              // A file Outpost did not place (a book used in place in a Calibre folder) is never deleted: only its record goes.
+              const kept = sqlite.prepare("SELECT kept_in_place AS kept FROM documents WHERE id = ?").get(item.homeItemId) as
+                | { kept: number }
+                | undefined;
+              if (kept?.kept) item.notes = [KEPT_IN_PLACE_NOTE];
             } else if (item.kind === "collection") {
               const theirs = drive.collections.find((entry) => entry.id === item.driveItemId)!;
               const source = await fileInside(libraryRoot, theirs.relPath);

@@ -417,7 +417,7 @@ Types: `documents.ts`, `calibre.ts`.
 | `GET /api/documents/facets` | Counts by category, tag and type (no chapters). |
 | `GET /api/documents/:id` | `{ document }`: with `scanPages`, `ocrPages`, `ocrDetail`, and `chapter` for a book's chapter. |
 | `PATCH /api/documents/:id` | `title`, `description`, `category`, `author`, `source`, `language`, `tags` (replaces the list). |
-| `DELETE /api/documents/:id` | Deletes it and its file; `forget=true` keeps the file. |
+| `DELETE /api/documents/:id` | Deletes it and its file; `forget=true` keeps the file. A file Outpost did not place (`ownFile: false`, a book used in place in a Calibre folder) is always kept; the answer's `fileKept` says which happened. |
 | `POST /api/documents/:id/reextract` | Reads the text again (keeps OCR text). `{ document, jobId }`. |
 | `POST /api/documents/:id/ocr` | OCR of a scanned PDF or a PNG, JPEG, GIF or WebP, as a job on the `ocr` queue. `{ redo? }`. `415` unsupported or unavailable, `409` busy or nothing left, `503` disconnected. |
 | `GET /api/ocr` | `OcrStatus`: available, engine, languages, missing, folder, `auto`, limits. |

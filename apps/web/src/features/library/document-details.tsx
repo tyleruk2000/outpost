@@ -112,10 +112,12 @@ function TextStatus({ document, onDocument }: { document: DocumentDto; onDocumen
 function DeleteDocument({ document, locationName, onDeleted }: { document: DocumentDto; locationName: string; onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const client = useQueryClient();
-  // With the drive away the file cannot be touched; only Outpost's record can go. A book read
-  // where it lies in a Calibre folder is Calibre's file, so only the record goes there too.
+  // With the drive away the file cannot be touched; only Outpost's record can go. A file Outpost
+  // did not place (a book read where it lies in a Calibre folder) is the person's, so only the
+  // record goes there too: the server holds to that whatever is sent, and says so in `ownFile`.
   const inCalibre = useBookDetails(document.id).data?.inCalibreFolder === true;
-  const forget = !document.locationAvailable || inCalibre;
+  const keptWhereItIs = !document.ownFile;
+  const forget = !document.locationAvailable || inCalibre || keptWhereItIs;
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/documents/${document.id}`, forget ? { forget: true } : undefined),
     onSuccess: () => {
@@ -140,6 +142,10 @@ function DeleteDocument({ document, locationName, onDeleted }: { document: Docum
       {inCalibre ? (
         <p className="mb-3 text-small text-ink-muted">
           This book is read from its Calibre folder, and Outpost does not change that folder. Removing it here leaves the file in Calibre.
+        </p>
+      ) : keptWhereItIs ? (
+        <p className="mb-3 text-small text-ink-muted">
+          This document is read from where its file lies, and Outpost did not put it there. Removing it here leaves the file where it is.
         </p>
       ) : forget ? (
         <p className="mb-3 text-small text-ink-muted">

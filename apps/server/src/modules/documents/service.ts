@@ -91,9 +91,11 @@ export interface DocumentsService {
   update(id: string, patch: DocumentPatch): Promise<DocumentDto>;
   /**
    * Removes a document and, because the person asked, its original file. With
-   * `forget` only Outpost's record goes and the file is left where it is.
+   * `forget` only Outpost's record goes and the file is left where it is. A file Outpost
+   * did not place itself (recorded where it lay, as a book in a Calibre folder is) is
+   * always left, whatever the caller asks: `fileKept` says which happened.
    */
-  remove(id: string, options?: { forget?: boolean }): Promise<void>;
+  remove(id: string, options?: { forget?: boolean }): Promise<{ fileKept: boolean }>;
   /** Writes the search entry again, after another module recorded more about the document (a book's series). */
   refreshSearch(id: string): Promise<void>;
   /** Records that another module has moved the original. Touches no files. */
@@ -345,7 +347,9 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     async remove(id, options = {}) {
       const row = requireRow(id);
       const location = storage.get(row.locationId);
-      if (!options.forget && !storage.isAvailable(location.id)) {
+      // The server decides, not the caller: a file Outpost did not place is the person's, and stays.
+      const forget = options.forget === true || row.keptInPlace;
+      if (!forget && !storage.isAvailable(location.id)) {
         throw new AppError(
           "storage_unavailable",
           storage.unavailableMessage(
@@ -359,7 +363,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       for (const job of ctx.jobs.findBySubject(subjectOf(id))) {
         if (job.state === "queued" || job.state === "running" || job.state === "paused") ctx.jobs.cancel(job.id);
       }
-      if (!options.forget) {
+      if (!forget) {
         // Never deleted through a link that leads out of the storage locations.
         const file = await storage.resolveChecked(location.id, row.relPath);
         // Only the folder Outpost made for this document goes with it. A file that
@@ -385,6 +389,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       search.remove(SEARCH_KIND, id);
       await extracted.remove(id);
       changed(id);
+      return { fileKept: forget };
     },
 
     refreshSearch: (id) => reindex(id),

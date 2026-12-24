@@ -263,4 +263,59 @@ describe("database migrations", () => {
       sqlite.close();
     }
   });
+
+  it("marks a document recorded where its file lay as the person's file, and no other (0053)", () => {
+    const older = tempDir("outpost-migrations-0052-");
+    dirs.push(older);
+    fs.mkdirSync(path.join(older, "meta"));
+    const journal = JSON.parse(fs.readFileSync(path.join(migrationsDir, "meta/_journal.json"), "utf8")) as {
+      entries: Array<{ tag: string }>;
+    };
+    const kept = journal.entries.filter((entry) => Number(entry.tag.slice(0, 4)) <= 52);
+    fs.writeFileSync(path.join(older, "meta/_journal.json"), JSON.stringify({ ...journal, entries: kept }));
+    for (const entry of kept) fs.copyFileSync(path.join(migrationsDir, `${entry.tag}.sql`), path.join(older, `${entry.tag}.sql`));
+    const file = tempDb();
+    const raw = new Database(file);
+    migrate(drizzle(raw), { migrationsFolder: older });
+    /** A row with every required column filled, and the ones given. */
+    const insert = (table: string, values: Record<string, unknown>) => {
+      const columns = raw
+        .prepare(`SELECT name, type, "notnull" AS required, dflt_value AS fallback FROM pragma_table_info(?)`)
+        .all(table) as Array<{
+        name: string;
+        type: string;
+        required: number;
+        fallback: unknown;
+      }>;
+      const row: Record<string, unknown> = {};
+      for (const column of columns) {
+        if (column.name in values) row[column.name] = values[column.name];
+        else if (column.required && column.fallback === null) row[column.name] = column.type.toLowerCase() === "integer" ? 1 : "x";
+      }
+      const names = Object.keys(row);
+      raw.prepare(`INSERT INTO ${table} (${names.join(", ")}) VALUES (${names.map((name) => `@${name}`).join(", ")})`).run(row);
+    };
+    insert("storage_locations", { id: "loc", path: "/library" });
+    insert("collections", { id: "book", location_id: "loc", rel_path: "collections/books/Knots" });
+    insert("documents", { id: "own", location_id: "loc", rel_path: "documents/own/notes.txt" });
+    insert("documents", { id: "calibre", location_id: "loc", rel_path: "Calibre Library/Jane Doe/Knots (2)/Knots.epub" });
+    insert("documents", { id: "chapter", location_id: "loc", rel_path: "collections/books/Knots/001 Bowline.txt" });
+    insert("documents", { id: "lookalike", location_id: "loc", rel_path: "documents/own/other.txt" });
+    insert("book_chapters", { collection_id: "book", document_id: "chapter", key: "001", position: 0 });
+    raw.close();
+
+    const { sqlite } = openDatabase(file);
+    try {
+      const rows = sqlite.prepare("SELECT id, kept_in_place AS kept FROM documents ORDER BY id").all();
+      expect(rows).toEqual([
+        { id: "calibre", kept: 1 },
+        { id: "chapter", kept: 0 },
+        // In another document's folder, not its own: not a file Outpost placed for it.
+        { id: "lookalike", kept: 1 },
+        { id: "own", kept: 0 },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+  });
 });

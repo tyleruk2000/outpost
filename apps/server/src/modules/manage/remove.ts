@@ -42,7 +42,8 @@ export function foresee(ctx: AppContext, entry: Entry, policy: RemovePolicy): "r
   // A road network is Outpost's own file in its own data: removing it is the one thing to do with it.
   if (entry.roadNetworkId) return "remove";
   if (policy.files === "keep") return "forget";
-  if (!entry.item.inOutpostFolder && policy.outside === "forget") return "forget";
+  // A document recorded where its file lay can only be forgotten: the documents service never deletes that file.
+  if (!entry.item.inOutpostFolder && (policy.outside === "forget" || entry.item.type === "document")) return "forget";
   if (!ctx.services.storage.isAvailable(entry.item.locationId)) return policy.disconnected === "forget" ? "forget" : "leave";
   return "remove";
 }

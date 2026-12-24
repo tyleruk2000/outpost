@@ -42,6 +42,12 @@ export interface DocumentDto {
   locationAvailable: boolean;
   /** Path of the original inside its storage location. */
   relPath: string;
+  /**
+   * True when Outpost placed the file itself, so deleting the document deletes the file.
+   * False for a file recorded where it lay (a book read from a Calibre folder): removing
+   * the document only forgets it, and the file is never touched.
+   */
+  ownFile: boolean;
   category: string | null;
   description: string | null;
   author: string | null;

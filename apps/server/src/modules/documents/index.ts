@@ -113,8 +113,8 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
 
   app.delete<IdParams>("/api/documents/:id", async (request) => {
     const { forget } = z.object({ forget: switchOn }).parse(request.query);
-    await service.remove(request.params.id, { forget });
-    return { ok: true };
+    const { fileKept } = await service.remove(request.params.id, { forget });
+    return { ok: true, fileKept };
   });
 
   app.post<IdParams>("/api/documents/:id/reextract", async (request) => {

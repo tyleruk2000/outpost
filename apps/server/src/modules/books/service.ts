@@ -140,6 +140,8 @@ export function createBooksService(ctx: AppContext): BooksService {
           category: input.document.category,
           locationId: collection.locationId,
           inPlace: true,
+          // The book's folder is Outpost's own: a chapter's file goes with its document.
+          inOutpostsFolder: true,
           // Another copy of the same text elsewhere in the library does not make the book a chapter short.
           allowDuplicate: true,
         });

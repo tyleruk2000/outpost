@@ -263,6 +263,11 @@ export const documents = sqliteTable(
       .notNull()
       .references(() => storageLocations.id),
     relPath: text("rel_path").notNull(),
+    /**
+     * Recorded where the file already lay (a book used in place in a Calibre folder): the
+     * person's file, which Outpost never deletes. False for a file Outpost placed itself.
+     */
+    keptInPlace: integer("kept_in_place", { mode: "boolean" }).notNull().default(false),
     category: text("category"),
     description: text("description"),
     author: text("author"),

@@ -33,6 +33,8 @@ export interface DocumentRef {
   sizeBytes: number;
   locationId: string;
   relPath: string;
+  /** Recorded where the file lay: the person's file, which Outpost never deletes. */
+  keptInPlace: boolean;
   createdAt: number;
 }
 
@@ -106,6 +108,7 @@ export function createInventory(ctx: AppContext, missingDocuments: () => Readonl
         sizeBytes: documentsTable.sizeBytes,
         locationId: documentsTable.locationId,
         relPath: documentsTable.relPath,
+        keptInPlace: documentsTable.keptInPlace,
         createdAt: documentsTable.createdAt,
       })
       .from(documentsTable)
@@ -274,7 +277,8 @@ export function createInventory(ctx: AppContext, missingDocuments: () => Readonl
           locationName,
           locationAvailable,
           relPath: row.relPath,
-          inOutpostFolder: isInOutpostFolder(row.relPath),
+          // A document's file is Outpost's only when Outpost placed it; one recorded where it lay is the person's.
+          inOutpostFolder: !row.keptInPlace,
           state: busy ? "busy" : locationAvailable && missing.has(row.id) ? "missing" : "ok",
           busyReason: busy,
           documents: [],

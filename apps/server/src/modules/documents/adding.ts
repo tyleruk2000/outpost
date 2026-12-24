@@ -66,6 +66,12 @@ export interface CommitOptions {
   category?: string | null;
   tags?: string[];
   allowDuplicate?: boolean;
+  /**
+   * With a file recorded where it lies (`inPlace`): the folder holding it is one Outpost made
+   * (a book's), so the file is Outpost's own and goes with its document. Without this, a file
+   * recorded where it lay is the person's, and removing the document never deletes it.
+   */
+  inOutpostsFolder?: boolean;
 }
 
 export interface IngestInput extends CommitOptions {
@@ -222,6 +228,7 @@ export function createDocumentAdding(
               sha256: staged.sha256,
               locationId: location.id,
               relPath,
+              keptInPlace: staged.keepAt !== undefined && options.inOutpostsFolder !== true,
               category: blankToNull(options.category),
               source: blankToNull(options.source)?.slice(0, MAX_SOURCE_LENGTH) ?? null,
               extraction: "pending",

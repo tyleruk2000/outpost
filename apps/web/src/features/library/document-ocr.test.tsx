@@ -18,6 +18,7 @@ const doc = (change: Partial<DocumentDto>): DocumentDto => ({
   locationId: "loc1",
   locationAvailable: true,
   relPath: "documents/d1/logbook.pdf",
+  ownFile: true,
   category: null,
   description: null,
   author: null,

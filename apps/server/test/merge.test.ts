@@ -627,6 +627,31 @@ describe("a drive that has been travelling", () => {
     expect(fingerprintOf(world.drive)).toEqual(before);
   });
 
+  it("a ticked removal of a document recorded where its file lies forgets it and leaves the file", async () => {
+    const world = await makeWorld();
+    const { home } = world;
+    const { documents, storage } = home.ctx.services;
+    const location = storage.getDefault();
+    const calibreFile = path.join(location.path, "Calibre Library", "Jane Doe", "Knots (2)", "Knots - Jane Doe.txt");
+    fs.mkdirSync(path.dirname(calibreFile), { recursive: true });
+    fs.writeFileSync(calibreFile, "A bowline makes a fixed loop.");
+    const knots = (await documents.ingestFile({ sourcePath: calibreFile, originalName: "Knots - Jane Doe.txt", inPlace: true })).document
+      .id;
+    await home.ctx.jobs.whenIdle();
+    await world.writeDrive();
+    await world.travel(async (_away, api) => {
+      await api("DELETE", `/api/documents/${knots}?forget=1`);
+    });
+    const merge = await preview(world);
+    expect(find(merge, "document", "deleted").notes).toEqual([expect.stringMatching(/Its file stays where it is/)]);
+    const merged = await commit(world, merge, { [find(merge, "document", "deleted").key]: "apply" }, true);
+    expect(() => documents.get(knots)).toThrow();
+    expect(fs.readFileSync(calibreFile, "utf8")).toBe("A bowline makes a fixed loop.");
+    expect(merged.report!.actions.find((action) => action.outcome === "removed")!.message).toMatch(/file was left where it is/);
+    const undone = (await home.api("POST", `/api/merge/${merged.id}/undo`, {})).body.merge as MergeDto;
+    expect(undone.report!.actions.find((action) => action.outcome === "removed")!.undoMessage).toMatch(/still where it was/);
+  });
+
   it("undo never overwrites what was written since: the earlier version comes back as its own page", async () => {
     const world = await makeWorld();
     const { home, ids } = world;

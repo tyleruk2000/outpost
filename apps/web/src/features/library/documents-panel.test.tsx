@@ -18,6 +18,7 @@ const doc = (change: Partial<DocumentDto>): DocumentDto => ({
   locationId: "loc1",
   locationAvailable: true,
   relPath: "documents/d1/water.pdf",
+  ownFile: true,
   category: "Field guides",
   description: null,
   author: null,

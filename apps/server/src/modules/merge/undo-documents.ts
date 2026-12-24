@@ -33,7 +33,11 @@ export function documentUndo(run: UndoRun) {
       });
       return settle(action, true, "Its details were put back.");
     }
-    if (action.outcome === "removed") return settle(action, false, "Its file was deleted, so it cannot be brought back.");
+    if (action.outcome === "removed") {
+      if (undo?.fileKept === true)
+        return settle(action, false, "Its file is still where it was. Add it to the library again from there if you want it back.");
+      return settle(action, false, "Its file was deleted, so it cannot be brought back.");
+    }
     return settle(action, true, null);
   }
 

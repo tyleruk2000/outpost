@@ -102,7 +102,9 @@ entry below says so where it applies; in short:
   lock-screen controls and the place kept per device. **Explore → Audiobooks** links to
   15 public-domain LibriVox recordings; Outpost never fetches them itself.
 - **Import from Calibre.** Copy the books or use them in place; the Calibre folder is
-  only read. Search and the library's list find a book by its series.
+  only read. Search and the library's list find a book by its series. Removing a book
+  used in place, from the library, a clean-up or a merge, only forgets it: the server
+  never deletes a file it did not put there, whatever the request asks.
 - **Pages made in Outpost on paper.** Map pages, HF predictions, coverage maps,
   communication plans, the contacts sheet and sun times offer **Save as PDF**, **Add to
   library** and, where possible, **Share**. The PDFs carry their words as hidden text so
