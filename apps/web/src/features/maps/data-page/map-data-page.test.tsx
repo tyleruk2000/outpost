@@ -1363,11 +1363,13 @@ describe("Add a place", () => {
       /^Source file \(\d\.\d+ GB\): kept on .+\. Walking and cycling is built from it, so it is kept\./,
     );
     expect(within(dialog).queryByText(/keep working without it/)).not.toBeInTheDocument();
-    await user.click(within(within(dialog).getByRole("radiogroup", { name: "Where it works" })).getByRole("radio", { name: /^NAS/ }));
+    // The NAS is not offered to work on (a build cannot work on a network share), and one line says why.
+    expect(within(dialog).queryByRole("radiogroup", { name: "Where it works" })).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/^It works on this device's own disk\. A build cannot work on a network share: /)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: /^Download · / }));
     await waitFor(() =>
       expect(posted("/api/maps/data/add")).toEqual([
-        { regionId: "france", kinds: ["extract"], keep: true, streets: { workLocationId: "nas" }, locationId: expect.any(String) },
+        { regionId: "france", kinds: ["extract"], keep: true, streets: {}, locationId: expect.any(String) },
       ]),
     );
   });

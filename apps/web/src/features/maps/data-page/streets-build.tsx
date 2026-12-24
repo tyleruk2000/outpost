@@ -1,7 +1,8 @@
 /**
  * Walking and cycling inside Add a place: what building it takes, said plainly once it is ticked
  * (about an hour for a large country on a Raspberry Pi 5, the memory, what it writes to the disk it
- * works on), with the choice to work on another storage location to spare an SD card; and the one
+ * works on), with the choice to work on another local disk to spare an SD card (never a network share,
+ * which the routing engine cannot work on; its source files may still be read from one); and the one
  * line shown where the optional add-on is not installed, saying what it is and how to turn it on.
  * Whether hills will be in the build is said with the rest: they are where hills and heights are
  * installed for the place, and the last line says what making them takes, or that they are not.
@@ -53,6 +54,13 @@ export function walkCostLine(name: string, fileBytes: number | null, held: boole
 export const OWN = "own";
 
 /**
+ * Why a network share is not offered to work on: Valhalla renames a file over one it still holds open, which a share
+ * refuses (Pi 5 and a NAS over SMB, 24 Dec 2026). The server refuses one too.
+ */
+export const NOT_ON_A_SHARE =
+  "A build cannot work on a network share: the routing engine renames its files in a way a share refuses. Source files kept on one are still read from there.";
+
+/**
  * What building walking and cycling takes, once ticked: the server's own sentences (time on a
  * Raspberry Pi 5, memory, what it writes and the room it needs), and where it works.
  */
@@ -78,10 +86,12 @@ export function WalkDetails({
     placeholderData: keepPreviousData,
     staleTime: Number.POSITIVE_INFINITY,
   });
-  const places = useMemo(
+  const others = useMemo(
     () => (storage.data?.locations ?? []).filter((location) => location.status === "available" && location.kind !== "internal"),
     [storage.data],
   );
+  const places = others.filter((location) => location.kind !== "network");
+  const shares = others.length > places.length;
   return (
     // Indented under its tick, except where the column is narrow for the text (a phone at large text): rem here follows the text.
     <div className="@container">
@@ -123,8 +133,9 @@ export function WalkDetails({
           <section className="grid gap-1.5">
             <h4 className="text-small font-semibold text-ink">Where it works</h4>
             <p className="text-small text-ink-muted">
-              An SD card wears with every write. Working on the NAS or a USB disk spares it; walking and cycling are copied back when done.
+              An SD card wears with every write. Working on a USB disk spares it; walking and cycling are copied back when done.
             </p>
+            {shares ? <p className="text-small text-ink-muted">{NOT_ON_A_SHARE}</p> : null}
             <ChoiceList
               label="Where it works"
               value={where}
@@ -138,6 +149,11 @@ export function WalkDetails({
                 })),
               ]}
             />
+          </section>
+        ) : shares ? (
+          <section className="grid gap-1.5">
+            <h4 className="text-small font-semibold text-ink">Where it works</h4>
+            <p className="text-small text-ink-muted">It works on this device's own disk. {NOT_ON_A_SHARE}</p>
           </section>
         ) : null}
       </div>

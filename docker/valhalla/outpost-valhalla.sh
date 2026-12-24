@@ -23,12 +23,14 @@
 #                  JSON true. The fields reach the shell NUL-separated, so nothing in one can
 #                  be read as another.
 #                  "work" puts a build's working files (and its ~50 GB of writes for Great Britain)
-#                  in that folder instead of /tiles/work: a USB SSD or a NAS rather than an SD card.
-#                  Its last part must be "outpost-streets-work", and the storage it is on must be
-#                  mounted read-write in this service. The build works in its "build" folder,
-#                  which is deleted afterwards (with "elevation", below); the folder itself, and
-#                  anything else in it, is never deleted. Valhalla's boundaries database (SQLite,
-#                  which a network share cannot be trusted to save) stays in /tiles/work.
+#                  in that folder instead of /tiles/work: a USB SSD rather than an SD card, never a
+#                  network share (a request naming a folder on cifs, smb3, smbfs, nfs or nfs4 is
+#                  refused before anything is built: see network_fs). Its last part must be
+#                  "outpost-streets-work", and the storage it is on must be mounted read-write in
+#                  this service. The build works in its "build" folder, which is deleted afterwards
+#                  (with "elevation", below); the folder itself, and anything else in it, is never
+#                  deleted. Valhalla's boundaries database (SQLite, which a foreign filesystem such as
+#                  exFAT cannot be trusted to save) stays in /tiles/work.
 #                  "elevation" says Outpost has made heights for this build from its own installed terrain
 #                  (.hgt files, one a square of a degree, as Valhalla reads them): "home" in /tiles/elevation,
 #                  "work" in the "work" folder's elevation folder. The streets are then built with them
@@ -73,11 +75,42 @@ MIN_AVAILABLE_MB="${VALHALLA_MIN_AVAILABLE_MB:-800}"
 # Where that is read from: the kernel's own figures. Another file only for the tests,
 # which run this script on systems without /proc (macOS).
 MEMINFO="${VALHALLA_MEMINFO:-/proc/meminfo}"
+# The mounts this service sees, to know a work folder on a network share (see network_fs). Another file
+# only for the tests; where there is none (macOS), no folder is taken as on one.
+MOUNTINFO="${VALHALLA_MOUNTINFO:-/proc/self/mountinfo}"
 # How often, in seconds, the service touches status.json while it runs (see heartbeat).
 HEARTBEAT_S=30
 PORT=8002
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+
+# network_fs PATH: the type of filesystem PATH is on when that is a network share (cifs, smb3, smbfs, nfs,
+# nfs4), from the mount nearest it in MOUNTINFO (the last of those at one point, which is the one on top);
+# nothing otherwise. A build never works on one: Valhalla 3.9.3's tiles stage renames a sorted file over the
+# one it still holds open, which such a share refuses ("cannot rename: Input/output error" on way_nodes.bin,
+# Pi 5 and a Synology share over SMB, 24 Dec 2026). Source files are only read, and may stay on one.
+network_fs() {
+  [ -r "$MOUNTINFO" ] || return 0
+  python3 - "$MOUNTINFO" "$1" <<'PY' 2>/dev/null || true
+import os, re, sys
+def unescape(text):
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), text)
+paths = {os.path.abspath(sys.argv[2]), os.path.realpath(sys.argv[2])}
+best, kind = -1, ""
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    left, sep, right = line.partition(" - ")
+    fields = left.split()
+    if not sep or len(fields) < 5 or not right.split():
+        continue
+    point = unescape(fields[4]).rstrip("/") or "/"
+    if not any(p == point or p.startswith(point.rstrip("/") + "/") for p in paths):
+        continue
+    if len(point) >= best:
+        best, kind = len(point), right.split()[0]
+if kind in ("cifs", "smb3", "smbfs", "nfs", "nfs4"):
+    print(kind)
+PY
+}
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 
 # write_status STATE STAGE MESSAGE: status.json, written whole and renamed into place.
@@ -288,13 +321,15 @@ run_stage() {
 # the boundaries database is kept there rather than in OUT, and removed once the tiles are packed.
 ELEVATION_DIR=""
 # DB_DIR: for a build working on another disk, a folder on the streets' own volume. Valhalla's
-# boundaries database is SQLite (with SpatiaLite), which cannot be saved reliably on a network
-# share: on a NAS over SMB (22 Dec 2026) valhalla_build_admins stopped with "failed to save database
-# to .../admins.sqlite". It is the only database a build writes (valhalla_build_timezones is never
-# run here, and the timezones file named is never made); valhalla_build_tiles reads it. Everything
-# else stays in OUT: the large files (the tiles, the joined source, the packed tar) and
-# valhalla_build_tiles's own working files (ways.bin, nodes.bin, edges.bin and the rest, plain
-# files it maps into memory, no locks). Those have not yet been tried on an SMB share.
+# boundaries database is SQLite (with SpatiaLite), which cannot be saved reliably on every disk: on a
+# NAS over SMB (22 Dec 2026) valhalla_build_admins stopped with "failed to save database to
+# .../admins.sqlite", and a USB disk formatted exFAT or NTFS is no better trusted. It is the only
+# database a build writes (valhalla_build_timezones is never run here, and the timezones file named is
+# never made); valhalla_build_tiles reads it. Everything else stays in OUT: the large files (the
+# tiles, the joined source, the packed tar) and valhalla_build_tiles's own working files (ways.bin,
+# nodes.bin, edges.bin and the rest). Those cannot be on a network share: with the database here, a
+# build on a NAS over SMB (24 Dec 2026) passed the boundaries and then stopped in the tiles stage,
+# which renames a sorted file over one it still holds open. A network share is refused before that.
 DB_DIR=""
 # The room asked for it on the streets' own volume, in MB: not measured, a margin over what a
 # country's boundaries take (tens of MB expected for Great Britain).
@@ -485,12 +520,19 @@ EOF
   local ok=true
   if [ -n "$work_from" ] && [ -z "$import_from" ]; then
     # Another disk for the working files: Outpost's own folder there, never anything else.
+    local share_type=""
+    # Looked at first (a share mounted only when first used is mounted by then), before anything is written there.
+    [ -e "$work_from" ] || true
+    share_type=$(network_fs "$(dirname "$work_from")")
     if [ "$(basename "$work_from")" != "outpost-streets-work" ]; then
       ok=false
       REASON="The work folder must be called outpost-streets-work."
+    elif [ -n "$share_type" ]; then
+      ok=false
+      REASON="$(dirname "$work_from") is on a network share ($share_type), and a walking and cycling build cannot work on one: the routing engine renames its files in a way a network share refuses. $AS_THEY_WERE Choose This device's own disk or a USB disk under Where it works; source files can still be read from a share."
     elif ! mkdir -p "$work_from" 2>/dev/null || ! touch "$work_from/.writable" 2>/dev/null; then
       ok=false
-      REASON="The streets service cannot write to $(dirname "$work_from"). If the NAS was connected with deploy/pi/nas-share.sh, run that script again with the same options, then docker compose up -d: it now lets the streets service write there. Otherwise mount that storage read-write in the valhalla service in compose.nas.yaml or compose.override.yaml, or choose This device's own disk under Where it works."
+      REASON="The streets service cannot write to $(dirname "$work_from"). Mount that disk read-write in the valhalla service in compose.override.yaml, then docker compose up -d, or choose This device's own disk under Where it works."
     else
       rm -f "$work_from/.writable"
       work="$work_from/build"

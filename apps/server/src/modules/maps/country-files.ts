@@ -542,6 +542,8 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
     if (input.streets && !input.keep) throw badRequest("Walking and cycling are built from the source file: keep it to build them.");
     if (input.streets && !ctx.services.streets.connection.installed())
       throw badRequest("Walking and cycling come with an optional add-on that is not part of this installation.");
+    // Where its build works is checked now, before a source file is fetched for it (a network share is refused).
+    if (input.streets?.workLocationId) ctx.services.streets.tiles.assertWorkLocation(input.streets.workLocationId);
 
     let region = input.region;
     let parents: string[] = [];

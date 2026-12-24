@@ -345,6 +345,62 @@ bash.describe("the streets sidecar taking a request", () => {
     expect(inUse(dir)).toBe("In use");
   });
 
+  /** The kernel's list of mounts as the script reads it: the folder given mounted from a NAS, as `type`. */
+  function mountinfo(mountPoint: string, type: string): string {
+    const file = path.join(tempDir("outpost-sidecar-mountinfo-"), "mountinfo");
+    // A mount point with a space is written as the kernel writes it (\040).
+    const escaped = mountPoint.replace(/ /g, "\\040");
+    fs.writeFileSync(
+      file,
+      [
+        "22 1 179:2 / / rw,noatime shared:1 - ext4 /dev/mmcblk0p2 rw",
+        `40 22 0:44 / ${escaped} rw,relatime shared:20 - autofs systemd-1 rw,fd=50`,
+        `41 40 0:45 / ${escaped} rw,relatime shared:21 - ${type} //nas.local/docs rw,vers=3.0,cache=strict`,
+        "",
+      ].join("\n"),
+    );
+    return file;
+  }
+
+  it("refuses at once to work on a network share, before anything is built there, and keeps the streets in use", () => {
+    for (const type of ["cifs", "smb3", "nfs", "nfs4"]) {
+      const { dir, pbf } = home();
+      const share = path.join(tempDir("outpost-sidecar-nas-"), "docs share");
+      const work = path.join(share, "outpost-streets-work");
+      fs.mkdirSync(work, { recursive: true });
+      fs.writeFileSync(path.join(work, "notes.txt"), "mine");
+      // Heights made for it beforehand (Outpost makes them before it asks): removed, as for any build that ends.
+      fs.mkdirSync(path.join(work, "elevation"));
+      fs.writeFileSync(path.join(work, "elevation", "heights.json"), "{}");
+      ask(dir, { id: `net-${type}`, name: "Kent", extracts: [pbf], work, elevation: "work" });
+      run(dir, "handle_request; stop_service", { VALHALLA_MOUNTINFO: mountinfo(share, type) });
+      expect(statusOf(dir)).toMatchObject({ state: "failed", id: `net-${type}` });
+      expect(statusOf(dir).message).toBe(
+        `${share} is on a network share (${type}), and a walking and cycling build cannot work on one: the routing engine renames its files in a way a network share refuses. The walking and cycling in use are as they were. Choose This device's own disk or a USB disk under Where it works; source files can still be read from a share.`,
+      );
+      // Nothing was built: no configuration written, no boundaries read.
+      expect(fs.existsSync(path.join(dir, "config.log"))).toBe(false);
+      expect(fs.existsSync(path.join(dir, "admins.log"))).toBe(false);
+      expect(fs.readdirSync(work)).toEqual(["notes.txt"]);
+      expect(inUse(dir)).toBe("In use");
+    }
+  });
+
+  it("still works on another local disk, whatever is mounted elsewhere", () => {
+    const { dir, pbf } = home();
+    const usb = tempDir("outpost-sidecar-usb-");
+    const work = path.join(usb, "outpost-streets-work");
+    ask(dir, { id: "usb1", name: "Kent", extracts: [pbf], work });
+    // A share is mounted, but not where this build works; the disk it works on is exFAT.
+    const mounts = mountinfo(path.join(usb, "..", "elsewhere"), "cifs");
+    fs.appendFileSync(mounts, `50 22 8:1 / ${usb} rw,relatime - exfat /dev/sda1 rw\n`);
+    run(dir, "handle_request; stop_service", { VALHALLA_MOUNTINFO: mounts });
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "usb1" });
+    expect(inUse(dir)).toBe("Kent");
+    // Its boundaries database on the streets' own volume, as for any other disk (r82x).
+    expect(fs.readFileSync(path.join(dir, "admins.log"), "utf8").trim()).toBe(path.join(dir, "work", "admins.sqlite"));
+  });
+
   it("says the line of the log that says what failed, not the warnings before it, and keeps the whole log", () => {
     const { dir, pbf } = home();
     ask(dir, { id: "why1", name: "Kent", extracts: [pbf] });

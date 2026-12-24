@@ -92,6 +92,10 @@ function serve(status: StreetsStatusResponse, answers: Record<string, unknown> =
   );
 }
 
+/** Said under Where it works where the household has a network share. */
+const NOT_ON_A_SHARE =
+  "A build cannot work on a network share: the routing engine renames its files in a way a share refuses. Source files kept on one are still read from there.";
+
 const markers = [
   { id: "m1", name: "Fetcham", lat: 51.2905, lon: -0.3555 },
   { id: "m2", name: "Chamonix", lat: 45.9237, lon: 6.8694 },
@@ -569,8 +573,18 @@ describe("walking and cycling in Add a place", () => {
     warnings: [],
   };
 
-  it("says what building takes once ticked in Add a place, and can work on the NAS to spare the card", async () => {
-    serve(NO_STREETS, { "/api/streets/tiles/estimate": estimate });
+  it("says what building takes once ticked in Add a place, and can work on a USB disk to spare the card", async () => {
+    serve(NO_STREETS, {
+      "/api/streets/tiles/estimate": estimate,
+      "/api/storage/locations": {
+        roots: [],
+        locations: [
+          { id: "sd", name: "This device", kind: "internal", status: "available", freeBytes: 80e9, isDefault: true },
+          { id: "usb", name: "USB SSD", kind: "external", status: "available", freeBytes: 400e9, isDefault: false },
+          { id: "nas", name: "NAS", kind: "network", status: "available", freeBytes: 900e9, isDefault: false },
+        ],
+      },
+    });
     const onWhere = vi.fn();
     show(<WalkDetails request={{ regions: ["europe/great-britain"], coming: [] }} where="own" onWhere={onWhere} />);
     const what = await screen.findByTestId("streets-estimate");
@@ -581,8 +595,39 @@ describe("walking and cycling in Add a place", () => {
       regions: ["europe/great-britain"],
       coming: [],
     });
-    await userEvent.click(await screen.findByRole("radio", { name: /NAS/ }));
-    expect(onWhere).toHaveBeenCalledWith("nas");
+    await userEvent.click(await screen.findByRole("radio", { name: /USB SSD/ }));
+    expect(onWhere).toHaveBeenCalledWith("usb");
+    // A network share is not offered, and one line says why.
+    const where = screen.getByRole("radiogroup", { name: "Where it works" });
+    expect(within(where).getAllByRole("radio")).toHaveLength(2);
+    expect(within(where).queryByRole("radio", { name: /NAS/ })).toBeNull();
+    expect(screen.getByText(NOT_ON_A_SHARE)).toBeInTheDocument();
+    expect(screen.queryByText(/Working on the NAS/)).toBeNull();
+  });
+
+  it("offers no network share to work on, and says why, where the NAS is the only other place", async () => {
+    // The fixture's locations: this device and the NAS.
+    serve(NO_STREETS, { "/api/streets/tiles/estimate": estimate });
+    show(<WalkDetails request={{ regions: ["europe/great-britain"], coming: [] }} where="own" onWhere={vi.fn()} />);
+    expect(await screen.findByText(`It works on this device's own disk. ${NOT_ON_A_SHARE}`)).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Where it works" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /NAS/ })).toBeNull();
+  });
+
+  it("says nothing of network shares where the household has none", async () => {
+    serve(NO_STREETS, {
+      "/api/streets/tiles/estimate": estimate,
+      "/api/storage/locations": {
+        roots: [],
+        locations: [
+          { id: "sd", name: "This device", kind: "internal", status: "available", freeBytes: 80e9, isDefault: true },
+          { id: "usb", name: "USB SSD", kind: "external", status: "available", freeBytes: 400e9, isDefault: false },
+        ],
+      },
+    });
+    show(<WalkDetails request={{ regions: ["europe/great-britain"], coming: [] }} where="own" onWhere={vi.fn()} />);
+    expect(await screen.findByRole("radio", { name: /USB SSD/ })).toBeInTheDocument();
+    expect(screen.queryByText(NOT_ON_A_SHARE)).toBeNull();
   });
 
   it("says the source file is downloaded and kept first where none is held", () => {

@@ -124,6 +124,18 @@ const CONTROL = /\p{Cc}/u;
 const CONTROL_IN_PATH =
   "A source file or storage location for this build has a line break or another control character in its path, which the streets service cannot be asked to read. Rename it, then ask again.";
 
+/**
+ * Why a build never works on a network share. Valhalla 3.9.3's tiles stage renames a sorted file over the one it
+ * still holds open ("cannot rename: Input/output error" on way_nodes.bin, Pi 5 and a Synology share over SMB,
+ * 24 Dec 2026), which such a share refuses; nothing Outpost puts elsewhere changes that. Its source files may still
+ * be read from one.
+ */
+export const networkWorkWords = (name: string) =>
+  `“${name}” is a network share, and a walking and cycling build cannot work on one: the routing engine renames its files in a way a network share refuses. Choose This device's own disk or a USB disk under Where it works. Source files kept on the share can still be read from there.`;
+/** Said once in the history of a build whose network share was chosen before that was refused. */
+export const networkFallbackWords = (name: string) =>
+  `“${name}” is a network share, where a build cannot work: working on this device's own disk instead`;
+
 /** The task a request to the service was for: its id, or its id and the try (`<id>~2`). */
 export const jobOfRequest = (id: string) => id.replace(/~\d+$/, "");
 
@@ -356,9 +368,16 @@ export interface StreetsTiles {
   canHeights(): boolean;
   build(input: { regions: string[]; workLocationId?: string }): { jobId: string; estimate: StreetsEstimate };
   /**
+   * Refuses, in words, a storage location a build may not work on: one not known, not connected, or a network
+   * share. For a choice made now (Add a place checks it before a source file is fetched).
+   */
+  assertWorkLocation(locationId: string): void;
+  /**
    * A build asked for as a consequence of something else (Add a place, once the source file is kept):
    * started now with the streets in use kept, or, while another build runs, kept waiting and started
-   * once that one has finished. Offline maps says it is waiting.
+   * once that one has finished. Offline maps says it is waiting. Its work location was chosen before (and
+   * checked then): a network share named still, from before a build could not work on one, is not refused
+   * but replaced by this device's own disk when the build starts, and its history says so.
    */
   buildOrWait(input: { regions: string[]; workLocationId?: string }): { jobId: string; waiting: boolean };
   /** The builds under way and waiting, oldest first: the first is the one the service is (or will be) on. */
@@ -535,7 +554,15 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
    * the one in front has finished. Its files are worked out when it starts. `keep`: with the places
    * the streets in use have.
    */
-  function enqueue(input: { regions: string[]; workLocationId?: string; keep: boolean }) {
+  function assertWorkLocation(locationId: string) {
+    const location = ctx.services.storage.list().find((l) => l.id === locationId);
+    if (!location) throw badRequest("That storage location is not known.");
+    if (location.kind === "network") throw badRequest(networkWorkWords(location.name));
+    if (!ctx.services.storage.isAvailable(location.id))
+      throw badRequest(ctx.services.storage.unavailableMessage(location, `“${location.name}” is not connected.`));
+  }
+
+  function enqueue(input: { regions: string[]; workLocationId?: string; keep: boolean; remembered: boolean }) {
     assertInstalled();
     const files = chosen(input.regions);
     assertNotAsked(
@@ -545,8 +572,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
     if (input.workLocationId) {
       const location = ctx.services.storage.list().find((l) => l.id === input.workLocationId);
       if (!location) throw badRequest("That storage location is not known.");
-      if (!ctx.services.storage.isAvailable(location.id))
-        throw badRequest(ctx.services.storage.unavailableMessage(location, `“${location.name}” is not connected.`));
+      // A network share remembered from before is replaced as the build starts (send), and said there.
+      if (location.kind !== "network" || !input.remembered) assertWorkLocation(location.id);
     }
     for (const f of files) {
       const row = ctx.services.collections.get(f.collectionId);
@@ -572,12 +599,12 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
   }
 
   function build(input: { regions: string[]; workLocationId?: string }) {
-    const { jobId, estimate: est } = enqueue({ ...input, keep: false });
+    const { jobId, estimate: est } = enqueue({ ...input, keep: false, remembered: false });
     return { jobId, estimate: est };
   }
 
   function buildOrWait(input: { regions: string[]; workLocationId?: string }) {
-    const { jobId, waiting } = enqueue({ ...input, keep: true });
+    const { jobId, waiting } = enqueue({ ...input, keep: true, remembered: true });
     return { jobId, waiting };
   }
 
@@ -725,6 +752,18 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       }
       await whileBusy(signal, progress);
       let next = resolve(payload);
+      // A network share chosen before a build could not work on one: this device's own disk instead, said once.
+      const share = next.workLocationId ? ctx.services.storage.list().find((l) => l.id === next.workLocationId) : undefined;
+      if (share?.kind === "network") {
+        next = { ...next, workLocationId: null };
+        keep(next);
+        const words = networkFallbackWords(share.name);
+        ctx.log.info(
+          { job: jobId, location: share.id },
+          "a walking and cycling build named a network share to work on; it works on the streets' own disk",
+        );
+        progress({ current: 0, total: null, message: words, stage: words });
+      }
       const request: Record<string, unknown> = { name: next.name };
       if (next.import) {
         request.import = ctx.services.storage.resolve(next.import.locationId, next.import.relPath);
@@ -1014,6 +1053,7 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       return planHeights(ctx, areas) !== null;
     },
     build,
+    assertWorkLocation,
     buildOrWait,
     queue: activeJobs,
     lastFailure() {

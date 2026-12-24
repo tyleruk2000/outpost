@@ -118,7 +118,9 @@ export interface StreetsCountryFile {
  * built elsewhere (`import`, a `.tar` in storage with its `.json` beside it).
  * `workLocationId` puts the build's working files (about 2.4 times the country files at
  * their peak, and every write) on another storage location, such as a USB SSD, instead of
- * the streets' own volume; the streets service must be able to write there.
+ * the streets' own volume; the streets service must be able to write there. Never a network
+ * share (kind "network"): refused, because the routing engine renames its files in a way such a
+ * share refuses.
  */
 export type StreetsBuildRequest =
   | { regions: string[]; workLocationId?: string }
