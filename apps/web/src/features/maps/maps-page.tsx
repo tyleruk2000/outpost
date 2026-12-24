@@ -8,15 +8,13 @@
  * lists in the panel still work.
  */
 import "./maps.css";
-import { ACTIVE_DOWNLOAD_STATES, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
+import { ACTIVE_DOWNLOAD_STATES, type MarkerDto, type NearestKind } from "@outpost/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
-import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
-import type { LatLon } from "@/lib/map/geo";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
 import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
@@ -30,7 +28,7 @@ import { DirectionsPanel } from "./directions/directions-panel";
 import { useShownLines } from "./directions/shown-line";
 import { useDirections } from "./directions/use-directions";
 import { directionsBounds } from "./directions/words";
-import { drawingWasLeft, useDraw } from "./draw/use-draw";
+import { useDraw } from "./draw/use-draw";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { useGreyLine } from "./grey-line/grey-line";
@@ -41,8 +39,8 @@ import { formatPosition } from "./lib/coords";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
-import { handCardOf, type Pin, restingCardOf } from "./map-cards";
-import { ContextMenu, type Tool } from "./map-chrome";
+import { handCardOf, restingCardOf } from "./map-cards";
+import { ContextMenu } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
 import { creditsFor } from "./map-footer";
 import { MapFurniture } from "./map-furniture";
@@ -52,7 +50,6 @@ import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
 import { isNearestKind } from "./nearest/nearest";
 import type { OfflineIntent } from "./panels/offline";
-import type { PlaceDraft } from "./panels/places";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { SightPanel } from "./radio/sight-panel";
@@ -62,6 +59,7 @@ import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/re
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
 import { DesktopPanel } from "./side-panel";
+import { useHandState } from "./state/hand";
 import { useLayerState } from "./state/layers";
 import { useSheetState } from "./state/sheet";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
@@ -76,7 +74,7 @@ import { useMapInHand } from "./use-map-in-hand";
 import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapThings } from "./use-map-things";
-import { type PlaceMove, useMovePlace } from "./use-move-place";
+import { useMovePlace } from "./use-move-place";
 import { useOpenThings } from "./use-open-things";
 import { useToolSwitch } from "./use-tool-switch";
 
@@ -118,24 +116,15 @@ export default function MapsPage() {
   const browse = useBrowse();
   /** On a phone: how much of the map the search box and the readout take; `inHand` is set further down, read when a measurement arrives. */
   const { clear, onClear, inHand } = useClearSpace();
-  const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
-  /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
-  const [reveal, setReveal] = useState<LatLon | null>(null);
-  /** The two ends a line-of-sight check starts with, when it is taken up from a measured path. */
-  const [sightStart, setSightStart] = useState<SightStart | null>(null);
-  const [draft, setDraft] = useState<PlaceDraft | null>(null);
-  const [moving, setMoving] = useState<PlaceMove | null>(null);
-  const [pin, setPin] = useState<Pin | null>(null);
-  const [trackId, setTrackId] = useState<string | null>(null);
-  /** "Find a route" is open in the Routes tab; `routePreview` is the route it is showing on the map, if any. */
-  const [finding, setFinding] = useState(false);
-  const [routePreview, setRoutePreview] = useState<TrackWithGeometryDto | null>(null);
+  /** The tool, a place being saved or moved, a found point, the open route, Find a route (state/hand.ts). */
+  const hand = useHandState();
+  const { tool, setTool, reveal, setReveal, sightStart, setSightStart, draft, setDraft, moving, setMoving, pin, setPin } = hand;
+  const { trackId, setTrackId, finding, setFinding, routePreview, setRoutePreview, profilePoint, setProfilePoint } = hand;
   /** The page to print was asked for in the address (/maps?print=1, from the quick search): taken up once the map is drawn. */
   const [printAsked, setPrintAsked] = useState(false);
   /** The lines Directions and a saved road route's page or card draw, each its own (directions/shown-line.ts). */
   const lines = useShownLines();
   const showRoadRoute = lines.showSaved;
-  const [profilePoint, setProfilePoint] = useState<LatLon | null>(null);
   /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
   const [contextMenu, setContextMenu] = useState<MapMenu | null>(null);
   const [importFiles, setImportFiles] = useState<File[] | null>(null);
