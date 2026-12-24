@@ -7,7 +7,7 @@
  * source that is replaced part-way through is noticed rather than mixed into the output.
  */
 import { AppError } from "../../../core/errors.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readBounded } from "../../../core/http.ts";
 import type { RangeReader } from "./plan.ts";
 
 /** The archive behind the address is not the one this extract started from. */
@@ -82,9 +82,11 @@ export function createRemoteArchive(client: HttpClient, url: string, options: Re
       await response.body?.cancel().catch(() => undefined);
       throw new Error("The map source answered with a different byte range than was asked for.");
     }
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.length > length) throw new Error("The map source sent more data than was asked for.");
-    return bytes;
+    // Read only as far as was asked: a source (or a proxy) that ignores the range and sends on is stopped there.
+    const bytes = await readBounded(response, length, () => new Error("The map source sent more data than was asked for."), {
+      declared: true,
+    });
+    return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   };
 
   return { url, read, etag: () => etag };

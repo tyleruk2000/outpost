@@ -1201,6 +1201,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Maps: a map source that sends more than the part asked for is stopped there.** A
+  reply was read whole before its length was checked, so a source or proxy that ignored
+  the range could send a whole planet into memory. It is now read only as far as asked.
+
 - **Maps: a damaged or hostile map file is refused before it takes much memory.** A few
   kilobytes of index could inflate to 512 MiB and declare 128 million entries (about
   3 GB set aside), and a leaf of the index could say it was gigabytes long. An index now

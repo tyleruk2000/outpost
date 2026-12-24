@@ -137,3 +137,43 @@ describe("a damaged or hostile PMTiles archive", () => {
     await archive.close();
   });
 });
+
+describe("a map source that sends more than it was asked for", () => {
+  it("is refused once the reply passes the length asked, not after all of it has been read", async () => {
+    const { createServer } = await import("node:http");
+    const { createHttpClient } = await import("../src/core/http.ts");
+    const { createRemoteArchive } = await import("../src/modules/maps/pmtiles/remote.ts");
+    const total = 64 * 1024 * 1024;
+    const piece = Buffer.alloc(64 * 1024, 1);
+    let written = 0;
+    let ended: () => void = () => {};
+    const done = new Promise<void>((resolve) => {
+      ended = resolve;
+    });
+    // Answers any range with 206 and then 64 MB, a piece at a time as the reader takes them.
+    const server = createServer((_request, response) => {
+      response.writeHead(206, { "content-type": "application/octet-stream", "content-range": "bytes 0-99/999999999" });
+      const more = () => {
+        while (written < total) {
+          written += piece.length;
+          if (!response.write(piece)) return void response.once("drain", more);
+        }
+        response.end();
+      };
+      response.on("close", ended);
+      more();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as { port: number };
+      const archive = createRemoteArchive(createHttpClient({ allowPrivate: true }), `http://127.0.0.1:${port}/planet.pmtiles`);
+      await expect(archive.read(0, 100)).rejects.toThrow(/more data than was asked for/);
+      await done;
+      // Socket buffers hold a few megabytes at most; the 64 MB were never all sent.
+      expect(written).toBeLessThan(16 * 1024 * 1024);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
