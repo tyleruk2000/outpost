@@ -31,6 +31,7 @@ import type { Parsed } from "../../core/contract.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { entryExists, placeWithoutReplacing, resolveInside } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { storageWriteStream, type WritePlace } from "../../core/synced-write.ts";
 import { VERSION } from "../../core/version.ts";
 import { addEntry } from "../notes/export.ts";
 import { SECTIONS } from "./sections.ts";
@@ -129,6 +130,8 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
       const name = fileNameOf(now);
       let target: string;
       let locationName: string | undefined;
+      // Outpost's own downloads folder is in the data directory, which is this device's own disk.
+      let place: WritePlace = { kind: "internal" };
       const sized = await estimate(ctx, include);
       if (destination.kind === "location") {
         const location = storage.list().find((row) => row.id === destination.locationId);
@@ -143,6 +146,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
           throw new PermanentJobError(`"${EXPORT_FOLDER}" on "${location.name}" is not an ordinary folder, so nothing was written there.`);
         }
         locationName = location.name;
+        place = location;
         target = resolveInside(folder, name);
       } else {
         await fs.promises.mkdir(downloads, { recursive: true });
@@ -154,7 +158,8 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         throw new PermanentJobError(`A file named ${name} or ${name}.part is already there, so nothing was written.`);
       }
       const archive = new ZipArchive({ zlib: { level: 6 } });
-      const written = pipeline(archive, fs.createWriteStream(part, { flags: destination.kind === "location" ? "wx" : "w" }), {
+      // In whole blocks to a network share (`core/synced-write.ts`).
+      const written = pipeline(archive, storageWriteStream(part, place, { flags: destination.kind === "location" ? "wx" : "w" }), {
         signal: run.signal,
       });
       written.catch(() => undefined);

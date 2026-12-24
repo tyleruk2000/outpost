@@ -20,7 +20,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { HttpClient } from "../../core/http.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
-import { syncedWriteStream } from "../../core/synced-write.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import type { FetchContext, Fetcher } from "./types.ts";
 
 /** How often a stale partial file may be thrown away before giving up on this attempt. */
@@ -64,8 +64,8 @@ function validatorOf(etag: string | null, lastModified: string | null): string |
  */
 export const UNSTATED_MAX_BYTES = 8_000_000_000;
 
-/** What a download to a network share is written in: a multiple of every page size Linux uses (4, 16 and 64 KiB). */
-export const NETWORK_BLOCK_BYTES = 1024 * 1024;
+/** What a download to a network share is written in (`core/synced-write.ts`). */
+export { NETWORK_BLOCK_BYTES } from "../../core/synced-write.ts";
 
 /** How much is let through per request to the speed limiter. */
 const THROTTLE_SLICE_BYTES = 16 * 1024;
@@ -247,12 +247,7 @@ async function attempt(client: HttpClient, context: FetchContext, stated: number
           }
         }
       },
-      syncedWriteStream(
-        partPath,
-        { flags: append ? "a" : "w" },
-        undefined,
-        context.network ? { bytes: NETWORK_BLOCK_BYTES, from: received } : undefined,
-      ),
+      storageWriteStream(partPath, { kind: context.network ? "network" : "local" }, { flags: append ? "a" : "w" }, received),
       { signal },
     );
   } else if (!append) {

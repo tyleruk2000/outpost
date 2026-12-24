@@ -12,6 +12,7 @@ import { z } from "zod";
 import { badRequest } from "../../core/errors.ts";
 import { assertMayOpen, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import { DriveGone, driveIsThere, type MergeRun } from "./apply-run.ts";
 import { fileInside } from "./drive.ts";
 
@@ -83,11 +84,13 @@ export function collectionSteps(run: MergeRun) {
             yield chunk;
           }
         },
-        fs.createWriteStream(partial, { flags: "wx" }),
+        // In whole blocks to a network share, and on the disk before it is checked (`core/synced-write.ts`).
+        storageWriteStream(partial, location, { flags: "wx", flush: true }),
         { signal },
       );
       const expected = theirs.sha256?.toLowerCase() ?? null;
-      const actual = await sha256File(partial, { signal });
+      // As the drive or share holds it, not as this device remembers writing it.
+      const actual = await sha256File(partial, { signal, fromStorage: true });
       if (expected ? actual !== expected : (await sha256File(source.file, { signal })) !== actual) {
         throw badRequest("The copy does not match the file on the drive (or the drive’s checksum for it), so it was not kept.");
       }

@@ -12,8 +12,11 @@
  *
  * Use it for anything that writes many megabytes: downloads, moves, copies, backups.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { Writable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { sha256File } from "./hashing.ts";
 
 export const SYNC_EVERY_BYTES = 16 * 1024 * 1024;
 
@@ -53,6 +56,43 @@ export function blocksFor(place: WritePlace, from = 0): Blocks | undefined {
  */
 export function storageWriteStream(file: fs.PathLike, place: WritePlace, options?: Options, from = 0): Writable {
   return syncedWriteStream(file, options, SYNC_EVERY_BYTES, blocksFor(place, from));
+}
+
+/**
+ * Copies a file to a new name in a storage location or on a drive a person named (`wx`: never over a file or
+ * through a link already there), flushed to the disk, then reads the copy back from its storage and compares it
+ * with what was read from `from`. A copy that does not read back the same is removed (it is this call's own, made
+ * a moment ago) and the call fails. Returns the SHA-256 of the file.
+ */
+export async function copyIntoStorage(
+  from: string,
+  to: string,
+  place: WritePlace,
+  options: { signal?: AbortSignal; mode?: number } = {},
+): Promise<string> {
+  const hash = createHash("sha256");
+  try {
+    await pipeline(
+      fs.createReadStream(from, { highWaterMark: 1024 * 1024 }),
+      async function* (chunks: AsyncIterable<Buffer>) {
+        for await (const chunk of chunks) {
+          hash.update(chunk);
+          yield chunk;
+        }
+      },
+      storageWriteStream(to, place, { flags: "wx", flush: true, ...(options.mode === undefined ? {} : { mode: options.mode }) }),
+      { signal: options.signal },
+    );
+    const read = hash.digest("hex");
+    if ((await sha256File(to, { signal: options.signal, fromStorage: true })) !== read) {
+      throw Object.assign(new Error(`The copy at ${to} did not read back the same as what was written to it.`), { code: "EREADBACK" });
+    }
+    return read;
+  } catch (error) {
+    // EEXIST: "wx" found something already at the name, and nothing was made. Anything else: the copy is this call's own.
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") await fs.promises.rm(to, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 export function syncedWriteStream(file: fs.PathLike, options?: Options, every = SYNC_EVERY_BYTES, blocks?: Blocks): Writable {

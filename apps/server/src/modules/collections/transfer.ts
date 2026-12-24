@@ -14,7 +14,7 @@ import { pipeline } from "node:stream/promises";
 import { assertMayOpen } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { isInstanceFile } from "../../core/instance-lock.ts";
-import { syncedWriteStream } from "../../core/synced-write.ts";
+import { storageWriteStream, type WritePlace } from "../../core/synced-write.ts";
 
 export interface TreeDigest {
   sha256: string;
@@ -24,6 +24,8 @@ export interface TreeDigest {
 
 export interface TransferOptions {
   signal?: AbortSignal;
+  /** Where the copy is written (`core/synced-write.ts`): in whole blocks to a network share, or where it is not known. */
+  place?: WritePlace;
   /** Total bytes handled so far, across all files. */
   onProgress?: (bytes: number) => void;
 }
@@ -106,6 +108,7 @@ export async function hashTree(target: string, options: TransferOptions = {}): P
 async function copyFileHashed(
   source: string,
   target: string,
+  place: WritePlace,
   signal: AbortSignal | undefined,
   onBytes: (count: number) => void,
 ): Promise<string> {
@@ -121,7 +124,7 @@ async function copyFileHashed(
       }
     },
     // `flush` asks the drive to really store the bytes before the copy is trusted.
-    syncedWriteStream(target, { flags: "w", flush: true }),
+    storageWriteStream(target, place, { flags: "w", flush: true }),
     { signal },
   );
   return hash.digest("hex");
@@ -147,7 +150,10 @@ export async function copyTree(source: string, target: string, options: Transfer
   for (const file of tree.files) {
     options.signal?.throwIfAborted();
     const to = path.join(target, file.rel);
-    hashes.push({ rel: file.rel, sha256: await copyFileHashed(path.join(source, file.rel), to, options.signal, onBytes) });
+    hashes.push({
+      rel: file.rel,
+      sha256: await copyFileHashed(path.join(source, file.rel), to, options.place ?? "unknown", options.signal, onBytes),
+    });
   }
   return { sha256: combine(tree.isDirectory, hashes), bytes: done, files: tree.files.length };
 }

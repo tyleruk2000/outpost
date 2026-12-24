@@ -210,7 +210,12 @@ again or restore it); `missing` (the location is connected, the file is not).
 ### What is written is read back
 
 A drive or share can silently lose part of what is written, so Outpost reads each
-download back as it arrives and fetches a damaged stretch again. The check reads from the
+download back as it arrives and fetches a damaged stretch again. Everything Outpost writes
+to a network share (downloads, backups, moves, documents added or uploaded, files saved from a
+reference collection, exports) is written in whole 1 MiB blocks: on a Raspberry Pi with 16 KiB
+memory pages, a CIFS share kept zeros for the rest of a page after a write that ended inside
+it. A document moved or added with **move** is read back from its storage before the original
+is deleted. The check reads from the
 drive or share itself, not from what the device still remembers writing, so a share that
 lost part of a file cannot pass it. After three times it
 stops, deletes the file and says the storage is not keeping what is written. Files you

@@ -1,9 +1,11 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { type BackupSchedule, nextBackupSlot, previousBackupSlot, type StoredBackup } from "@outpost/shared";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JobRow } from "../src/core/jobs.ts";
+import { NETWORK_BLOCK_BYTES } from "../src/core/synced-write.ts";
 import { verifyBackupFile } from "../src/modules/backup/archive.ts";
 import { RETRY_AFTER_FAILURE_MS } from "../src/modules/backup/automatic.ts";
 import { BACKUP_FOLDER, backupFileName, parseBackupName, recordName, retentionPlan } from "../src/modules/backup/stored.ts";
@@ -175,6 +177,56 @@ describe("when a backup is due", () => {
     await w.app.ctx.jobs.whenIdle();
     expect(w.app.ctx.jobs.get(started.body.job.id)).toMatchObject({ state: "succeeded" });
     expect((await w.stored())[0]).toMatchObject({ kind: "manual", check: "verified" });
+  });
+});
+
+/**
+ * The writes made to files whose names `wanted` picks: where each ends in its file. The first Raspberry Pi's NAS
+ * share (a kernel with 16 KiB pages, CIFS) kept zeros for the rest of a page after a write that ended inside it.
+ */
+function watchWriteEnds(wanted: (file: string) => boolean): Map<string, number[]> {
+  const ends = new Map<string, number[]>();
+  const files = new Map<number, string>();
+  const open = fs.open;
+  vi.spyOn(fs, "open").mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
+    const done = rest.pop() as (error: NodeJS.ErrnoException | null, fd?: number) => void;
+    return (open as (...args: unknown[]) => void)(file, ...rest, (error: NodeJS.ErrnoException | null, fd?: number) => {
+      if (!error && fd !== undefined && wanted(String(file))) files.set(fd, String(file));
+      done(error, fd);
+    });
+  }) as never);
+  const write = fs.write;
+  vi.spyOn(fs, "write").mockImplementation(((fd: number, buffer: Buffer, ...rest: unknown[]) => {
+    const file = files.get(fd);
+    if (file !== undefined) {
+      const list = ends.get(file) ?? [];
+      list.push((list.at(-1) ?? 0) + buffer.length);
+      ends.set(file, list);
+    }
+    return (write as (...args: unknown[]) => void)(fd, buffer, ...rest);
+  }) as never);
+  return ends;
+}
+
+describe("writing to a network share", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("writes a backup to a network location only in whole blocks, but for its very end", async () => {
+    const w = await world();
+    await choose(w);
+    // Something in the data folder to make the backup larger than one block.
+    const attachments = path.join(w.app.ctx.config.dataDir, "attachments", "big");
+    fs.mkdirSync(attachments, { recursive: true });
+    fs.writeFileSync(path.join(attachments, "noise.bin"), randomBytes(3_000_000));
+    const ends = watchWriteEnds((file) => file.includes(BACKUP_FOLDER));
+    const job = await backUpNow(w);
+    expect(job.state).toBe("succeeded");
+    expect((await w.stored())[0]).toMatchObject({ check: "verified" });
+    const written = [...ends.values()].filter((list) => list.length > 0);
+    expect(written).toHaveLength(1);
+    const list = written[0]!;
+    expect(list.at(-1)!).toBeGreaterThan(NETWORK_BLOCK_BYTES);
+    expect(list.slice(0, -1).filter((end) => end % NETWORK_BLOCK_BYTES !== 0)).toEqual([]);
   });
 });
 

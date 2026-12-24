@@ -3,7 +3,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { syncedWriteStream } from "../src/core/synced-write.ts";
+import { storageRead } from "../src/core/storage-read.ts";
+import { blocksFor, copyIntoStorage, NETWORK_BLOCK_BYTES, syncedWriteStream } from "../src/core/synced-write.ts";
 import { testBytes } from "./fixtures/downloads/file-server.ts";
 import { tempDir } from "./temp.ts";
 
@@ -67,5 +68,43 @@ describe("a write stream that hands what it wrote to the disk as it goes", () =>
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(fs.readFileSync(file).equals(body)).toBe(true);
+  });
+});
+
+describe("writing into a storage location", () => {
+  it("is in whole blocks to a network share or a place whose kind is not known, and as it comes to this device's own disks", () => {
+    expect(blocksFor({ kind: "network" }, 1000)).toEqual({ bytes: NETWORK_BLOCK_BYTES, from: 1000 });
+    expect(blocksFor("unknown")).toEqual({ bytes: NETWORK_BLOCK_BYTES, from: 0 });
+    for (const kind of ["internal", "external", "volume"]) expect(blocksFor({ kind })).toBeUndefined();
+  });
+
+  it("copies to a new name, reads the copy back, and never writes over what is already there", async () => {
+    const from = path.join(dir, "copy-from.bin");
+    const body = testBytes(3 * NETWORK_BLOCK_BYTES + 5, 6);
+    fs.writeFileSync(from, body);
+    const to = path.join(dir, "copy-to.bin");
+    const read: string[] = [];
+    const open = storageRead.open;
+    vi.spyOn(storageRead, "open").mockImplementation(async (file: string) => {
+      read.push(file);
+      return open(file);
+    });
+    expect(await copyIntoStorage(from, to, { kind: "network" })).toMatch(/^[0-9a-f]{64}$/);
+    expect(fs.readFileSync(to).equals(body)).toBe(true);
+    expect(read).toEqual([to]);
+    fs.writeFileSync(to, "someone's own");
+    await expect(copyIntoStorage(from, to, { kind: "network" })).rejects.toMatchObject({ code: "EEXIST" });
+    expect(fs.readFileSync(to, "utf8")).toBe("someone's own");
+  });
+
+  it("removes a copy that does not read back as written, and says so", async () => {
+    const from = path.join(dir, "lost-from.bin");
+    fs.writeFileSync(from, testBytes(100_000, 7));
+    const elsewhere = path.join(dir, "what-the-share-kept.bin");
+    fs.writeFileSync(elsewhere, Buffer.alloc(100_000));
+    vi.spyOn(storageRead, "open").mockImplementation(async () => ({ handle: await fs.promises.open(elsewhere, "r"), direct: true }));
+    const to = path.join(dir, "lost-to.bin");
+    await expect(copyIntoStorage(from, to, { kind: "network" })).rejects.toMatchObject({ code: "EREADBACK" });
+    expect(fs.existsSync(to)).toBe(false);
   });
 });

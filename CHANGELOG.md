@@ -428,7 +428,8 @@ entry below says so where it applies; in short:
   is staged and checked before it is applied and keeps what it replaces; a power cut
   part-way is finished at the next start.
 - **Scheduled backups**, daily or weekly, off until a location is chosen. Each is read
-  back and checked. A disconnected location is skipped, never replaced by another, and a
+  back and checked, and written to a network share in whole blocks (a CIFS share on a
+  Raspberry Pi with 16 KiB pages kept zeros after a write that ended inside a page). A disconnected location is skipped, never replaced by another, and a
   backup slept through is made on waking. The newest seven scheduled and seven
   hand-started are kept by default, and only files Outpost can read as its own backups
   are ever removed.

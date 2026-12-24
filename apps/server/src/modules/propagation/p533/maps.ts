@@ -22,7 +22,7 @@ import type { AppContext } from "../../../core/context.ts";
 import { AppError, conflict } from "../../../core/errors.ts";
 import { createHttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { syncedWriteStream } from "../../../core/synced-write.ts";
+import { storageWriteStream } from "../../../core/synced-write.ts";
 import type { CollectionRow } from "../../collections/service.ts";
 import type { DownloadRow, Fetcher, Installer } from "../../downloads/types.ts";
 import { MapsBundle, type MapsManifest, P533_MANIFEST } from "./files.ts";
@@ -113,7 +113,8 @@ export function createMapsFetcher(
             }
           }
         },
-        syncedWriteStream(partPath, { flags: "a" }),
+        // From where the file ends, in whole blocks when the download is on a network share.
+        storageWriteStream(partPath, { kind: context.network ? "network" : "local" }, { flags: "a" }, have),
         { signal },
       );
       if (have < end)

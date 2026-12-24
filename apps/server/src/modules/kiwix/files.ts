@@ -28,7 +28,7 @@ import { newId } from "../../core/ids.ts";
 import { extensionOf, formatForExt } from "../../core/ingest/file-types.ts";
 import { describeWriteError } from "../../core/ingest/staging.ts";
 import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
-import { syncedWriteStream } from "../../core/synced-write.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import { documents as documentsTable } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 
@@ -194,10 +194,16 @@ export function registerArchiveFiles(app: FastifyInstance, ctx: AppContext, opti
     return found;
   }
 
-  async function destination(): Promise<{ id: string; name: string; path: string; freeBytes: number | null }> {
+  async function destination(): Promise<{ id: string; name: string; path: string; kind: string; freeBytes: number | null }> {
     const location = documents.uploadLocation();
     const stats = await statfs(location.path).catch(() => undefined);
-    return { id: location.id, name: location.name, path: location.path, freeBytes: stats ? stats.bavail * stats.bsize : null };
+    return {
+      id: location.id,
+      name: location.name,
+      path: location.path,
+      kind: location.kind,
+      freeBytes: stats ? stats.bavail * stats.bsize : null,
+    };
   }
 
   /** Copies under way, by collection and path, so that a second request for the same file joins the first. */
@@ -284,8 +290,9 @@ export function registerArchiveFiles(app: FastifyInstance, ctx: AppContext, opti
             yield chunk;
           }
         },
-        // A new name of Outpost's, made with "wx": a link or a file already at it is never written through.
-        syncedWriteStream(temp, { flags: "wx" }),
+        // A new name of Outpost's, made with "wx": a link or a file already at it is never written through. In whole
+        // blocks to a network share (`core/synced-write.ts`).
+        storageWriteStream(temp, place, { flags: "wx" }),
         { signal },
       );
       clearTimeout(timer);

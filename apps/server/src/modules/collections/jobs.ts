@@ -16,6 +16,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
 import { entryExists, pathExists, placeWithoutReplacing, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError } from "../../core/jobs.ts";
+import type { WritePlace } from "../../core/synced-write.ts";
 import { type collections, downloads } from "../../db/schema.ts";
 import type { CollectionRow, MovedFrom } from "./service.ts";
 import { copyTree, hashTree, UnsupportedEntryError } from "./transfer.ts";
@@ -149,7 +150,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     await storage.assertSpace(targetLocationId, size);
 
     host.write(row.id, { status: "moving" });
-    const moved = await copyAndSwitch(run, row, from, target, size, targetName);
+    const moved = await copyAndSwitch(run, row, from, target, size, targetName, storage.get(targetLocationId));
     await host.notifyMoved(moved, from);
 
     // Only now, with a verified copy in place and the record pointing at it.
@@ -181,6 +182,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     target: string,
     size: number,
     targetName: string,
+    place: WritePlace,
   ): Promise<CollectionRow> {
     const part = `${target}.part`;
     let switched = false;
@@ -191,6 +193,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
 
       run.progress({ current: 0, total: size * 2, message: `Copying to ${targetName}` });
       const read = await copyTree(from.path, part, {
+        place,
         signal: run.signal,
         onProgress: (bytes) => run.progress({ current: bytes }),
       });

@@ -9,9 +9,11 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { pipeline } from "node:stream/promises";
+import { finished, pipeline } from "node:stream/promises";
 import { AppError } from "../errors.ts";
 import { assertMayOpen, linkExactly, openRegularFile, READ_NO_FOLLOW } from "../fs-safe.ts";
+import { sha256File } from "../hashing.ts";
+import { copyIntoStorage, storageWriteStream, type WritePlace } from "../synced-write.ts";
 import { assertContentMatches, type FileFormat, formatForName, SNIFF_BYTES } from "./file-types.ts";
 
 export const INCOMING_DIR = "documents/.incoming";
@@ -74,8 +76,21 @@ export async function discardPart(partPath: string): Promise<void> {
   await fs.promises.rm(partPath, { force: true }).catch(() => undefined);
 }
 
+/**
+ * Reads a copy just written back from the drive or share it is on (not from what this device remembers writing)
+ * and refuses it unless it is the file that was read: before a person's original is deleted on the strength of
+ * it, and before a document is recorded with a checksum it does not have.
+ */
+export async function assertReadsBack(file: string, sha256: string, originalName: string, locationName: string): Promise<void> {
+  if ((await sha256File(file, { fromStorage: true })) === sha256) return;
+  throw new AppError(
+    "conflict",
+    `The copy of "${originalName}" on "${locationName}" did not read back the same as the original, so it was not added and the original was left where it was. "${locationName}" may not be keeping what is written to it: check the drive or share, or add it to another location.`,
+  );
+}
+
 export interface StageOptions {
-  location: { id: string; name: string; path: string };
+  location: { id: string; name: string; path: string; kind: string };
   /** The location's incoming folder (`INCOMING_DIR`), checked as a place Outpost writes. */
   incoming: string;
   originalName: string;
@@ -98,19 +113,22 @@ export async function stageStream(source: AsyncIterable<Buffer>, options: StageO
   let head: Buffer = Buffer.alloc(0);
   let pending: Buffer[] | undefined = [];
   let partPath: string | undefined;
-  let handle: fs.promises.FileHandle | undefined;
+  // In whole blocks to a network share (`core/synced-write.ts`).
+  let out: ReturnType<typeof storageWriteStream> | undefined;
 
-  const write = async (chunk: Buffer) => {
-    let offset = 0;
-    while (offset < chunk.length) offset += (await handle!.write(chunk, offset)).bytesWritten;
-  };
+  const write = (chunk: Buffer) =>
+    new Promise<void>((resolve, reject) => {
+      out!.write(chunk, (error) => (error ? reject(error) : resolve()));
+    });
   /** Checks the type against the first bytes, then opens the part file and catches up. */
   const begin = async (complete: boolean) => {
     head = Buffer.concat(pending!);
     pending = undefined;
     assertContentMatches(format, head.subarray(0, SNIFF_BYTES), complete, originalName);
     partPath = await newPartPath(options.incoming);
-    handle = await fs.promises.open(partPath, "wx");
+    out = storageWriteStream(partPath, location, { flags: "wx" });
+    // Its failure is the write's, passed on by the next write or by its end.
+    out.on("error", () => undefined);
     await write(head);
     head = Buffer.from(head.subarray(0, SNIFF_BYTES));
   };
@@ -129,11 +147,16 @@ export async function stageStream(source: AsyncIterable<Buffer>, options: StageO
     }
     if (options.wasTruncated?.()) throw tooLarge(originalName, maxBytes);
     if (pending) await begin(true);
-    await handle!.close();
-    handle = undefined;
+    const closing = out!;
+    out = undefined;
+    closing.end();
+    await finished(closing);
     return { partPath: partPath!, owned: true, locationId: location.id, originalName, format, sha256: hash.digest("hex"), sizeBytes, head };
   } catch (error) {
-    await handle?.close().catch(() => undefined);
+    if (out) {
+      out.destroy();
+      await finished(out).catch(() => undefined);
+    }
     if (partPath) await discardPart(partPath);
     throw describeWriteError(error, location.name);
   }
@@ -165,7 +188,8 @@ export async function moveFile(from: string, to: string): Promise<void> {
     await fs.promises.rename(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    await fs.promises.copyFile(from, to);
+    // Outpost's own part file, across a mount inside the location: copied, read back, and only then removed.
+    await copyIntoStorage(from, to, "unknown");
     await fs.promises.rm(from, { force: true });
   }
 }
@@ -263,6 +287,8 @@ export async function moveOriginal(
   expected: FileIdentity,
   name: string,
   whereNow: string,
+  /** What the copy must read back as, and where it is written: across drives the original goes on the strength of it. */
+  check: { sha256: string; place: WritePlace & { name?: string } },
 ): Promise<{ leftAtSource: boolean }> {
   try {
     await fs.promises.rename(from, to);
@@ -274,10 +300,17 @@ export async function moveOriginal(
     });
     try {
       if (!sameIdentity(await handle.stat({ bigint: true }), expected)) throw changedWhileRead(name);
-      await pipeline(handle.createReadStream({ start: 0, autoClose: false }), fs.createWriteStream(to, { flags: "wx" }));
+      // In whole blocks to a network share, and on the disk before it is closed.
+      await pipeline(
+        handle.createReadStream({ start: 0, autoClose: false }),
+        storageWriteStream(to, check.place, { flags: "wx", flush: true }),
+      );
       // Written to while it was copied: the copy may be half of each.
       if (!sameIdentity(await handle.stat({ bigint: true }), expected)) throw changedWhileRead(name);
       if (BigInt((await fs.promises.stat(to)).size) !== expected.size) throw changedWhileRead(name);
+      // Read back from where it was written before the original goes.
+      const placeName = check.place !== "unknown" && check.place.name ? check.place.name : "the library";
+      await assertReadsBack(to, check.sha256, name, placeName);
     } catch (copyError) {
       // Only Outpost's own copy, made with "wx" so that it can be nothing else, is removed.
       if ((copyError as NodeJS.ErrnoException).code !== "EEXIST") await fs.promises.rm(to, { force: true }).catch(() => undefined);

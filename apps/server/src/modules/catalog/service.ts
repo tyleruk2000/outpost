@@ -27,8 +27,8 @@ import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, classifyNetworkError, conflict, messageOf, notFound } from "../../core/errors.ts";
 import { pathExists, safeFileName } from "../../core/fs-safe.ts";
-import { sha256File } from "../../core/hashing.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
+import { copyIntoStorage } from "../../core/synced-write.ts";
 import { catalogCache } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { mostBytes } from "../downloads/http-fetcher.ts";
@@ -727,8 +727,8 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     const relPath = await freeDestination(locationId, safeFileName(path.basename(file.path), "document"), version);
     const target = await storage.resolveChecked(locationId, relPath);
     await fs.promises.mkdir(path.dirname(target), { recursive: true });
-    // COPYFILE_EXCL: never write over a file that appeared in the meantime.
-    await fs.promises.copyFile(file.path, target, fs.constants.COPYFILE_EXCL);
+    // Made new ("wx"): never over a file that appeared in the meantime. Read back from the drive or share it is on.
+    const sha256 = await copyIntoStorage(file.path, target, storage.get(locationId));
 
     let collection: CollectionRow;
     try {
@@ -736,7 +736,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
         ...bundledRecord(entry, locationId, relPath),
         kind: "file",
         sizeBytes: file.sizeBytes,
-        sha256: await sha256File(target),
+        sha256,
       });
     } catch (error) {
       // Nothing records the copy, so it would only be clutter. It is Outpost's own copy, made a moment ago.
@@ -760,7 +760,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     await fs.promises.mkdir(target);
     try {
       for (const chapter of book.chapters) {
-        await fs.promises.copyFile(chapter.path, path.join(target, chapter.fileName), fs.constants.COPYFILE_EXCL);
+        await copyIntoStorage(chapter.path, path.join(target, chapter.fileName), storage.get(locationId));
       }
       return await ctx.services.books.create({
         collection: bundledRecord(entry, locationId, relPath),

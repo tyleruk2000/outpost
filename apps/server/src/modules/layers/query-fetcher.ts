@@ -6,13 +6,13 @@
  * resumed part-way, so a retry asks again from the start; retries are the download
  * manager's, with its back-off.
  */
-import fs from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PROJECT_CLIENT_NAME } from "../../core/client-name.ts";
 import { AppError } from "../../core/errors.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import type { Fetcher } from "../downloads/types.ts";
 
 export const QUERY_FETCHER = "reference-query";
@@ -68,7 +68,7 @@ export function createQueryFetcher(client: HttpClient, options: { gapMs?: number
     return release;
   }
 
-  return async ({ download, partPath, signal, throttle, progress }) => {
+  return async ({ download, partPath, signal, throttle, progress, network }) => {
     const spec = (download.meta as { query?: QuerySpec }).query;
     if (!spec) throw new PermanentJobError("This download does not say what to ask.");
     const host = new URL(spec.url).hostname;
@@ -118,7 +118,7 @@ export function createQueryFetcher(client: HttpClient, options: { gapMs?: number
             yield chunk;
           }
         },
-        fs.createWriteStream(partPath, { flags: "w" }),
+        storageWriteStream(partPath, { kind: network ? "network" : "local" }, { flags: "w" }),
         { signal },
       );
       progress(received, received);

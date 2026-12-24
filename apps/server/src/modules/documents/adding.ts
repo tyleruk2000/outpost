@@ -24,6 +24,7 @@ import {
   SUPPORTED_TYPES_TEXT,
 } from "../../core/ingest/file-types.ts";
 import {
+  assertReadsBack,
   changedWhileRead,
   describeWriteError,
   discardPart,
@@ -42,6 +43,7 @@ import {
   tooLarge,
 } from "../../core/ingest/staging.ts";
 import type { JobRow } from "../../core/jobs.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import { documents } from "../../db/schema.ts";
 import type { LocationRow } from "../storage/service.ts";
 import type { DocumentReading } from "./reading.ts";
@@ -200,7 +202,10 @@ export function createDocumentAdding(
           // A person's own file is checked after the rename: anything else swapped in at the last moment goes
           // back to its old name if that is free, and is otherwise left where it is, with the person told where.
           if (staged.identity) {
-            const { leftAtSource } = await moveOriginal(staged.partPath, finalPath, staged.identity, staged.originalName, whereNow);
+            const { leftAtSource } = await moveOriginal(staged.partPath, finalPath, staged.identity, staged.originalName, whereNow, {
+              sha256: staged.sha256,
+              place: location,
+            });
             if (leftAtSource) note = ORIGINAL_LEFT;
           } else await moveFile(staged.partPath, finalPath);
           moved = true;
@@ -319,7 +324,11 @@ export function createDocumentAdding(
           await storage.assertSpace(location.id, stat.size);
           partPath = await newPartPath(incoming);
           try {
-            await pipeline(handle.createReadStream({ start: 0, autoClose: false }), fs.createWriteStream(partPath));
+            // In whole blocks to a network share, and on the disk before it is closed (`core/synced-write.ts`).
+            await pipeline(
+              handle.createReadStream({ start: 0, autoClose: false }),
+              storageWriteStream(partPath, location, { flags: "wx", flush: true }),
+            );
             const after = await handle.stat({ bigint: true });
             if (
               (await fs.promises.stat(partPath)).size !== stat.size ||
@@ -331,6 +340,8 @@ export function createDocumentAdding(
                 `"${originalName}" changed while it was being copied. Try again once it is no longer being written.`,
               );
             }
+            // As the drive or share holds it: with "move", the original is deleted on the strength of this copy.
+            await assertReadsBack(partPath, sha256, originalName, location.name);
           } catch (error) {
             await discardPart(partPath);
             throw describeWriteError(error, location.name);

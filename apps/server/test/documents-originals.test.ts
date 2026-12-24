@@ -4,10 +4,12 @@
  * cannot be put back, not when it changes while it is copied between drives.
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { identityOf, moveOriginal, readHead } from "../src/core/ingest/staging.ts";
+import { identityOf, moveOriginal, readHead, stageStream } from "../src/core/ingest/staging.ts";
+import { NETWORK_BLOCK_BYTES } from "../src/core/synced-write.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
@@ -20,6 +22,19 @@ afterEach(async () => {
 });
 
 const exdev = () => Object.assign(new Error("cross-device link not permitted"), { code: "EXDEV" });
+const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
+
+/** A share that stores zeros for what it is sent, for the files `wanted` picks (the first Pi's NAS lost the tail of a page so). */
+function zeroingShare(wanted: (file: string) => boolean): void {
+  const create = fs.createWriteStream;
+  vi.spyOn(fs, "createWriteStream").mockImplementation(((file: fs.PathLike, options?: never) => {
+    const real = create(file, options);
+    if (!wanted(String(file))) return real;
+    const write = real.write.bind(real);
+    real.write = ((chunk: Buffer, ...rest: never[]) => write(Buffer.alloc(chunk.length), ...rest)) as never;
+    return real;
+  }) as never);
+}
 const documentFolders = (root: string) => fs.readdirSync(path.join(root, "documents")).filter((name) => name !== ".incoming");
 
 describe("putting back what was swapped in", () => {
@@ -100,6 +115,64 @@ describe("moving between drives", () => {
     expect(fs.readFileSync(source, "utf8")).toBe("A newer version.");
     expect(fs.readFileSync(path.join(location.path, outcome.document.relPath), "utf8")).toBe("The version that was read.");
   });
+
+  it("keeps the original, and adds nothing, when the copy into the library does not read back as it was written", async () => {
+    const { documents, storage } = app.ctx.services;
+    const location = storage.getDefault();
+    const source = path.join(app.dir, "from-a-stick.txt");
+    fs.writeFileSync(source, "The only copy of these notes.");
+    const incoming = path.join(location.path, "documents", ".incoming");
+    const stat = fs.promises.stat;
+    vi.spyOn(fs.promises, "stat").mockImplementation((async (file: fs.PathLike, ...rest: unknown[]) => {
+      const result = await stat(file, ...(rest as []));
+      // The source is on another drive.
+      return String(file) === incoming ? Object.assign(result, { dev: result.dev + 1 }) : result;
+    }) as typeof fs.promises.stat);
+    zeroingShare((file) => file.startsWith(incoming));
+    const error = await documents.ingestFile({ sourcePath: source, originalName: "from-a-stick.txt", move: true }).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "conflict", message: expect.stringMatching(/did not read back the same/) });
+    expect(fs.readFileSync(source, "utf8")).toBe("The only copy of these notes.");
+    expect(documents.list().total).toBe(0);
+    expect(fs.readdirSync(incoming)).toEqual([]);
+  });
+});
+
+describe("uploading to a network share", () => {
+  it("writes what arrives in whole blocks", async () => {
+    const share = path.join(app.dir, "storage", "nas");
+    fs.mkdirSync(share, { recursive: true });
+    const nas = await app.ctx.services.storage.add({ name: "NAS", path: share, kind: "network" });
+    const incoming = path.join(share, "documents", ".incoming");
+    const files = new Map<number, number[]>();
+    const open = fs.open;
+    vi.spyOn(fs, "open").mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
+      const done = rest.pop() as (error: NodeJS.ErrnoException | null, fd?: number) => void;
+      return (open as (...args: unknown[]) => void)(file, ...rest, (error: NodeJS.ErrnoException | null, fd?: number) => {
+        if (!error && fd !== undefined && String(file).startsWith(incoming)) files.set(fd, []);
+        done(error, fd);
+      });
+    }) as never);
+    const write = fs.write;
+    vi.spyOn(fs, "write").mockImplementation(((fd: number, buffer: Buffer, ...rest: unknown[]) => {
+      const ends = files.get(fd);
+      if (ends) ends.push((ends.at(-1) ?? 0) + buffer.length);
+      return (write as (...args: unknown[]) => void)(fd, buffer, ...rest);
+    }) as never);
+    const line = Buffer.from("The tide came in at noon and went out again.\n");
+    const pieces = Array.from({ length: 60_000 }, () => line);
+    const staged = await stageStream(
+      (async function* () {
+        yield* pieces;
+      })(),
+      { location: nas, incoming, originalName: "log.txt", maxBytes: 10 ** 9 },
+    );
+    const total = line.length * pieces.length;
+    expect(staged.sizeBytes).toBe(total);
+    expect(fs.readFileSync(staged.partPath).length).toBe(total);
+    const ends = [...files.values()].filter((list) => list.length > 0);
+    expect(ends).toHaveLength(1);
+    expect(ends[0]!.filter((end) => end % NETWORK_BLOCK_BYTES !== 0)).toEqual([total]);
+  });
 });
 
 describe("moveOriginal across drives", () => {
@@ -114,7 +187,12 @@ describe("moveOriginal across drives", () => {
   it("copies through the file it opened and removes the original by name only while it is still that file", async () => {
     const { from, to, identity } = files();
     vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(exdev());
-    expect(await moveOriginal(from, to, identity, "original.txt", "the test folder")).toEqual({ leftAtSource: false });
+    expect(
+      await moveOriginal(from, to, identity, "original.txt", "the test folder", {
+        sha256: sha256("The original."),
+        place: { kind: "internal" },
+      }),
+    ).toEqual({ leftAtSource: false });
     expect(fs.readFileSync(to, "utf8")).toBe("The original.");
     expect(fs.existsSync(from)).toBe(false);
   });
@@ -127,9 +205,25 @@ describe("moveOriginal across drives", () => {
       if (String(file) === from && fs.existsSync(to)) fs.writeFileSync(from, "Saved again, longer than before.");
       return lstat(file, ...(rest as []));
     }) as typeof fs.promises.lstat);
-    expect(await moveOriginal(from, to, identity, "original.txt", "the test folder")).toEqual({ leftAtSource: true });
+    expect(
+      await moveOriginal(from, to, identity, "original.txt", "the test folder", {
+        sha256: sha256("The original."),
+        place: { kind: "internal" },
+      }),
+    ).toEqual({ leftAtSource: true });
     expect(fs.readFileSync(from, "utf8")).toBe("Saved again, longer than before.");
     expect(fs.readFileSync(to, "utf8")).toBe("The original.");
+  });
+
+  it("keeps the original when the copy does not read back as it was written, and removes only that copy", async () => {
+    const { from, to, identity } = files();
+    vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(exdev());
+    zeroingShare((file) => file === to);
+    await expect(
+      moveOriginal(from, to, identity, "original.txt", "the test folder", { sha256: sha256("The original."), place: { kind: "network" } }),
+    ).rejects.toMatchObject({ code: "conflict", message: expect.stringMatching(/did not read back the same/) });
+    expect(fs.readFileSync(from, "utf8")).toBe("The original.");
+    expect(fs.existsSync(to)).toBe(false);
   });
 
   it("refuses a link in the original's place, copying nothing", async () => {
@@ -137,7 +231,9 @@ describe("moveOriginal across drives", () => {
     fs.rmSync(from);
     fs.symlinkSync(path.join(app.dir, "elsewhere.txt"), from);
     vi.spyOn(fs.promises, "rename").mockRejectedValueOnce(exdev());
-    await expect(moveOriginal(from, to, identity, "original.txt", "the test folder")).rejects.toMatchObject({ code: "conflict" });
+    await expect(
+      moveOriginal(from, to, identity, "original.txt", "the test folder", { sha256: sha256("The original."), place: { kind: "internal" } }),
+    ).rejects.toMatchObject({ code: "conflict" });
     expect(fs.existsSync(to)).toBe(false);
     expect(fs.lstatSync(from).isSymbolicLink()).toBe(true);
   });

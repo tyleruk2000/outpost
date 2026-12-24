@@ -20,6 +20,7 @@ import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-s
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { goneSignal } from "../../core/request-gone.ts";
+import { storageWriteStream } from "../../core/synced-write.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
 import { PROVIDERS } from "./providers.ts";
 import { createQueryFetcher, QUERY_FETCHER } from "./query-fetcher.ts";
@@ -296,7 +297,8 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
           const target = await ctx.services.storage.resolveChecked(location.id, relPath);
           const temp = await ctx.services.storage.resolveChecked(location.id, `${relPath}.uploading`);
           saved = { locationId: location.id, relPath, target, temp };
-          await pipeline(part.file, fs.createWriteStream(temp, { flags: "wx" }));
+          // In whole blocks to a network share (`core/synced-write.ts`).
+          await pipeline(part.file, storageWriteStream(temp, location, { flags: "wx" }));
           if (part.file.truncated) {
             throw new AppError("too_large", "That file is larger than 32 MB. Put it in a storage location and import it from there.");
           }

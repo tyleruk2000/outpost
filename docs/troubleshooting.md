@@ -172,6 +172,18 @@ downloaded once more from the start; this message means the second copy failed t
 Nothing was installed or kept. Press **Retry** later. If it fails again, **Refresh** on
 Explore and start afresh, or download to the device's own storage.
 
+### "The copy … did not read back the same as the original…"
+
+A document being moved or added did not read back from its storage as it was written. The
+original was left where it was, and only the copy was removed. Check the drive or share, or
+choose another location.
+
+### "… already has a file at … with the same contents as this document…"
+
+A move found a copy of the document already at its name, perhaps one an earlier move left
+when Outpost stopped. Outpost neither uses nor removes a file it did not just make. If the
+file is not one you keep, delete it and move the document again.
+
 ### "… is not keeping what is written to it"
 
 The storage read back differently from what was written, three times in one download.
@@ -513,6 +525,11 @@ another in **Settings → Automatic backups**.
 It did not read back correctly, or the check was interrupted. It does not count towards
 those kept. If it keeps happening, suspect the disk or network. Failing backups are tried
 less often, and only the newest two failures are kept.
+
+On a network share, earlier versions wrote backups as they were made, and a
+Raspberry Pi with 16 KiB memory pages could leave the rest of a page as zeros on a CIFS share
+(the check then says, for example, "too many bytes in the stream"). Backups to a network share
+are now written in whole 1 MiB blocks, as downloads are.
 
 ### A file in `outpost-backups` is not in the list, or is never removed
 
