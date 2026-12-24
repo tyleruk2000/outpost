@@ -189,6 +189,24 @@ describe("resuming", () => {
     expect(row.sha256Actual).toBe(sha256(body));
   });
 
+  it("says in plain words that the connection was cut, and that it is waiting to retry", async () => {
+    app = await createTestApp();
+    const server = await fileServer();
+    const body = testBytes(400_000, 8);
+    server.routes.set("/cut.zim", { body, dropAfterBytes: 150_000, beforeDrop: partFileHolds(app, 150_000), drops: 1 });
+
+    const started = await downloads(app).start(request(server, "/cut.zim", "collections/zim/cut.zim", { kind: "zim" }));
+    const waiting = await waitFor(() => {
+      const row = downloads(app!).get(started.id)!;
+      return row.state === "queued" && downloads(app!).toDto(row).error ? downloads(app!).toDto(row) : undefined;
+    }, "the download to wait for its retry");
+
+    expect(waiting.message).toBe("Waiting to retry");
+    expect(waiting.error).not.toMatch(/terminated|other side closed|socket/i);
+    expect(waiting.error).toBe("The connection was interrupted. Outpost will continue from where it stopped.");
+    expect((await settled(app, started.id)).state).toBe("completed");
+  });
+
   it("starts again cleanly when the server ignores the Range request", async () => {
     app = await createTestApp();
     const server = await fileServer();

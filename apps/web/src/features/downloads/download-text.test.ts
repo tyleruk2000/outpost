@@ -28,15 +28,37 @@ describe("describing a download", () => {
     expect(describeDownload(download({ state: "verifying", message: "Installing" })).status).toBe("Installing");
   });
 
-  it("uses the server's words while waiting to retry", () => {
-    const message = "No connection. This download will resume when the network is back.";
+  it("says it is waiting first, then the server's words for why, while waiting to retry", () => {
+    const error = "No connection. This download will resume when the network is back.";
     const view = describeDownload(
-      download({ state: "queued", error: message, errorKind: "offline", bytesPerSecond: null, etaSeconds: null }),
+      download({
+        state: "queued",
+        error,
+        errorKind: "offline",
+        message: "Waiting for a connection",
+        bytesPerSecond: null,
+        etaSeconds: null,
+      }),
     );
-    expect(view.status).toBe(message);
-    expect(view.detail).toBe("412 MB of 1.90 GB so far");
+    expect(view.status).toBe("Waiting for a connection");
+    expect(view.detail).toBe(`${error} 412 MB of 1.90 GB so far.`);
     expect(view.alive).toBe(false);
     expect(view.tone).toBe("normal");
+  });
+
+  it("does not hide that a download cut part-way will try again", () => {
+    const error = "The connection was interrupted. Outpost will continue from where it stopped.";
+    const view = describeDownload(
+      download({ state: "queued", error, errorKind: "transient", message: "Waiting to retry", bytesPerSecond: null, etaSeconds: null }),
+    );
+    expect(view.status).toBe("Waiting to retry");
+    expect(view.detail).toBe(`${error} 412 MB of 1.90 GB so far.`);
+    // Without the server's message, the state still leads.
+    expect(describeDownload(download({ state: "queued", error, errorKind: "transient", message: null })).status).toBe("Waiting to retry");
+    expect(describeDownload(download({ state: "queued", error, errorKind: "offline", message: null })).status).toBe(
+      "Waiting for a connection",
+    );
+    expect(describeDownload(download({ state: "queued", error, receivedBytes: 0, message: null })).detail).toBe(error);
   });
 
   it("covers waiting, paused, failed, cancelled and completed", () => {

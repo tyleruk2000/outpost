@@ -106,7 +106,11 @@ describe("Downloads", () => {
     expect(active.getByText("412 MB of 1.90 GB")).toBeInTheDocument();
     expect(active.getByText("2.10 MB/s, 4 minutes left")).toBeInTheDocument();
     expect(active.getByText("Checking the file against its checksum")).toBeInTheDocument();
-    expect(active.getByText("No connection. This download will resume when the network is back.")).toBeInTheDocument();
+    // A download that stopped says it is waiting first, then why, then what it has.
+    expect(active.getByText("Waiting for a connection")).toBeInTheDocument();
+    expect(
+      active.getByText("No connection. This download will resume when the network is back. 412 MB of 1.90 GB so far."),
+    ).toBeInTheDocument();
     expect(active.getByText("Paused at 412 MB of 1.90 GB")).toBeInTheDocument();
     expect(active.getAllByText("To Internal storage")).toHaveLength(4);
     expect(active.getByRole("button", { name: "Pause Best of Wikipedia" })).toBeInTheDocument();

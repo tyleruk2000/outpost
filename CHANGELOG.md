@@ -138,7 +138,9 @@ entry below says so where it applies; in short:
 - **Downloads.** Pause, resume and retry; transfers that carry on across mirrors;
   checksum checks; a shared speed limit; a queue forecast and history. A download is held
   to the catalogue's size, and what is written to storage is read back against a checksum
-  per megabyte, with a bad part fetched again.
+  per megabyte, with a bad part fetched again. A download that stopped says it is waiting
+  to retry, or for a connection, before saying why, in words rather than the network
+  library's ("terminated").
 
 **Notes**
 

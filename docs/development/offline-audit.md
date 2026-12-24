@@ -19,7 +19,9 @@ off; and fetch nothing from the internet without a press.
 - **A failed fetch is said in words.** A background job that fails for want of a network
   stores "The site this needs could not be reached: this computer has no internet
   connection, or the site is down…" (`networkSentence`, `core/errors.ts`), not undici's
-  "fetch failed". The browser's own failure reads "The Outpost server is not responding".
+  "fetch failed". A body cut part-way (undici's "terminated") and a refused certificate
+  (often a wrong clock) have sentences of their own, and a download waiting to retry says
+  "Waiting to retry" before why. The browser's own failure reads "The Outpost server is not responding".
 - **Nothing is fetched at start or on a timer for a new purpose.** Two things carry on
   an earlier press with nobody pressing: a job left unfinished at shutdown (a download, a
   layer import, the P.533 build) resumes on start, and a failed job is retried on a

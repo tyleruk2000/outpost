@@ -12,8 +12,17 @@ import { useDownloadAction, useRemoveDownload } from "./use-downloads";
  * Where one download stands: a bar fed by real bytes, then the numbers in words. Amber
  * while bytes are arriving or being checked; grey when it is waiting or paused.
  */
-export function DownloadProgress({ download, className }: { download: DownloadDto; className?: string }) {
-  const view = describeDownload(download);
+export function DownloadProgress({
+  download,
+  className,
+  stateShown,
+}: {
+  download: DownloadDto;
+  className?: string;
+  /** The state is already said beside this (a download's own page), so a stalled download leads with why. */
+  stateShown?: boolean;
+}) {
+  const view = describeDownload(download, { stateShown });
   return (
     <div className={className}>
       {view.bar ? (

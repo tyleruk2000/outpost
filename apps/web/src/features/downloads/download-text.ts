@@ -1,6 +1,7 @@
 /** What a download is doing, in words and real numbers. Pure, so every state can be tested. */
 import { type DownloadDto, formatBytes, formatDuration } from "@outpost/shared";
 import { formatSpeed } from "./charts/speed";
+import { stalledWords } from "./plan-text";
 
 export interface DownloadView {
   /** The main line: where the download stands. */
@@ -39,7 +40,7 @@ export function paceOf(download: Pick<DownloadDto, "bytesPerSecond" | "etaSecond
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-export function describeDownload(download: DownloadDto): DownloadView {
+export function describeDownload(download: DownloadDto, options: { stateShown?: boolean } = {}): DownloadView {
   const fraction = fractionOf(download);
   const some = download.receivedBytes > 0;
 
@@ -64,11 +65,23 @@ export function describeDownload(download: DownloadDto): DownloadView {
         tone: "normal",
       };
     case "queued":
-      // An error on a queued download means it stopped and will try again by itself.
+      // An error on a queued download means it stopped and will try again by itself: that
+      // it is waiting leads, and the reason follows. Where the state is already shown beside
+      // it (the head of a download's own page), the reason leads instead.
       if (download.error) {
+        if (options.stateShown) {
+          return {
+            status: download.error,
+            detail: some ? `${bytesOf(download)} so far` : null,
+            fraction,
+            alive: false,
+            bar: some,
+            tone: "normal",
+          };
+        }
         return {
-          status: download.error,
-          detail: some ? `${bytesOf(download)} so far` : null,
+          status: stalledWords(download) ?? "Waiting to retry",
+          detail: some ? `${download.error} ${bytesOf(download)} so far.` : download.error,
           fraction,
           alive: false,
           bar: some,

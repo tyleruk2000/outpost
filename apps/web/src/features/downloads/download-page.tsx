@@ -137,7 +137,7 @@ function NowPart({ detail, download, onRemoved }: { detail: DownloadDetail; down
           </span>
         </p>
       ) : (
-        <DownloadProgress download={download} />
+        <DownloadProgress download={download} stateShown />
       )}
       {download.state === "queued" && detail.attempts.nextAttemptAt ? <NextAttempt attempts={detail.attempts} /> : null}
       <Figures items={figures} />
