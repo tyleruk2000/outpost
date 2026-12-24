@@ -12,7 +12,7 @@
  *                                                   └──────── citations ◀───────────┘
  */
 
-import type { ToolSpec } from "../tools/index.ts";
+import type { ToolSpec } from "../tools/types.ts";
 
 /** A passage with everything needed to trace it back to its source. */
 export interface RetrievedPassage {

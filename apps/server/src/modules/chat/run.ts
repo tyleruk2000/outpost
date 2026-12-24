@@ -32,7 +32,7 @@ import { type ChatModelProvider, ModelServerError, withoutThinking } from "../an
 import { isSafetyCritical } from "../retrieval/index.ts";
 import { buildAnswerPrompt } from "../retrieval/prompt.ts";
 import type { AssembledContext, GenerationStep, RetrievedPassage, ToolCallRequest } from "../retrieval/types.ts";
-import type { ToolCallResult } from "../tools/index.ts";
+import type { ToolCallResult } from "../tools/types.ts";
 import { PLAIN_SYSTEM, PLAIN_TOOLS_SYSTEM, planHistory, TOOLS_PARAGRAPH, type Turn } from "./context.ts";
 import { type ChatStore, replyBlocks, toMessage } from "./store.ts";
 import {

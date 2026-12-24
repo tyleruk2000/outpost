@@ -56,6 +56,30 @@ export interface ToolDefinition<Input extends z.ZodObject<any> = z.ZodObject<any
   run(args: z.infer<Input>, run: ToolRun): Promise<ToolAnswer> | ToolAnswer;
 }
 
+/** What the model or the program is told came of one call. */
+export interface ToolCallResult {
+  ok: boolean;
+  /** The name as it was asked for. */
+  name: string;
+  tool: ToolDefinition | null;
+  /** For "Looked at": the tool's title, or what was asked for when there is no such tool. */
+  title: string;
+  area: ToolArea | null;
+  /** The arguments: as checked when they fitted, as sent when they did not. */
+  arguments: unknown;
+  /** What the model is sent. Never more than MAX_ANSWER_CHARS. */
+  text: string;
+  label: string | null;
+  url: string | null;
+  held: boolean;
+}
+
+/** A tool as a model server is sent it: the OpenAI-compatible shape, which Ollama takes too. */
+export interface ToolSpec {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+}
+
 /** The most characters of one tool's answer sent to a model: about 750 tokens. */
 export const MAX_ANSWER_CHARS = 3000;
 /** Items in one page of a list. */

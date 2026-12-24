@@ -24,7 +24,7 @@ import { settingRefusal, settingRight } from "../../core/setting-right.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
 import { MCP_VERSIONS, registerMcp } from "./mcp.ts";
 import { TOOLS } from "./registry.ts";
-import { MAX_ANSWER_CHARS, type ToolDefinition } from "./types.ts";
+import { MAX_ANSWER_CHARS, type ToolCallResult, type ToolDefinition, type ToolSpec } from "./types.ts";
 
 /**
  * The switch for `/mcp`. Not in the settings schema, for the reason backup protection is
@@ -34,30 +34,6 @@ import { MAX_ANSWER_CHARS, type ToolDefinition } from "./types.ts";
  * turns it off.
  */
 export const MCP_SETTING = "tools.mcp";
-
-/** What the model or the program is told came of one call. */
-export interface ToolCallResult {
-  ok: boolean;
-  /** The name as it was asked for. */
-  name: string;
-  tool: ToolDefinition | null;
-  /** For "Looked at": the tool's title, or what was asked for when there is no such tool. */
-  title: string;
-  area: ToolArea | null;
-  /** The arguments: as checked when they fitted, as sent when they did not. */
-  arguments: unknown;
-  /** What the model is sent. Never more than MAX_ANSWER_CHARS. */
-  text: string;
-  label: string | null;
-  url: string | null;
-  held: boolean;
-}
-
-/** A tool as a model server is sent it: the OpenAI-compatible shape, which Ollama takes too. */
-export interface ToolSpec {
-  type: "function";
-  function: { name: string; description: string; parameters: Record<string, unknown> };
-}
 
 export interface ToolsService {
   readonly all: readonly ToolDefinition[];

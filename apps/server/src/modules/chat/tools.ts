@@ -23,8 +23,7 @@ import type { AnswerSource } from "@outpost/shared";
 import { sameModelName } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import type { ModelServerAddress } from "../../core/model-server-address.ts";
-import type { ToolCallResult } from "../tools/index.ts";
-import type { ToolDefinition } from "../tools/types.ts";
+import type { ToolCallResult, ToolDefinition } from "../tools/types.ts";
 import { toolAbility } from "./models.ts";
 
 /** The most rounds of tool calls in one reply. Then the model is asked once more, with no tools, to answer from what it has. */
