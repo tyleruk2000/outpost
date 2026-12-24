@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { useHome } from "@/features/households/home";
 import type { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import type { LatLon } from "@/lib/map/geo";
+import { useBackLayer } from "./back/use-back";
 import type { phonePage } from "./browse/sheet-page";
 import type { useBrowse } from "./browse/use-browse";
 import type { useDeleteMarker, useSaveMarker } from "./data";
@@ -41,6 +42,12 @@ import type { phoneTaskOf } from "./task/task";
 import type { useMapEngine } from "./use-map-engine";
 import type { PlaceMove, useMovePlace } from "./use-move-place";
 import type { useOpenThings } from "./use-open-things";
+
+/** Registers a thing with Back while it is drawn, for one whose own parts arrive later (a lazy tool). */
+function BackEntry({ name, onBack }: { name: string; onBack: () => void }): null {
+  useBackLayer(name, onBack);
+  return null;
+}
 
 export function PhoneTasks({
   isDesktop,
@@ -219,6 +226,8 @@ export function PhoneTasks({
     </TaskFrameProvider>
   ) : phoneTask === "print" ? (
     <TaskFrameProvider value={taskFrame}>
+      {/* Back's entry in the same drawing as the task is taken up, not once the lazy tool has arrived (outpost-zt8d). */}
+      <BackEntry name="task:print" onBack={leaveTool} />
       <Suspense fallback={null}>
         {engine ? <PrintTool engine={engine} style={styleInput} format={format} onClose={leaveTool} phone /> : null}
       </Suspense>

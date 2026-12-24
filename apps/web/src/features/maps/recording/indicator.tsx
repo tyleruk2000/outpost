@@ -16,6 +16,12 @@ import { cn, plural } from "@/lib/utils";
 import { mapsKeys } from "../data";
 import { useRecorder } from "./browser";
 
+function askBeforeLeaving(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+  // Older browsers ask only when this is set; the words are their own.
+  event.returnValue = "";
+}
+
 export function RecordingIndicator() {
   const { recorder, state } = useRecorder();
   const client = useQueryClient();
@@ -46,6 +52,16 @@ export function RecordingIndicator() {
       }),
     [recorder, client, navigate, onMaps],
   );
+
+  // Leaving Outpost (the tab closed or reloaded, or Back from the first screen it opened on) would end a recording that
+  // is running: the browser asks first, as it does for changes not saved. Leaving for another screen of Outpost does not
+  // end it, so is not asked about (outpost-zt8d).
+  const recordingNow = state.phase === "recording";
+  useEffect(() => {
+    if (!recordingNow) return;
+    window.addEventListener("beforeunload", askBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", askBeforeLeaving);
+  }, [recordingNow]);
 
   // The Maps screen shows all of this itself.
   if (onMaps) return null;

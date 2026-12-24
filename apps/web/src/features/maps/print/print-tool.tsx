@@ -21,7 +21,6 @@ import { formatScale, ROUND_SCALES } from "@/lib/map/scale";
 import type { StyleInput } from "@/lib/map/style";
 import { PAPER_IDS, PAPERS, paperName } from "@/lib/pdf/paper";
 import { cn } from "@/lib/utils";
-import { useBackLayer } from "../back/use-back";
 import type { ReadoutFormat } from "../lib/coords";
 import type { MapEngine } from "../map/engine";
 import { MapCard } from "../map-chrome";
@@ -106,7 +105,7 @@ export default function PrintTool({
   /** A task with a bar and a sheet of its own, rather than a card over the map. */
   phone?: boolean;
 }) {
-  useBackLayer(phone ? "task:print" : null, onClose);
+  // On a phone its Back entry is made where the task is taken up (map-tasks.tsx), before this lazy part has arrived.
   // On a wide screen the box is fitted clear of the card; on a phone the map already keeps clear of the sheet.
   const card = useRef<HTMLDivElement>(null);
   const print = usePrint({ engine, clearBottom: () => (phone ? 20 : (card.current?.offsetHeight ?? 0) + 20) });

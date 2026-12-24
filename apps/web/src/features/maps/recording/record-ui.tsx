@@ -23,6 +23,7 @@ import { formatDistance, formatDistanceWithMiles, formatHeight } from "@/lib/map
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, formatNumber, plural } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import type { MapEngine } from "../map/engine";
 import type { MapTool } from "../map-chrome";
 import { ColorPicker, Fact, mapCard, mapCardFoot, mapCardHeader } from "../ui";
@@ -816,6 +817,13 @@ export function TrackRecording({ engine, onShowTrack }: { engine: MapEngine | nu
   useEffect(() => {
     if (phase === "idle" && (view === "open" || view === "folded")) setCardView("closed");
   }, [phase, view]);
+
+  // Back on a phone (outpost-zt8d): what to know before starting is put away, as its Close does; a recording's open card
+  // folds to its line and the recording goes on. Folded, it is part of the map, and Back leaves Maps: the recording
+  // carries on there too (the recorder is the app's, and every other screen says it is running: indicator.tsx).
+  const introOpen = view === "intro" && phase === "idle" && !state.unfinished;
+  const runningOpen = view === "open" && (phase === "recording" || phase === "paused");
+  useBackLayer(introOpen || runningOpen ? "card:record" : null, () => setCardView(cardView === "intro" ? "closed" : "folded"));
 
   const folded = view === "folded";
   const question = lastDiscarding.current;

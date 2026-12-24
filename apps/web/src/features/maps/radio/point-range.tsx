@@ -67,6 +67,7 @@ import type { LatLon } from "@/lib/map/geo";
 import { readStored } from "@/lib/map/view";
 import { useDebounced } from "@/lib/use-debounced";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import type { MapEngine } from "../map/engine";
 import { MapCard } from "../map-chrome";
@@ -350,6 +351,9 @@ export function usePointRange({
     setAt(null);
     fitted.current = null;
   };
+  // Back puts the range away, folded or whole: registered here, in the same drawing as the range is asked for, since the
+  // folded card is not a MapCard and had no entry at all (outpost-zt8d).
+  useBackLayer(at ? "card:range" : null, close);
   const short = range.isError
     ? "The range could not be worked out"
     : range.working
@@ -377,6 +381,7 @@ export function usePointRange({
     <MapCard
       title="Estimated radio range"
       onClose={close}
+      back={false}
       closeLabel="Stop showing this range"
       action={
         <Button variant="ghost" size="icon-sm" aria-label="Show less" aria-expanded onClick={() => setFolded(true)} className="-mt-1">
