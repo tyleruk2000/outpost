@@ -13,30 +13,73 @@ function png(bytes: Uint8Array, view: DataView): ImageSize | undefined {
   return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
+/**
+ * The logical screen, or the largest frame when one is larger: the decoder allocates each
+ * frame at the size its own descriptor gives, whatever the screen says.
+ */
 function gif(bytes: Uint8Array, view: DataView): ImageSize | undefined {
-  if (bytes.length < 10) return undefined;
-  return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+  if (bytes.length < 13) return undefined;
+  let width = view.getUint16(6, true);
+  let height = view.getUint16(8, true);
+  const flags = bytes[10] ?? 0;
+  let at = 13 + (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+  /** Past a run of data sub-blocks, each a length byte and that many bytes, ended by a zero. */
+  const skipBlocks = () => {
+    while (at < bytes.length && (bytes[at] ?? 0) > 0) at += (bytes[at] ?? 0) + 1;
+    at += 1;
+  };
+  while (at < bytes.length) {
+    const block = bytes[at];
+    if (block === 0x3b) break;
+    if (block === 0x21) {
+      at += 2;
+      skipBlocks();
+    } else if (block === 0x2c) {
+      if (at + 10 > bytes.length) return undefined;
+      const frameWidth = view.getUint16(at + 5, true);
+      const frameHeight = view.getUint16(at + 7, true);
+      if (frameWidth * frameHeight > width * height) {
+        width = frameWidth;
+        height = frameHeight;
+      }
+      const local = bytes[at + 9] ?? 0;
+      at += 10 + (local & 0x80 ? 3 * 2 ** ((local & 7) + 1) : 0) + 1;
+      skipBlocks();
+    } else return undefined;
+  }
+  return { width, height };
 }
 
+/**
+ * The size the first frame header states, found the way libjpeg finds markers: anything
+ * that is not 0xFF before a marker is skipped (it warns of "extraneous bytes" and goes on),
+ * then any run of 0xFF fill bytes, and a stuffed zero (FF 00) is not a marker at all. Reading
+ * more strictly than the decoder would let a stray byte hide a size the decoder then uses.
+ */
 function jpeg(bytes: Uint8Array, view: DataView): ImageSize | undefined {
   let at = 2;
-  while (at + 9 <= bytes.length) {
-    if (bytes[at] !== 0xff) return undefined;
-    const marker = bytes[at + 1] ?? 0;
-    // Padding, and markers that stand alone with no length after them.
-    if (marker === 0xff) {
-      at += 1;
-      continue;
-    }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      at += 2;
-      continue;
-    }
+  while (at < bytes.length) {
+    while (at < bytes.length && bytes[at] !== 0xff) at += 1;
+    while (at < bytes.length && bytes[at] === 0xff) at += 1;
+    if (at >= bytes.length) return undefined;
+    const marker = bytes[at] ?? 0;
+    at += 1;
+    // A stuffed zero, and markers that stand alone with no length after them.
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue;
+    // The end of the image, or a scan, before any frame: the decoder stops there with no size.
+    if (marker === 0xd9 || marker === 0xda) return undefined;
+    if (at + 2 > bytes.length) return undefined;
     // Start-of-frame markers carry the size; C4, C8 and CC are other things.
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
+      if (at + 7 > bytes.length) return undefined;
+      const height = view.getUint16(at + 3);
+      const width = view.getUint16(at + 5);
+      // A height of 0 is given later (DNL), which this cannot check: unknown.
+      return width > 0 && height > 0 ? { height, width } : undefined;
     }
-    at += 2 + view.getUint16(at + 2);
+    const length = view.getUint16(at);
+    if (length < 2) return undefined;
+    at += length;
   }
   return undefined;
 }
@@ -58,7 +101,10 @@ function webp(bytes: Uint8Array, view: DataView): ImageSize | undefined {
   return undefined;
 }
 
-/** Undefined when the bytes are not the start of a PNG, JPEG, GIF or WebP file that states its size. */
+/**
+ * Undefined when the bytes are not a PNG, JPEG, GIF or WebP file that states its size. A
+ * caller must treat that as "too large to know", never as "small enough".
+ */
 export function imageSize(bytes: Uint8Array): ImageSize | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   try {

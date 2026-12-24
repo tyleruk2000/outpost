@@ -616,7 +616,10 @@ For anyone who ran a build made before this release.
   cannot get this computer blocked by a NAS.
 - **Hostile files.** Imports are converted under limits in a process of their own,
   archive extraction is limited (a Word file that is a zip bomb is read in bounded memory
-  or refused), and imported Markdown and HTML are sanitised into a fixed model.
+  or refused), and imported Markdown and HTML are sanitised into a fixed model. OCR
+  refuses a picture whose size it cannot read, reads a JPEG's size past stray bytes as the
+  decoder does and a GIF's from its largest frame, and caps what decoding a PDF's pictures
+  may take, so a crafted 17 KB file cannot take a gigabyte or more.
 - **The mesh radio link** keeps passwords out of the database, and a restore or a
   portable drive does not carry it or the MCP switch to another machine.
 

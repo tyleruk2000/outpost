@@ -26,6 +26,37 @@ const firstPng = fixture("scan-first.png");
 const secondPng = fixture("scan-second.png");
 const firstJpeg = fixture("scan-first.jpg");
 
+/** The offset of a JPEG's first start-of-frame marker (SOF0, FF C0). */
+const sofAt = (jpeg: Buffer) => jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+
+/**
+ * The scan as a JPEG whose frame says S by S pixels, with stray bytes before that marker: the
+ * decoder skips them and decodes at the size the frame states, so they must not hide it.
+ */
+function strayByteJpeg(side: number, stray: number[] = [0x00]): Buffer {
+  const at = sofAt(firstJpeg);
+  const crafted = Buffer.concat([firstJpeg.subarray(0, at), Buffer.from(stray), firstJpeg.subarray(at)]);
+  crafted.writeUInt16BE(side, at + stray.length + 5);
+  crafted.writeUInt16BE(side, at + stray.length + 7);
+  return crafted;
+}
+
+/** The scan as a GIF whose first frame says it is W by H, under a logical screen that stays small. */
+function bigFrameGif(width: number, height: number): Buffer {
+  const gif = Buffer.from(fixture("scan-first.gif"));
+  const flags = gif[10]!;
+  let at = 13 + (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
+  while (gif[at] === 0x21) {
+    at += 2;
+    while (gif[at]! > 0) at += gif[at]! + 1;
+    at += 1;
+  }
+  expect(gif[at]).toBe(0x2c);
+  gif.writeUInt16LE(width, at + 5);
+  gif.writeUInt16LE(height, at + 7);
+  return gif;
+}
+
 const FIRST = ["Boil water for one minute", "Store ten litres per person", "Keep matches in a dry tin"];
 const SECOND = ["Signal the bridge at dawn", "Carry rope and a lantern"];
 
@@ -234,6 +265,18 @@ describe("reading an image", () => {
     );
     expect(ocrJobs(huge.id)[0]).toMatchObject({ state: "failed", errorKind: "ocr" });
 
+    // One stray byte before the frame's marker does not hide its size: the decoder would skip it.
+    const stray = await read((await add({ name: "stray.jpg", content: strayByteJpeg(30_000) })).id);
+    expect(stray.ocrDetail).toBe(
+      "This image is 30,000 by 30,000 pixels, which is more than OCR will read (40 million pixels at most). A smaller copy can be read.",
+    );
+    // A picture whose size cannot be read at all is not handed to the engine to find out.
+    const noFrame = Buffer.from(firstJpeg);
+    noFrame[sofAt(noFrame) + 1] = 0xc8;
+    const unknown = await read((await add({ name: "no-frame.jpg", content: noFrame })).id);
+    expect(unknown).toMatchObject({ extraction: "unsupported", ocrPages: null });
+    expect(unknown.ocrDetail).toBe("The size of this image could not be read, so OCR did not try to read it. It may be damaged.");
+
     const svg = await add({ name: "drawing.svg", content: '<svg xmlns="http://www.w3.org/2000/svg"><text>Hello</text></svg>' });
     expect(svg.scanPages).toBe(0);
     const text = await add({ name: "notes.md", content: "# Notes\n\nAlready text." });
@@ -262,6 +305,31 @@ describe("reading an image", () => {
 describe("reading a scanned PDF", () => {
   beforeEach(async () => {
     app = await createTestApp();
+  });
+
+  it("does not decode a picture whose JPEG says it is far larger than the PDF does", async () => {
+    // The PDF says 900 by 300; the JPEG inside says 60,000 by 60,000, which PDF.js would decode at (2.4 GB measured).
+    const pdf = buildScannedPdf([firstJpeg, firstJpeg]);
+    const at = sofAt(pdf);
+    pdf.writeUInt16BE(60_000, at + 5);
+    pdf.writeUInt16BE(60_000, at + 7);
+    const scan = await add({ name: "crafted.pdf", content: pdf });
+    let peak = 0;
+    const before = process.memoryUsage().rss;
+    const sampler = setInterval(() => {
+      peak = Math.max(peak, process.memoryUsage().rss - before);
+    }, 10);
+    let done: DocumentDto;
+    try {
+      done = await read(scan.id);
+    } finally {
+      clearInterval(sampler);
+    }
+    // The crafted page is left out; the honest one after it is still read.
+    expect(done).toMatchObject({ ocrPages: 2 });
+    expect(done.ocrDetail).toBe("1 page had no picture that OCR could read.");
+    expect(linesOf((await sectionsOf(done.id))[0].text)).toEqual(FIRST);
+    expect(peak).toBeLessThan(800_000_000);
   });
 
   it("reads each scanned page, so a search result opens at the page it matched", async () => {
@@ -436,6 +504,21 @@ describe("reading image files without decoding them", () => {
     expect(imageSize(buildGreyPng(31, 7, () => 0))).toEqual({ width: 31, height: 7 });
     expect(imageSize(Buffer.from("not a picture"))).toBeUndefined();
     expect(imageSize(firstJpeg.subarray(0, 12))).toBeUndefined();
+  });
+
+  it("reads a JPEG's size past what its decoder skips: stray bytes, fill bytes and stuffed zeros before a marker", () => {
+    expect(imageSize(strayByteJpeg(30_000))).toEqual({ width: 30_000, height: 30_000 });
+    expect(imageSize(strayByteJpeg(40_000, [0x12, 0x34, 0x00, 0xff, 0x00, 0xff, 0xff]))).toEqual({ width: 40_000, height: 40_000 });
+    // Height 0 means "said later" (DNL), which no size check can trust.
+    expect(imageSize(strayByteJpeg(0))).toBeUndefined();
+    // A scan before any frame, or the end of the image, leaves the size unknown.
+    const at = sofAt(firstJpeg);
+    expect(imageSize(Buffer.concat([firstJpeg.subarray(0, at), Buffer.from([0xff, 0xd9]), firstJpeg.subarray(at)]))).toBeUndefined();
+  });
+
+  it("reads a GIF's size from its largest frame, not only its logical screen", () => {
+    expect(imageSize(bigFrameGif(20_000, 20_000))).toMatchObject({ width: 20_000, height: 20_000 });
+    expect(imageSize(fixture("scan-first.gif"))).toEqual({ width: 900, height: 300 });
   });
 
   it("reads which way up a camera says a JPEG is", () => {

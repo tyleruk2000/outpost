@@ -17,6 +17,7 @@
 
 import { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } from "unpdf";
 import { openPdfSource, PdfReadFailure } from "../../core/pdf-source.ts";
+import { capAllocations } from "./allocation-cap.ts";
 import { MAX_PAGE_DPI, MAX_PAGE_PIXELS, MAX_SOURCE_PIXELS, OcrError } from "./types.ts";
 
 /** A 2D transform as PDF writes it: x' = a·x + c·y + e, y' = b·x + d·y + f. */
@@ -275,7 +276,15 @@ export interface ScannedPdf {
   close(): Promise<void>;
 }
 
+/**
+ * The most one block of the worker's memory may be: a picture at the most pixels OCR reads,
+ * four bytes a pixel as PDF.js hands colour over, and a little more. PDF.js's JPEG decoder
+ * sizes its buffers from the JPEG itself, not the PDF's word for it (see allocation-cap.ts).
+ */
+const MAX_BLOCK_BYTES = MAX_SOURCE_PIXELS * 4 + 8_000_000;
+
 export async function openScannedPdf(file: string): Promise<ScannedPdf> {
+  capAllocations(MAX_BLOCK_BYTES);
   // The decoders for fax, JBIG2 and JPEG 2000 pictures, which most scanners produce.
   registerImageDecoders();
   // Read in pieces as each page needs them, not the whole file at once (see core/pdf-source.ts).

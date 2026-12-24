@@ -47,7 +47,9 @@ async function readImage(engine: OcrEngine, request: OcrRequest): Promise<void> 
     await handle.close();
   }
   const size = imageSize(bytes);
-  if (size && size.width * size.height > MAX_SOURCE_PIXELS) {
+  // A size that cannot be read is not small: the decoder would find one, and allocate for it.
+  if (!size) throw new OcrError("The size of this image could not be read, so OCR did not try to read it. It may be damaged.");
+  if (size.width * size.height > MAX_SOURCE_PIXELS) {
     throw new OcrError(
       `This image is ${size.width.toLocaleString("en")} by ${size.height.toLocaleString("en")} pixels, which is more than OCR will read (${megapixels} million pixels at most). A smaller copy can be read.`,
     );

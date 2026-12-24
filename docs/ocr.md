@@ -32,7 +32,7 @@ Raspberry Pi. Treat the text as a way to find the pages; the pages remain the re
 | Limit | Value |
 | --- | --- |
 | Pages read in one go | 1,000 scanned pages of one PDF; the rest are offered afterwards. |
-| Largest picture | 40 million pixels (A4 at 600 dpi is about 35 million). Larger is skipped. |
+| Largest picture | 40 million pixels (A4 at 600 dpi is about 35 million). Larger is skipped, and so is an image whose size cannot be read from its header, or a picture in a PDF whose own header says it is larger than the PDF does. |
 | Resolution read at | Up to 300 dpi and 12 million pixels; finer scans are scaled down. |
 | Largest files | Images 64 MB, PDFs 512 MB. |
 | Image types | PNG, JPEG, GIF (first frame), WebP. Not SVG. |
