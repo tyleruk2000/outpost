@@ -11,9 +11,9 @@ import { ErrorState, Notice, Page, PageHeader, Section } from "@/components/page
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/misc";
-import { PdfButtons, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
+import { PdfButtons, PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
 import { simulate, workOut } from "./calc/plan";

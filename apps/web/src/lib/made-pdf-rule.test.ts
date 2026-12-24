@@ -1,7 +1,7 @@
 /**
  * The owner's rule: anything Outpost can print, or make a PDF of, can also be added to
  * the library. Every screen that does either offers the same three things through the
- * shared buttons (features/library/made/pdf-actions.tsx): Save as PDF, Add to library
+ * shared buttons (lib/pdf/pdf-actions.tsx): Save as PDF, Add to library
  * and Share. This guard reads the source and fails when a file prints or makes a PDF
  * and no screen that uses it offers them.
  *

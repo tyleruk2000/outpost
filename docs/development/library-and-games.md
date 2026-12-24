@@ -92,7 +92,7 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
 - **Add to library** posts to `POST /api/documents` with `title` and `source`; category
   choice in `outpost.library.madeCategory`.
 - The rule that every PDF goes through the shared actions: `apps/web/src/lib/made-pdf-rule.test.ts`.
-- Actions: `apps/web/src/features/library/made/`.
+- Actions: `apps/web/src/lib/pdf/` (`made-pdf.ts`, `pdf-actions.tsx`).
 
 ## EPUB reader
 

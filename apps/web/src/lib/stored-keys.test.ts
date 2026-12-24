@@ -171,7 +171,6 @@ const DIRECT = [
   "features/library/document-ocr.tsx",
   "features/library/document-page.tsx",
   "features/library/epub-data.ts",
-  "features/library/made/made-pdf.ts",
   "features/maps/directions/kept.ts",
   "features/maps/directions/recent.ts",
   "features/maps/draw/use-draw.ts",
@@ -195,6 +194,7 @@ const DIRECT = [
   "lib/device-storage.ts",
   "lib/heights.ts",
   "lib/map/view.ts",
+  "lib/pdf/made-pdf.ts",
   "lib/theme.tsx",
 ];
 

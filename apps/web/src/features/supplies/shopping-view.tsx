@@ -22,11 +22,11 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field, Input } from "@/components/ui/input";
 import { Segmented, Select, Skeleton } from "@/components/ui/misc";
 import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
-import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
+import { PdfActions } from "@/lib/pdf/pdf-actions";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { formatDate } from "@/lib/utils";
 import { useAddShoppingLine, useBought, useRemoveShoppingLine, useShopping, useUpdateShoppingLine, useWorkOutShopping } from "./data";

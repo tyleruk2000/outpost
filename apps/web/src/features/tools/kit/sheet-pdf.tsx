@@ -5,9 +5,9 @@
  */
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { useCallback } from "react";
-import { PdfActions } from "@/features/library/made/pdf-actions";
 import type { PrintPaper } from "@/features/print-kit";
 import { type KitPdfMeta, kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
+import { PdfActions } from "@/lib/pdf/pdf-actions";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 
 /**

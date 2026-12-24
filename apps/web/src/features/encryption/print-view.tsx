@@ -13,7 +13,7 @@
  * The view is a child of the page's body, which is what the print rules look for.
  *
  * "Add to library" is offered here as it is for every PDF Outpost makes
- * (features/library/made); the owner asked for it. A one-time pad is a secret meant to
+ * (lib/pdf/pdf-actions.tsx); the owner asked for it. A one-time pad is a secret meant to
  * exist on two sheets of paper and nowhere else, and the library is readable by everyone
  * who can reach Outpost and is in every backup, so for a pad the button asks first and
  * says exactly that. The cipher square is no secret and is added without a question.
@@ -27,10 +27,10 @@ import { PrintNotice } from "@/components/print-notice";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, leaveToMessage } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/misc";
-import { PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { readStored, writeStored } from "@/lib/device-storage";
 import { PAPERS } from "@/lib/pdf/paper";
+import { PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
 import { usePrinting } from "@/lib/printing";
 import { plural } from "@/lib/utils";
 import { AID_PAPER_KEY, AID_PAPERS, type AidPaper, isAidPaper, likelyPaper } from "./paper-aids";

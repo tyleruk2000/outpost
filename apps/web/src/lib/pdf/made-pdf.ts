@@ -21,7 +21,7 @@
  */
 import type { DocumentDto, UploadResponse } from "@outpost/shared";
 import { ApiError, errorMessage, uploadWithProgress } from "@/lib/api";
-import { pdfFileName } from "@/lib/pdf/pdf";
+import { pdfFileName } from "./pdf";
 
 export interface MadeFrom {
   /** What it was made from, as it reads after "from": "the HF propagation planner", "a communication plan". */

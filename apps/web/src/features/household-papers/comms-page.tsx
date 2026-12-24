@@ -36,11 +36,11 @@ import { move, RowTools, removeAt, replaceAt } from "@/features/emergency-plans/
 import { ContactPicker } from "@/features/emergency-plans/people-section";
 import { ForHousehold } from "@/features/households/for-household";
 import { HOLD, useHouseholdForm } from "@/features/households/household-moved";
-import { PdfActions } from "@/features/library/made/pdf-actions";
 import { useMesh } from "@/features/mesh/data";
 import { prepareScreens } from "@/features/prepare/screens";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { api, errorMessage } from "@/lib/api";
+import { PdfActions } from "@/lib/pdf/pdf-actions";
 import { useDebounced } from "@/lib/use-debounced";
 import { formatShortDate, localId } from "@/lib/utils";
 import { CHECK_IN_PATH, channelKey, contactLines, RADIO_PLANS_PATH, radioPlanPath, stepText, TRANSMIT_KINDS } from "./comms-words";

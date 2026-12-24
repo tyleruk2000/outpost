@@ -21,7 +21,7 @@ export function PdfPagesPreview({
     setImages(null);
     setFailed(false);
     (async () => {
-      const [{ getDocument }, { pdfOptions }] = await Promise.all([import("pdfjs-dist"), import("@/features/library/pdf-assets")]);
+      const [{ getDocument }, { pdfOptions }] = await Promise.all([import("pdfjs-dist"), import("@/lib/pdf/pdf-assets")]);
       const pdf = await getDocument({ ...pdfOptions, data: bytes.slice() }).promise;
       const out: string[] = [];
       for (let number = 1; number <= Math.min(pages, pdf.numPages); number += 1) {

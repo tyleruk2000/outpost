@@ -9,6 +9,7 @@ import { Badge, Tooltip } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
+import { MadeInOutpostLine } from "@/lib/pdf/made-in-outpost";
 import { cn, formatDateTime, formatNumber, plural } from "@/lib/utils";
 import { CalibreBookDetails } from "./calibre/book-details";
 import { useBookDetails } from "./calibre/calibre-data";
@@ -16,7 +17,6 @@ import { SavedField } from "./document-field";
 import { documentKeys, isReading, kindOfDocument } from "./document-meta";
 import { OcrDetails, useDocumentOcr } from "./document-ocr";
 import { TagEditor } from "./document-tags";
-import { MadeInOutpostLine } from "./made/made-in-outpost";
 
 function Group({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
   return (

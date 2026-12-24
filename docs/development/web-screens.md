@@ -235,7 +235,7 @@ or `useKitPdf`, which also wraps the result. Only the printed map page uses Outp
 writer (`lib/pdf/pdf.ts`), to place the map picture at exact scale; other
 features take just `pdfFileName` and the `PdfPicture` type from that file. Wrap the bytes with
 `madePdf(bytes, title, kind, from)` and hand them to `PdfActions` (or `useMadePdf` with
-`PdfButtons` and `PdfStatus`), in `features/library/made/`: **Save as PDF**, **Add to
+`PdfButtons` and `PdfStatus`), in `lib/pdf/` (`made-pdf.ts`, `pdf-actions.tsx`): **Save as PDF**, **Add to
 library** and **Share**, the same everywhere. Title it for what and when, give `from` the
 in-app address, and date it by content so the same thing twice is the same file. A
 secret (a one-time pad) gets none of these buttons.

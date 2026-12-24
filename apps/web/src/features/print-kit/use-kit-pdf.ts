@@ -9,7 +9,7 @@
  */
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { useEffect, useState } from "react";
-import { type MadeFrom, type MadePdf, madePdf } from "@/features/library/made/made-pdf";
+import { type MadeFrom, type MadePdf, madePdf } from "@/lib/pdf/made-pdf";
 import { renderPdf } from "./render";
 
 export type KitPdf =
