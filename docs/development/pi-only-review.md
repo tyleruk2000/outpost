@@ -44,7 +44,7 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | OCR (scanned PDFs and pictures) | Works on a Pi (one 200-page scan) | One worker with a 1 GB heap (`ocr/host.ts:22`); pages up to 12 MP, sources up to 40 MP, 1,000 pages, PDFs up to 512 MB (`ocr/types.ts`). Since 28 Nov the PDF is read in 64 KB pieces as each page asks for them, through PDF.js's range transport (`core/pdf-source.ts`); drawing every page still reads most of a scan, held until the end, so each PDF also takes its size from a 512 MB budget it shares with text extraction and waits for room, saying so (`documents/pdf-budget.ts`). OCR is a heavy job for the memory check (see the last rows). Measured 21 Dec on a Pi 5 with the cap on (M8): 7.1 s a page for 200 pages at 200 dpi, the process's own memory 626 MB at most, no out-of-memory count. | M8 (done for one scan) | Done in code (jk7k). |
 | Reading documents (text extraction) | Works on a Pi (one large PDF at a time); several at once unmeasured | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`core/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. Measured 21 Dec on a Pi 5 with the cap on (M8): a 367 MB PDF of 1,500 pages read in 10.6 s, the process's own memory 643 MB at most. | M8 (done for one PDF; four at once not run) | Done in code (jk7k); measure four at once. |
 | Downloads | Works, unmeasured (bounded) | Default 2 at once, up to 8 (`settings/service.ts:16`); checksums streamed in 1 MB pieces (`core/hashing.ts`); 16 file threads so a stalled NAS does not stop the map (`core/threadpool.ts:13`). | — | None. |
-| Map data: country files, nearby places, reference layers | Works on a Pi (England, every kind, 1 GiB cap) | Until 21 December 2026 the PBF reader held everything that matched in memory. On the owner's Pi 5 that day, the first under the 1 GiB limit (Node's heap ceiling in it: 536 MiB), England with all eight kinds stopped Outpost three times in pass 2 of 3 with "JavaScript heap out of memory" (heap 458 to 489 MB; the kernel killed nothing). Reproduced with the United Kingdom's file (2.29 GB, all eight kinds: 564,180 places) on a Mac under the same ceiling and in a Linux container limited to 1 GiB. Now the reader sets what matched aside on disk (229 MB for the United Kingdom, in the temporary folder) and reads positions in rounds of at most 256 MiB, fewer under a container's limit (`readPbf` in `core/geo/pbf.ts`). The United Kingdom on a Mac (Apple M-series), the reader alone: **before** 286 s, 1,614 MiB heap used, 2,150 MiB resident at most (default heap; under the 536 MiB ceiling it stopped at 192 s); **after** 190 s, 51 MiB heap, 412 MiB resident under that ceiling, and 188 s, 30 MiB heap, 310 MiB resident in the container. The same places in the same order, by SHA-256. Run again on the Pi that afternoon under the real limit (M9): memory held (the process's own 360 MB at most, nothing stopped), but the read still did not finish. As pass 3 of 3 ended the server was too busy to answer its own storage check within 5 s, took both storage locations for disconnected, failed the download saying so, and began the read again from the first pass; the same happened the second time. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Finished on 22 December after shorter writes, a storage check that allows for server delays and a paged duplicate check. Three health probes still timed out. |
+| Map data: country files, nearby places, reference layers | Works on a Pi (England, every kind, 1 GiB cap) | Until 21 December 2026 the PBF reader held everything that matched in memory. On the owner's Pi 5 that day, the first under the 1 GiB limit (Node's heap ceiling in it: 536 MiB), England with all eight kinds stopped Outpost three times in pass 2 of 3 with "JavaScript heap out of memory" (heap 458 to 489 MB; the kernel killed nothing). Reproduced with the United Kingdom's file (2.29 GB, all eight kinds: 564,180 places) on a Mac under the same ceiling and in a Linux container limited to 1 GiB. Now the reader sets what matched aside on disk (229 MB for the United Kingdom, in the temporary folder) and reads positions in rounds of at most 256 MiB, fewer under a container's limit (`readPbf` in `core/geo/pbf.ts`). The United Kingdom on a Mac (Apple M-series), the reader alone: **before** 286 s, 1,614 MiB heap used, 2,150 MiB resident at most (default heap; under the 536 MiB ceiling it stopped at 192 s); **after** 190 s, 51 MiB heap, 412 MiB resident under that ceiling, and 188 s, 30 MiB heap, 310 MiB resident in the container. The same places in the same order, by SHA-256. Run again on the Pi that afternoon under the real limit (M9): memory held (the process's own 360 MB at most, nothing stopped), but the read still did not finish. As pass 3 of 3 ended the server was too busy to answer its own storage check within 5 s, took both storage locations for disconnected, failed the download saying so, and began the read again from the first pass; the same happened the second time. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Finished on 22 December after shorter writes, a storage check that allows for server delays and a paged duplicate check. Three health probes still timed out. On 24 December, measured on a Mac with a made-up set of England's size (outpost-g1h3, below M9): the log's copy after publication moved to a worker, removal in batches of 1,000, the set's figures read in a worker; the one transaction that publishes the set (about 0.85 to 1.4 s on the Mac) still holds the server's thread. Not yet run on the Pi again. |
 | OS place names for Great Britain | Works on a Pi (cgroup off) | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); reading them in measured 20 Dec (12 min 46 s, 671 MB resident, 6.2 GB written). The guide says so. |
 | Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Measured 18 Dec: 2.3 s for a new point on a Pi 5, 0.25 s for another height; the guides say so. |
 | HF propagation: P.533 engine built on the device | Works on a Pi | Compiled by a job on the device, about 860 MB free, 25 s on a Pi 5 on a fast line ([hf-propagation.md](../hf-propagation.md)); `scripts/build-p533-engine.mjs` is the optional alternative. | — | None. |
@@ -248,6 +248,48 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   requests exceeded 10 s and the slowest successful one took 8.06 s. The default
   remained Keep. After removal the original pack still held 89,326 records and the
   country-files folder was empty. Ohio was not run.*
+
+  *24 December, on a Mac (Apple M-series, SSD, other work running: load 4 to 7), not the
+  Pi (outpost-g1h3). `node scripts/bench-places-pack.ts` installs two made-up sets through
+  the import route: an older one of 89,326 records, then one of 523,614 sharing 72,900 of
+  them, each record carrying about 300 characters (304 MB of database), then removes them.
+  A 5 ms timer listed every stretch over 200 ms in which the server's thread answered
+  nothing, with this thread's own working time in it. **Before:** publishing the large set
+  (`store.adopt`, one transaction, with SQLite's automatic checkpoint at its commit) held
+  it 1,047 ms (996 ms working); measured apart, the transaction was 1,090 ms and the
+  checkpoint of its 173 MB of log 296 ms. The set's figures for the list of sets
+  (`countsOf`, `layersOf`), read on the thread right after the duplicate check, held it
+  862 ms, and the first list of sets after that 695 ms (265 ms for the request alone).
+  Removing it (16 to 23 s in all) held it up to 285 ms at a time, in batches of 5,000
+  records. The duplicate check took 16.4 s in pages of 512 with turns between them and
+  never held it over 200 ms. **After:** the checkpoint after publication is made by a
+  worker on a connection of its own (`core/wal-checkpoint.ts`), the set's figures are read
+  in a worker before the change is announced, removal goes in batches of 1,000 in one
+  transaction each, and a page of duplicates is marked in one transaction. Publishing held
+  the thread 851 ms and 1,382 ms in two runs (842 and 1,046 ms working); nothing else of
+  publication, the duplicate check (14.4 to 20.6 s) or the figures went over 200 ms; the
+  list of sets took 33 ms; removal held it at most 55 ms of work at a time, but took 25 to
+  27 s in all. The remaining stretches over 200 ms were the import route's own batches of
+  2,000 records (120 to 330 ms; a country file writes 256 at a time). A test holds removal
+  to under 50 ms and installation to under 150 ms of this thread's work at a time, at
+  30,000 records (`layers-publication-blocking.test.ts`).
+
+  What is left (outpost-g1h3): the publication itself. It is one `UPDATE` of every record's
+  `collection_id`, from `pending:<download>` to the set's id, in one transaction, so that
+  a set is seen whole or not at all and a crash leaves the old one serving; its cost grows
+  with the records (each row is rewritten and its index entry moved), and on the Pi's SD
+  card it is likely most of the 8 s. It cannot be split into turns without a set being
+  seen half made. Two ways out, each more than an afternoon: (1) publication by a small
+  table of sets not yet published, so that making a set visible is one row deleted and
+  the records are written under the set's own id from the start: every query that now
+  says `collection_id NOT LIKE 'pending:%'` (`layers/store.ts`, `layers/summary.ts`, and
+  the drive's copy in `portable/database.ts` and `portable/fetch.ts`) would ask that table
+  instead, with a migration; (2) the `UPDATE` in a worker on its own connection: reads on
+  the server's thread go on, but a write there would wait for the worker's transaction
+  with SQLite's busy timeout, synchronously, for up to 5 s and then fail, and the storage
+  check writes. Also untried: the timings on the Pi; whether the duplicate check's
+  near-place queries (an R-tree query for each record without a shared id) are slower
+  there; and removal, which now takes about as long again in all as before.*
 - [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").

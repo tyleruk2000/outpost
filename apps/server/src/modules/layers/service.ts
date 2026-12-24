@@ -32,6 +32,7 @@ import { countryAt, createRegionIndex, type RegionIndex, regionNamed } from "../
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
+import { withCheckpointApart } from "../../core/wal-checkpoint.ts";
 import type { CollectionMeta } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
@@ -581,7 +582,9 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       ...(kept.sha256 ? { sha256: kept.sha256 } : {}),
       meta: { dataset: "reference", reference: packMeta } as CollectionMeta,
     });
-    store.adopt(input.owner, collection.id, replaced);
+    // Made visible in one transaction, all or nothing. Its log (173 MB for England's set) is copied into the database by a
+    // worker afterwards, not by this thread as the transaction commits (core/wal-checkpoint.ts).
+    await withCheckpointApart(ctx.sqlite, databaseFile, () => store.adopt(input.owner, collection.id, replaced));
     if (placesOnly && !input.countryFile) await fs.promises.rm(input.filePath, { force: true });
     const duplicates = await store.findDuplicates(collection.id);
     for (const old of replaced) {
@@ -593,6 +596,9 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
         deleteFiles: oldMeta?.origin === "download" && storage.isAvailable(row.locationId) && row.relPath !== kept.relPath,
       });
     }
+    // The set's figures for the list of sets, read in a worker: on this thread they took about 0.9 s for England's set.
+    // Should the worker fail, the list reads them here when it is next asked for, as before.
+    await store.readFiguresApart(collection.id, input.signal).catch(() => {});
     changed();
     return { collection, meta: packMeta, duplicates, skipped: sink.skipped, problems: sink.problems };
   }

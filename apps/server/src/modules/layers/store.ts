@@ -11,6 +11,7 @@
  * Nothing here orders places by anything but name or distance from a press. There is
  * no score.
  */
+import path from "node:path";
 import type {
   Bbox,
   CountryFigureDto,
@@ -40,11 +41,25 @@ import { foldName } from "../../core/geo/fold-name.ts";
 import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
 import { kindLabel } from "./kinds.ts";
-import { countLayers, nameLayers } from "./summary.ts";
+import {
+  PACK_DISTINCT_LAYERS_SQL,
+  PACK_DUPLICATES_SQL,
+  PACK_FIGURES_SQL,
+  PACK_LAYERS_SQL,
+  PACK_RECORDS_SQL,
+  PACK_TEXT_SQL,
+  type PackFigures,
+} from "./pack-figures.ts";
+import { countLayers, nameLayers, packFiguresInWorker } from "./summary.ts";
 import type { FeatureSink, GeoJsonGeometry, NewCountryFigure, NewFeature } from "./types.ts";
 
 const INSERT_BATCH = 2_000;
-const DELETE_BATCH = 5_000;
+/**
+ * Records removed in one go, between turns for the server's other requests. 5,000 held the
+ * server's thread about 190 ms at a time on a Mac, removing a set of 523,614 (each record's
+ * indexes, its place in the map's spatial index and in the search index go with it).
+ */
+const DELETE_BATCH = 1_000;
 /** More features than this in a view are counted by patch rather than sent one by one. */
 export const POINT_LIMIT = 1_500;
 /** At most this many shapes in one answer. */
@@ -268,6 +283,11 @@ export interface ReferenceStore {
   detail(id: number, packs: Map<string, { title: string }>): ReferenceFeatureDetail | null;
   search(query: string, filter: Partial<ReferenceFilter>, limit: number): LayerSearchHit[];
   summary(providerNames: Map<string, string>): ReferenceLayerSummary[];
+  /**
+   * Reads a set's figures (what `countsOf` and `layersOf` give) in a worker and keeps them, so that the next to ask finds
+   * them ready instead of reading every record on the server's thread. Nothing is kept if a record was written meanwhile.
+   */
+  readFiguresApart(collectionId: string, signal: AbortSignal): Promise<void>;
   /** `heldBytes`: about what its rows take in the database (an estimate). */
   countsOf(collectionId: string): { records: number; duplicates: number; figures: number; layers: ReferenceLayerId[]; heldBytes: number };
   /** Each layer a pack's records are in: how many, and about what they take in the database (as `heldBytes`, by layer). */
@@ -301,7 +321,10 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
    * second on a laptop; zooming out and in again asks the same few questions.
    */
   const answers = new Map<string, ReferenceOverlayResponse>();
-  const forget = () => answers.clear();
+  const forget = () => {
+    answers.clear();
+    counted.clear();
+  };
   /**
    * Statements for the map's questions, kept by their text: a view asks the same few each
    * time it moves, and preparing one costs several times what running it on a small view does.
@@ -330,13 +353,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     const key = `${collectionId}:${rows}`;
     const known = held.get(key);
     if (known !== undefined) return known;
-    const text = (
-      prepared(
-        `SELECT coalesce(sum(length(source_id) + length(kind) + 2 * (length(name) + length(alt_names)) + coalesce(length(geometry), 0)
-           + length(props) + length(accuracy) + length(publisher) + length(license) + coalesce(length(source_url), 0)), 0) AS n
-         FROM reference_features WHERE collection_id = ?`,
-      ).get(collectionId) as { n: number }
-    ).n;
+    const text = (prepared(PACK_TEXT_SQL).get(collectionId) as { n: number }).n;
     const bytes = text + rows * ROW_ALLOWANCE;
     held.set(key, bytes);
     return bytes;
@@ -348,17 +365,20 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     const key = `${collectionId}:${rows}`;
     const known = heldByLayer.get(key);
     if (known) return known;
-    const found = (
-      prepared(
-        `SELECT layer, count(*) AS records, coalesce(sum(length(source_id) + length(kind) + 2 * (length(name) + length(alt_names))
-           + coalesce(length(geometry), 0) + length(props) + length(accuracy) + length(publisher) + length(license)
-           + coalesce(length(source_url), 0)), 0) AS text
-         FROM reference_features WHERE collection_id = ? GROUP BY layer ORDER BY layer`,
-      ).all(collectionId) as Array<{ layer: ReferenceLayerId; records: number; text: number }>
-    ).map(({ layer, records, text }) => ({ layer, records, heldBytes: text + records * ROW_ALLOWANCE }));
+    const found = (prepared(PACK_LAYERS_SQL).all(collectionId) as PackFigures["byLayer"]).map(({ layer, records, text }) => ({
+      layer,
+      records,
+      heldBytes: text + records * ROW_ALLOWANCE,
+    }));
     heldByLayer.set(key, found);
     return found;
   };
+
+  /**
+   * A set's duplicates and layers, which change without its count changing (a duplicate check, another set removed): kept
+   * only until the next write of any record (`forget`), and only for the count they were read at.
+   */
+  const counted = new Map<string, { records: number; duplicates: number; layers: ReferenceLayerId[] }>();
 
   const deleteHistoricalOfLayer = sqlite.prepare(
     "DELETE FROM historical_records WHERE feature_id IN (SELECT id FROM reference_features WHERE collection_id = ? AND layer = ? LIMIT ?)",
@@ -462,6 +482,12 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       }
     },
   );
+
+  /** One batch of a pack's records and their historical details, in one transaction. */
+  const removeBatch = sqlite.transaction((owner: string) => {
+    deleteHistorical.run(owner, DELETE_BATCH);
+    return deleteFeatures.run(owner, DELETE_BATCH);
+  });
 
   function removeRowsNow(owner: string): number {
     forget();
@@ -579,11 +605,9 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     );
     let found = 0;
     let after = 0;
-    for (;;) {
-      const rows = page.all(collectionId, after) as Candidate[];
-      if (rows.length === 0) break;
+    // A page's marks are written in one transaction: one commit for the page, not one for each duplicate.
+    const markPage = sqlite.transaction((rows: Candidate[]) => {
       for (const row of rows) {
-        after = row.id;
         let original: number | undefined;
         original = sameRecord(row.provider, row.sourceId, collectionId);
         if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
@@ -659,6 +683,14 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           found += 1;
         }
       }
+    });
+    for (;;) {
+      const rows = page.all(collectionId, after) as Candidate[];
+      if (rows.length === 0) break;
+      after = rows.at(-1)!.id;
+      markPage(rows);
+      // What a view or a set's count showed before this page may have changed.
+      forget();
       await yieldToEventLoop();
     }
     return found;
@@ -714,8 +746,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       forget();
       let removed = 0;
       for (;;) {
-        deleteHistorical.run(owner, DELETE_BATCH);
-        const { changes } = deleteFeatures.run(owner, DELETE_BATCH);
+        const { changes } = removeBatch(owner);
         removed += changes;
         if (changes < DELETE_BATCH) break;
         await yieldToEventLoop();
@@ -749,6 +780,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
            WHERE duplicate_of IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reference_features o WHERE o.id = reference_features.duplicate_of)`,
         )
         .run();
+      forget();
       for (const { owner } of orphans) if (!owner.startsWith("pending:")) await findDuplicates(owner);
     },
 
@@ -976,26 +1008,42 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     },
 
     countsOf(collectionId) {
-      const records = (prepared("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?").get(collectionId) as { n: number })
-        .n;
-      const duplicates = (
-        prepared("SELECT count(*) AS n FROM reference_features WHERE collection_id = ? AND duplicate_of IS NOT NULL").get(collectionId) as {
-          n: number;
-        }
-      ).n;
-      const figures = (prepared("SELECT count(*) AS n FROM country_figures WHERE collection_id = ?").get(collectionId) as { n: number }).n;
-      const layers = (
-        prepared("SELECT DISTINCT layer FROM reference_features WHERE collection_id = ?").all(collectionId) as Array<{
-          layer: ReferenceLayerId;
-        }>
-      ).map((row) => row.layer);
-      return { records, duplicates, figures, layers, heldBytes: heldBytesOf(collectionId, records + figures) };
+      const records = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
+      const figures = (prepared(PACK_FIGURES_SQL).get(collectionId) as { n: number }).n;
+      let known = counted.get(collectionId);
+      if (known?.records !== records) {
+        known = {
+          records,
+          duplicates: (prepared(PACK_DUPLICATES_SQL).get(collectionId) as { n: number }).n,
+          layers: (prepared(PACK_DISTINCT_LAYERS_SQL).all(collectionId) as Array<{ layer: ReferenceLayerId }>).map((row) => row.layer),
+        };
+        counted.set(collectionId, known);
+      }
+      return {
+        records,
+        duplicates: known.duplicates,
+        figures,
+        layers: known.layers,
+        heldBytes: heldBytesOf(collectionId, records + figures),
+      };
     },
 
     layersOf(collectionId) {
-      const records = (prepared("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?").get(collectionId) as { n: number })
-        .n;
+      const records = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
       return layersOf(collectionId, records);
+    },
+
+    async readFiguresApart(collectionId, signal) {
+      const found = await packFiguresInWorker(path.join(ctx.config.dataDir, "outpost.db"), collectionId, signal);
+      // Kept only if nothing was written while the worker read: a write clears what is kept, and the count says which.
+      const now = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
+      if (now !== found.records) return;
+      held.set(`${collectionId}:${found.records + found.figures}`, found.text + (found.records + found.figures) * ROW_ALLOWANCE);
+      heldByLayer.set(
+        `${collectionId}:${found.records}`,
+        found.byLayer.map(({ layer, records, text }) => ({ layer, records, heldBytes: text + records * ROW_ALLOWANCE })),
+      );
+      counted.set(collectionId, { records: found.records, duplicates: found.duplicates, layers: found.layers });
     },
 
     async removeLayer(collectionId, layer) {

@@ -461,7 +461,10 @@ entry below says so where it applies; in short:
   page) and a 367 MB PDF was read, all within Outpost's 1 GB. Reading nearby places for
   England with every kind took 31 minutes including the download. Outpost now sets
   matches aside on disk, writes paths in smaller batches and allows for a busy server
-  when checking whether a drive is still connected. Workers that
+  when checking whether a drive is still connected. Once such a set is made visible,
+  copying the database's log, reading the set's figures for the list and removing it no
+  longer hold up other requests; making it visible still does, for about a second on a
+  Mac, and has not been timed on the Pi since. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost
   stopped can be tried again without fetching it, and goes with its download when removed,
