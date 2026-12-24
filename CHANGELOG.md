@@ -21,10 +21,10 @@ entry below says so where it applies; in short:
 - Place names got for a portable drive, and routes carried on one, have not been tried
   against the real sources or a real USB drive.
 - Hills in a walking and cycling build have not been run against a real Valhalla. On a
-  Raspberry Pi 5 the heights were made (about 7 minutes for the United Kingdom), but the
-  one build tried with them failed for another reason: it worked on a NAS over SMB, where
-  Valhalla could not save its boundaries database. That database is now kept on the
-  streets' own disk; a build on a NAS has not been tried again since.
+  Raspberry Pi 5 the heights were made (about 7 minutes for the United Kingdom), but both
+  builds tried with them failed for another reason: they worked on a NAS over SMB, which
+  Valhalla cannot build on. A build no longer works on a network share; one with hills on
+  the Pi's own card or a USB disk has not been run yet.
 - The Raspberry Pi installer was run on a Raspberry Pi 5, and `nas-share.sh` was tried
   against a Synology NAS; no other hardware is recorded.
 - The models for answers and Chat were compared on a Mac; one, `lfm3:1.7b`, has been timed
@@ -240,10 +240,14 @@ entry below says so where it applies; in short:
   Raspberry Pi 5 the heights for the United Kingdom took about 7 minutes and 2.2 GB (the
   screen now says so before the button; it said 27), but the build tried with them failed:
   it worked on a NAS over SMB, where Valhalla could not save its boundaries database.
-  A build working on another disk now keeps that database (SQLite, tens of megabytes) on
-  the streets' own disk and only the large files on the other; not yet tried on the NAS
-  again. A failed build says the line of Valhalla's log that names the cause, not its
-  last three lines.
+  With that database kept on the streets' own disk, a second try (24 December 2026)
+  passed the boundaries and stopped in the tiles stage: Valhalla renames a file over one
+  it still holds open, which a network share refuses. So a build no longer works on a
+  network share: **Where it works** offers this device's own disk and USB disks, says in
+  one line why the NAS is not there, and a NAS named anyway is refused; a build asked for
+  on one before this works on this device's own disk and says so once. Source files can
+  still be kept on the NAS and read from there. A failed build says the line of
+  Valhalla's log that names the cause, not its last three lines.
 - **Sun and daylight.** First and last light, sunrise, sunset, noon, day length, nautical
   twilight and moon phase for any place and date, worked out on the device; the grey line
   over the map; and sun times on paper for two weeks, a month or a year.
@@ -528,6 +532,9 @@ For anyone who ran a build made before this release.
 - **Hills in walking and cycling need the streets service rebuilt once** (`docker compose
   --profile routes up -d --build valhalla`); until then Outpost builds without hills and
   says so.
+- **A walking and cycling build no longer works on a NAS.** One chosen there before now
+  works on this device's own disk, said once in its history; to spare an SD card, use a
+  USB disk. The source files may stay on the NAS.
 - **A repeater's estimated range is now a handheld's reach into it**, and the range from
   a point defaults to a 2 m handheld. Links and kept answers from before open as they
   were.

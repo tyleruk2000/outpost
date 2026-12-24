@@ -64,7 +64,12 @@ every storage location at the same path, as `compose.yaml` does for `/storage/..
 `work` puts the build's working files on another storage location (a USB SSD rather than
 an SD card): Outpost passes `<location>/outpost-streets-work`, the service refuses any
 folder not so named, builds in it, copies the finished streets onto its own volume, and
-deletes it. That location must be mounted read-write in the `valhalla` service.
+deletes it. That location must be mounted read-write in the `valhalla` service. It is
+never a network share: Outpost does not offer or accept a location of kind `network`
+(`networkWorkWords`; a build queued with one before works on the streets' own volume and
+says so once), and the service refuses a folder on `cifs`, `smb3`, `smbfs`, `nfs` or `nfs4`
+(`network_fs`, from `/proc/self/mountinfo`), because Valhalla 3.9.3's tiles stage renames a
+file over one it still holds open, which such a share refuses (Pi 5, 24 Dec 2026).
 
 The service runs as root and Outpost as another user (the image's `node`, uid 1000). On
 starting, the service gives the shared folder to `OUTPOST_UID`:`OUTPOST_GID` (1000:1000

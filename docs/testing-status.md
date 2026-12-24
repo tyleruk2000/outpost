@@ -27,8 +27,12 @@ of what each feature does are in its own guide.
 - `on-this-pi.sh` (opening Outpost as the Pi, through SSH) was tried against the server on a Mac
   with a stand-in for Docker, not on a Pi. Walking and cycling building on a NAS was tried once on the
   Pi, 22 December 2026 (M5b, the streets service given one writable folder on a Synology share over SMB):
-  it failed at reading boundaries, because Valhalla could not save its boundaries database there, so a
-  build working on an SMB share does not work yet; the Pi's streets were built on its own disk. The scripts' checks run with `pnpm check:pi`
+  it failed at reading boundaries, because Valhalla could not save its boundaries database there. Tried
+  again 24 December 2026 with that database on the streets' own volume: it passed the boundaries and
+  failed in the tiles stage, which renames a file over one still open, which the share refuses. A build
+  no longer works on a network share (refused on the screen, by the server and by the streets service);
+  the Pi's streets were built on its own disk, and a build with hills on the card or a USB disk has not
+  been run yet. The scripts' checks run with `pnpm check:pi`
   (`deploy/pi/test/scripts.sh`), and the root helpers' with `pnpm check:pi:helpers`.
 - Walking and cycling builds going wrong (Try again, the service's container stopped mid-build, a
   power cut with the service restarting, a full disk on the copy back, a cancel as the build ends)

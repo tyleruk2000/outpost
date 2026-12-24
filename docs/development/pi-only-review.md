@@ -54,7 +54,7 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Checking for an update | Was risky; fixed | The release page was read whole before its size was checked (`update/index.ts`), so a page that never ended was held in memory. Now read in pieces and stopped past 256 KB (this review, with a test). | — | Done. |
 | Worker counts from `os.cpus()` | Works on a Pi | The only two: the embedding threads (capped at 4) and `build-vectors.mjs` (a laptop's). `os.cpus()` elsewhere only describes the machine (`cli/bench-propagation.ts`, `system/index.ts`). | — | None. |
 | Several heavy jobs at once | Works, unmeasured (waits for memory) | Queues still run side by side, but since 28 Nov the job runner checks memory across them (`core/jobs.ts`, `core/memory.ts`): a heavy job (`HEAVY_JOB_TYPES`: country file and nearby places reads, routes builds, search by meaning, reading a PDF or an EPUB, OCR) does not start while another heavy job runs and memory is low: below `LOW_MEMORY_BYTES` (1 GB) free, or under a cgroup limit below `LOW_MEMORY_SHARE` (35%) of it. Available is the less of MemAvailable and what the memory cgroup leaves (v2: `memory.max` and `memory.high`, this group and those above; v1: `memory.limit_in_bytes` and `hierarchical_memory_limit`), dropping reclaimable cache. It waits with "Waiting for memory: “…” is running, and only … MB is free" on Downloads and tasks, said again as what runs changes, cleared on start, pause and restart; it looks again every 15 s and whenever a job ends, and the heavy job that has waited longest starts first whatever its queue. One heavy job alone always starts. A Valhalla build is not counted: it runs in its own container with its own cap and stops itself below 800 MB. | M13 | Done in code (jk7k); measure M13, and whether 35% of the cap and 1 GB are the right thresholds on a 4 GB board. |
-| Wear on the SD card | Said so | A Valhalla build writes 53 GB; the guides and the screen say so and offer a NAS or USB disk to work on. Other jobs' writes are unmeasured. | M14 | None. |
+| Wear on the SD card | Said so | A Valhalla build writes 53 GB; the guides and the screen say so and offer a USB disk to work on (a NAS cannot be: M5b). Other jobs' writes are unmeasured. | M14 | None. |
 
 ## To measure on the Pi
 
@@ -118,8 +118,8 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   within 39 MB.*
 - [ ] **M5. Walking and cycling in Compose.** `./deploy/pi/install.sh --street-routes`, then
   **Add a place → United Kingdom → Walking and cycling**, once on the card and once with
-  **Where it works** on a NAS connected by `nas-share.sh`. Record time, lowest available
-  memory and `docker stats outpost-valhalla-1`.
+  **Where it works** on a USB disk (a NAS is no longer offered: see M5b). Record time,
+  lowest available memory and `docker stats outpost-valhalla-1`.
 - [x] **M5b. Walking and cycling with hills.** With hills and heights installed for Great
   Britain: the same build with **Where it works** on the NAS. Record the minutes of
   "Making heights from the terrain", the size of `outpost-streets-work/elevation` at its
@@ -145,6 +145,24 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   how long Valhalla takes to build with heights, what it writes and what memory it takes;
   a NAS work folder over SMB cannot hold a build until the boundaries database is kept
   elsewhere.*
+  *Run again 24 December 2026 at commit 4e53f31d (the boundaries database kept on the
+  `valhalla-tiles` volume): Great Britain with hills, working on the NAS (Synology, SMB
+  mounted `cifs`, `vers=3.0`). One run. The heights took 6 min 40 s ("about 7 more
+  minutes" said before; 132 squares planned, 85 files, 2.20 GB on the NAS). Reading
+  boundaries passed in about 85 s with `admins.sqlite` (10,067,968 bytes) in `/tiles/work`.
+  **Building tiles failed** after 15 min 1 s (1,408 s into the task), just after "Sorting
+  osm way node references by node id...", with one clear line: "Valhalla stopped at
+  "tiles": filesystem error: cannot rename: Input/output error
+  [.../build/tiles/way_nodes.bin.tmp] [.../build/tiles/way_nodes.bin]". The streets in use
+  kept serving (no failed route in 110 samples, `/api/health` 0.19 s at the slowest); the
+  streets service at 2,594 MiB at most, Outpost 383 MiB; 1.0 GB written to the card, 9.8
+  GB on the NAS at most; afterwards the tiles unchanged and the work folder emptied.
+  Tried by hand on the share: renaming over a file still open fails, which Valhalla 3.9.3's
+  sort does. So a build no longer works on a network share (refused on the screen, by the
+  server and by the streets service;
+  [the measurements](street-routes-measurements.md#hills-in-a-build)). **Hills in tiles
+  are still not built on a Pi**: not via the NAS, and a build working on the card or a USB
+  disk, with the source file and terrain where they are, is the way to it; not run yet.*
 - [ ] **M6. Walking and cycling on 4 GB.** On a 4 GB board, the same for Greater London,
   then for Great Britain; record whether Great Britain finishes or the service stops it
   for memory, and what the screen said before the button.

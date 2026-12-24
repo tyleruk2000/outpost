@@ -221,10 +221,11 @@ services:
         bind:
           propagation: rslave
   # Walking and cycling (the optional \"routes\" profile) reads country files kept on the
-  # NAS, and may build there (Offline maps → Where it works) to spare this computer's SD
-  # card, so it may write too. It writes only inside a folder called outpost-streets-work.
-  # The whole folder is given, not that one: a mount of a folder inside the share would
-  # stop the streets service starting whenever the NAS is off.
+  # NAS. It never builds there: the routing engine renames its files in a way a network
+  # share refuses, so Outpost and the streets service refuse a NAS as the place a build
+  # works (a USB disk spares the SD card instead). The mount is as it was, read-write.
+  # The whole folder is given, not one inside it: a mount of a folder inside the share
+  # would stop the streets service starting whenever the NAS is off.
   valhalla:
     volumes:
       - type: bind

@@ -82,8 +82,9 @@ country's source file; nothing more is downloaded once that file is kept.
 2. Read what it takes before you start: on a Raspberry Pi 5, 56 minutes for Great Britain
    and 91 for the United Kingdom, about 2.3 GB of memory, and about 53 GB written to the
    disk it works on. An SD card wears with every write: under **Where it works**, choose
-   the NAS or a USB disk to spare it (the streets service must be able to write there; a
-   NAS connected with `deploy/pi/nas-share.sh` can). The finished streets are copied back. Several countries are joined into one
+   a USB disk to spare it (the streets service must be able to write there). A NAS is not
+   offered: the routing engine renames its files in a way a network share refuses. The
+   source file can still be kept on the NAS and read from there. The finished streets are copied back. Several countries are joined into one
    set, which replaces the one in use.
    The last line says whether **hills** will be in the build. Where hills and heights are
    installed for the place, heights are made from them first, with nothing downloaded, and

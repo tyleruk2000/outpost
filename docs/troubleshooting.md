@@ -376,9 +376,18 @@ cut Outpost gives the service three minutes to start again and asks it again for
 it lost; "restarted during this build 3 times" means it keeps stopping: read its log.
 "Still busy with another build after 3 hours" is the one wait: the service was building
 something else all that time. "The disk ran out of space" or "Not enough free space" name
-the disk to free space on; the half-built files are removed. A build working on a NAS or
-USB disk also needs about 256 MB free on the streets' own disk (the `valhalla-tiles`
+the disk to free space on; the half-built files are removed. A build working on a USB
+disk also needs about 256 MB free on the streets' own disk (the `valhalla-tiles`
 volume), where it keeps its boundaries database.
+
+"… is a network share, and a walking and cycling build cannot work on one" (or "… is on a
+network share (cifs)"): a build cannot work on a NAS. Valhalla's tiles stage renames a
+file over one it still holds open, and a share over SMB or NFS refuses that ("cannot
+rename: Input/output error … way_nodes.bin", from a build that worked on a NAS before
+this was refused). Choose **This device's own disk** or a USB disk under **Where it
+works**; the source file can stay on the NAS. A build asked for before this, still waiting
+or tried again, works on this device's own disk instead, and its history under Downloads
+and tasks says so once.
 
 "Valhalla stopped at "tiles": …" (or another step) gives the line of Valhalla's log that
 says what failed. The whole log of the last build is kept in the `valhalla-tiles` volume:
@@ -557,7 +566,7 @@ message not here, read the lines above it.
 | "Run this as your own user, not with sudo…" | Leave `sudo` off. |
 | "Docker with the Compose plugin is not installed." | Run again with `--install-docker` (needs the internet once). |
 | HTTPS is on in Settings, but `https://…:8443` does not answer | The port is not published. Run `./deploy/pi/install.sh` again: it names `compose.override.yaml` in `COMPOSE_FILE` in `.env` beside `compose.nas.yaml`. |
-| "The streets service cannot write to /storage/nas/…" | Run `./deploy/pi/nas-share.sh` again with the options you first gave it (it keeps the password), or choose **This device's own disk** under **Where it works**. |
+| "The streets service cannot write to /storage/…" | Mount that USB disk read-write in the `valhalla` service in `compose.override.yaml`, then `docker compose up -d`, or choose **This device's own disk** under **Where it works**. A NAS is never a place a build works ([above](#the-walking-and-cycling-service-is-not-running-building-walking-and-cycling)). |
 | "… can only be done on the computer Outpost runs on." | `./deploy/pi/on-this-pi.sh`, then `http://localhost:8090` ([deployment.md](deployment.md#10-things-kept-to-the-pi-itself)). |
 | "Port 8090 cannot be opened here…" (`on-this-pi.sh`) | Something else uses it: `--port 8091`, and the same number in `ssh -L`. |
 | "compose.yaml was not found in …" | Run it from the `outpost` folder `git clone` made. |

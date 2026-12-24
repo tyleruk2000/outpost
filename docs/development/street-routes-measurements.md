@@ -270,6 +270,39 @@ the start and the end. The whole log stays in `last-build.log` in the volume.
 `elevation` folders, which the build made, are removed (the comments had said the folder
 was deleted).
 
+**Measured on the Pi 5, 24 December 2026 (M5b again): the boundaries passed, the tiles
+failed; a build no longer works on a network share.** The same Pi 5 and Synology share
+(SMB, mounted `cifs`, `vers=3.0,cache=strict,nounix,mapposix`), at commit 4e53f31d: Great
+Britain for walking and cycling, with hills, **Where it works** on the NAS. One run.
+
+| What | Measured |
+| --- | --- |
+| Before the button | heights "about 7 more minutes": 132 squares planned |
+| Making heights from the terrain | 6 min 40 s; 85 `.hgt` files, 2.20 GB on the NAS |
+| Reading boundaries | passed in about 85 s; `admins.sqlite` 10,067,968 bytes, in `/tiles/work` on the `valhalla-tiles` volume (the change after 22 Dec works) |
+| Building tiles | **failed** after 15 min 1 s, 1,408 s into the task, just after the log line "Sorting osm way node references by node id..." |
+| The task's message | one line: "Valhalla stopped at "tiles": filesystem error: cannot rename: Input/output error [.../outpost-streets-work/build/tiles/way_nodes.bin.tmp] [.../build/tiles/way_nodes.bin]" |
+| Serving meanwhile | no failed route in 110 samples; `/api/health` 0.19 s at the slowest |
+| Memory | the streets service 2,594 MiB at most, Outpost 383 MiB |
+| Written | 1.0 GB to the card; the NAS 9.8 GB used at most |
+| After | the tiles in use unchanged; the work folder's `build` and `elevation` removed |
+
+**Why it failed.** Tried by hand on the share, in a throwaway folder: renaming a closed
+file, a file with a writer open, a memory-mapped file, and renaming over an existing closed
+file all succeed; renaming over a file that is **still open** fails (`EACCES` from Python;
+`EIO` from Valhalla's `std::filesystem`). Valhalla 3.9.3's sort writes `way_nodes.bin.tmp`
+and renames it over `way_nodes.bin` while it still holds that open. That is inside
+Valhalla and nothing Outpost puts elsewhere changes it. So **a build no longer works on a
+network share**: the screen does not offer one under **Where it works** (and says in one
+line why, where the household has one), the server refuses one by name
+(`networkWorkWords` in `streets/tiles.ts`), a build asked for on one before this works on
+the streets' own disk and its history says so once, and the streets service refuses a work
+folder on `cifs`, `smb3`, `smbfs`, `nfs` or `nfs4` (from `/proc/self/mountinfo`) before it
+builds anything. Source files are only read, and may stay on a NAS. The heights go where
+the build works: making them alone on the NAS would mean a third place for the service to
+read them from, its own room check and clean-up, for 2.2 GB written once. A USB disk, or
+the card, is the way to a build with hills on a Pi.
+
 So still **not measured**: how much longer Valhalla's build takes with heights, what it
 writes, how much memory it takes, the tiles' size with heights, and routes chosen with the
 hills. `HEIGHTS_SECONDS_PER_CELL` was 12 s a square planned, about four times what the Pi
@@ -288,39 +321,23 @@ heights, if Valhalla's configuration names anywhere to fetch heights from, or if
 line of `VALHALLA_TIMES_HILLS` (`client.ts`: a ride's time counts the hills, a walk's does
 not) is wrong; that last is taken from reading Valhalla's source, not yet from a run.
 
-**To measure on the Pi** (Great Britain, terrain for it installed, work folder on the NAS):
+**To measure on the Pi** (Great Britain, terrain for it installed, working on the card or
+a USB disk; the source file may stay on the NAS, it is only read):
 
 1. Before: `free -m`; `cat /sys/block/mmcblk0/stat` (seventh field, sectors written); the
-   NAS share's free space; `docker compose --profile routes up -d --build valhalla` so the
-   sidecar is this branch's. `nas-share.sh` today gives the streets service the whole NAS
-   folder read-write; a `compose.nas.yaml` written by an older copy has `read_only: true`
-   under `valhalla`. To let it write only to the one folder the build uses, keep that file
-   as it is and add one of your own, `compose.streets-work.yaml` (with the NAS mounted at
-   `/mnt/outpost-nas/docs` and the work location `/storage/nas/docs`):
-
-   ```yaml
-   services:
-     valhalla:
-       volumes:
-         - type: bind
-           source: /mnt/outpost-nas/docs/outpost-streets-work
-           target: /storage/nas/docs/outpost-streets-work
-   ```
-
-   Make the folder first (`mkdir /mnt/outpost-nas/docs/outpost-streets-work`), start the
-   service with it for this run only,
-   `COMPOSE_FILE="$(sed -n 's/^COMPOSE_FILE=//p' .env):compose.streets-work.yaml" docker compose --profile routes up -d valhalla`,
-   and afterwards `docker compose --profile routes up -d valhalla` without it. The service
-   then will not start while the NAS is off, which is why `nas-share.sh` gives the whole
-   folder instead.
+   free space where it works; `docker compose --profile routes up -d --build valhalla` so
+   the sidecar is this branch's. For a USB disk, mount it read-write in the `valhalla`
+   service in `compose.override.yaml` and add it under Storage as a USB drive. A network
+   share is not offered and is refused (above).
 2. **Offline maps → Add a place → Great Britain → Walking and cycling**, **Where it works**
-   on the NAS. Write down the last line under "What building it takes" (the squares'
-   minutes and room it guesses).
+   on this device's own disk or the USB disk. Write down the last line under "What building
+   it takes" (the squares' minutes and room it guesses), and that the NAS is not in the
+   list and the line under it says why.
 3. While "Making heights from the terrain: n of N squares" runs: the time from the first
    square to the last (Downloads and tasks shows the step); `top` for the
-   `streets-heights` process (its `NI` should be 19, and its memory); `du -sh` of
-   `outpost-streets-work/elevation` on the NAS at the end and the count of `.hgt` files;
-   whether Outpost's `/api/health` still answers in milliseconds.
+   `streets-heights` process (its `NI` should be 19, and its memory); `du -sh` of the
+   `elevation` folder where it works at the end and the count of `.hgt` files; whether
+   Outpost's `/api/health` still answers in milliseconds.
 4. While Valhalla builds: the time of each stage as before (boundaries, tiles, packing),
    lowest `MemAvailable`, `docker stats outpost-valhalla-1`, and from
    `docker compose logs valhalla` the line "building with heights from …".

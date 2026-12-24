@@ -159,8 +159,10 @@ Walking, cycling and door-to-door routes come from an optional add-on
 ```
 
 It downloads Valhalla's image (about 700 MB) once and builds the streets image on the Pi.
-Then **Add a place** again with **Walking and cycling** ticked, and under **Where it
-works** choose the NAS to spare the card. On the Pi 5 measured, the build took **91
+Then **Add a place** again with **Walking and cycling** ticked. Under **Where it works**,
+a USB disk spares the card; the NAS is not offered there, because the routing engine
+cannot build on a network share (its source file can still be kept on the NAS and read
+from there). On the Pi 5 measured, the build took **91
 minutes for the United Kingdom** (56 for Great Britain); routes keep working on what is
 in use meanwhile. Those times are without hills: where hills and heights are installed for
 the place, heights are made from them first and the build uses them, which takes longer
@@ -207,8 +209,8 @@ git pull
 
 The installer keeps what is in `.env` (network access, walking and cycling) and the HTTPS
 port, then rebuilds and restarts Outpost; the library and the backups are not touched. If
-walking and cycling then says it cannot write to the NAS, run `nas-share.sh` again with
-the options you first gave it (it keeps the password).
+walking and cycling then says it cannot write to a USB disk it works on, mount that disk
+read-write in the `valhalla` service in `compose.override.yaml` again.
 
 To go back: `git log --oneline -5` lists the last versions; `git checkout <the one
 before>`, then `./deploy/pi/install.sh` again. The newer version may have changed the
@@ -543,14 +545,16 @@ in `.env` and run `docker compose up -d --build`.
 Then add **Walking and cycling** for a place under **Maps → Offline maps**, in **Add a
 place** ([map-getting-around.md](map-getting-around.md#walking-and-cycling)). On a Pi 5 with 8 GB, Great Britain took
 56 minutes and the United Kingdom 91; each needed about 8 GB free while building, takes
-2.7 to 2.9 GB after, and wrote about 53 GB to the disk it worked on. Choose a NAS or USB
-disk as the place it works to spare the SD card. That location must be mounted read-write
-in the `valhalla` service: a NAS connected with `deploy/pi/nas-share.sh` is (if it was
-connected by an older copy of the script, run it again with the same options); for a USB
-disk, add the mount to the `valhalla` service in `compose.override.yaml`. Only the large
-files go there: Valhalla's boundaries database (SQLite, which cannot be saved reliably on
-an SMB share) is kept on the streets' own disk, the `valhalla-tiles` volume, while it
-builds (tens of megabytes; it asks for 256 MB free), and removed afterwards. In the work
+2.7 to 2.9 GB after, and wrote about 53 GB to the disk it worked on. Choose a USB disk as
+the place it works to spare the SD card, and add its mount, read-write, to the `valhalla`
+service in `compose.override.yaml`. A network share (a NAS over SMB or NFS) is not offered
+and is refused: Valhalla's tiles stage renames a file over one it still holds open, which
+such a share refuses, so a build working on a NAS stopped part of the way on a Pi 5 (24
+December 2026, [the measurements](development/street-routes-measurements.md#hills-in-a-build)). The source files may stay on the NAS: they
+are only read. Only the large files go to the USB disk: Valhalla's boundaries database
+(SQLite, which cannot be trusted to be saved on every disk) is kept on the streets' own
+disk, the `valhalla-tiles` volume, while it builds (tens of megabytes; it asks for 256 MB
+free), and removed afterwards. In the work
 location the build makes a folder `outpost-streets-work` and works in its `build` and
 `elevation` folders, which are removed when it ends; the folder itself is left there,
 empty. Drives keep planning on Outpost's own routes whether or not the add-on is there.
