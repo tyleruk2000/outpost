@@ -75,6 +75,20 @@ export function nearestDetent(height: number, areaHeight: number, peek = PEEK_HE
   return best;
 }
 
+/** Faster than this (px per ms), a finger let go of the handle is a flick: the sheet goes one height its way. */
+export const FLICK_SPEED = 0.5;
+
+/**
+ * Where the sheet comes to rest when the handle is let go: the nearest height, unless the finger was flicked, which takes
+ * it one height on from where the drag began, in the flick's direction (`speed` in px per ms, upwards positive). A short
+ * quick flick up had sprung back down, as only where the finger stopped was looked at (outpost-du3e).
+ */
+export function releasedDetent(from: Detent, height: number, areaHeight: number, peek: number, speed: number): Detent {
+  if (Math.abs(speed) < FLICK_SPEED) return nearestDetent(height, areaHeight, peek);
+  const at = DETENTS.indexOf(from);
+  return DETENTS[Math.max(0, Math.min(DETENTS.length - 1, at + (speed > 0 ? 1 : -1)))]!;
+}
+
 /**
  * What of the map area the browser is showing just now, where the phone's keyboard is up:
  * iOS leaves the page its full height and lays the keyboard over its foot, so a sheet held
@@ -216,7 +230,8 @@ export function MobileSheet({
   useEffect(() => onPeekHeight?.(peek), [peek, onPeekHeight]);
   const [areaHeight, setAreaHeight] = useState(600);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const drag = useRef<{ startY: number; startHeight: number; moved: boolean } | null>(null);
+  /** The drag in hand; `trail` is its last few points (y, time), for the speed it is let go at. */
+  const drag = useRef<{ startY: number; startHeight: number; moved: boolean; trail: Array<{ y: number; t: number }> } | null>(null);
 
   useEffect(() => {
     const area = sheet.current?.parentElement;
@@ -298,20 +313,34 @@ export function MobileSheet({
 
   const onPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { startY: event.clientY, startHeight: detentHeight(detent, areaHeight, peek), moved: false };
+    drag.current = {
+      startY: event.clientY,
+      startHeight: detentHeight(detent, areaHeight, peek),
+      moved: false,
+      trail: [{ y: event.clientY, t: performance.now() }],
+    };
   };
   const onPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     const state = drag.current;
     if (!state) return;
     const delta = state.startY - event.clientY;
     if (Math.abs(delta) > 6) state.moved = true;
+    const t = performance.now();
+    // The last tenth of a second or so: the speed the finger had as it let go, not over the whole drag.
+    state.trail = [...state.trail.filter((point) => t - point.t <= 120), { y: event.clientY, t }];
     if (state.moved) setDragHeight(Math.max(peek, Math.min(detentHeight("full", areaHeight, peek), state.startHeight + delta)));
   };
   const onPointerUp = () => {
     const state = drag.current;
     drag.current = null;
     if (!state) return;
-    if (state.moved && dragHeight !== null) onDetentChange(nearestDetent(dragHeight, areaHeight, peek));
+    if (state.moved && dragHeight !== null) {
+      const first = state.trail[0]!;
+      const last = state.trail.at(-1)!;
+      // Still for a moment before letting go is no flick.
+      const speed = last.t > first.t && performance.now() - last.t < 100 ? (first.y - last.y) / (last.t - first.t) : 0;
+      onDetentChange(releasedDetent(detent, dragHeight, areaHeight, peek, speed));
+    }
     // A tap steps through the heights: up, up, then back down.
     else onDetentChange(DETENTS[(DETENTS.indexOf(detent) + 1) % DETENTS.length]!);
     setDragHeight(null);
@@ -355,15 +384,16 @@ export function MobileSheet({
             // 44 px to take hold of, 36 of them inside the sheet: the rest reaches up over the gap above it, so that
             // the handle and the first row of the sheet are never under the same finger.
             className={cn(
-              "-mt-[8px] grid w-full shrink-0 touch-none rounded-t-[14px] pt-[8px] focus-visible:-outline-offset-4",
+              "relative -mt-[8px] grid w-full shrink-0 touch-none rounded-t-[14px] pt-[8px] focus-visible:-outline-offset-4",
               // With an action beside it, the row is as tall as the action's 44 px; the handle takes the rest of the row and
-              // its bar stays in the middle of the sheet, at the top.
+              // its bar is drawn at the top of it, in the middle of the handle's own column: centred on the sheet, it was
+              // under Nearest at 390 and 320 px, and the handle a blank area with nothing to say it was one (outpost-du3e).
               action ? "h-[56px] rounded-tr-none" : "h-[44px] place-content-center",
             )}
           >
             <span
               aria-hidden
-              className={cn("h-1 w-10 rounded-full bg-border-strong", action && "absolute top-[6px] left-1/2 -translate-x-1/2")}
+              className={cn("h-1 w-10 rounded-full bg-border-strong", action && "absolute top-[14px] left-1/2 -translate-x-1/2")}
             />
           </button>
           <div className="flex min-w-0 justify-end pt-[4px] pr-3">{action}</div>

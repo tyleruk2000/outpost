@@ -3,7 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/misc";
-import { DesktopPanel, detentHeight, keyboardFit, MobileSheet, nearestDetent, PEEK_HEIGHT, typingHeight } from "./side-panel";
+import {
+  DesktopPanel,
+  detentHeight,
+  keyboardFit,
+  MobileSheet,
+  nearestDetent,
+  PEEK_HEIGHT,
+  releasedDetent,
+  typingHeight,
+} from "./side-panel";
 
 describe("the sheet with a phone's keyboard up", () => {
   // The map area of an iPhone at 390 by 664: under the 52 px bar, over the 64 px bar of screens.
@@ -73,6 +82,64 @@ describe("the lowered sheet on a phone", () => {
       </div>,
     );
     expect(outOfReach(screen.getByText("Places"))).toBe(false);
+  });
+});
+
+describe("the handle of the lowered sheet (outpost-du3e)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("draws its bar on the handle itself, not on the middle of the sheet where Nearest is", () => {
+    render(
+      <div>
+        <MobileSheet detent="peek" onDetentChange={() => {}} action={<button type="button">Nearest</button>}>
+          <button type="button">Places</button>
+        </MobileSheet>
+      </div>,
+    );
+    const handle = screen.getByRole("button", { name: /^Panel height/ });
+    const bar = handle.querySelector("span[aria-hidden]")!;
+    // The bar is placed against the handle (its nearest positioned box), so it is centred on the handle's column.
+    expect(handle.className).toMatch(/(^|\s)relative(\s|$)/);
+    expect(bar.className).toContain("left-1/2");
+  });
+
+  it("goes one height on a quick flick, though the finger moved less than half the way", () => {
+    // 110 px up in 120 ms from lowered, in a map area 760 px high: nearer lowered than half, but a flick.
+    expect(releasedDetent("peek", PEEK_HEIGHT + 110, 760, PEEK_HEIGHT, 110 / 120)).toBe("half");
+    expect(releasedDetent("half", 380 - 110, 760, PEEK_HEIGHT, -110 / 120)).toBe("peek");
+    expect(releasedDetent("half", 380 + 60, 760, PEEK_HEIGHT, 1.2)).toBe("full");
+    // At the top already: a flick up stays there.
+    expect(releasedDetent("full", 692, 760, PEEK_HEIGHT, 1)).toBe("full");
+    // A slow drag: the nearest height, as before.
+    expect(releasedDetent("peek", PEEK_HEIGHT + 110, 760, PEEK_HEIGHT, 0.1)).toBe("peek");
+    expect(releasedDetent("peek", 330, 760, PEEK_HEIGHT, 0.1)).toBe("half");
+  });
+
+  it("is raised by a quick flick of its handle", () => {
+    let now = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const onDetentChange = vi.fn();
+    render(
+      <div>
+        <MobileSheet detent="peek" onDetentChange={onDetentChange}>
+          <button type="button">Places</button>
+        </MobileSheet>
+      </div>,
+    );
+    const handle = screen.getByRole("button", { name: /^Panel height/ });
+    handle.setPointerCapture = () => {};
+    fireEvent.pointerDown(handle, { clientY: 500, pointerId: 1 });
+    for (const [at, y] of [
+      [40, 480],
+      [80, 450],
+      [120, 410],
+    ] as const) {
+      now = at;
+      fireEvent.pointerMove(handle, { clientY: y, pointerId: 1 });
+    }
+    // 90 px up in 120 ms: in this 600 px area, nearer lowered (82 px) than half (300 px).
+    fireEvent.pointerUp(handle, { clientY: 410, pointerId: 1 });
+    expect(onDetentChange).toHaveBeenCalledWith("half");
   });
 });
 
