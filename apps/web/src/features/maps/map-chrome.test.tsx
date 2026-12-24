@@ -215,17 +215,13 @@ describe("the menu at a point, opened by a finger held on the map (outpost-jjn1)
   });
 
   it("takes an item tapped once the opening touch has ended, and one chosen by the keyboard at once", () => {
-    let now = 1_000;
-    vi.spyOn(performance, "now").mockImplementation(() => now);
     const given = props();
     render(<ContextMenu {...given} />);
     const measure = screen.getByRole("menuitem", { name: "Measure from here" });
     fireEvent.pointerUp(measure, { pointerType: "touch" });
-    // A press straight on the lift's heels (the same touch, as some browsers report it) is not yet a choice.
-    fireEvent.pointerDown(measure, { pointerType: "touch" });
     fireEvent.click(measure, { detail: 1 });
     expect(given.onMeasure).not.toHaveBeenCalled();
-    now += 600;
+    // A tap of its own: a press begun in the menu.
     fireEvent.pointerDown(measure, { pointerType: "touch" });
     fireEvent.pointerUp(measure, { pointerType: "touch" });
     fireEvent.click(measure, { detail: 1 });

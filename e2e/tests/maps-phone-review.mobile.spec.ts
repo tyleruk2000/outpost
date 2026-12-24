@@ -80,8 +80,9 @@ test.describe("Maps on a phone after the review", () => {
         await page.addInitScript(() => window.addEventListener("contextmenu", (event) => event.stopImmediatePropagation(), true));
       await openMaps(page);
       const box = await mapBox(page);
-      // Low on the map, so the menu is pushed up over the finger.
-      await hold(page, { x: Math.round(box.x + 120), y: Math.round(box.y + box.height - 330) }, 900);
+      // Low on the map and towards its right, so the menu is pushed up and left over the finger: the finger is then over
+      // one of its items, not its edge.
+      await hold(page, { x: Math.round(box.x + box.width - 120), y: Math.round(box.y + box.height - 330) }, 900);
       await expect(menu(page)).toBeVisible();
       // Nothing was chosen by the lift: no tool taken up, the menu still open.
       await expect(taskBar(page)).toHaveCount(0);

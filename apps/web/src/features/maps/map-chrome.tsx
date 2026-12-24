@@ -759,9 +759,6 @@ export function PinCard({
 }
 
 /** The short menu on a right-click or a long press. */
-/** How long after a finger or button is lifted a press in the long-press menu can begin a choice (outpost-jjn1). */
-const LIFT_PAUSE_MS = 250;
-
 export function ContextMenu({
   point,
   bounds,
@@ -818,35 +815,20 @@ export function ContextMenu({
     const onPointer = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) close.current();
     };
-    // A finger held on the map opens the menu while it is still down, and the menu may open under it. Lifting it must
-    // not choose the item there (the browser makes a click of the lift, on both phones' paths: Android's own
-    // contextmenu and the timed hold iPhones need), so an item takes a click only after a press of its own inside the
-    // menu, begun a moment after the last finger or button was lifted (outpost-jjn1). Enter and Space need no press.
-    let liftedAt = Number.NEGATIVE_INFINITY;
-    const onLift = () => {
-      liftedAt = performance.now();
-    };
-    const onPress = (event: PointerEvent) => {
-      if (ref.current?.contains(event.target as Node) && performance.now() - liftedAt >= LIFT_PAUSE_MS) pressedInside.current = true;
-    };
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("pointerup", onLift, true);
-    window.addEventListener("pointercancel", onLift, true);
-    window.addEventListener("touchend", onLift, true);
-    window.addEventListener("pointerdown", onPress, true);
     // Registered a moment later, so the press that opened the menu does not close it.
     const timer = window.setTimeout(() => window.addEventListener("pointerdown", onPointer, true), 0);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("pointerup", onLift, true);
-      window.removeEventListener("pointercancel", onLift, true);
-      window.removeEventListener("touchend", onLift, true);
-      window.removeEventListener("pointerdown", onPress, true);
       window.removeEventListener("pointerdown", onPointer, true);
     };
   }, []);
-  /** Whether a press of the person's own has landed in the menu since it opened (see above). */
+  // A finger held on the map opens the menu while it is still down, and the menu may open under it. Lifting it must not
+  // choose the item there: the browser makes a click of the lift, on both phones' paths (Android's own contextmenu, and
+  // the timed hold iPhones need). So an item takes a click only after a press begun inside the menu, which can only come
+  // once the opening touch has ended; the lift's click is passed over however late it comes (outpost-jjn1). Enter and
+  // Space make clicks with no press, and need none.
   const pressedInside = useRef(false);
   const onClickCapture = (event: MouseEvent) => {
     // detail 0: a click made by the keyboard, not by a press.
@@ -882,6 +864,9 @@ export function ContextMenu({
         top,
         width,
         maxHeight: `min(${room}px, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px))`,
+      }}
+      onPointerDownCapture={() => {
+        pressedInside.current = true;
       }}
       onClickCapture={onClickCapture}
     >
