@@ -248,7 +248,9 @@ entry below says so where it applies; in short:
   strength with a key in words, and counting the repeaters held inside it. The shading
   is where a link should work at about 9 places in 10. Built-up land and woods are read
   from the installed map along every path and at both ends (ITU-R P.1812-8), or chosen
-  by hand for the whole map; a phone working offline has no land use and says so. Each
+  by hand for the whole map; a small town whose map draws its buildings but no land use
+  counts as built up to 25 km out, while a farm or a row of houses along a country road
+  stays open. A phone working offline has no land use and says so. Each
   radio's figures are for its own aerial held at the head, from published measurements.
   On flat ground two 2 m handhelds reach about 4.4 km in open country and about 0.8 km
   in a town. Checked against published models, not yet against real contacts: within

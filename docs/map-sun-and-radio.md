@@ -247,21 +247,28 @@ on the ground from:
 The heights are ITU-R P.1812-8's (Table 2: suburban 10 m, urban or trees 15 m). A park inside a
 town is open, and a wood inside a park is trees. Ground the map calls a nature reserve, a
 national park or a military area is left as whatever else is drawn there, since those say who
-looks after the ground and not what stands on it. Single buildings are not read: a farmhouse on
-a moor is open ground.
+looks after the ground and not what stands on it. Single buildings do not count on their own: a
+farmhouse on a moor is open ground.
 
 **Ground with nothing drawn on it.** Much of a town has no land use on the map. The roads
 between the houses never have, and in the middle of a city, where every building is drawn, the
 block the buildings stand in often has none either. On the map of one dense inner city a third
 of the ground within 1.5 km had nothing drawn on it, the point asked about (in a street of
 houses) among it; the range then took all of that as open, and reached too far. Such ground is
-now taken as houses, 10 m, in two cases:
+now taken as houses, 10 m, in three cases:
 
 - where the map's own coarse picture of land cover (in its far-out zooms, made from satellite
   pictures) has it inside a **built-up area**. Only large towns and cities have one, and its
   edge is rough by a kilometre or so;
 - where **at least half of the ground within 150 m** is drawn as houses, shops or works. That
-  is the roads inside any town or village, and a gap among the houses up to about 150 m across.
+  is the roads inside any town or village, and a gap among the houses up to about 150 m across;
+- where **at least a third of the ground within 150 m is under the map's buildings**, or as
+  much between the two (a cell under a building counts as one and a half of houses by land
+  use). That is a small town of which only the buildings are mapped, and a block with only its
+  buildings drawn in a town. The map carries buildings in its closer zooms only, those close
+  together merged into one shape, so this reaches the ground read to 25 km and not beyond, and
+  a map downloaded only to "Roads and towns" has none. Houses on both sides of a country road,
+  merged across it, stay open up to a band about 75 m wide, as does a farmyard.
 
 Everywhere else it is open, as before. Ground the map draws as open (a park, a field, a river
 or any other water) is never filled in, whatever is round it, and nothing is ever filled in as
@@ -273,10 +280,10 @@ surroundings built on. Over 320 km² of villages and country on the same map the
 This is a judgement, not a reading: the map does not say what stands on ground nobody has
 labelled. It will be wrong where a built-up area holds unlabelled open ground (a car park, a
 wharf, waste ground: taken as houses); where a town centre's shops have no land use (taken as
-houses of 10 m, not a town's 15 m); and in a town too small for a built-up area where only the
-buildings are mapped, which still comes out mostly open, since a whole block with nothing
-drawn on it is wider than 150 m. The last 100 m of a street running out of a town stays open
-too. The map's coarse land cover also has forest; it is not used, because on the map measured
+houses of 10 m, not a town's 15 m); in a block with nothing drawn on it at all, not even its
+buildings, which stays open where it is wider than 150 m; and at the edge of a town of
+buildings alone, where up to 100 m (most at its corners) stays open, and beyond 25 km, where
+such a town is open. The last 100 m of a street running out of a town stays open too. The map's coarse land cover also has forest; it is not used, because on the map measured
 it lay over half of all the ground, houses included.
 
 Along the path, the height is added to the ground the signal must clear, at every point between
@@ -388,7 +395,8 @@ A new point takes longer than another height at the same one, since the ground i
 100 km (about 0.6 s on a laptop; 2.3 s on a Raspberry Pi 5, and a quarter of a second for
 another height there, measured before the surroundings were read from the map). Reading the
 map's land use adds about two thirds of a second on a laptop the first time a district is asked
-about (0.64 s; 0.42 s before ground with nothing drawn on it was settled),
+about (0.64 s; 0.42 s before ground with nothing drawn on it was settled; reading the
+buildings as well added about a fifth on made-up tiles),
 and the sums with buildings in them take about twice as long as over bare ground (0.35 to 0.65 s
 on a laptop against 0.2 to 0.3 s); neither has been timed on a Raspberry Pi yet.
 A bar on the card fills as it goes, and the range is drawn out to 25 km first, then

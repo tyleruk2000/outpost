@@ -127,7 +127,7 @@ export const LANDUSE_OPEN: readonly string[] = [
  * which leaves the smaller polygons out). Taken as open, as it was at first, the point itself, in a street of houses,
  * came out in the open, and so did half the ground round it.
  *
- * It is now taken as houses (P.1812's suburban, 10 m) in two cases, and as open in every other:
+ * It is now taken as houses (P.1812's suburban, 10 m) in three cases, and as open in every other:
  * (a) where the map's coarse `landcover` layer (in its low zooms only; Protomaps takes it from satellite land cover)
  *     has the ground inside an `urban_area`. Those are few, large and roughly drawn: five in a tile 300 km across,
  *     the smallest 31 km², with 95 points between them. Only the biggest towns have one.
@@ -142,20 +142,35 @@ export const LANDUSE_OPEN: readonly string[] = [
  *     nothing wider, the lower shares spread a town's edge by a cell or two into the nooks of its outline, and all
  *     of them, this one included, settle only a third to three quarters of the unlabelled ground in the inner city,
  *     which is why (a) is needed. Woods do not count towards the half, and nothing is ever filled in as woods.
+ * (c) where at least `CLUTTER_BUILDINGS_SHARE` of the ground within the same 150 m is under the map's buildings (its
+ *     `buildings` layer, whatever the land use there). (a) and (b) both miss a small town of which only the buildings
+ *     are mapped: it has no `urban_area`, and with no land use there is nothing for (b) to count (24 December 2026).
+ *     The map Outpost installs carries buildings in its tiles of zoom 11 and finer, the smaller left out and those
+ *     close together merged into one shape below zoom 15 (as the Protomaps basemap's layers are built; not measured
+ *     on an installed map), so they reach the ground read to 25 km and not beyond; a map downloaded to zoom 10 has
+ *     none. A third, because a band of buildings crossing the circle is under a third
+ *     of it up to about 75 m wide (2w / πr): houses on both sides of a country road, merged across it, stay open, as
+ *     does a farmyard (about a tenth); a terraced town drawn that way is about half under buildings. Evidence of both
+ *     kinds adds up, a cell under a building counting as one and a half of houses by land use, so that a block with
+ *     only its buildings drawn in a town of land use is filled too. The price is that up to 100 m at the edge of a
+ *     town of buildings alone stays open (most at its corners), where the fields round it make up too much of the
+ *     150 m.
  * Ground the map says is open (`LANDUSE_OPEN`, a park, water) is never filled in, whatever is round it.
  *
- * Both are judgements, not readings: the map does not say what stands on ground it has not labelled. Inside an
+ * All are judgements, not readings: the map does not say what stands on ground it has not labelled. Inside an
  * `urban_area` an unlabelled car park, a wharf or a piece of waste ground is taken as houses; a town centre whose
- * shops have no land use is taken as houses of 10 m and not a town's 15 m; and a small town where only the buildings
- * are mapped, with no `urban_area` over it, still comes out mostly open. The `landcover` layer's `forest` was looked
+ * shops have no land use is taken as houses of 10 m and not a town's 15 m (nothing in P.1812-8 says how much of the
+ * ground a town's buildings cover, so their share is not used to tell the two apart); and a town of buildings alone is
+ * open beyond 25 km, where the map's tiles of zoom 10 have no buildings. The `landcover` layer's `forest` was looked
  * at for woods the land use lacks and is not used: on the map measured it lies over 40 to 60% of all the ground, a
  * fifth of that houses by the map's own land use and only a fifth woods.
  */
 export const CLUTTER_HEMMED_METERS = 150;
 export const CLUTTER_HEMMED_SHARE = 0.5;
+export const CLUTTER_BUILDINGS_SHARE = 1 / 3;
 
 /** Names the rules above: part of what a kept answer is kept under, so change it whenever they change. */
-export const CLUTTER_RULES = "2";
+export const CLUTTER_RULES = "3";
 
 /** The order kinds are drawn in, later over earlier (`LANDUSE_CLUTTER`). */
 export const LANDUSE_ORDER: readonly ClutterKind[] = ["suburban", "urban", "open", "trees"];

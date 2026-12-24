@@ -3,18 +3,18 @@
  * (`radio-reach.ts` and `radio-clutter.ts` in the shared package say what is done with it and from which sources).
  *
  * The installed map's vector tiles have a `landuse` layer of polygons, each with a `kind` (OpenStreetMap's land use),
- * and a `water` layer. A tile is read once (`readVectorTile`, the walking reach's reader), its polygons drawn into a
- * small picture of 256 by 256 cells, one byte a cell holding the kind of clutter there, and the picture kept; a
- * position is then one look in its tile's picture. Nothing is downloaded: where no map is installed there is no
- * answer, and the reach says it was worked out over open ground.
+ * a `water` layer and, from zoom 11, a `buildings` layer. A tile is read once (`readVectorTile`, the walking reach's
+ * reader), its polygons drawn into a small picture of 256 by 256 cells, one byte a cell holding the kind of clutter
+ * there, and the picture kept; a position is then one look in its tile's picture. Nothing is downloaded: where no
+ * map is installed there is no answer, and the reach says it was worked out over open ground.
  *
  * Three things are told apart as a tile is drawn (`drawClutter`): clutter (`LANDUSE_CLUTTER`), ground the map says is
  * open (a park, a field, water: `LANDUSE_OPEN` and the cut-outs of `LANDUSE_CLUTTER`), and ground it says nothing
  * about, which is much of a town: the roads between the houses have no land use, and where every building is mapped
  * the block they stand in often has none either. Such ground is then settled as houses where
  * (a) the map's coarse `landcover` layer has it inside an `urban_area`, or (b) at least half of the ground within
- * 150 m is drawn as houses, shops or works; and as open everywhere else. `radio-clutter.ts` says why, and that it is a
- * judgement.
+ * 150 m is drawn as houses, shops or works, or a third of it is under buildings, or as much between the two; and as
+ * open everywhere else. `radio-clutter.ts` says why, and that it is a judgement.
  *
  * (a) The `landcover` layer is only in the map's low zooms (7 and below in the map measured). The highest zoom that
  * has it is looked for once for each set of maps installed, from zoom 12 down, at the first, middle and last of the
@@ -23,7 +23,9 @@
  * (b) A picture is drawn 4 cells wider than its tile on every side, from the 64 units (of 4,096) of its neighbours
  * that a tile of this map carries, so that ground at a tile's edge is judged by what is across the edge too. At zoom
  * 12 that is 96 m of the 150: the ground further across is left out of the count, not taken as open. A map whose
- * tiles carry less has a little less filled in at their edges.
+ * tiles carry less has a little less filled in at their edges. The buildings are drawn into a mask of their own over
+ * the same wider picture and counted with the land use: a cell under one, where the land use is not houses, shops or
+ * works already, counts as one and a half of those.
  *
  * How fine. The ground of a range is read every 10 m out to 2 km, every 50 m to 25 km, then every 100 and 250 m to
  * 100 km. Clutter is read from zoom 12 for the first (cells of about 24 m at 52° north: finer than the 30 m the method
@@ -39,9 +41,13 @@
  * settled it was 0.42 s: then only polygons of a kind that says what stands there were read, and now the fields are
  * too, to know them from ground the map says nothing of. They are half of the map's points, and reading them is half
  * of the 0.2 s more; settling a picture is 0.6 ms. A Raspberry Pi 5 is three to four times slower (not timed since).
+ * Reading the buildings too (24 December 2026) reads no more tiles: only those of zoom 11 and 12 carry any, 27 of the
+ * 95. Not measured on a real map: over made-up tiles of 2,000 buildings each at zoom 11 and 12 (98 tiles), a whole
+ * range took about 330 ms against about 290 ms without, on a Mac under heavy load; nothing more is kept.
  */
 import zlib from "node:zlib";
 import {
+  CLUTTER_BUILDINGS_SHARE,
   CLUTTER_HEMMED_METERS,
   CLUTTER_HEMMED_SHARE,
   CLUTTER_OPEN,
@@ -75,7 +81,7 @@ const FAR_ZOOM = 10;
 const FINEST_ZOOM = ZOOMS[0]!.zoom;
 /** A tile of this zoom (some 800 km across in the middle latitudes) is "near here" for having looked for the landcover. */
 const SOUGHT_ZOOM = 5;
-const LAYERS = new Set(["landuse", "water"]);
+const LAYERS = new Set(["landuse", "water", "buildings"]);
 const COVER_LAYERS = new Set(["landcover"]);
 const DEG = Math.PI / 180;
 const EARTH_ROUND_METERS = 40_075_016.686;
@@ -88,7 +94,7 @@ const OPEN_KINDS = new Set(LANDUSE_OPEN);
  */
 const isGround = (properties: TileFeature["properties"], type: number, layer: string) => {
   if (type !== 3) return false;
-  if (layer === "water") return true;
+  if (layer === "water" || layer === "buildings") return true;
   const kind = String(properties.kind ?? "");
   return LANDUSE_CLUTTER[kind] !== undefined || OPEN_KINDS.has(kind);
 };
@@ -97,6 +103,7 @@ const isUrbanArea = (properties: TileFeature["properties"], type: number) => typ
 export interface GroundLayers {
   landuse?: TileLayer | undefined;
   water?: TileLayer | undefined;
+  buildings?: TileLayer | undefined;
 }
 
 /**
@@ -106,8 +113,9 @@ export interface GroundLayers {
  * (`LANDUSE_OPEN`), then the clutter and the open ground cut out of it (`LANDUSE_ORDER` says what covers what), then
  * the water over everything. Then the ground with nothing drawn on it is settled: houses where `urban` (a mask of the
  * tile's cells, from `drawOver`) has it in a built-up area, or where at least `CLUTTER_HEMMED_SHARE` of the cells
- * whose centres are within `hemmed` cells of it, as far as the wider picture goes, are houses, shops or works; open
- * otherwise. Ground the map draws as open is never settled as anything else.
+ * whose centres are within `hemmed` cells of it, as far as the wider picture goes, are houses, shops or works, or
+ * `CLUTTER_BUILDINGS_SHARE` of them are under `buildings`, or as much of the two together; open otherwise. Ground
+ * the map draws as open is never settled as anything else.
  */
 export function drawClutter(
   layers: GroundLayers,
@@ -143,15 +151,30 @@ export function drawClutter(
       if (feature.type === 3) fill(feature.parts, scale, margin, margin, side, ground, SAID_OPEN, rows);
   }
 
-  // How many built-up cells each row holds up to each column, for counting a span of a row in one step.
-  const before = new Int32Array(side * (side + 1));
+  // The map's buildings, on their own: whatever the land use under them.
+  let housed: Uint8Array | null = null;
+  if (layers.buildings && layers.buildings.features.length > 0) {
+    housed = new Uint8Array(side * side);
+    const scale = cells / layers.buildings.extent;
+    for (const feature of layers.buildings.features)
+      if (feature.type === 3) fill(feature.parts, scale, margin, margin, side, housed, 1, rows);
+  }
+
+  // How much each row holds, up to each column, of what says a place is built on, for counting a span of a row in one
+  // step: a cell of houses, shops or works by its land use counts 1 / `CLUTTER_HEMMED_SHARE`, a cell under a building
+  // on other ground 1 / `CLUTTER_BUILDINGS_SHARE`, so that ground is settled as houses where the sum within the circle
+  // is at least the cells counted: half of it built on by land use, a third under buildings, or as much between.
+  const byUse = 1 / CLUTTER_HEMMED_SHARE;
+  const byRoof = 1 / CLUTTER_BUILDINGS_SHARE;
+  const before = new Float64Array(side * (side + 1));
   let built = 0;
   for (let row = 0; row < side; row += 1) {
     let sum = 0;
     const at = row * (side + 1);
     for (let column = 0; column < side; column += 1) {
       const code = ground[row * side + column]!;
-      if (code === CLUTTER_SUBURBAN || code === CLUTTER_URBAN) sum += 1;
+      if (code === CLUTTER_SUBURBAN || code === CLUTTER_URBAN) sum += byUse;
+      else if (housed?.[row * side + column]) sum += byRoof;
       before[at + column + 1] = sum;
     }
     built += sum;
@@ -186,7 +209,8 @@ export function drawClutter(
         within += before[y * (side + 1) + to + 1]! - before[y * (side + 1) + from]!;
         counted += to - from + 1;
       }
-      if (within >= CLUTTER_HEMMED_SHARE * counted) picture[index] = CLUTTER_SUBURBAN;
+      // A little short of the count, so that a share met exactly is not lost to rounding.
+      if (within >= counted - 1e-9) picture[index] = CLUTTER_SUBURBAN;
     }
   return picture;
 }
@@ -363,7 +387,11 @@ export function createClutterSampler(
         const cover = await coverOf(above, Math.floor(x / across), Math.floor(y / across));
         if (cover) urban = drawOver(cover.features, cover.extent, across, x % across, y % across);
       }
-      picture = drawClutter({ landuse: layers.get("landuse"), water: layers.get("water") }, hemmedCells(zoom, y), urban);
+      picture = drawClutter(
+        { landuse: layers.get("landuse"), water: layers.get("water"), buildings: layers.get("buildings") },
+        hemmedCells(zoom, y),
+        urban,
+      );
       // Tiles of open country and of sea are many, and one picture does for them all.
       if (picture.every((code) => code === CLUTTER_OPEN)) picture = EMPTY;
     } catch (error) {
