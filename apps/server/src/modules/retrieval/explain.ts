@@ -32,7 +32,7 @@ import { termShares } from "../search/keyword.ts";
 import { expandQuery, groupExpression, HIT_CLOSE, HIT_OPEN, parseQuery, toFtsQuery, toSegments } from "../search/query.ts";
 import { reasonFor, scoreFields, scoringTerms } from "../search/score.ts";
 import { demoProvider, demoTerms, type EmbeddingProvider } from "../semantic/providers.ts";
-import { contextAssembler } from "./index.ts";
+import { contextAssembler } from "./context.ts";
 import { buildAnswerPrompt } from "./prompt.ts";
 import type { RetrievedPassage } from "./types.ts";
 

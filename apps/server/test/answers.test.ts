@@ -9,7 +9,7 @@ import { assertOwnNetwork, parseModelServerAddress, placeOf } from "../src/core/
 import { contextTokensFor } from "../src/modules/answers/fit.ts";
 import { subjectOf } from "../src/modules/answers/index.ts";
 import { forgetModelServers, ModelServerError, openAiChatProvider, withoutThinking } from "../src/modules/answers/provider.ts";
-import { checkCitations, contextAssembler } from "../src/modules/retrieval/index.ts";
+import { checkCitations, contextAssembler } from "../src/modules/retrieval/context.ts";
 import { buildAnswerPrompt } from "../src/modules/retrieval/prompt.ts";
 import type { Citation, RetrievedPassage } from "../src/modules/retrieval/types.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";

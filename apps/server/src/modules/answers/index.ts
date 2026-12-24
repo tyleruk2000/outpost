@@ -30,7 +30,7 @@ import {
   placeRefusal,
   setThisComputersServices,
 } from "../../core/model-server-address.ts";
-import { contextAssembler, isSafetyCritical } from "../retrieval/index.ts";
+import { contextAssembler, isSafetyCritical } from "../retrieval/context.ts";
 import { buildAnswerPrompt } from "../retrieval/prompt.ts";
 import type { AssembledContext, RetrievedPassage } from "../retrieval/types.ts";
 import { contextTokensFor, passageCharsAfterRefusal } from "./fit.ts";

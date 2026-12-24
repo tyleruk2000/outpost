@@ -1,6 +1,6 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkCitations } from "../src/modules/retrieval/index.ts";
+import { checkCitations } from "../src/modules/retrieval/context.ts";
 import { type EmbeddingProvider, normalise } from "../src/modules/semantic/providers.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
