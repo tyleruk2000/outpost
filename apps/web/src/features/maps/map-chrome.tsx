@@ -632,7 +632,7 @@ export function MeasureCard({
           <Undo2 /> Undo last point
         </Button>
         <Button size="sm" variant="ghost" onClick={onClear} disabled={points.length === 0}>
-          Clear
+          Start again
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone} className="ml-auto">
           Done

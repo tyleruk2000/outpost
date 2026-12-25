@@ -1,10 +1,10 @@
 /**
  * Measure, as a task on a phone: the bar says "Measure" and the running total; the sheet holds
- * what is done with the points (add the centre, undo, clear) and with the path once it has two
+ * what is done with the points (add the centre, undo, start again) and with the path once it has two
  * (save it as a route, check the line of sight between its ends). A wide screen keeps its card
  * (map-chrome.tsx `MeasureCard`).
  */
-import { Crosshair, PenLine, RadioTower, Trash2, Undo2 } from "lucide-react";
+import { Crosshair, PenLine, RadioTower, RotateCcw, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { formatDistance, formatDistanceWithMiles, formatTrueBearing } from "@/lib/map/geo";
@@ -65,7 +65,7 @@ export function MeasureSheet({
             <Undo2 aria-hidden /> Undo
           </Button>
           <Button className={taskAction} onClick={measure.clear} disabled={points.length === 0}>
-            <Trash2 aria-hidden /> Clear
+            <RotateCcw aria-hidden /> Start again
           </Button>
         </div>
         {path ? (

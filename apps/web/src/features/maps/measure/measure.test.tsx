@@ -82,7 +82,8 @@ describe("Measure on a phone", () => {
 
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getAllByText(/^First point set/)).not.toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Clear" }));
+    // Called what the other tasks call it, Directions and Line of sight: it was "Clear" here alone (outpost-6dsx).
+    await user.click(screen.getByRole("button", { name: "Start again" }));
     expect(screen.getByText(/the map to set the first point, or move the map/)).toBeInTheDocument();
   });
 

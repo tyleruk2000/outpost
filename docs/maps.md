@@ -39,7 +39,7 @@ foot. Quick search is the first row of **More** in the bar of screens.
   the Maps list; the bar of screens, Layers, Tools and the cards of other things are put
   away until it is left, and presses on the map are the task's. **Measure** keeps the
   running total in its bar; its sheet has **Add centre** (the point under the cross),
-  **Undo**, **Clear**, and once there is a leg, **Save as a route** and **Check line of
+  **Undo**, **Start again**, and once there is a leg, **Save as a route** and **Check line of
   sight**. **Line of sight** has A and B as rows in its bar
   ([map-sun-and-radio.md](map-sun-and-radio.md#line-of-sight)); **Print** has the paper and
   scale in its bar and the box on the map ([map-printing.md](map-printing.md)); **Draw a
