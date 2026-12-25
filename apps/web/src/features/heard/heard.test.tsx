@@ -156,6 +156,20 @@ describe("several sources on the map at once", () => {
     expect(Math.min(...words)).toBeGreaterThan(Math.max(...discs));
   });
 
+  it("edges each station's mark in ink, under its page-coloured ring, so that APRS's orange stands out on a walk's (outpost-dz4h)", () => {
+    for (const source of ["mesh", "aprs", "adsb", "ais"]) {
+      const edge = layers.findIndex((layer) => layer.id === `o-heard-${source}-edge`);
+      const point = layers.findIndex((layer) => layer.id === `o-heard-${source}-point`);
+      expect(edge, source).toBeGreaterThanOrEqual(0);
+      expect(edge, "beneath the mark").toBe(point - 1);
+      const paint = (layers[edge] as { paint: Record<string, unknown> }).paint;
+      const mark = (layers[point] as { paint: Record<string, unknown> }).paint;
+      expect(paint["circle-color"]).toBe(FALLBACK_THEME.light.ink);
+      // Reaching past the mark and its ring, so that a hairline of ink shows round them.
+      expect(paint["circle-radius"] as number).toBeGreaterThan((mark["circle-radius"] as number) + (mark["circle-stroke-width"] as number));
+    }
+  });
+
   it("has a repeater count's number take its place, so that the words of the layers under it give way", () => {
     const cell = repeaterLayers(FALLBACK_THEME.light).find((layer) => layer.id === "o-repeaters-cell-label") as {
       layout: Record<string, unknown>;

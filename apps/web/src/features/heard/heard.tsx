@@ -164,6 +164,19 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
         },
       },
       {
+        // A hairline of ink round the page-coloured ring: APRS's orange is a walk's orange, and on a walk's shading, on
+        // screen and on paper, a station's mark was all but lost (outpost-dz4h). Every source's has it, so they match.
+        id: `${id}-edge`,
+        type: "circle",
+        source: id,
+        filter: ["!", ["has", "point_count"]],
+        paint: {
+          "circle-radius": 9.5,
+          "circle-color": theme.ink,
+          "circle-opacity": ["*", 0.75, ["get", "fade"]],
+        },
+      },
+      {
         id: `${id}-point`,
         type: "circle",
         source: id,
