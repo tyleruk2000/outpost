@@ -50,6 +50,14 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     about: "Writes the database, attachments and text to a backup file.",
     from: { to: "/settings#backup", label: "Open Backup in Settings" },
   },
+  "backup.recheck": {
+    name: "Checking stored backups again",
+    about: "Reads each stored backup again from the drive or share itself, and records beside it whether it is whole.",
+    unit: "backups",
+    pause: "restarts",
+    retry: true,
+    from: { to: "/settings#backup", label: "Open Backup in Settings" },
+  },
   "backup.test-restore": {
     name: "Testing a restore",
     about: "Opens a backup file on the side and checks that everything in it can be read back.",

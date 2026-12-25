@@ -11,7 +11,8 @@
  *    connected when a backup is due, nothing is written anywhere; the backup is made
  *    when the location is next seen, or when the server next starts and finds it.
  *  - A backup counts once it has been read back whole and its database has passed
- *    SQLite's integrity check. One that has not is kept, shown as not verified, and
+ *    SQLite's integrity check, read from the drive or share itself where the system allows
+ *    it, not from this computer's memory of what it wrote (outpost-ayh8, `recheck.ts`). One that has not is kept, shown as not verified, and
  *    never counted towards the number to keep. Only the newest few of those are kept
  *    (`setAsideFailed` in `stored.ts`), and a scheduled backup that goes on failing is
  *    tried less and less often, so a fault that lasts cannot fill the location.
@@ -54,6 +55,7 @@ import { settings as settingsTable } from "../../db/schema.ts";
 import type { LocationRow } from "../storage/service.ts";
 import { DATA_FOLDERS, startBackup, verifyBackupFile } from "./archive.ts";
 import { assertPassphraseRight, PROTECTED_TYPE, type ProtectionService, passphraseField, readProtection } from "./protection.ts";
+import { registerRecheck } from "./recheck.ts";
 import type { RestoreStager } from "./restore.ts";
 import { registerRestoreTest } from "./restore-test.ts";
 import { assertBackupRight, backupRight } from "./right.ts";
@@ -189,6 +191,11 @@ export interface BackupsService {
   setBeforeCheck(hook: ((file: string) => Promise<void>) | undefined): void;
   /** Tests fix how much work a passphrase is put through (see `sealed.ts`), so that each does not spend a second on it. */
   setPassphraseCost(logN: number | undefined): void;
+  /**
+   * Queues the check of stored backups made by itself after an update, if it is owed and can be made now. The
+   * server asks a few minutes after start and when storage changes; tests ask at once.
+   */
+  lookForOldRecords(): Promise<void>;
 }
 
 declare module "../../core/context.ts" {
@@ -459,7 +466,10 @@ export function registerAutomaticBackups(
       // A protected backup is read back with the key of this one file, which this run
       // still holds and which is wiped as soon as the check is over. After that only
       // the passphrase opens it, and the passphrase is not here.
-      check = await verifyBackupFile(part, dataDir, run.signal, backup.fileKey ? { fileKey: backup.fileKey } : undefined);
+      // Read from the share itself, not from this computer's memory of what it has just written (outpost-ayh8).
+      check = await verifyBackupFile(part, dataDir, run.signal, backup.fileKey ? { fileKey: backup.fileKey } : undefined, undefined, {
+        fromStorage: true,
+      });
     } catch (error) {
       backup.fileKey?.fill(0);
       // Kept under its own name, as one that did not pass, as it was before the check was made under the temporary one.
@@ -585,6 +595,7 @@ export function registerAutomaticBackups(
         restoreTest: tests.last(),
       };
     },
+    lookForOldRecords: () => rechecks.lookForOldRecords(),
     async stage(file, passphrase, request) {
       if (passphrase !== undefined) assertPassphraseRight(request, ctx, "Restoring a backup");
       const staged = await stager.stage(async () => file, passphrase);
@@ -633,7 +644,9 @@ export function registerAutomaticBackups(
     return {
       settings,
       folder: BACKUP_FOLDER,
-      location: location ? { id: location.id, name: location.name, connected: storage.isAvailable(location.id) } : null,
+      location: location
+        ? { id: location.id, name: location.name, connected: storage.isAvailable(location.id), network: location.kind === "network" }
+        : null,
       lastBackupAt: state.lastBackupAt,
       nextRunAt: settings.locationId ? nextBackupSlot(settings, now) : null,
       waiting,
@@ -644,6 +657,8 @@ export function registerAutomaticBackups(
       kept: state.kept,
       restoreTest: tests.last(),
       restoreTestActive: tests.active() ? toJobDto(tests.active()!) : null,
+      recheck: rechecks.last(),
+      recheckActive: rechecks.active() ? toJobDto(rechecks.active()!) : null,
     };
   }
 
@@ -719,6 +734,22 @@ export function registerAutomaticBackups(
   }
 
   const tests = registerRestoreTest(app, ctx, storedFile, changed);
+  const rechecks = registerRecheck(app, ctx, {
+    async connected() {
+      const settings = readSettings();
+      if (!settings.locationId) throw conflict("No location is chosen for backups.");
+      const location = await connectedLocation(settings.locationId);
+      return { location, folder: await storage.resolveChecked(location.id, BACKUP_FOLDER) };
+    },
+    chosen: () => {
+      const id = readSettings().locationId;
+      return id ? findLocation(id) : undefined;
+    },
+    isAvailable: (id) => storage.isAvailable(id),
+    owner,
+    currentKey: () => readProtection(ctx)?.key.publicKey,
+    changed,
+  });
 
   app.get("/api/backup/stored", async (): Promise<StoredBackupsResponse> => {
     let folder: string;
@@ -729,7 +760,7 @@ export function registerAutomaticBackups(
       throw error;
     }
     try {
-      const backups = await listStored(folder, owner(), readProtection(ctx)?.key.publicKey);
+      const backups = rechecks.overlay(await listStored(folder, owner(), readProtection(ctx)?.key.publicKey));
       writeState({ ...readState(), kept: summariseKept(backups, Date.now()) });
       return { available: true, reason: null, backups };
     } catch (error) {

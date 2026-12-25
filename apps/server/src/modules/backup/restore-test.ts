@@ -129,6 +129,8 @@ export function registerRestoreTest(
               copy.close();
             }
           },
+          // What the storage holds, not what this computer remembers of it (outpost-ayh8).
+          { fromStorage: true },
         );
         const now = countIn(ctx.sqlite);
         const current = migrationCount(path.join(dataDir, "outpost.db"));

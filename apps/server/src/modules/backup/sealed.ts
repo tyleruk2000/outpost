@@ -319,7 +319,14 @@ export function parseHeader(bytes: Buffer): SealedHeader {
   };
 }
 
-async function readExactly(handle: fs.promises.FileHandle, length: number, position: number, into?: Buffer): Promise<Buffer> {
+/** What a protected backup is read through: a file handle, or a file read from its storage (`core/storage-read.ts`). */
+export interface ReadHandle {
+  read(buffer: Buffer, offset: number, length: number, position: number): Promise<{ bytesRead: number }>;
+  stat(): Promise<fs.Stats>;
+  close(): Promise<void>;
+}
+
+async function readExactly(handle: ReadHandle, length: number, position: number, into?: Buffer): Promise<Buffer> {
   const buffer = into && into.length >= length ? into : Buffer.alloc(length);
   let read = 0;
   while (read < length) {
@@ -330,7 +337,8 @@ async function readExactly(handle: fs.promises.FileHandle, length: number, posit
   return buffer.subarray(0, read);
 }
 
-async function headerOf(handle: fs.promises.FileHandle): Promise<SealedHeader | undefined> {
+/** The header of a protected backup read through `handle`, or undefined when it is not one. */
+export async function headerOf(handle: ReadHandle): Promise<SealedHeader | undefined> {
   const start = await readExactly(handle, FIXED_BYTES, 0);
   if (!isSealed(start)) return undefined;
   const declared = start.length >= 13 ? start.readUInt32BE(9) : 0;
@@ -451,11 +459,12 @@ const CUT_OR_ALTERED = "Part of it does not open with its key: the file has been
 
 /**
  * Opens a protected backup for reading. Nothing decrypted is written anywhere: chunks
- * are opened in memory as they are asked for.
+ * are opened in memory as they are asked for. `opened` is the file already open to read it
+ * through (from its storage, for a check); it is closed with the rest.
  */
-export async function openSealed(file: string, access: SealedAccess): Promise<SealedFile> {
+export async function openSealed(file: string, access: SealedAccess, opened?: ReadHandle): Promise<SealedFile> {
   assertMayOpen(file);
-  const handle = await fs.promises.open(file, "r");
+  const handle: ReadHandle = opened ?? (await fs.promises.open(file, "r"));
   try {
     const header = await headerOf(handle);
     if (!header) throw new BackupDamaged("It is not a protected Outpost backup.");

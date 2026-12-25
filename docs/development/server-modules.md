@@ -87,7 +87,7 @@ once**) and `index` (**Documents processed at once**), set in `app.ts`. The queu
 | `transfer` | moving and verifying collections; moving documents; building a portable drive |
 | `import` | imports, Calibre, reference packs, country files, merging, contact logs (ADIF), road networks |
 | `manage` | removing, clearing and erasing from Manage |
-| `backup` | backups and the test of restoring one |
+| `backup` | backups, the test of restoring one, and checking stored ones again |
 | `webpage` | saving web pages |
 | `reference-files` | adding files to a reference collection, one collection at a time |
 | `database` | checking, reclaiming, rebuilding search, erasing; holds every other queue with `ctx.jobs.holdFor` while reclaiming |

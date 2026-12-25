@@ -101,7 +101,7 @@ export interface BackupSchedule {
   /** The folder inside the location that backups are written to. */
   folder: string;
   /** The chosen location as it is now, or null when none is chosen or it has been removed. */
-  location: { id: string; name: string; connected: boolean } | null;
+  location: { id: string; name: string; connected: boolean; network: boolean } | null;
   /** When the newest backup that passed its check was written to a location, by any means. */
   lastBackupAt: number | null;
   /** When the next scheduled backup is due, or null while automatic backups are off. */
@@ -122,6 +122,42 @@ export interface BackupSchedule {
   /** The last "Test a restore", and one that is queued or running now. */
   restoreTest: RestoreTestResult | null;
   restoreTestActive: JobDto | null;
+  /** The last "Check stored backups again", and one that is queued or running now. */
+  recheck: BackupRecheckResult | null;
+  recheckActive: JobDto | null;
+}
+
+/** `POST /api/backup/stored/recheck`. */
+export interface BackupRecheckRequest {
+  /** `own`: this Outpost's backups (the default). `all`: another Outpost's and those whose maker is not known too, only read. */
+  scope?: "own" | "all";
+  /** Opens protected backups for the check, held in memory for the one job. Without it they are passed over. */
+  passphrase?: string;
+}
+
+/** What one check of the stored backups found. Results for this Outpost's backups are also kept beside each one. */
+export interface BackupRecheckResult {
+  startedAt: number;
+  /** When it ended: finished, or stopped part-way (`stopped`). */
+  at: number;
+  /** Started by Outpost itself, once, after an update, rather than by a person. */
+  automatic: boolean;
+  scope: "own" | "all";
+  locationName: string;
+  /** Backups read to the end, whatever they were found to be. */
+  checked: number;
+  verified: number;
+  damaged: number;
+  /** Of those found damaged, how many had been recorded as verified. */
+  damagedThatWereVerified: number;
+  /** Of those checked, how many could only be read through this computer's memory. */
+  readThroughMemory: number;
+  /** Backups not checked, each with why in words (protected, with no passphrase given; could not be read). */
+  passedOver: Array<{ name: string; reason: string }>;
+  /** Why it stopped before the end (the location went away), or null when it read every one it was to. */
+  stopped: string | null;
+  /** Another Outpost's backups, and those whose maker is not known: what was found, as nothing is written beside them. */
+  others: Array<{ name: string; bytes: number; result: "verified" | "damaged"; readFrom: "storage" | "memory"; problem: string | null }>;
 }
 
 export interface BackupAway {
@@ -164,6 +200,8 @@ export interface RestoreTestResult {
 /** How a stored backup was started. Each kind is counted separately when old ones are removed. */
 export type StoredBackupKind = "scheduled" | "manual";
 
+export type StoredBackupCheck = "verified" | "unverified" | "unreadable" | "damaged";
+
 export interface StoredBackup {
   /** Its file name in the backup folder; also how it is addressed in the API. */
   name: string;
@@ -173,12 +211,25 @@ export interface StoredBackup {
   /** The version of Outpost that made it, or null when the file cannot be read. */
   appVersion: string | null;
   /**
-   * `verified`: read back after it was written, and the database inside passed its
-   * check. `unverified`: written, but no record that it passed (the check failed, was
-   * cut off, or the file has changed size since). `unreadable`: not readable as a backup.
+   * `verified`: read back after it was written, or checked again since, and the database
+   * inside passed its check. `unverified`: written, but no record that it passed (the check
+   * failed, was cut off, or the file has changed size since). `unreadable`: not readable as
+   * a backup. `damaged`: checked again from its storage and found not to read back whole,
+   * whatever was recorded of it before; never counted as a backup, and deleted only by hand.
    */
-  check: "verified" | "unverified" | "unreadable";
+  check: StoredBackupCheck;
+  /** When the check that `check` comes from was made: verified, or found damaged. Null for the others. */
   checkedAt: number | null;
+  /**
+   * How that check read the file: `storage`, from the drive or share itself; `memory`, through this computer's
+   * memory of it, a weaker check (every check made before 25 December 2026, and every one on a system that cannot
+   * read past its memory). Null when it has not been checked.
+   */
+  readFrom: "storage" | "memory" | null;
+  /** For a damaged backup that had been recorded as verified: when that was. Null otherwise. */
+  verifiedBefore: number | null;
+  /** For a damaged backup: what was wrong, in words for a person. Null otherwise. */
+  problem: string | null;
   /** Whether the file is encrypted and needs a passphrase to open. */
   protected: boolean;
   /**

@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { type Readable, Transform } from "node:stream";
+import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import { ZipArchive } from "archiver";
@@ -17,9 +17,10 @@ import Database from "better-sqlite3";
 import yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
 import { assertMayOpen } from "../../core/fs-safe.ts";
+import { openStorageFile, type StorageFile } from "../../core/storage-read.ts";
 import { VERSION } from "../../core/version.ts";
 import { readProtection } from "./protection.ts";
-import { BackupDamaged, BackupLocked, openSealed, readSealedHeader, type SealedAccess, type SealedFile, seal } from "./sealed.ts";
+import { BackupDamaged, BackupLocked, headerOf, openSealed, readSealedHeader, type SealedAccess, type SealedFile, seal } from "./sealed.ts";
 
 export { BackupDamaged, BackupLocked };
 
@@ -72,10 +73,44 @@ class SealedReader extends yauzl.RandomAccessReader {
   }
 }
 
+/**
+ * Lets the zip reader read a backup from its storage, not from what this computer remembers of it
+ * (`core/storage-read.ts`): for a check, which a read from memory would pass whatever the storage kept.
+ */
+class StorageZipReader extends yauzl.RandomAccessReader {
+  file: StorageFile;
+
+  constructor(file: StorageFile) {
+    super();
+    this.file = file;
+  }
+
+  override _readStreamForRange(start: number, end: number): Readable {
+    const file = this.file;
+    async function* pieces() {
+      let position = start;
+      while (position < end) {
+        const buffer = Buffer.allocUnsafe(Math.min(end - position, 1024 * 1024));
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, position);
+        if (bytesRead === 0) throw new BackupDamaged("It ends sooner than the zip inside it says.");
+        position += bytesRead;
+        yield buffer.subarray(0, bytesRead);
+      }
+    }
+    return Readable.from(pieces(), { objectMode: false });
+  }
+
+  override close(callback: (error: Error | null) => void): void {
+    this.file.close().then(() => callback(null), callback);
+  }
+}
+
 export interface OpenedBackup {
   zip: yauzl.ZipFile;
   /** For a protected backup: the public key it was encrypted to, and the manifest its header shows. */
   sealed?: { publicKey: Buffer; manifest: string };
+  /** When it was opened to be read from its storage: the file, which says whether every read went past memory. */
+  storage?: StorageFile;
 }
 
 /**
@@ -85,7 +120,8 @@ export interface OpenedBackup {
  * short is refused before anything in it is used. It is decrypted in memory as the zip
  * reader asks for it: no decrypted copy is written.
  */
-export async function openBackup(file: string, access?: SealedAccess, signal?: AbortSignal): Promise<OpenedBackup> {
+export async function openBackup(file: string, access?: SealedAccess, signal?: AbortSignal, fromStorage = false): Promise<OpenedBackup> {
+  if (fromStorage) return openFromStorage(file, access, signal);
   const header = await readSealedHeader(file);
   if (!header) {
     assertMayOpen(file);
@@ -106,6 +142,42 @@ export async function openBackup(file: string, access?: SealedAccess, signal?: A
     return { zip, sealed: { publicKey: sealed.header.publicKey, manifest: sealed.header.manifest } };
   } catch (error) {
     await sealed.close();
+    throw error;
+  }
+}
+
+/** `openBackup` with every read made from the storage where the system allows it. */
+async function openFromStorage(file: string, access: SealedAccess | undefined, signal: AbortSignal | undefined): Promise<OpenedBackup> {
+  assertMayOpen(file);
+  const storage = await openStorageFile(file);
+  try {
+    const header = await headerOf(storage);
+    if (!header) {
+      const { size } = await storage.stat();
+      const zip = await new Promise<yauzl.ZipFile>((resolve, reject) => {
+        yauzl.fromRandomAccessReader(new StorageZipReader(storage), size, ZIP_OPTIONS, (error, opened) =>
+          error ? reject(error) : resolve(opened),
+        );
+      });
+      return { zip, storage };
+    }
+    if (!access) throw new BackupLocked("passphrase_required");
+    // From here the protected file closes the storage file with itself.
+    const sealed = await openSealed(file, access, storage);
+    try {
+      await sealed.checkWhole(signal);
+      const zip = await new Promise<yauzl.ZipFile>((resolve, reject) => {
+        yauzl.fromRandomAccessReader(new SealedReader(sealed), sealed.size, ZIP_OPTIONS, (error, opened) =>
+          error ? reject(error) : resolve(opened),
+        );
+      });
+      return { zip, sealed: { publicKey: sealed.header.publicKey, manifest: sealed.header.manifest }, storage };
+    } catch (error) {
+      await sealed.close();
+      throw error;
+    }
+  } catch (error) {
+    await storage.close().catch(() => undefined);
     throw error;
   }
 }
@@ -159,8 +231,9 @@ async function eachEntry(
   visit: (zip: yauzl.ZipFile, entry: yauzl.Entry) => Promise<void>,
   access?: SealedAccess,
   signal?: AbortSignal,
+  fromStorage = false,
 ): Promise<OpenedBackup> {
-  const opened = await openBackup(file, access, signal);
+  const opened = await openBackup(file, access, signal, fromStorage);
   const { zip } = opened;
   try {
     await new Promise<void>((resolve, reject) => {
@@ -226,7 +299,17 @@ export interface BackupCheck {
   manifest: BackupManifest;
   /** Files in the archive, the manifest and database included. */
   entries: number;
+  /**
+   * How the file was read: `storage`, from the drive or share itself, past this computer's memory; `memory`, through
+   * it (a check that was not asked to read from the storage, or a system that could not), which a file written a
+   * moment ago passes whatever the storage kept.
+   */
+  readFrom: "storage" | "memory";
 }
+
+/** A failure of the system to read the file (a share gone, a read error), as opposed to a file that reads and is wrong. */
+export const isReadFailure = (error: unknown): boolean =>
+  typeof (error as NodeJS.ErrnoException | null)?.code === "string" && typeof (error as NodeJS.ErrnoException).syscall === "string";
 
 /**
  * Reads a backup file back from start to finish: every entry must match the checksum
@@ -240,6 +323,10 @@ export interface BackupCheck {
  *
  * `inspect` is given the path of the copy of the database once it has passed, before
  * the copy is removed: "Test a restore" counts what is in it there.
+ *
+ * With `fromStorage`, every read of the file goes to the drive or share itself where the system
+ * allows it (`core/storage-read.ts`), and `readFrom` says whether it did. A failure of the
+ * system to read the file is thrown as it is (`isReadFailure`), not as damage: the file may be whole.
  */
 export async function verifyBackupFile(
   file: string,
@@ -247,6 +334,7 @@ export async function verifyBackupFile(
   signal?: AbortSignal,
   access?: SealedAccess,
   inspect?: (database: string) => void,
+  options: { fromStorage?: boolean } = {},
 ): Promise<BackupCheck> {
   // The same name as the snapshot a backup is made from, so that a copy left behind by
   // a crash is recognised and offered for removal like one of those.
@@ -282,15 +370,18 @@ export async function verifyBackupFile(
       { signal },
     );
   };
+  let readFrom: BackupCheck["readFrom"] = "memory";
   try {
     try {
-      const opened = await eachEntry(file, visit, access, signal);
+      const opened = await eachEntry(file, visit, access, signal, options.fromStorage === true);
+      readFrom = opened.storage?.direct ? "storage" : "memory";
       if (opened.sealed && opened.sealed.manifest !== manifestText) {
         throw new BackupDamaged("The manifest its header shows is not the one inside it.");
       }
     } catch (error) {
       if (signal?.aborted) throw error;
       if (error instanceof BackupDamaged || error instanceof BackupLocked) throw error;
+      if (options.fromStorage && isReadFailure(error)) throw error;
       throw new BackupDamaged(`It could not be read back as a zip archive (${error instanceof Error ? error.message : error}).`);
     }
     if (!manifest) throw new BackupDamaged("It has no manifest, so it is not an Outpost backup.");
@@ -309,7 +400,7 @@ export async function verifyBackupFile(
     }
     if (!sound) throw new BackupDamaged("The database inside it is damaged or is not an Outpost database.");
     inspect?.(database);
-    return { manifest, entries };
+    return { manifest, entries, readFrom };
   } finally {
     await removeDatabase(database);
   }
