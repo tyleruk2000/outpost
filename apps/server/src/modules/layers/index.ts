@@ -16,7 +16,7 @@ import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
-import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
+import { entryExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { goneSignal } from "../../core/request-gone.ts";
@@ -296,7 +296,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
           const folder = "collections/reference/imports";
           await fs.promises.mkdir(await ctx.services.storage.resolveChecked(location.id, folder), { recursive: true });
           let relPath = `${folder}/${stamp}-${name}`;
-          for (let n = 2; await pathExists(ctx.services.storage.resolve(location.id, relPath)); n += 1)
+          for (let n = 2; await entryExists(ctx.services.storage.resolve(location.id, relPath)); n += 1)
             relPath = `${folder}/${stamp}-${n}-${name}`;
           const target = await ctx.services.storage.resolveChecked(location.id, relPath);
           const temp = await ctx.services.storage.resolveChecked(location.id, `${relPath}.uploading`);

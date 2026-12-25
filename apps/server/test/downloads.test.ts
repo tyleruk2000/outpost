@@ -353,6 +353,23 @@ describe("resuming", () => {
     expect(row.sha256Actual).toBe(sha256(body));
   });
 
+  it("will not start over a link that leads nowhere, at the file's name or its .part, nor write through it (outpost-s8rx)", async () => {
+    app = await createTestApp();
+    const server = await fileServer();
+    server.routes.set("/linked", { body: testBytes(10_000, 9) });
+    const location = app.ctx.services.storage.getDefault();
+    fs.mkdirSync(path.join(location.path, "x"), { recursive: true });
+    fs.symlinkSync("not-here.bin", path.join(location.path, "x/name.bin"));
+    fs.symlinkSync("not-here-either.bin", path.join(location.path, "x/part.bin.part"));
+    for (const relPath of ["x/name.bin", "x/part.bin"]) {
+      await expect(downloads(app).start(request(server, "/linked", relPath))).rejects.toMatchObject({ code: "conflict" });
+    }
+    expect(server.requests).toHaveLength(0);
+    expect(fs.readlinkSync(path.join(location.path, "x/name.bin"))).toBe("not-here.bin");
+    expect(fs.readlinkSync(path.join(location.path, "x/part.bin.part"))).toBe("not-here-either.bin");
+    expect(fs.readdirSync(path.join(location.path, "x")).sort()).toEqual(["name.bin", "part.bin.part"]);
+  });
+
   it("finishes without fetching again when the partial file is already complete (416)", async () => {
     app = await createTestApp();
     const server = await fileServer();

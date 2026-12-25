@@ -26,7 +26,7 @@ import {
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, classifyNetworkError, conflict, messageOf, notFound } from "../../core/errors.ts";
-import { pathExists, safeFileName } from "../../core/fs-safe.ts";
+import { entryExists, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { copyIntoStorage } from "../../core/synced-write.ts";
 import { catalogCache } from "../../db/schema.ts";
@@ -569,7 +569,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
    */
   async function destination(locationId: string, folder: string, fileName: string, version: string | undefined): Promise<string> {
     const natural = `collections/${folder}/${fileName}`;
-    if (!version || !(await pathExists(storage.resolve(locationId, natural)))) return natural;
+    if (!version || !(await entryExists(storage.resolve(locationId, natural)))) return natural;
     const extension = path.extname(fileName);
     const stem = fileName.slice(0, fileName.length - extension.length);
     return `collections/${folder}/${safeFileName(`${stem}_${version}${extension}`)}`;
@@ -673,7 +673,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     for (let copy = 2; copy <= 50; copy += 1) candidates.push(`${stem}_${copy}${extension}`);
     for (const candidate of candidates) {
       const relPath = `collections/files/${candidate}`;
-      if (!(await pathExists(storage.resolve(locationId, relPath)))) return relPath;
+      if (!(await entryExists(storage.resolve(locationId, relPath)))) return relPath;
     }
     throw conflict(`There are already many files called "${fileName}" in this location. Remove some of them and try again.`);
   }
@@ -684,7 +684,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     for (let copy = 2; copy <= 50; copy += 1) candidates.push(`${name}_${copy}`);
     for (const candidate of candidates) {
       const relPath = `collections/books/${candidate}`;
-      if (!(await pathExists(storage.resolve(locationId, relPath)))) return relPath;
+      if (!(await entryExists(storage.resolve(locationId, relPath)))) return relPath;
     }
     throw conflict(`There are already many folders called "${name}" in this location. Remove some of them and try again.`);
   }

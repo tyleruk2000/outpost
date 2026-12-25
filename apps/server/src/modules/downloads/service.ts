@@ -23,7 +23,7 @@ import { and, count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf } from "../../core/errors.ts";
-import { entryExists, pathExists } from "../../core/fs-safe.ts";
+import { entryExists } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
@@ -486,17 +486,22 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       const relPath = path.relative(root, finalPath).split(path.sep).join("/");
       const partPath = `${finalPath}${PART_SUFFIX}`;
 
-      if (await pathExists(finalPath)) {
+      // lstat, not access: a link that leads nowhere is someone's too, and a download would be written through it.
+      if (await entryExists(finalPath)) {
         throw conflict(`"${location.name}" already has a file at ${relPath}. Outpost will not overwrite it.`);
       }
       if (othersAt(location.id, relPath, undefined, ACTIVE_STATES).length > 0) {
         throw conflict("That file is already being downloaded.");
       }
-      if (await pathExists(partPath)) {
+      if (await entryExists(partPath)) {
         if (othersAt(location.id, relPath, undefined, ["failed", "cancelled"]).length > 0) {
           throw conflict(
             "An earlier download of this file was left unfinished. Retry it to continue from where it stopped, or remove it first.",
           );
+        }
+        // Only a file can be one a download left: anything else there (a link, a folder) is someone else's.
+        if (!(await fs.promises.lstat(partPath)).isFile()) {
+          throw conflict(`"${location.name}" already has something at ${relPath}${PART_SUFFIX}. Outpost will not overwrite it.`);
         }
         // Left by a download whose record is gone, so nothing can continue it. Resuming
         // from bytes of unknown origin would be wrong; this download starts clean.
@@ -583,7 +588,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       await setAside(id);
       const finalPath = storage.resolve(row.locationId, row.relPath);
       let inPlace = false;
-      if (await pathExists(finalPath)) {
+      if (await entryExists(finalPath)) {
         // A file the person chose to keep is not renamed: where it is this download's own, the run finds it under
         // its own name, checks it again and installs from it there.
         inPlace = keptByChoice(row) && (await ownPlacedFile(id)) !== null;

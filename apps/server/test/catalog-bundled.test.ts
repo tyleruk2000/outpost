@@ -153,6 +153,22 @@ describe("entries that ship with Outpost", () => {
     expect(app.ctx.services.downloads.list()).toEqual([]);
   });
 
+  it("are added past a link at their name that leads nowhere, under the next free name, leaving the link as it was (outpost-s8rx)", async () => {
+    app = await createTestApp();
+    ship(app, [sheetEntry()]);
+    const location = app.ctx.services.storage.defaultFor("collections");
+    const link = path.join(location.path, "collections", "files", "bands.md");
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    // A person's link to a file that is not there (on a drive that is not plugged in, say).
+    fs.symlinkSync("not-here-yet.md", link);
+    const added = await add(app);
+    // It was refused before (the copy would not be made over the link), and the next name was never tried.
+    expect(added.status).toBe(200);
+    expect((await app.api("GET", "/api/documents")).body.total).toBe(1);
+    expect(fs.readlinkSync(link)).toBe("not-here-yet.md");
+    expect(fs.existsSync(path.join(path.dirname(link), "not-here-yet.md"))).toBe(false);
+  });
+
   it("refuse a second copy, and refuse to be downloaded", async () => {
     app = await createTestApp();
     ship(app, [sheetEntry()]);

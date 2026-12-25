@@ -138,7 +138,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     if (!(await pathExists(from.path))) {
       throw new PermanentJobError(`The file for "${row.title}" is not on its storage location, so there is nothing to move.`);
     }
-    if ((await pathExists(target)) || downloadClaims(targetLocationId, row.relPath)) {
+    if ((await entryExists(target)) || downloadClaims(targetLocationId, row.relPath)) {
       throw conflict(`"${targetName}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
     }
     // A ".part" there is Outpost's own only when this move was under way before (the row says "moving"): then it
@@ -284,7 +284,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
       // Fail now, with the reason, rather than in a background job a moment later.
       const source = storage.resolve(row.locationId, row.relPath);
       const destination = (await host.resolveTarget(targetLocationId, row.relPath)).absolute;
-      if (await pathExists(destination)) {
+      if (await entryExists(destination)) {
         throw conflict(`"${target.name}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
       }
       await storage.assertSpace(targetLocationId, await sizeOnDisk(source));

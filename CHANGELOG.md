@@ -141,7 +141,9 @@ entry below says so where it applies; in short:
   to the catalogue's size, and what is written to storage is read back against a checksum
   per megabyte, with a bad part fetched again. A download that stopped says it is waiting
   to retry, or for a connection, before saying why, in words rather than the network
-  library's ("terminated").
+  library's ("terminated"). A link at a file's name counts as taken even when it leads
+  nowhere: a download or a copy from the catalogue takes the next free name, or is
+  refused, and is never written through it.
 
 **Notes**
 
