@@ -21,7 +21,15 @@ import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatNumber, hostOf, plural } from "@/lib/utils";
-import { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, SemanticOptions } from "./semantic-options";
+import {
+  indexCost,
+  indexStage,
+  LAPTOP_SECONDS_PER_THOUSAND,
+  onThisPi,
+  PI_SECONDS_PER_THOUSAND,
+  SemanticOptions,
+  useRaspberryPi,
+} from "./semantic-options";
 
 export { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, secondsLeft };
 
@@ -224,6 +232,7 @@ export function SemanticSection({
 
 /** What it is and what switching it on will cost, or what is being kept while it is off. */
 function Off({ data, ownServer }: { data: SemanticStatus; ownServer: boolean }) {
+  const pi = useRaspberryPi();
   const kept = data.keptChunks;
   if (kept > 0) {
     const size = formatBytes(kept * vectorBytes(data.dimensions ?? data.builtIn.dimensions));
@@ -239,8 +248,13 @@ function Off({ data, ownServer }: { data: SemanticStatus; ownServer: boolean }) 
   if (data.totalChunks === 0) {
     return <>Turn it on and Outpost reads what you add, as you add it, on this computer. Nothing leaves this computer.</>;
   }
-  const cost = indexCost(data.totalChunks, data.builtIn.dimensions);
-  return (
+  const cost = indexCost(data.totalChunks, data.builtIn.dimensions, pi !== null);
+  return pi ? (
+    <>
+      Turn it on and Outpost reads your library once, on this computer: about {cost.time} for its {plural(data.totalChunks, "passage")}{" "}
+      {onThisPi(pi)}, and about {cost.disk} of disk. Nothing leaves this computer.
+    </>
+  ) : (
     <>
       Turn it on and Outpost reads your library once, on this computer: about {cost.time} for its {plural(data.totalChunks, "passage")} on a
       recent laptop, longer on a small computer, and about {cost.disk} of disk. Nothing leaves this computer.
@@ -282,15 +296,19 @@ function Reading({
   disabled: boolean;
   onRead: () => void;
 }) {
+  const pi = useRaspberryPi();
   if (stage === "complete" || data.totalChunks === 0) return null;
   const active = stage === "building" || stage === "waiting" || starting;
   const remaining = Math.max(0, data.totalChunks - data.embeddedChunks);
   const fraction = data.totalChunks > 0 ? data.embeddedChunks / data.totalChunks : 0;
-  // Until the build has gone long enough to judge its own speed, the estimate is the measured laptop figure, and says so.
+  // Until the build has gone long enough to judge its own speed, the estimate is the measured figure (a Pi's on a Pi,
+  // a laptop's elsewhere), and says so.
   const left =
     data.secondsLeft !== null
       ? timeLeft(data.secondsLeft)
-      : `about ${formatDuration(Math.max(10, (remaining / 1000) * LAPTOP_SECONDS_PER_THOUSAND))} on a recent laptop`;
+      : pi
+        ? `about ${formatDuration(Math.max(10, (remaining / 1000) * PI_SECONDS_PER_THOUSAND))} ${onThisPi(pi)}`
+        : `about ${formatDuration(Math.max(10, (remaining / 1000) * LAPTOP_SECONDS_PER_THOUSAND))} on a recent laptop`;
   return (
     <div>
       <p className="tabular mb-2 text-small text-ink">

@@ -23,7 +23,7 @@ With the built-in model:
 
 | What | About |
 | --- | --- |
-| Building the index | 45 seconds per thousand passages on a fast laptop; four minutes on a Raspberry Pi 5, so 60,000 passages take about four hours the first time. |
+| Building the index | 45 seconds per thousand passages on a fast laptop; four minutes on a Raspberry Pi 5, so 60,000 passages take about four hours the first time. Settings quotes the Pi's figure first when Outpost runs on a Pi, and the laptop's elsewhere, until a build has run long enough to time itself. |
 | A search | A few milliseconds more on a laptop. |
 | Disk | 2.2 MB per thousand passages. |
 | Memory | About 300 MB while in use (twice that during a build), given back after five idle minutes, plus 400 bytes a passage. |

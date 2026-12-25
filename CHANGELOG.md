@@ -204,7 +204,9 @@ entry below says so where it applies; in short:
   not answering are named as missing, and searched again as soon as it answers.
 - **Search by meaning**, optional, as one switch. The built-in model (all-MiniLM-L6-v2,
   23.7 MB) is small and English-only, runs in WebAssembly and downloads nothing at run
-  time. Reference articles cannot be read by meaning at all.
+  time. Reference articles cannot be read by meaning at all. On a Raspberry Pi, Settings
+  gives the Pi's time to build the index first (about four minutes a thousand passages),
+  not a laptop's.
 - **Answers from your library.** A model you run yourself (Ollama, llama.cpp's server,
   LM Studio) writes a short answer from passages of your documents, notes and chapters,
   with citations, the passages listed and a warning on medical, first-aid and

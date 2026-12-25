@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Progress, Segmented } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { useSystem } from "@/lib/queries";
 import { formatNumber, plural } from "@/lib/utils";
 
 /**
@@ -28,13 +29,34 @@ import { formatNumber, plural } from "@/lib/utils";
  */
 export const LAPTOP_SECONDS_PER_THOUSAND = 45;
 
-/** What an index of this many passages costs, in plain words, before it is built. */
-export function indexCost(passages: number, dimensions: number): { disk: string; time: string } {
+/**
+ * Seconds for every thousand passages on a Raspberry Pi 5 with 8 GB: about four minutes, five times the laptop's
+ * (measured on 23 November 2026, 7,008 passages; docs/search.md). Quoted first when Outpost runs on a Pi.
+ */
+export const PI_SECONDS_PER_THOUSAND = 240;
+
+/** The Raspberry Pi Outpost runs on, as the server says; null on any other computer, or until it has said. */
+export const useRaspberryPi = (): { model: string | null } | null => useSystem().data?.raspberryPi ?? null;
+
+/**
+ * Where a Pi's time is for: this Pi, when it is a Pi 5 (or a 500, or a Compute Module 5) or its model is not known;
+ * for an older one, the Pi 5 it was measured on, saying this one may be slower.
+ */
+export function onThisPi(pi: { model: string | null }): string {
+  return pi.model === null || /\b(Pi 5|Pi 500|Compute Module 5)\b/.test(pi.model)
+    ? "on this Raspberry Pi"
+    : "on a Raspberry Pi 5 (this older one may take longer)";
+}
+
+/** What an index of this many passages costs, in plain words, before it is built: on a Pi at the Pi's measured rate. */
+export function indexCost(passages: number, dimensions: number, onPi = false): { disk: string; time: string } {
   return {
     disk: formatBytes(passages * vectorBytes(dimensions)),
-    time: formatDuration(Math.max(1, (passages / 1000) * LAPTOP_SECONDS_PER_THOUSAND)),
+    time: formatDuration(Math.max(1, (passages / 1000) * (onPi ? PI_SECONDS_PER_THOUSAND : LAPTOP_SECONDS_PER_THOUSAND))),
   };
 }
+
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** The states the index can be in, as the screen names them. */
 export type Stage = "empty" | "building" | "waiting" | "paused" | "failed" | "partial" | "complete";
@@ -123,6 +145,8 @@ export function SemanticOptions({
   const fraction = data.totalChunks > 0 ? data.embeddedChunks / data.totalChunks : 0;
   const remaining = Math.max(0, data.totalChunks - data.embeddedChunks);
   const cost = indexCost(remaining, data.dimensions ?? builtIn.dimensions);
+  const pi = useRaspberryPi();
+  const piCost = indexCost(remaining, data.dimensions ?? builtIn.dimensions, true);
 
   return (
     <>
@@ -251,7 +275,9 @@ export function SemanticOptions({
             <p className="mt-2 text-small text-ink-muted">
               Building reads {plural(remaining, "passage")} and adds about {cost.disk} to the database.
               {usesBuiltIn
-                ? ` On a recent laptop that takes about ${cost.time}; a Raspberry Pi 5 takes about five times longer (about four minutes per thousand passages).`
+                ? pi
+                  ? ` ${capital(onThisPi(pi))} that takes about ${piCost.time} (about four minutes per thousand passages); a recent laptop takes about a fifth of that.`
+                  : ` On a recent laptop that takes about ${cost.time}; a Raspberry Pi 5 takes about five times longer (about four minutes per thousand passages).`
                 : ""}{" "}
               It runs in the background and can be paused.
             </p>
@@ -414,17 +440,27 @@ export function SemanticOptions({
 
 /** What switching on will cost, in the figures it was measured in. */
 function Cost({ passages, dimensions }: { passages: number; dimensions: number }) {
-  const cost = indexCost(passages, dimensions);
+  const pi = useRaspberryPi();
+  const cost = indexCost(passages, dimensions, pi !== null);
   const perThousand = indexCost(1000, dimensions);
   return (
     <dl className="grid gap-x-6 gap-y-3 border-y border-border py-3 text-small sm:grid-cols-2">
       <div>
         <dt className="font-medium text-ink">Time to build the index</dt>
-        <dd className="mt-0.5 text-ink-muted">
-          About {perThousand.time} for every thousand passages on a recent laptop; about four minutes for every thousand on a Raspberry Pi
-          5, or build them on a faster computer and import them.
-          {passages > 0 ? ` This library has ${formatNumber(passages)}: about ${cost.time} on that laptop.` : ""}
-        </dd>
+        {pi ? (
+          // On a Pi, its own time first: the laptop's is what a faster computer would take, to build there and import.
+          <dd className="mt-0.5 text-ink-muted">
+            About four minutes for every thousand passages {onThisPi(pi)}; about {perThousand.time} for every thousand on a recent laptop,
+            where they can be built and imported.
+            {passages > 0 ? ` This library has ${formatNumber(passages)}: about ${cost.time} ${onThisPi(pi)}.` : ""}
+          </dd>
+        ) : (
+          <dd className="mt-0.5 text-ink-muted">
+            About {perThousand.time} for every thousand passages on a recent laptop; about four minutes for every thousand on a Raspberry Pi
+            5, or build them on a faster computer and import them.
+            {passages > 0 ? ` This library has ${formatNumber(passages)}: about ${cost.time} on that laptop.` : ""}
+          </dd>
+        )}
       </div>
       <div>
         <dt className="font-medium text-ink">Disk for the index</dt>

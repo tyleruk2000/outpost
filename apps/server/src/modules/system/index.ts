@@ -17,6 +17,7 @@ import { isBundled } from "../../core/paths.ts";
 import { settingRight } from "../../core/setting-right.ts";
 import { VERSION } from "../../core/version.ts";
 import { jobs } from "../../db/schema.ts";
+import { readRaspberryPi } from "../device/hardware.ts";
 import type { Settings } from "../settings/service.ts";
 import { detectHost } from "../storage/shares/host.ts";
 
@@ -109,6 +110,7 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
       node: process.version,
       platform: `${process.platform}-${process.arch}`,
       host: detectHost(),
+      raspberryPi: readRaspberryPi(),
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
       lanAccess: ctx.config.lanAccess,
       resources: {

@@ -1,6 +1,6 @@
 import type { JobDto, SemanticStatus, Settings } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -74,8 +74,8 @@ const job = (change: Partial<JobDto> = {}): JobDto => ({
 
 let requests: string[] = [];
 
-/** Answers the section's requests. `next` is what the status becomes after any action. */
-function serve(first: SemanticStatus, next: SemanticStatus = first) {
+/** Answers the section's requests. `next` is what the status becomes after any action; `pi`, the Raspberry Pi it runs on. */
+function serve(first: SemanticStatus, next: SemanticStatus = first, pi: { model: string | null } | null = null) {
   requests = [];
   let current = first;
   vi.stubGlobal(
@@ -90,6 +90,7 @@ function serve(first: SemanticStatus, next: SemanticStatus = first) {
       }
       if (["/api/semantic/status", "/api/semantic/index", "/api/semantic/use-built-in"].includes(url.pathname)) return json(current);
       if (url.pathname.startsWith("/api/jobs/")) return json({ job: job() });
+      if (url.pathname === "/api/system") return json({ raspberryPi: pi });
       if (url.pathname.startsWith("/api/semantic/models/")) return json({ removed: 5045 });
       return new Response("{}", { status: 404, headers: { "content-type": "application/json" } });
     }),
@@ -116,6 +117,62 @@ const openMoreOptions = () => userEvent.click(screen.getByText("More options"));
 const OFF = { enabled: false, modelId: null, ready: false, reason: "Semantic search is turned off." } as const;
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("search by meaning in Settings on a Raspberry Pi", () => {
+  const PI5 = { model: "Raspberry Pi 5 Model B Rev 1.0" };
+
+  it("leads with the Pi's own time while it is off, before and behind More options", async () => {
+    serve(status(OFF), status(OFF), PI5);
+    show(settings({ "search.semantic.enabled": false }));
+    // 5,045 passages at about four minutes a thousand.
+    expect(
+      await screen.findByText(
+        "Turn it on and Outpost reads your library once, on this computer: about 20 minutes for its 5,045 passages on this Raspberry Pi, and about 10.9 MB of disk. Nothing leaves this computer.",
+      ),
+    ).toBeVisible();
+    await openMoreOptions();
+    expect(
+      await screen.findByText(
+        /About four minutes for every thousand passages on this Raspberry Pi; about 45 seconds for every thousand on a recent laptop, where they can be built and imported\. This library has 5,045: about 20 minutes on this Raspberry Pi\./,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/on that laptop/)).not.toBeInTheDocument();
+  });
+
+  it("quotes the Pi's time for a build not yet timed, and before one is started", async () => {
+    serve(
+      status({
+        indexing: true,
+        embeddedChunks: 0,
+        secondsLeft: null,
+        build: job({ progress: { current: 0, total: 5045, message: null } }),
+      }),
+      undefined,
+      PI5,
+    );
+    show(settings());
+    expect(await screen.findByText("Reading 5,045 passages, about 20 minutes on this Raspberry Pi.")).toBeVisible();
+    vi.unstubAllGlobals();
+    cleanup();
+    serve(status(), status(), PI5);
+    show(settings());
+    await screen.findByText("More options");
+    await openMoreOptions();
+    expect(
+      await screen.findByText(
+        /On this Raspberry Pi that takes about 20 minutes \(about four minutes per thousand passages\); a recent laptop takes about a fifth of that\./,
+      ),
+    ).toBeVisible();
+  });
+
+  it("says the figure is a Pi 5's on an older Pi", async () => {
+    serve(status(OFF), status(OFF), { model: "Raspberry Pi 4 Model B Rev 1.5" });
+    show(settings({ "search.semantic.enabled": false }));
+    expect(
+      await screen.findByText(/about 20 minutes for its 5,045 passages on a Raspberry Pi 5 \(this older one may take longer\)/),
+    ).toBeVisible();
+  });
+});
 
 describe("search by meaning in Settings: the first level", () => {
   it("is one switch while it is off, and says in plain words what turning it on will cost", async () => {

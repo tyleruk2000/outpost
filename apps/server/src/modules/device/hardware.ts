@@ -126,6 +126,29 @@ export function readThrottling(read: ReadFile = readSystemFile): Throttling | nu
   };
 }
 
+/** A Raspberry Pi, and its model where the system names it. Null on anything else. */
+export interface RaspberryPi {
+  /** "Raspberry Pi 5 Model B Rev 1.0"; null where only the Pi's firmware says it is one. */
+  model: string | null;
+}
+
+/**
+ * Whether this is a Raspberry Pi: the device tree's model (which Docker hides from a container by default), the model
+ * line the Pi's kernel adds to /proc/cpuinfo (which a container can read), or else the Pi's firmware's throttling flags.
+ */
+export function readRaspberryPi(read: ReadFile = readSystemFile): RaspberryPi | null {
+  const named = (text: string | null | undefined) => {
+    const model = text?.replace(/\0/g, "").trim();
+    return model && /^Raspberry Pi\b/.test(model) ? model.slice(0, 80) : null;
+  };
+  const model =
+    named(read("/proc/device-tree/model")) ??
+    named(read("/sys/firmware/devicetree/base/model")) ??
+    named(/^Model\s*:\s*(.+)$/m.exec(read("/proc/cpuinfo") ?? "")?.[1]);
+  if (model) return { model };
+  return readThrottling(read) ? { model: null } : null;
+}
+
 /** A memory card the kernel knows: an SD card, which says nothing of its wear, or an eMMC, which does. */
 export interface CardWear {
   device: string;

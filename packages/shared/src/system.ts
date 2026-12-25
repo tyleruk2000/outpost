@@ -10,6 +10,8 @@ export interface SystemInfo {
     /** Running inside a container, where the host's drives are only what was mounted in. */
     inContainer: boolean;
   };
+  /** A Raspberry Pi, with its model where the system names it; null on any other computer. Times quoted lead with it. */
+  raspberryPi: { model: string | null } | null;
   uptimeSeconds: number;
   lanAccess: boolean;
   resources: {

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DeviceStatus, ServerClock } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { readCardWear, readMemory, readTemperature, readThrottling } from "../src/modules/device/hardware.ts";
+import { readCardWear, readMemory, readRaspberryPi, readTemperature, readThrottling } from "../src/modules/device/hardware.ts";
 import { isPrivateAddress } from "../src/modules/device/index.ts";
 import { memoryCheck } from "../src/modules/device/status.ts";
 import { createVitals } from "../src/modules/device/vitals.ts";
@@ -80,6 +80,30 @@ describe("what the system says", () => {
     // Nothing at all: a Mac.
     expect(readTemperature(fakeRead({}), fakeList({}))).toBeNull();
     expect(readThrottling(fakeRead({}))).toBeNull();
+  });
+
+  it("tells a Raspberry Pi, by its model where the system names it, and nothing else as one", () => {
+    // The device tree, with the NUL the kernel ends it with.
+    expect(readRaspberryPi(fakeRead({ "/proc/device-tree/model": "Raspberry Pi 5 Model B Rev 1.0\0" }))).toEqual({
+      model: "Raspberry Pi 5 Model B Rev 1.0",
+    });
+    // In a container, where Docker hides the device tree: the Pi kernel's line in /proc/cpuinfo.
+    const cpuinfo =
+      "processor\t: 0\nBogoMIPS\t: 108.00\n\nRevision\t: d04170\nSerial\t\t: 1234\nModel\t\t: Raspberry Pi 4 Model B Rev 1.5\n";
+    expect(readRaspberryPi(fakeRead({ "/proc/cpuinfo": cpuinfo }))).toEqual({ model: "Raspberry Pi 4 Model B Rev 1.5" });
+    // Only the firmware's flags: a Pi, model not known.
+    expect(readRaspberryPi(fakeRead(PI_FILES))).toEqual({ model: null });
+    // Another board with a device tree, a PC's /proc/cpuinfo, and a Mac.
+    expect(readRaspberryPi(fakeRead({ "/proc/device-tree/model": "Rockchip RK3588 board\0" }))).toBeNull();
+    expect(readRaspberryPi(fakeRead({ "/proc/cpuinfo": "processor\t: 0\nmodel name\t: AMD Ryzen 7\n" }))).toBeNull();
+    expect(readRaspberryPi(fakeRead({}))).toBeNull();
+  });
+
+  it("says in /api/system whether this computer is a Raspberry Pi", async () => {
+    const app = await start();
+    const { body } = await app.api<{ raspberryPi: unknown }>("GET", "/api/system");
+    expect(body).toHaveProperty("raspberryPi");
+    expect(body.raspberryPi === null || typeof body.raspberryPi === "object").toBe(true);
   });
 });
 
