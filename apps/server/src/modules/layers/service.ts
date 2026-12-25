@@ -156,9 +156,12 @@ export interface LayersService {
 const AS_IN_FILE = "As stated in the file";
 
 /** The map's credit for an imported pack: its publisher and licence, or its name where those are only in the file. */
-function importCredit(row: Pick<CollectionRow, "title" | "publisher" | "license">): string {
+/** An import's credit: its publisher and licence, or where the file states neither for itself, its title and so. */
+function importCredit(row: Pick<CollectionRow, "title" | "publisher" | "license">): { text: string; fileTitle?: string } {
   const parts = [...new Set([row.publisher, row.license].filter((part): part is string => Boolean(part) && part !== AS_IN_FILE))];
-  return parts.length > 0 ? parts.join(", ") : `${row.title}: publisher and licence as stated in the file`;
+  return parts.length > 0
+    ? { text: parts.join(", ") }
+    : { text: `${row.title}: publisher and licence as stated in the file`, fileTitle: row.title };
 }
 
 export function createLayersService(ctx: AppContext, client: HttpClient): LayersService {
@@ -942,7 +945,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
         } else if (meta.provider === "import") {
           credits.set(`import:${row.id}`, {
             provider: "import",
-            text: importCredit(row),
+            ...importCredit(row),
             url: meta.sourceUrl,
             layers: store.countsOf(row.id).layers,
           });

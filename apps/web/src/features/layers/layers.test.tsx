@@ -422,6 +422,38 @@ describe("the map's credits for the layers drawn", () => {
     ]);
     expect(referenceCredits(held, [], false)).toEqual([]);
   });
+
+  it("credits several imported files drawn at once in one line, where the first was (outpost-dz4h)", () => {
+    const held = summary([
+      { provider: "osm", text: "© OpenStreetMap contributors, ODbL", url: "https://www.openstreetmap.org/copyright" },
+      {
+        provider: "import",
+        text: "Shelters: publisher and licence as stated in the file",
+        url: null,
+        layers: ["shelters"],
+        fileTitle: "Shelters",
+      },
+      { provider: "import", text: "Ordnance Survey, OGL v3.0", url: "https://example.org/os", layers: ["hospitals"] },
+      {
+        provider: "import",
+        text: "Hospitals: publisher and licence as stated in the file",
+        url: null,
+        layers: ["hospitals"],
+        fileTitle: "Hospitals",
+      },
+    ]);
+    const credits = referenceCredits(held, ["shelters", "hospitals"], false);
+    expect(credits).toHaveLength(1);
+    expect(credits[0]!.parts.map((part) => part.text).join("")).toBe(
+      "Imported files: Ordnance Survey, OGL v3.0; Shelters, Hospitals (publisher and licence as stated in each file)",
+    );
+    // A file that names its publisher keeps its link.
+    expect(credits[0]!.parts.find((part) => part.text === "Ordnance Survey, OGL v3.0")?.href).toBe("https://example.org/os");
+    // One alone is credited as it always was.
+    expect(referenceCredits(held, ["shelters"], false).map((credit) => credit.parts.map((part) => part.text).join(""))).toEqual([
+      "Shelters: publisher and licence as stated in the file",
+    ]);
+  });
 });
 
 describe("the record's card", () => {

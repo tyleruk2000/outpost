@@ -457,9 +457,10 @@ export interface ReferenceLayersResponse {
   population: PopulationSetDto[];
   /**
    * The map's credit for each source held. An imported file's names the layers its records are in (`layers`), so that it
-   * is credited only while one of them is drawn.
+   * is credited only while one of them is drawn; one whose file states no publisher or licence gives its title
+   * (`fileTitle`), so that several drawn at once can be credited in one line.
    */
-  credits: Array<{ provider: string; text: string; url: string | null; layers?: ReferenceLayerId[] }>;
+  credits: Array<{ provider: string; text: string; url: string | null; layers?: ReferenceLayerId[]; fileTitle?: string }>;
 }
 
 export interface ReferenceFilter {

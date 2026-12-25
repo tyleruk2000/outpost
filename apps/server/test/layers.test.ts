@@ -187,7 +187,12 @@ describe("imports a person brings", () => {
     // With no publisher or licence given for the whole file, the map's credit names the import, not "As stated in the file" twice.
     const layers = await app.api("GET", "/api/reference/layers");
     expect(layers.body.credits).toContainEqual(
-      expect.objectContaining({ provider: "import", text: "Rest centres: publisher and licence as stated in the file" }),
+      expect.objectContaining({
+        provider: "import",
+        text: "Rest centres: publisher and licence as stated in the file",
+        // Its title, so that several such files drawn at once are credited in one line on the map (outpost-dz4h).
+        fileTitle: "Rest centres",
+      }),
     );
     // With the layers its records are in, so that the map credits an import only while one of its own layers is drawn.
     expect(layers.body.credits).toContainEqual(expect.objectContaining({ provider: "import", layers: ["shelters"] }));

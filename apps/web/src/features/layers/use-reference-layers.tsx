@@ -99,7 +99,7 @@ export function referenceCredits(
   const drawing = new Set(
     (summary?.layers ?? []).filter((layer) => drawn.includes(layer.id)).flatMap((layer) => layer.providers.map((provider) => provider.id)),
   );
-  return (summary?.credits ?? [])
+  const credited = (summary?.credits ?? [])
     .filter((credit) => credit.provider !== "natural-earth")
     .filter((credit) =>
       credit.provider === "worldpop"
@@ -109,11 +109,41 @@ export function referenceCredits(
           : credit.provider === "import" && credit.layers
             ? credit.layers.some((layer) => drawn.includes(layer))
             : drawing.has(credit.provider),
-    )
-    .map((credit) => ({
-      key: `reference-${credit.provider}-${credit.text}`,
-      parts: [{ text: credit.text, ...(credit.url ? { href: credit.url } : {}) }],
-    }));
+    );
+  const imports = credited.filter((credit) => credit.provider === "import");
+  const one = (credit: HeldCredit): Credit => ({
+    key: `reference-${credit.provider}-${credit.text}`,
+    parts: [{ text: credit.text, ...(credit.url ? { href: credit.url } : {}) }],
+  });
+  if (imports.length < 2) return credited.map(one);
+  // Several imported files drawn at once are credited in one line, where the first of them was: each its own, a line a
+  // file, took three lines across the foot of a wide map with five (outpost-dz4h).
+  const at = credited.indexOf(imports[0]!);
+  const rest = credited.filter((credit) => credit.provider !== "import").map(one);
+  return [...rest.slice(0, at), importsCredit(imports), ...rest.slice(at)];
+}
+
+type HeldCredit = ReferenceLayersResponse["credits"][number];
+
+/**
+ * Imported files in one credit: "Imported files: Ordnance Survey, OGL v3.0; Shelters, Hospitals (publisher and licence
+ * as stated in each file)". Those that state their publisher and licence keep their words and link; those that do not
+ * are named by their titles, once.
+ */
+export function importsCredit(imports: readonly HeldCredit[]): Credit {
+  const parts: Credit["parts"] = [{ text: "Imported files: " }];
+  const stated = imports.filter((credit) => !credit.fileTitle);
+  const titled = imports.flatMap((credit) => (credit.fileTitle ? [credit.fileTitle] : []));
+  stated.forEach((credit, index) => {
+    if (index > 0) parts.push({ text: "; " });
+    parts.push({ text: credit.text, ...(credit.url ? { href: credit.url } : {}) });
+  });
+  if (titled.length > 0) {
+    parts.push({
+      text: `${stated.length > 0 ? "; " : ""}${titled.join(", ")} (publisher and licence as stated in ${titled.length === 1 ? "the file" : "each file"})`,
+    });
+  }
+  return { key: "reference-imports", parts };
 }
 
 export function useReferenceLayers({
