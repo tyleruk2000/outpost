@@ -60,6 +60,8 @@ const INSERT_BATCH = 2_000;
  * indexes, its place in the map's spatial index and in the search index go with it).
  */
 const DELETE_BATCH = 1_000;
+/** Ids read at a time when looking for the mapped objects that name a set's Wikidata items. */
+const LINK_SLICE = 20_000;
 /** More features than this in a view are counted by patch rather than sent one by one. */
 export const POINT_LIMIT = 1_500;
 /** At most this many shapes in one answer. */
@@ -603,6 +605,37 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
   const markDuplicate = sqlite.prepare("UPDATE reference_features SET duplicate_of = ? WHERE id = ?");
 
+  /**
+   * For a set of Wikidata's items, the first mapped object (lowest id) that names each of them, of those shown: read in
+   * slices of ids with a turn between, so that no slice holds the server's thread for long. Empty for any other set.
+   */
+  async function mappedObjectsNaming(collectionId: string): Promise<Map<string, number>> {
+    const linked = new Map<string, number>();
+    const items = new Set(
+      (
+        sqlite
+          .prepare(
+            "SELECT source_id AS q FROM reference_features WHERE collection_id = ? AND provider = 'wikidata' AND duplicate_of IS NULL",
+          )
+          .all(collectionId) as Array<{ q: string }>
+      ).map(({ q }) => q),
+    );
+    if (items.size === 0) return linked;
+    const { last } = sqlite.prepare("SELECT max(id) AS last FROM reference_features").get() as { last: number | null };
+    // The unary + keeps SQLite on the slice of ids, not the index of providers or of duplicates.
+    const slice = sqlite.prepare(
+      `SELECT id, json_extract(props, '$.wikidata') AS q FROM reference_features WHERE id >= ? AND id < ?
+       AND +provider IN ('osm', 'osm-extract') AND +collection_id NOT LIKE 'pending:%' AND +duplicate_of IS NULL
+       AND instr(props, '"wikidata"') > 0 ORDER BY id`,
+    );
+    for (let from = 0; last !== null && from <= last; from += LINK_SLICE) {
+      for (const { id, q } of slice.all(from, from + LINK_SLICE) as Array<{ id: number; q: unknown }>)
+        if (typeof q === "string" && items.has(q) && !linked.has(q)) linked.set(q, id);
+      await yieldToEventLoop();
+    }
+    return linked;
+  }
+
   async function findDuplicates(collectionId: string): Promise<number> {
     forget();
     const page = sqlite.prepare(
@@ -686,10 +719,25 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     const byWikidata = sqlite.prepare(
       `SELECT id FROM reference_features WHERE provider = 'wikidata' AND source_id = ? AND collection_id NOT LIKE 'pending:%' AND duplicate_of IS NULL LIMIT 1`,
     );
+    // And the item to the object: the first mapped object (by id) that names it. Asked of SQLite for each item, this read
+    // every mapped record's fields, as nothing indexes what they name: 0.25 s an item for a country's set on a Mac, and
+    // a page of items held the server's thread for minutes (outpost-g1h3). Read instead once for the set, before its
+    // pages, a slice of ids at a time with turns between; checked again when used, in case a turn changed the record.
     const linksTo = sqlite.prepare(
       `SELECT id FROM reference_features WHERE provider IN ('osm', 'osm-extract') AND json_extract(props, '$.wikidata') = ?
        AND collection_id NOT LIKE 'pending:%' AND duplicate_of IS NULL AND id != ? LIMIT 1`,
     );
+    const stillLinks = sqlite.prepare(
+      `SELECT id FROM reference_features WHERE id = ? AND provider IN ('osm', 'osm-extract') AND collection_id NOT LIKE 'pending:%'
+       AND duplicate_of IS NULL`,
+    );
+    const linked = await mappedObjectsNaming(collectionId);
+    const linkOf = (row: Candidate): number | undefined => {
+      const id = linked.get(row.sourceId);
+      if (id !== undefined && id !== row.id && stillLinks.get(id)) return id;
+      // Gone or changed while this set waited its turn: asked as before, for this item alone.
+      return id === undefined ? undefined : (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
+    };
     const near = sqlite.prepare(
       `SELECT f.id AS id, f.name AS name, f.lat AS lat, f.lon AS lon, f.provider AS provider, f.props AS props ${rtreeJoin}
        WHERE ${rtreeWhere} AND f.layer = ? AND f.provider != ? AND f.collection_id != ? AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL`,
@@ -713,7 +761,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           }
         }
         if (original === undefined && row.provider === "wikidata") {
-          original = (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
+          original = linkOf(row);
         }
         if (original === undefined && row.layer === "food" && row.lat !== null && row.lon !== null && row.name) {
           // A shop in two sources: its own, stricter test (core/geo/food-tags.ts), as shops of one chain stand close together.
