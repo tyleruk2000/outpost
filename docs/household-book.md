@@ -203,7 +203,11 @@ column, keep them to names and short phrases, which are ordered as one line.
 
 The book does not plan routes on roads: each journey is the straight line from home, and the
 book says so. For a drive, plan it with **Maps → Directions** and print its
-[route card](road-routes.md#saving-and-printing) to keep with the book. The time on foot is worked out along that line with Tobler's hiking
+[route card](road-routes.md#saving-and-printing) to keep with the book. A saved route that
+sets out within 1 km of home and ends within 1 km of the place (the one changed last, where
+there are several) is drawn on the journey's page, bold in ink under the straight line, as
+the route card draws a route; a drive's length and time are given under **By car**, and a
+walk's or a ride's in the caption. The times on foot are still along the straight line. The time on foot is worked out along that line with Tobler's hiking
 function (5 km/h on level ground, slower up and down slopes), from the terrain installed:
 for a fit adult with no load, and at half that pace for someone hurt, tired or with small
 children. Where each day's walking ends follows from the hours a day you gave, and is
@@ -258,9 +262,12 @@ plans or its places change, and replace the printed copy.
 
 When anything the last book was made from has changed or been deleted since (the answers,
 emergency plans, contacts, saved places, medical sheets, Keeping in touch, radio plans,
-supplies and the household, and, for a book with radio frequencies in it, the repeaters
-under **Radio → Repeaters**), Home and the book's screen say which, with a link to make it
-again. Facts read round home (help nearby, the wind, terrain) are not watched. A household binder made
+supplies and the household, for a book with radio frequencies in it the repeaters
+under **Radio → Repeaters**, for a book with a map in it (places, journeys or frequencies)
+the offline maps and terrain installed, and for a book with journeys the saved routes),
+Home and the book's screen say which, with a link to make it again. A drive with maps on it
+taken out and put back is not a change. Other facts read round home (help nearby, the wind)
+are not watched. A household binder made
 before the binder became part of the book stands in for the book until the book is made.
 
 ## Several households
