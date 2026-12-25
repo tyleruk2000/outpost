@@ -428,6 +428,8 @@ entry below says so where it applies; in short:
 - **Nothing being written is lost when the server comes back.** A check-in or page half
   written on Write, or a kept page being edited, keeps its screen and asks "Carry on here,
   or open the full app"; what is typed on Write is kept on the phone as a draft.
+- **A track being recorded carries on out of reach**, shown on every kept screen and on
+  the kept map with its line, Pause, Stop and Save; after a reload away it is offered back.
 
 **Storage, backups and portable drives**
 

@@ -14,6 +14,7 @@ import { useMobileNavHeight } from "@/components/mobile-nav-height";
 import { Page } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
+import { RecordingIndicator } from "@/features/maps/recording/indicator";
 import { PageIcon } from "@/features/notes/page-bits";
 import { cn } from "@/lib/utils";
 import { DEVICE, DeviceIcon, ON_THIS_DEVICE } from "./device";
@@ -231,6 +232,9 @@ function Shell({ line }: { line: ReactNode }) {
       {/* A column, so that the map can take exactly the height the line above it leaves. */}
       <main id="content" ref={main} tabIndex={-1} className="flex min-w-0 flex-1 flex-col focus:outline-none">
         {line}
+        {/* A track being recorded goes on out of reach: every kept screen says so and leads to the kept map, where its card is.
+            Drawn from the start, so that a recording cut off by a reload or a relaunch is offered back at once. */}
+        <RecordingIndicator />
         <Suspense
           fallback={
             <div className="mx-auto w-full max-w-[70rem] px-5 pt-12 md:px-10" aria-busy>

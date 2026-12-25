@@ -24,6 +24,7 @@ import { canShade } from "@/features/maps/map/shades";
 import { useShades } from "@/features/maps/map/use-shades";
 import { creditsFor, MapFooter } from "@/features/maps/map-footer";
 import { usePointRange } from "@/features/maps/radio/point-range";
+import { TrackRecording } from "@/features/maps/recording/record-ui";
 import { type Detent, MobileSheet } from "@/features/maps/side-panel";
 import { ColorDot, ControlButton, ControlGroup, PanelHeading, PlaceMark } from "@/features/maps/ui";
 import { RANGE_SHADE_OPACITY, RANGE_SOURCE, rangeShade, rangesData } from "@/features/repeaters/map/range";
@@ -371,6 +372,10 @@ export default function KeptMapScreen() {
         </div>
 
         <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--sheet-height,0px)+0.625rem)] z-10">
+          {/* A track being recorded: its card (pause, stop, save to wait for Outpost) and its line, as on the map at home. */}
+          <div className="mb-2 flex flex-col items-start gap-2 empty:hidden">
+            <TrackRecording engine={engine} onShowTrack={(track) => setSelected({ type: "track", id: track.id })} />
+          </div>
           {pointRange.card ? <div className="pointer-events-auto mb-2 max-w-md">{pointRange.card}</div> : null}
           <MapFooter
             engine={engine}

@@ -157,6 +157,12 @@ stays whole until every new tile has arrived.
   says **Outpost is back. Carry on here, or open the full app.** The full app opens
   when you press **Open the full app** or move to another screen, with what was written
   sent first. With nothing being written, the full app comes back by itself.
+- A track being recorded goes on. Every kept screen says so, and the kept **Maps**
+  shows its line and its card, with **Pause**, **Stop** and **Save to routes**. A saved
+  recording waits on the phone and is sent once when the server is back. If the app is
+  reloaded or opened again while away, the recording stops at its last point and the
+  kept Maps offers it back: **Continue**, **Save what there is** or **Discard**. Its
+  points are kept on the phone.
 - The steps of the [offline drill](readiness.md#offline-drill) can be answered.
 
 ### Writing while out of reach
