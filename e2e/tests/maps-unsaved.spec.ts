@@ -1,7 +1,7 @@
 /**
  * Maps on a wide screen: nothing done is lost unasked (docs/development/maps-redesign.md, the rulings after review).
- * Directions' ends are kept for the tab however it is left, and come back when it is opened again; its own Clear starts
- * afresh. Directions from a found point while a route is being drawn asks first, and starts only once answered.
+ * Directions' ends are kept for the tab however it is left, and come back when it is opened again; its own Start again
+ * starts afresh. Directions from a found point while a route is being drawn asks first, and starts only once answered.
  */
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
@@ -30,7 +30,7 @@ test.describe("Maps on a wide screen, kept work", () => {
     await removeTestMaps(page, maps);
   });
 
-  test("Directions' ends come back however it was left, until its own Clear", async ({ page }) => {
+  test("Directions' ends come back however it was left, until its own Start again", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
     await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`);

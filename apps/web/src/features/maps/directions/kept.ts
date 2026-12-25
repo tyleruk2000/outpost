@@ -2,7 +2,7 @@
  * Directions kept for the tab, as a route being drawn is (draw/use-draw.ts): its ends and stops, its way of
  * travelling and its sea crossing, so that closing it, Back, a reload or a link to another screen loses none of them.
  * In sessionStorage only: never on the device for good, never sent to the server. Opening Directions again in the
- * tab brings them back; its own Clear starts afresh. The recent ends (recent.ts) are another thing, kept on the device.
+ * tab brings them back; its own Start again starts afresh. The recent ends (recent.ts) are another thing, kept on the device.
  */
 import type { RoadCrossingChoice } from "@outpost/shared";
 import { isRouteMode, type RouteMode } from "../road-route/street-words";

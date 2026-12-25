@@ -18,7 +18,7 @@ const openPlanner = async (page: Page, ends: { from: string; to: string }, at = 
   const panel = page.locator(MAPS_PANEL);
   await expect(panel.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "To: not chosen. Change" }).click();
-  // A route planned earlier in this tab comes back as it was left (directions/kept.ts): its own Clear starts afresh.
+  // A route planned earlier in this tab comes back as it was left (directions/kept.ts): its own Start again starts afresh.
   if (!(await page.getByRole("dialog", { name: "Where to?" }).isVisible()))
     await panel.getByRole("button", { name: "Start again" }).click();
   await chooseEnd(page, "To", ends.to);
