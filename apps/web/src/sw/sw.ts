@@ -14,6 +14,7 @@
 
 import { answerFromKept } from "./kept-terrain";
 import { isLetteringPath, letteringFor } from "./lettering";
+import { openedAway, recallDown, rememberDown } from "./opened-away";
 import {
   DOWN_FOR_MS,
   handlingOf,
@@ -65,14 +66,31 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-/** When a request to the server last failed. Lost when the worker is stopped, and learnt again from the next failure. */
+/**
+ * When a request to the server last failed. Kept in Cache Storage too (opened-away.ts), so a worker the browser
+ * stopped and started again still believes it for as long as it would have.
+ */
 let downSince = 0;
 const believedDown = () => Date.now() - downSince < DOWN_FOR_MS;
+/** Read back when the worker starts; a page waits for it before choosing how long to wait for the server. */
+const recalled = recallDown(caches).then((since) => {
+  if (downSince === 0) downSince = since;
+});
+/** What was last written down: written again when the belief changes, or every few seconds while it holds. */
+let written = -1;
+function setDown(since: number): void {
+  downSince = since;
+  if (since === written || (since !== 0 && written > 0 && since - written < 5_000)) return;
+  written = since;
+  void rememberDown(caches, since).catch(() => undefined);
+}
+/** Windows given the kept copy of the app because the server gave no page. */
+const away = openedAway();
 
 self.addEventListener("message", (event) => {
   const message = event.data as WorkerMessage | undefined;
   if (message?.type === "activate" && message.build === BUILD) void self.skipWaiting();
-  if (message?.type === "reach") downSince = message.reachable ? 0 : Date.now();
+  if (message?.type === "reach") setDown(message.reachable ? 0 : Date.now());
 });
 
 /**
@@ -80,7 +98,7 @@ self.addEventListener("message", (event) => {
  * drops the tiles it no longer needs as it is moved, and that says nothing about the server.
  */
 function noteFailure(request: Request): void {
-  if (!request.signal.aborted) downSince = Date.now();
+  if (!request.signal.aborted) setDown(Date.now());
 }
 
 async function fromServer(request: Request, timeoutMs: number): Promise<Response> {
@@ -92,7 +110,7 @@ async function fromServer(request: Request, timeoutMs: number): Promise<Response
     const response = await fetch(request, { signal: abort.signal });
     // A proxy's own error page while Outpost is stopped: out of reach, as if nothing had answered.
     if (isGatewayFailure(response)) throw new Error(`The way to the server answered ${response.status}`);
-    downSince = 0;
+    setDown(0);
     return response;
   } catch (error) {
     noteFailure(request);
@@ -103,16 +121,21 @@ async function fromServer(request: Request, timeoutMs: number): Promise<Response
   }
 }
 
-async function page(request: Request): Promise<Response> {
+async function page(request: Request, clientId: string): Promise<Response> {
   // Always asked of the server, even when it was out of reach a moment ago: this is the rule that keeps a phone from
   // being left on an old build. Believing it out of reach only shortens the wait before the kept app is shown.
+  await recalled;
   try {
     return await fromServer(request, believedDown() ? PAGE_TIMEOUT_WHEN_DOWN_MS : NETWORK_TIMEOUT_MS);
   } catch {
     // Out of reach: the kept shell.
   }
   const shell = await (await caches.open(SHELL)).match(SHELL_PAGE);
-  if (shell) return shell;
+  if (shell) {
+    // The app it opens asks /api/health before it draws anything: that server was waited on just now.
+    away.served(clientId);
+    return shell;
+  }
   return fetch(request);
 }
 
@@ -163,7 +186,7 @@ async function keptThing(request: Request): Promise<Response> {
       response = await fetch(request);
     } catch (error) {
       if (request.signal.aborted) throw error;
-      downSince = Date.now();
+      setDown(Date.now());
       const empty = await noTile();
       if (empty) return empty;
       throw error;
@@ -171,10 +194,10 @@ async function keptThing(request: Request): Promise<Response> {
     if (isGatewayFailure(response)) {
       // The proxy's answer, not the server's: out of reach. A tile outside the kept areas is "none here"; else the
       // proxy's answer is all there is.
-      downSince = Date.now();
+      setDown(Date.now());
       return (await noTile()) ?? response;
     }
-    downSince = 0;
+    setDown(0);
     return response;
   }
   if (believedDown()) return serveKept(copy);
@@ -202,7 +225,9 @@ async function worked(request: Request): Promise<Response> {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const handling = handlingOf(request, self.location.origin, precached);
-  if (handling === "page") event.respondWith(page(request));
+  if (handling === "page") event.respondWith(page(request, event.resultingClientId));
+  // The first question a page opened from the kept copy asks: answered at once, as the page was just now (opened-away.ts).
+  else if (away.answerAtOnce(new URL(request.url).pathname, event.clientId)) event.respondWith(Response.error());
   else if (handling === "shell") event.respondWith(shellFile(request));
   else if (handling === "kept") event.respondWith(keptThing(request));
   else if (handling === "worked") event.respondWith(worked(request));

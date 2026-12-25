@@ -92,8 +92,10 @@ seconds of nothing the app takes it to be gone and says so. The messages are in 
 ## A phone out of reach of the server
 
 Over HTTPS, the app keeps its own files in the phone's browser the first time it opens
-(about 4.5 MB), so it opens anywhere. Nothing of your library goes onto the phone until
-you ask:
+(about 4.5 MB), so it opens anywhere. Where the server's address gives no answer at all,
+opening waits up to 4 seconds for it once (1.5 seconds within 20 seconds of the last
+time it was out of reach), then shows what is kept. Nothing of your library goes onto
+the phone until you ask:
 
 | What | Where | What comes with it |
 | --- | --- | --- |
