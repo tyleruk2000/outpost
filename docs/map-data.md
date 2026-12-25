@@ -352,6 +352,15 @@ Hills and heights are less detailed than the most detailed map: the source stops
 footpath detail. Downloads can be paused and survive a
 restart.
 
+Several sets of hills and heights can be held at once: a large area at little detail and
+smaller ones at more, overlapping or side by side, and terrain files you imported, which
+may hold one level of detail alone. Heights, line of sight, a radio range, a walk and the
+hills for walking and cycling read each place from the most detailed set whose area holds
+it, at the detail nearest what they need that the set holds; where that set lacks a tile
+they read the next set holding the place. Ground that no set's area holds is not known,
+however near another set's edge it is, so what a set says of a place does not change
+when terrain for somewhere else is added.
+
 ## Keeping a map area on a phone
 
 **Offline maps → Map areas on this phone** keeps the part of the map in view in a phone's

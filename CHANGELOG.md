@@ -292,7 +292,13 @@ entry below says so where it applies; in short:
   is hard to read with some colour blindness; the key's words and the card's figures
   say the same. Where the terrain held runs out before the radio does, the usual reach is
   said as "at least" that far and no circle is drawn at the terrain's edge; the household
-  book's repeater tables say it the same way. Beside
+  book's repeater tables say it the same way, and a share within 10 or 25 km is said to be
+  of the ground held where the terrain runs out sooner. With several sets of terrain (a
+  large area at little detail and finer ones over it or beside it), each place is read
+  from the sets whose areas hold it, at the detail each holds: a range read over an
+  imported set of one zoom alone no longer shrinks to about 2 km once terrain for somewhere
+  else is installed, and over a coarser set it is read in its own detail, not the coarser
+  set's. Beside
   repeaters' ranges only the point's is shaded, so that its colours mean what its key
   says; theirs are left as outlines, and each circle is named.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
@@ -626,6 +632,8 @@ For anyone who ran a build made before this release.
 - **Backups no longer hold the household PIN.** Earlier ones held its hash, from which a
   four-digit PIN can be found in minutes on any computer. If a backup made before this
   version has left your hands, choose a new PIN.
+- **Hills for walking and cycling made from more than one terrain set are made again** at
+  the next build, once: those made before could leave out ground that a coarser set held.
 - **Hills in walking and cycling need the streets service rebuilt once** (`docker compose
   --profile routes up -d --build valhalla`); until then Outpost builds without hills and
   says so.

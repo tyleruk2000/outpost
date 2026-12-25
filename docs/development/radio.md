@@ -81,7 +81,11 @@ terrain), 50 m to 25 km, 100 m to 50 km and 250 m to 100 km. The answer is about
 Beyond 50 km the ground is read from the same tiles as from 25 to 50 km (cells of about
 90 m at 55° N, zoom 9) where they are installed, not from tiles about as wide as the step
 (about 180 m, zoom 8); where only coarser tiles are held, those are read
-(`RANGE_FAR_READ_METERS` in `radio-range.ts`). The check below was made before this change
+(`RANGE_FAR_READ_METERS` in `radio-range.ts`). Each sample is read from the terrain sets
+whose boxes hold it, most detailed first, each at the zoom it holds nearest the one asked
+for (`zoomOrder` in `terrain-sampler.ts`); a set holding only finer zooms is read at those.
+Before outpost-cpo8 the zooms tried came from all the sets together, so a set of zoom 12
+alone was never read once another set brought coarser zooms, and the range ended at 2 km. The check below was made before this change
 and has not been made again; how long the finer far band takes on a Raspberry Pi has not
 been timed.
 
