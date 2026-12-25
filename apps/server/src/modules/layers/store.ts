@@ -70,8 +70,13 @@ const DELETE_BATCH = 1_000;
  * the commit (outpost-g1h3); a Raspberry Pi's card is slower again. A turn sized by the clock is as short on either.
  */
 const REMOVE_TURN_MS = 20;
-/** Turns of a removal, or flushes of a set's reader, between two copies of the log into the database by a worker. */
-const TURNS_TO_CHECKPOINT = 64;
+/** Batches written by a set's reader between two copies of the log into the database by a worker. */
+const FLUSHES_TO_CHECKPOINT = 64;
+/**
+ * Turns of a removal between two copies of the log by a worker. After 64, the log had grown past `journal_size_limit`
+ * (db/client.ts), and the next commit, cutting it back, spent 100 to 150 ms in the system on a Mac; after 16, none did.
+ */
+const REMOVAL_TURNS_TO_CHECKPOINT = 16;
 /** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
 const LINK_SLICE = 5_000;
 /** How long one page of a set's duplicate check works before it commits and lets the server's other requests through. */
@@ -565,7 +570,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
   const removeTurn = sqlite.transaction((step: (limit: number) => number, limit: number) => step(limit));
   /**
    * Removes in turns of about `REMOVE_TURN_MS` each, with the server's other requests let through between them, and the
-   * log copied into the database by a worker every `TURNS_TO_CHECKPOINT` turns rather than by a commit on this thread.
+   * log copied into the database by a worker every `REMOVAL_TURNS_TO_CHECKPOINT` turns rather than by a commit here.
    */
   const removeInTurns = (step: (limit: number) => number): Promise<number> =>
     withCheckpointApart(sqlite, databaseFile, async () => {
@@ -578,7 +583,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         if (changes < limit) return removed;
         const ms = Math.max(1, performance.now() - started);
         limit = Math.max(20, Math.min(2_000, Math.round(limit * Math.min(2, Math.max(0.5, REMOVE_TURN_MS / ms)))));
-        if (turn % TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
+        if (turn % REMOVAL_TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
         else await yieldToEventLoop();
       }
     });
@@ -915,7 +920,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         figures = [];
         flushes += 1;
         // Read in with SQLite's own checkpoint off (layers/service.ts `ingest`): the log is copied now and then by a worker.
-        if (flushes % TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
+        if (flushes % FLUSHES_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
         else await yieldToEventLoop();
       };
       return {
