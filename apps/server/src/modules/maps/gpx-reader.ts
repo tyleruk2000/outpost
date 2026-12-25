@@ -16,14 +16,16 @@
  *   gpx > rte > name, desc, cmt        a route
  *   gpx > rte > rtept                  its points, with `ele`
  *   gpx > wpt > name, desc, cmt, time, sym, ele
+ *   … > extensions > outpost:…        Outpost's own marks, in a file Outpost wrote (`map-marks.ts`)
  *
  * An element counts only where the format puts it, and only in the namespace of the
  * `<gpx>` element itself, whatever prefix the file writes it with.
  */
 import type { Position } from "geojson";
 import { badRequest } from "../../core/errors.ts";
-import type { ParsedGpx, TrackFeature, TrackProperties } from "./gpx.ts";
+import type { ParsedGpx, RouteMark, TrackFeature, TrackProperties } from "./gpx.ts";
 import { XML_CLOSE, XML_END, XML_LIMITS, XML_OPEN, XML_TEXT, XmlLimitError, XmlSyntaxError, XmlTokenizer } from "./gpx-xml.ts";
+import { markColor, OUTPOST_NS, ownRoutes, placeMark, routeNumber } from "./map-marks.ts";
 
 /**
  * What one GPX file may hold. A file over any of these is refused with a sentence
@@ -89,6 +91,12 @@ const RTE = 6;
 const RTEPT = 7;
 const WPT = 8;
 const FIELD = 9;
+/** `<extensions>` of the file's metadata, of a track or route, and of a waypoint. */
+const EXT_META = 10;
+const EXT_LINE = 11;
+const EXT_WPT = 12;
+/** One of Outpost's routes, named in the metadata of a file Outpost wrote. */
+const OWN_ROUTE = 13;
 
 /** Characters kept of a time and of a height: far more than either needs. */
 const TIME_LENGTH = 100;
@@ -132,6 +140,11 @@ export function readGpx(source: string): ParsedGpx {
   let segmentCount = 0;
   let linePointCount = 0;
   let waypointCount = 0;
+  // Outpost's own marks (`map-marks.ts`): whether there are any, and the routes the metadata names.
+  let own = false;
+  const routeMarks: Array<RouteMark | undefined> = [];
+  let routeFields: Fields = {};
+  let routeAt: number | undefined;
 
   // The track or route being read, and the point being read.
   let line: Fields = {};
@@ -231,6 +244,8 @@ export function readGpx(source: string): ParsedGpx {
     if (desc) properties.desc = desc;
     const time = validTime(fields.time);
     if (time) properties.time = time;
+    const route = routeNumber(fields.ownRoute);
+    if (route !== undefined) properties._route = route;
     return properties;
   };
 
@@ -240,6 +255,8 @@ export function readGpx(source: string): ParsedGpx {
     if (segments.length === 0) return;
     const properties = describe(line);
     properties._gpxType = "trk";
+    if (line.ownRecorded) properties._recorded = true;
+    if (line.ownOutline) properties._outline = true;
     if (segments.length === 1) {
       const only = segments[0]!;
       if (only.coordinates.length < 2) return;
@@ -260,6 +277,7 @@ export function readGpx(source: string): ParsedGpx {
     if (segment.read < 2 || segment.coordinates.length < 2) return;
     const properties = describe(line);
     properties._gpxType = "rte";
+    if (line.ownOutline) properties._outline = true;
     routes.push({ type: "Feature", properties, geometry: { type: "LineString", coordinates: segment.coordinates } });
   };
 
@@ -269,6 +287,7 @@ export function readGpx(source: string): ParsedGpx {
     if (!coordinates) return;
     const properties = describe(point);
     if (point.sym) properties.sym = point.sym;
+    if (point.ownPlace) properties._place = placeMark(point.placeColor, point.placeIcon, point.placeFavourite);
     waypoints.push({ type: "Feature", properties, geometry: { type: "Point", coordinates } });
   };
 
@@ -310,6 +329,7 @@ export function readGpx(source: string): ParsedGpx {
         if (!readingMetadata) return OTHER;
         if (xml.is("name")) return capture(file, "name", GPX_LIMITS.textLength);
         if (xml.is("desc")) return capture(file, "desc", GPX_LIMITS.textLength);
+        if (xml.is("extensions")) return EXT_META;
         return OTHER;
       case TRKSEG:
         if (!xml.is("trkpt")) return OTHER;
@@ -340,6 +360,7 @@ export function readGpx(source: string): ParsedGpx {
         if (xml.is("desc")) return capture(line, "desc", GPX_LIMITS.textLength);
         if (xml.is("cmt")) return capture(line, "cmt", GPX_LIMITS.textLength);
         if (xml.is("time")) return capture(line, "time", TIME_LENGTH);
+        if (xml.is("extensions")) return EXT_LINE;
         return OTHER;
       case WPT:
         if (xml.is("ele")) return capture(point, "ele", NUMBER_LENGTH);
@@ -348,10 +369,56 @@ export function readGpx(source: string): ParsedGpx {
         if (xml.is("desc")) return capture(point, "desc", GPX_LIMITS.textLength);
         if (xml.is("cmt")) return capture(point, "cmt", GPX_LIMITS.textLength);
         if (xml.is("sym")) return capture(point, "sym", GPX_LIMITS.textLength);
+        if (xml.is("extensions")) return EXT_WPT;
         return OTHER;
       default:
         return OTHER;
     }
+  };
+
+  /** An element in Outpost's own namespace, given what it is inside. */
+  const classifyOwn = (parent: number): number => {
+    switch (parent) {
+      case EXT_META:
+        if (xml.is("file")) own = true;
+        if (!xml.is("route")) return OTHER;
+        own = true;
+        routeAt = routeNumber(xml.attribute("n"));
+        routeFields = { color: xml.attribute("color") };
+        return OWN_ROUTE;
+      case OWN_ROUTE:
+        if (xml.is("name")) return capture(routeFields, "name", GPX_LIMITS.textLength);
+        if (xml.is("desc")) return capture(routeFields, "desc", GPX_LIMITS.textLength);
+        return OTHER;
+      case EXT_LINE:
+        own = true;
+        if (xml.is("route")) return capture(line, "ownRoute", NUMBER_LENGTH);
+        if (xml.is("recorded")) line.ownRecorded = "1";
+        if (xml.is("outline")) line.ownOutline = "1";
+        return OTHER;
+      case EXT_WPT:
+        own = true;
+        if (xml.is("route")) return capture(point, "ownRoute", NUMBER_LENGTH);
+        if (xml.is("place")) {
+          point.ownPlace = "1";
+          point.placeColor = xml.attribute("color");
+          point.placeIcon = xml.attribute("icon");
+          point.placeFavourite = xml.attribute("favourite");
+        }
+        return OTHER;
+      default:
+        return OTHER;
+    }
+  };
+
+  const endOwnRoute = () => {
+    if (routeAt === undefined || routeMarks[routeAt]) return;
+    const color = markColor(routeFields.color);
+    routeMarks[routeAt] = {
+      name: routeFields.name || `Route ${routeAt + 1}`,
+      ...(routeFields.desc ? { description: routeFields.desc } : {}),
+      ...(color ? { color } : {}),
+    };
   };
 
   try {
@@ -367,7 +434,14 @@ export function readGpx(source: string): ParsedGpx {
           kinds[1] = isGpx ? GPX : OTHER;
         } else {
           const parent = kinds[depth - 1]!;
-          kinds[depth] = parent === OTHER || parent === FIELD || xml.uri !== rootUri ? OTHER : classify(parent);
+          kinds[depth] =
+            parent === OTHER || parent === FIELD
+              ? OTHER
+              : xml.uri === rootUri
+                ? classify(parent)
+                : xml.uri === OUTPOST_NS
+                  ? classifyOwn(parent)
+                  : OTHER;
         }
       } else if (event === XML_CLOSE) {
         const kind = kinds[xml.depth + 1]!;
@@ -381,6 +455,7 @@ export function readGpx(source: string): ParsedGpx {
           else endRoute();
           insideLine = false;
         } else if (kind === WPT) endWaypoint();
+        else if (kind === OWN_ROUTE) endOwnRoute();
       } else if (event === XML_END) {
         break;
       }
@@ -397,9 +472,12 @@ export function readGpx(source: string): ParsedGpx {
   const features = [...tracks, ...routes, ...waypoints];
   if (features.length === 0) throw badRequest("That GPX file has no tracks, routes or waypoints in it.");
   const firstLine = tracks[0] ?? routes[0];
+  const name = file.name || file.ownName || firstLine?.properties.name || null;
   return {
     collection: { type: "FeatureCollection", features },
-    name: file.name || file.ownName || firstLine?.properties.name || null,
+    // A file Outpost wrote says which route each line and waypoint is on, and which points were places.
+    ...(own ? { outpost: true as const, routes: ownRoutes(features, routeMarks, name ?? "Imported route") } : {}),
+    name,
     description: file.desc || file.ownDesc || firstLine?.properties.desc || null,
     lines: tracks.length + routes.length,
     waypoints: waypoints.length,

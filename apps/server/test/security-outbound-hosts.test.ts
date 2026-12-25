@@ -92,6 +92,8 @@ const NAMESPACES = new Set([
   "calendarserver.org",
   "opds-spec.org",
   "www.opengis.net",
+  // KML's gx extensions, http://www.google.com/kml/ext/2.2: a KML export writes a recording as gx:Track (map-export.ts).
+  "www.google.com",
 ]);
 
 function sourceFiles(dir: string): string[] {

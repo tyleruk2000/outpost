@@ -164,7 +164,8 @@ A place's icon is written as Garmin's symbol name (Home as `Residence`, Shelter 
 Camp as `Campground`, Water as `Drinking Water`, Summit as `Summit`, Danger as `Danger Area`,
 and so on); Pin, Meeting point and Star have none. On import, known symbols become icons and
 others a plain pin, and the file's own symbol is written back unchanged until you change the
-icon. Colour and favourite are not part of GPX.
+icon. Colour and favourite are not part of GPX itself; Outpost writes them, with the icon,
+in the file's extensions (below), which other apps pass over.
 
 ## KML, KMZ and GeoJSON files
 
@@ -192,3 +193,23 @@ On a route, **Other formats** exports it as KML or GeoJSON; **Export routes and 
 - **GeoJSON** has a feature for each line, area and point, with `kind` (`route`, `area`,
   `waypoint`, `place`), the route's name and its colour.
 - **GPX** has no areas, so an outline stays a closed line.
+
+### Reading Outpost's own file back
+
+Each of the three formats keeps everything Outpost saves, so an export imported again (into
+this Outpost or another) gives back what was exported, beside what is there:
+
+- each route as a route of its own, even two of the same name, with its name, description,
+  colour, lines, outlines and waypoints (name, description, symbol, height and time), and a
+  recording's time at each point;
+- each saved place as a place, with its name and note exactly as typed, colour, icon and
+  whether it is a favourite.
+
+Outpost marks what other formats have no field for: in GPX inside `<extensions>` (namespace
+`urn:outpost:map:1`), in KML as `ExtendedData` named `outpost:…`, in GeoJSON as an `outpost`
+member. Other apps pass them over. A file that carries them says which points were places
+and which are waypoints on a route, so the "waypoints become places" choice does not apply
+to it. Not kept: the date a place was saved (it is the date of the import), a drawn route's
+heights between its points (its profile is drawn from its points, as for any route from a
+file), and a found route's credit as a credit: the file carries it for other apps, and it
+comes back as part of a line's description from KML or GeoJSON, and not at all from GPX.

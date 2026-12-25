@@ -184,7 +184,10 @@ test.describe("maps", () => {
     const download = await downloading;
     expect(download.suggestedFilename()).toBe("Three points.gpx");
     const gpx = fs.readFileSync(await download.path(), "utf8");
-    expect(gpx).toContain('<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">');
+    // With Outpost's own namespace for what GPX has no field for (outpost-b77z).
+    expect(gpx).toContain(
+      '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">',
+    );
     expect(gpx).toContain("<trk>\n    <name>Three points</name>");
     expect(gpx).not.toContain("<time>");
     const written = [...gpx.matchAll(/<trkpt lat="(-?[\d.]+)" lon="(-?[\d.]+)"/g)].map((match) => ({

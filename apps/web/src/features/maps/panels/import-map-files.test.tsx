@@ -28,6 +28,16 @@ describe("words for what a file would make", () => {
     expect(previewParts({ ...kml, routes: 3 }, false)[0]).toBe("3 new routes, one for each folder, of 2 lines and 1 outline, 14 points");
   });
 
+  it("says which points of a file Outpost wrote are places and which stay on its routes, whatever is asked (outpost-b77z)", () => {
+    const own: MapFilePreview = { ...gpx, points: 3, places: 2, lines: 5, linePoints: 20, routes: 3 };
+    for (const asked of [false, true])
+      expect(previewParts(own, asked)).toEqual(["3 new routes of 5 lines, 20 points", "2 new places", "1 waypoint kept on their routes"]);
+    expect(previewParts({ ...own, routes: undefined, places: 0 }, false)).toEqual([
+      "A new route of 5 lines, 20 points",
+      "3 waypoints kept on the route",
+    ]);
+  });
+
   it("keeps a GPX file's waypoints on the route unless asked", () => {
     expect(previewParts(gpx, false)).toEqual(["A new route of 1 line, 40 points", "1 waypoint kept on the route"]);
     expect(previewParts(gpx, true)).toEqual(["A new route of 1 line, 40 points", "1 new place"]);

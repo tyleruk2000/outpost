@@ -69,8 +69,12 @@ function faults(xml: string): { faults: string[]; seen: Seen } {
   const body = xml.slice(Math.max(0, xml.indexOf("<gpx")));
   const close = (index: number) => {
     const done = stack.pop()!;
+    // An element of another namespace (Outpost's own marks) is the schema's `extensions`, taken as they come ("lax").
+    if (done.tag.includes(":")) return;
     const order = SEQUENCE[done.tag];
-    if (order) {
+    if (done.tag === "extensions") {
+      for (const child of done.children) if (!child.includes(":")) found.push(`<extensions> may not hold GPX's own <${child}>`);
+    } else if (order) {
       const places = done.children.map((child) => order.indexOf(child));
       done.children.forEach((child, at) => {
         if (places[at] === -1) found.push(`<${done.tag}> may not hold <${child}>`);
@@ -88,13 +92,13 @@ function faults(xml: string): { faults: string[]; seen: Seen } {
     if (done.tag === "year" && !/^\d{4}$/.test(text)) found.push(`year "${text}" is not a year`);
   };
   if (
-    !xml.startsWith(
-      '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">',
+    !/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<gpx version="1\.1" creator="Outpost" xmlns="http:\/\/www\.topografix\.com\/GPX\/1\/1"( xmlns:outpost="urn:outpost:map:1")?>/.test(
+      xml,
     )
   ) {
     found.push("the file does not open as GPX 1.1 in its namespace, with a version and a creator");
   }
-  for (const tag of body.matchAll(/<(\/?)([A-Za-z]+)((?:\s+[a-z]+="[^"<]*")*)\s*(\/?)>/g)) {
+  for (const tag of body.matchAll(/<(\/?)([A-Za-z]+(?::[A-Za-z]+)?)((?:\s+[a-z]+(?::[a-z]+)?="[^"<]*")*)\s*(\/?)>/g)) {
     const [, closing, name, attributes, selfClosing] = tag as unknown as [string, string, string, string, string];
     if (closing) {
       if (stack.at(-1)?.tag !== name) found.push(`</${name}> closes <${stack.at(-1)?.tag}>`);

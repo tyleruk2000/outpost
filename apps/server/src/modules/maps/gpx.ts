@@ -9,13 +9,14 @@
  * piece of text escaped.
  */
 import { Worker } from "node:worker_threads";
-import type { Bbox, RouteElevation, TrackSource } from "@outpost/shared";
+import type { Bbox, MarkerColor, MarkerIcon, RouteElevation, TrackSource } from "@outpost/shared";
 import { ASCENT_THRESHOLD_METERS, escapeXml, haversineMeters } from "@outpost/shared";
 import type { Feature, FeatureCollection, LineString, MultiLineString, Point, Position } from "geojson";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { workerUrl } from "../../core/paths.ts";
 import { readGpx } from "./gpx-reader.ts";
 import type { ParsedMapFile } from "./map-file-limits.ts";
+import { OUTPOST_NS } from "./map-marks.ts";
 
 export const MAX_GPX_BYTES = 20_000_000;
 
@@ -52,6 +53,30 @@ export interface TrackProperties {
   /** Set only while a file is written: where the line's points came from (`<src>`) and a page about it (`<link>`). */
   src?: string;
   link?: GpxLink;
+  /**
+   * Set only while a file Outpost wrote is written or read (`OUTPOST_NS`): which of the file's routes a line or a
+   * waypoint is part of, counted from 0. Never stored.
+   */
+  _route?: number;
+  /** Set only while a file Outpost wrote is read: a point that was a saved place, with what it was saved with. Never stored. */
+  _place?: PlaceMark;
+}
+
+/**
+ * What a saved place holds beyond a waypoint's name, description and symbol, written into a file Outpost makes so that
+ * reading the file back gives the same place (outpost-b77z).
+ */
+export interface PlaceMark {
+  color?: MarkerColor;
+  icon?: MarkerIcon;
+  favorite?: boolean;
+}
+
+/** A route as a file Outpost writes names it, apart from its lines and waypoints. */
+export interface RouteMark {
+  name: string;
+  description?: string;
+  color?: MarkerColor;
 }
 
 export interface GpxLink {
@@ -73,6 +98,13 @@ export interface ParsedGpx {
   description: string | null;
   lines: number;
   waypoints: number;
+  /**
+   * The routes the file holds, when it says (a KML file's folders, or a file Outpost wrote): each with its lines,
+   * outlines and, for a file Outpost wrote, its waypoints. `collection` still holds them all, and the places.
+   */
+  routes?: Array<RouteMark & { features: TrackFeature[] }>;
+  /** A file Outpost wrote: its points that were saved places carry `_place`, and every other point is on a route. */
+  outpost?: true;
 }
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -235,6 +267,10 @@ export interface GpxWaypoint {
   elevation?: number;
   time?: string;
   sym?: string;
+  /** Which of the document's `routes` the waypoint is on. */
+  route?: number;
+  /** For a saved place: what else it holds. */
+  place?: PlaceMark;
 }
 
 export interface GpxDocument {
@@ -247,6 +283,11 @@ export interface GpxDocument {
   waypoints: GpxWaypoint[];
   /** Line features; `_gpxType: "rte"` ones are written as routes, the rest as tracks. */
   lines: Array<Feature<LineString | MultiLineString, TrackProperties>>;
+  /**
+   * The routes the lines (`_route`) and waypoints (`route`) belong to. Given when Outpost exports what it saved: then
+   * each is written with its name, description and colour in `<extensions>`, so reading the file back gives the same.
+   */
+  routes?: RouteMark[];
 }
 
 const element = (tag: string, value: string | undefined, indent: string) =>
@@ -307,16 +348,38 @@ function pointXml(tag: string, position: Position, time: string | null | undefin
 /** A GPX 1.1 document. Element order follows the schema: metadata, waypoints, routes, tracks. */
 export function buildGpx(document: GpxDocument): string {
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-  xml += '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">\n';
+  const own = document.routes !== undefined;
+  xml += `<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1"${own ? ` xmlns:outpost="${OUTPOST_NS}"` : ""}>\n`;
   // The schema fixes the order: name, desc, author, copyright, link.
   const copyright = document.copyright
     ? `    <copyright author="${escapeXml(document.copyright.author)}">\n${element("year", document.copyright.year, "      ")}${element("license", document.copyright.license, "      ")}    </copyright>\n`
     : "";
-  xml += `  <metadata>\n${element("name", document.name, "    ")}${element("desc", document.description, "    ")}${copyright}${linkXml(document.link, "    ")}  </metadata>\n`;
+  // Outpost's routes, by number: what the lines and waypoints below say they are part of.
+  const routeList = (document.routes ?? [])
+    .map(
+      (route, index) =>
+        `      <outpost:route n="${index}"${route.color ? ` color="${route.color}"` : ""}>\n${element("outpost:name", route.name, "        ")}${element("outpost:desc", route.description, "        ")}      </outpost:route>\n`,
+    )
+    .join("");
+  const ownMetadata = own ? `    <extensions>\n      <outpost:file/>\n${routeList}    </extensions>\n` : "";
+  xml += `  <metadata>\n${element("name", document.name, "    ")}${element("desc", document.description, "    ")}${copyright}${linkXml(document.link, "    ")}${ownMetadata}  </metadata>\n`;
+  /** A line's own marks, in `<extensions>` before its points. */
+  const lineMarks = (properties: TrackProperties) =>
+    own && (properties._route !== undefined || properties._recorded || properties._outline)
+      ? `    <extensions>${properties._route === undefined ? "" : `<outpost:route>${properties._route}</outpost:route>`}${properties._recorded ? "<outpost:recorded/>" : ""}${properties._outline ? "<outpost:outline/>" : ""}</extensions>\n`
+      : "";
 
   for (const waypoint of document.waypoints) {
+    const place = waypoint.place;
+    const marks = !own
+      ? ""
+      : place
+        ? `    <extensions><outpost:place${place.color ? ` color="${place.color}"` : ""}${place.icon ? ` icon="${place.icon}"` : ""}${place.favorite ? ' favourite="true"' : ""}/></extensions>\n`
+        : waypoint.route !== undefined
+          ? `    <extensions><outpost:route>${waypoint.route}</outpost:route></extensions>\n`
+          : "";
     const extra =
-      element("name", waypoint.name, "    ") + element("desc", waypoint.description, "    ") + element("sym", waypoint.sym, "    ");
+      element("name", waypoint.name, "    ") + element("desc", waypoint.description, "    ") + element("sym", waypoint.sym, "    ") + marks;
     const position: Position =
       waypoint.elevation === undefined ? [waypoint.lon, waypoint.lat] : [waypoint.lon, waypoint.lat, waypoint.elevation];
     xml += pointXml("wpt", position, waypoint.time, "  ", extra);
@@ -338,7 +401,7 @@ export function buildGpx(document: GpxDocument): string {
   };
 
   for (const route of routes) {
-    xml += `  <rte>\n${element("name", route.properties.name, "    ")}${element("desc", route.properties.desc, "    ")}${element("src", route.properties.src, "    ")}${linkXml(route.properties.link, "    ")}`;
+    xml += `  <rte>\n${element("name", route.properties.name, "    ")}${element("desc", route.properties.desc, "    ")}${element("src", route.properties.src, "    ")}${linkXml(route.properties.link, "    ")}${lineMarks(route.properties)}`;
     for (const segment of segmentsAndTimes(route)) {
       segment.coordinates.forEach((position, index) => {
         xml += pointXml("rtept", position, segment.times?.[index], "    ");
@@ -347,7 +410,7 @@ export function buildGpx(document: GpxDocument): string {
     xml += "  </rte>\n";
   }
   for (const track of tracks) {
-    xml += `  <trk>\n${element("name", track.properties.name, "    ")}${element("desc", track.properties.desc, "    ")}${element("src", track.properties.src, "    ")}${linkXml(track.properties.link, "    ")}`;
+    xml += `  <trk>\n${element("name", track.properties.name, "    ")}${element("desc", track.properties.desc, "    ")}${element("src", track.properties.src, "    ")}${linkXml(track.properties.link, "    ")}${lineMarks(track.properties)}`;
     for (const segment of segmentsAndTimes(track)) {
       xml += "    <trkseg>\n";
       segment.coordinates.forEach((position, index) => {

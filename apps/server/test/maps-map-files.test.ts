@@ -448,3 +448,133 @@ describe("importing map files", () => {
     expect(tooBig.status).toBe(413);
   });
 });
+
+describe("an export read back (outpost-b77z)", () => {
+  let app: TestApp;
+  beforeEach(async () => {
+    app = await createTestApp();
+  });
+  afterEach(async () => {
+    await app.close();
+  });
+
+  const send = (url: string, name: string, content: string | Buffer, fields: Record<string, string> = {}) => {
+    const { payload, headers } = multipart(fields, [{ name, content }]);
+    return app.api<TrackImportResponse & { error?: { message: string } }>("POST", url, payload, { headers });
+  };
+  const text = async (url: string) => (await app.app.inject({ method: "GET", url, headers: { host: "localhost" } })).body;
+
+  /** A recording, with a time at each point and heights, and a waypoint on it with all a waypoint holds. */
+  const TIMED = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="54.45" lon="-3.2"><ele>978</ele><time>2026-11-01T11:00:00Z</time><name>Top &amp; cairn</name><desc>A &lt;windy&gt; place</desc><sym>Summit</sym></wpt>
+  <trk><name>Morning</name><trkseg>
+    <trkpt lat="54.4" lon="-3.1"><ele>100</ele><time>2026-11-01T10:00:00Z</time></trkpt>
+    <trkpt lat="54.42" lon="-3.15"><ele>420.5</ele><time>2026-11-01T10:30:00Z</time></trkpt>
+    <trkpt lat="54.45" lon="-3.2"><ele>978</ele><time>2026-11-01T11:00:00Z</time></trkpt>
+  </trkseg></trk>
+</gpx>`;
+
+  /** Everything a person can save on the map, in every kind there is. */
+  async function saveEverything() {
+    const red = await app.api("POST", "/api/maps/markers", {
+      name: "Red hut & co <b>",
+      note: "Line one\nLine two <i>",
+      lat: 54.5,
+      lon: -3.25,
+      color: "red",
+      icon: "home",
+      isFavorite: true,
+    });
+    expect(red.status).toBe(200);
+    await app.api("POST", "/api/maps/markers", { name: "Plain", lat: 54.51, lon: -3.26 });
+    const drawn = await app.api<{ track: { id: string } }>("POST", "/api/maps/tracks", {
+      name: "Drawn route",
+      description: "Route desc",
+      color: "violet",
+      points: [
+        { lat: 54.4, lon: -3.0 },
+        { lat: 54.41, lon: -3.02 },
+        { lat: 54.43, lon: -3.01 },
+      ],
+    });
+    expect(drawn.status).toBe(200);
+    // A second route of the same name: the two must stay two.
+    const area = (await send("/api/maps/files/import", "area.kml", KML)).body.track!;
+    await app.api("PATCH", `/api/maps/tracks/${area.id}`, { name: "Drawn route", color: "blue", description: "Has an area" });
+    const timed = (await send("/api/maps/files/import", "timed.gpx", TIMED)).body.track!;
+    await app.api("PATCH", `/api/maps/tracks/${timed.id}`, { name: "Timed walk", color: "amber", description: "Two\nlines" });
+    // The KML's own places are not what is checked here.
+    for (const marker of (await app.api<{ markers: Array<{ id: string; name: string }> }>("GET", "/api/maps/markers")).body.markers)
+      if (marker.name !== "Plain" && marker.name !== "Red hut & co <b>") await app.api("DELETE", `/api/maps/markers/${marker.id}`);
+    return [drawn.body.track.id, area.id, timed.id];
+  }
+
+  /** What is saved, as a person would compare it: every field of every route, line, waypoint and place. */
+  async function saved() {
+    const near = (value: unknown): unknown =>
+      Array.isArray(value) ? value.map(near) : typeof value === "number" ? Math.round(value * 1e5) / 1e5 : value;
+    const list = (
+      await app.api<{ tracks: Array<{ id: string; name: string; description: string; color: string }> }>("GET", "/api/maps/tracks")
+    ).body.tracks;
+    const routes = [];
+    for (const item of list) {
+      const track = (await app.api<{ track: TrackWithGeometryDto }>("GET", `/api/maps/tracks/${item.id}`)).body.track;
+      routes.push({
+        name: track.name,
+        description: track.description,
+        color: track.color,
+        features: (track.geojson.features as Array<{ geometry: { type: string; coordinates: unknown }; properties: object }>).map(
+          (feature) => {
+            // How a line was made (drawn, with its sampled heights) and the GPX element it was are not part of what it is.
+            const { _drawn, _elevation, _profile, _gpxType, name, ...properties } = feature.properties as Record<string, unknown>;
+            return {
+              type: feature.geometry.type,
+              coordinates: near(feature.geometry.coordinates),
+              properties: feature.geometry.type === "Point" ? { name, ...properties } : properties,
+            };
+          },
+        ),
+      });
+    }
+    routes.sort((a, b) => `${a.name}${a.color}`.localeCompare(`${b.name}${b.color}`));
+    const markers = (await app.api<{ markers: Array<Record<string, unknown>> }>("GET", "/api/maps/markers")).body.markers.map(
+      ({ name, note, lat, lon, color, icon, isFavorite }) => ({ name, note, lat, lon, color, icon, isFavorite }),
+    );
+    markers.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return { routes, markers };
+  }
+
+  it.each(["gpx", "kml", "geojson"])("gives back every route and place as they were, from %s", async (format) => {
+    const ids = await saveEverything();
+    const before = await saved();
+    expect(before.routes).toHaveLength(3);
+    expect(before.markers).toHaveLength(2);
+    const file = await text(`/api/maps/export.${format}?markers=1&tracks=${ids.join(",")}`);
+
+    for (const track of (await app.api<{ tracks: Array<{ id: string }> }>("GET", "/api/maps/tracks")).body.tracks)
+      await app.api("DELETE", `/api/maps/tracks/${track.id}`);
+    for (const marker of (await app.api<{ markers: Array<{ id: string }> }>("GET", "/api/maps/markers")).body.markers)
+      await app.api("DELETE", `/api/maps/markers/${marker.id}`);
+
+    // Before it is read in, the dialog is told which points were places and which are waypoints on the routes.
+    expect((await send("/api/maps/files/preview", `outpost-map-export.${format}`, file)).body).toMatchObject({
+      points: 3,
+      places: 2,
+      routes: 3,
+    });
+    const back = await send("/api/maps/files/import", `outpost-map-export.${format}`, file);
+    expect(back.status).toBe(200);
+    expect(await saved()).toEqual(before);
+  });
+
+  it("gives back one route exported alone, by its own name, from each format", async () => {
+    const [drawn] = await saveEverything();
+    for (const format of ["gpx", "kml", "geojson"]) {
+      const file = await text(`/api/maps/tracks/${drawn}/export.${format}`);
+      const back = await send("/api/maps/files/import", `drawn.${format}`, file);
+      expect(back.body.track).toMatchObject({ name: "Drawn route", color: "violet", description: "Route desc" });
+      expect(back.body.moreTracks).toBeUndefined();
+      expect(back.body.markers).toEqual([]);
+    }
+  });
+});

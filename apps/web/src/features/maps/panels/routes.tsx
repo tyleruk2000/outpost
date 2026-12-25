@@ -602,7 +602,7 @@ const EXPORT_FORMATS = [
 ] as const;
 type ExportFormatId = (typeof EXPORT_FORMATS)[number]["id"];
 
-function ExportDialog({
+export function ExportDialog({
   open,
   onOpenChange,
   tracks,
@@ -640,6 +640,10 @@ function ExportDialog({
               options={EXPORT_FORMATS.map((option) => ({ value: option.id, label: option.label }))}
             />
             <p className="text-small text-ink-muted">{EXPORT_FORMATS.find((option) => option.id === format)?.about}</p>
+            <p className="text-small text-ink-muted">
+              All three keep everything for Outpost: imported again, the file gives back each route with its name, description, colour and
+              waypoints, and each place with its colour, icon and favourite. Other apps read only what their format holds.
+            </p>
           </div>
           <div className="flex items-start gap-3 border-b border-border py-3">
             <Checkbox

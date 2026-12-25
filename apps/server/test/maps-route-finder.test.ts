@@ -790,7 +790,7 @@ describe("finding a route and adding it", () => {
     const year = new Date().getUTCFullYear();
     expect(gpx).toContain(
       `    <copyright author="OpenStreetMap contributors">\n      <year>${year}</year>\n      <license>https://opendatacommons.org/licenses/odbl/1-0/</license>\n    </copyright>\n` +
-        `    <link href="https://www.openstreetmap.org/copyright">\n      <text>© OpenStreetMap contributors, Open Database Licence (ODbL) 1.0</text>\n    </link>\n  </metadata>`,
+        `    <link href="https://www.openstreetmap.org/copyright">\n      <text>© OpenStreetMap contributors, Open Database Licence (ODbL) 1.0</text>\n    </link>\n    <extensions>`,
     );
     // Four tracks (three lines and the alternative leg), each saying where its points came from.
     expect(gpx.match(/<trk>/g)).toHaveLength(4);

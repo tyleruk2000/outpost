@@ -459,7 +459,8 @@ describe("exporting a drawn route", () => {
     // Element order is fixed by the GPX schema: metadata, then (waypoints, routes,) tracks.
     expect(childNames(root)).toEqual(["metadata", "trk"]);
     const track = root.getElementsByTagName("trk")[0]!;
-    expect(childNames(track)).toEqual(["name", "trkseg"]);
+    // Outpost's own marks (which route the line is part of, outpost-b77z) go where the schema puts extensions.
+    expect(childNames(track)).toEqual(["name", "extensions", "trkseg"]);
     expect(track.getElementsByTagName("name")[0]!.textContent).toBe('Tom & Ann\'s <"long"> day');
     expect(root.getElementsByTagName("metadata")[0]!.getElementsByTagName("name")[0]!.textContent).toBe('Tom & Ann\'s <"long"> day');
 

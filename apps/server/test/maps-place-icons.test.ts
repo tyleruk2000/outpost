@@ -310,8 +310,8 @@ describe("saved places in a GPX file", () => {
       expect(Object.fromEntries(markers.map((marker) => [marker.name, marker.icon]))).toEqual({
         "Esk Hause shelter": "shelter",
         Spring: "water",
-        // No symbol stands for a meeting point, so the file cannot say: it arrives as a plain pin.
-        "Meet here": "pin",
+        // No symbol stands for a meeting point, but Outpost's own mark in the file does (outpost-b77z).
+        "Meet here": "meeting",
       });
       expect(markers.find((marker) => marker.name === "Esk Hause shelter")).toMatchObject({
         note: "Cross walls",

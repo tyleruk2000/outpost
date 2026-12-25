@@ -298,6 +298,11 @@ export interface MapFilePreview {
   linePoints: number;
   /** How many routes it makes: more than one for a KML file whose lines lie in several folders, one for each. */
   routes?: number;
+  /**
+   * For a file Outpost wrote: how many of its points were saved places, and are again. The rest are waypoints on
+   * its routes, as they were, whatever is asked (outpost-b77z).
+   */
+  places?: number;
 }
 
 /**

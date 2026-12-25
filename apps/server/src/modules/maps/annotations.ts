@@ -39,13 +39,14 @@ import {
   type GpxWaypoint,
   type ParsedGpx,
   parseGpxSafely,
+  type RouteMark,
   splitCollection,
   type TrackCollection,
+  type TrackFeature,
   trackStats,
 } from "./gpx.ts";
 import { GPX_LIMITS } from "./gpx-reader.ts";
 import { EXPORT_TYPES, type ExportBundle, type ExportFormat } from "./map-export.ts";
-import type { ParsedMapFile } from "./map-file-limits.ts";
 import { readMapFile } from "./map-files.ts";
 import { gpxCredit } from "./route-finder/credit.ts";
 import { iconForSymbol, symbolForPlace } from "./waypoint-symbols.ts";
@@ -388,25 +389,38 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
         lon: row.lon,
         time: new Date(row.createdAt).toISOString(),
         sym: symbolForPlace(asMarkerIcon(row.icon), row.gpxSym),
+        place: { color: asColor(row.color), icon: asMarkerIcon(row.icon), favorite: row.isFavorite },
       }));
+
+  /** A stored track's lines and waypoints, each marked as part of route `index` of the file being written. */
+  const onRoute = (row: TrackRow, index: number): Pick<GpxDocument, "lines" | "waypoints"> => {
+    const { lines, waypoints } = credited(row);
+    return {
+      lines: lines.map((line) => ({ ...line, properties: { ...line.properties, _route: index } })),
+      waypoints: waypoints.map((waypoint) => ({ ...waypoint, route: index })),
+    };
+  };
+  const routeMark = (row: TrackRow): RouteMark => ({ name: row.name, description: row.description, color: asColor(row.color) });
 
   /**
    * Stores what was read from a file: its lines as one new track, and its points as new
    * places or kept on the track. All or nothing; nothing already saved is touched.
    */
   async function saveImported(
-    parsed: ParsedGpx & Pick<ParsedMapFile, "routes">,
+    parsed: ParsedGpx,
     input: Omit<TrackImportInput, "source" | "importWaypointsAsMarkers">,
     asMarkers: boolean,
   ): Promise<TrackImportResponse> {
     const fallbackName = input.filename?.replace(/\.[^.]+$/, "").trim();
     const name = (input.name?.trim() || parsed.name || fallbackName || "Imported track").slice(0, 200);
-    // Waypoints either stay with the track or become markers; never both, or they would show twice.
-    const features = asMarkers
-      ? parsed.collection.features.filter((feature) => feature.geometry.type !== "Point")
-      : parsed.collection.features;
-    const waypoints = parsed.collection.features.filter((feature) => feature.geometry.type === "Point");
-    if (asMarkers && waypoints.length > MAX_WAYPOINTS_AS_MARKERS) {
+    // A file Outpost wrote says which of its points were places and which are on a route (outpost-b77z), whatever
+    // was asked. Otherwise waypoints either stay with the track or become markers; never both, or they would show twice.
+    const own = parsed.outpost === true;
+    const isPlace = (feature: TrackFeature) => feature.geometry.type === "Point" && (!own || feature.properties._place !== undefined);
+    const toPlaces = own || asMarkers;
+    const features = toPlaces ? parsed.collection.features.filter((feature) => !isPlace(feature)) : parsed.collection.features;
+    const waypoints = toPlaces ? parsed.collection.features.filter(isPlace) : [];
+    if (waypoints.length > MAX_WAYPOINTS_AS_MARKERS) {
       throw badRequest(
         `That file has ${waypoints.length.toLocaleString("en-GB")} waypoints, and Outpost saves at most ${MAX_WAYPOINTS_AS_MARKERS.toLocaleString("en-GB")} as places from one file. Import it with its waypoints kept on the route, or split it into smaller files.`,
       );
@@ -421,15 +435,17 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
     const writeMarkers = sqlite.transaction((batch: typeof waypoints): MarkerRow[] =>
       batch.map((waypoint) => {
         const [lon, lat] = waypoint.geometry.coordinates as [number, number];
+        const place = waypoint.properties._place;
         return insertMarker({
           name: waypoint.properties.name ?? "Waypoint",
           note: waypoint.properties.desc ?? "",
           lat,
           lon,
-          color: input.color,
+          color: input.color ?? place?.color,
           // A symbol Outpost knows becomes its icon; any other stays a plain pin. Either way the file's own word is kept.
-          icon: iconForSymbol(waypoint.properties.sym),
+          icon: place?.icon ?? iconForSymbol(waypoint.properties.sym),
           gpxSym: waypoint.properties.sym,
+          isFavorite: place?.favorite,
         });
       }),
     );
@@ -439,12 +455,14 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
         search.remove("marker", row.id);
       }
     });
-    // One route, or for a KML file with lines in several folders one for each (and the name asked for, if any, goes to the first).
-    const routes =
-      parsed.routes && parsed.routes.length > 1
+    // One route, or for a KML file with lines in several folders, or a file Outpost wrote, one for each as the file
+    // has them, with the name, description and colour it gives (and the name asked for, if any, goes to the first).
+    const routes: Array<{ name: string; description: string; color?: MarkerColor; features: TrackFeature[] }> =
+      parsed.routes && (own || parsed.routes.length > 1)
         ? parsed.routes.map((route, index) => ({
             name: ((index === 0 && input.name?.trim()) || route.name).slice(0, 200),
-            description: "",
+            description: route.description ?? "",
+            color: route.color,
             features: route.features,
           }))
         : [{ name, description: parsed.description ?? "", features }];
@@ -461,7 +479,7 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
             id,
             name: route.name,
             description: route.description,
-            color: input.color ?? "teal",
+            color: input.color ?? route.color ?? "teal",
             geojson: collection as unknown as Record<string, unknown>,
             sourceFilename: input.filename?.slice(0, 255) ?? null,
             distanceMeters: stats.distanceMeters,
@@ -481,7 +499,7 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
 
     let stored: TrackRow[];
     try {
-      if (asMarkers) {
+      if (toPlaces) {
         for (let start = 0; start < waypoints.length; start += MARKER_WRITE_BATCH) {
           if (start > 0) await yieldToEventLoop();
           created.push(...writeMarkers(waypoints.slice(start, start + MARKER_WRITE_BATCH)));
@@ -579,6 +597,11 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
         outlines: parsed.outlines,
         linePoints: stats.pointCount,
         ...(parsed.routes && parsed.routes.length > 1 ? { routes: parsed.routes.length } : {}),
+        ...(parsed.outpost
+          ? {
+              places: parsed.collection.features.filter((feature) => feature.geometry.type === "Point" && feature.properties._place).length,
+            }
+          : {}),
       };
     },
 
@@ -752,7 +775,7 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
 
     exportTrack(id) {
       const row = trackRow(id);
-      const { lines, waypoints } = credited(row);
+      const { lines, waypoints } = onRoute(row, 0);
       // A single unnamed line takes the track's name, so it is not anonymous in other apps.
       if (lines.length === 1 && !lines[0]!.properties.name)
         lines[0] = { ...lines[0]!, properties: { ...lines[0]!.properties, name: row.name } };
@@ -766,6 +789,7 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
           ...(credit ? { copyright: credit.copyright, link: credit.link } : {}),
           lines,
           waypoints,
+          routes: [routeMark(row)],
         }),
       };
     },
@@ -781,6 +805,7 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
         name: "Outpost export",
         lines: [],
         waypoints: selection.markers ? markerWaypoints() : [],
+        routes: rows.map(routeMark),
       };
       // Each found route says where it came from on its own track. The file as a whole is
       // marked as one party's only when all of it is; otherwise a sentence says some of it is.
@@ -794,8 +819,8 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
         const any = sources.find((source) => source !== null)!;
         document.description = `Some of the routes in this file contain information from OpenStreetMap, which is made available under the ${any.license}: ${any.creditUrl}. Each says so in its own source.`;
       }
-      for (const row of rows) {
-        const { lines, waypoints } = credited(row);
+      for (const [index, row] of rows.entries()) {
+        const { lines, waypoints } = onRoute(row, index);
         document.lines.push(
           ...lines.map((line) => (line.properties.name ? line : { ...line, properties: { ...line.properties, name: row.name } })),
         );

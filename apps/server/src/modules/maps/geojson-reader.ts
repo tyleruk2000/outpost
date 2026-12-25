@@ -11,6 +11,8 @@
  *   Polygon, MultiPolygon                   outlines: each ring a closed line
  *   GeometryCollection                      any of these
  *   properties.name (or title), .description (or desc)
+ *   outpost, properties.outpost             Outpost's own marks, in a file Outpost wrote (`map-marks.ts`), with
+ *                                           properties.sym, .time and .coordinateProperties.times
  *
  * A FeatureCollection, a single Feature and a bare geometry are all accepted. RFC 7946
  * positions are longitude and latitude in WGS 84; a file of the older kind that names
@@ -19,9 +21,10 @@
  */
 import type { Position } from "geojson";
 import { badRequest } from "../../core/errors.ts";
-import type { TrackFeature, TrackProperties } from "./gpx.ts";
+import type { RouteMark, TrackFeature, TrackProperties } from "./gpx.ts";
 import { cleanPosition } from "./gpx-reader.ts";
-import { MAP_FILE_LIMITS, type ParsedMapFile, plainText } from "./map-file-limits.ts";
+import { MAP_FILE_LIMITS, type ParsedMapFile, plainName, plainText } from "./map-file-limits.ts";
+import { markColor, ownRoutes, ownText, placeMark, routeNumber } from "./map-marks.ts";
 
 const count = (value: number) => value.toLocaleString("en-GB");
 const SPLIT = "Split it into smaller files and import them one at a time.";
@@ -67,11 +70,21 @@ function checkShape(source: string): void {
 type Json = unknown;
 const isObject = (value: Json): value is Record<string, Json> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-function text(value: Json): string | undefined {
-  if (typeof value === "string") return plainText(value) || undefined;
+/**
+ * A name or a description as text: a description taken for the HTML it often is, a name not (outpost-b77z), and
+ * either kept as it was in a file Outpost wrote.
+ */
+function text(value: Json, kind: "name" | "description", own: boolean): string | undefined {
+  if (typeof value === "string") return (own ? ownText(value) : kind === "name" ? plainName(value) : plainText(value)) || undefined;
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return undefined;
 }
+
+/** Times for each point of a line, as a file Outpost wrote gives them: one for every point, each a time or null. */
+const timesFit = (value: Json, length: number): value is Array<string | null> =>
+  Array.isArray(value) &&
+  value.length === length &&
+  value.every((time) => time === null || (typeof time === "string" && time.length <= 100 && !Number.isNaN(Date.parse(time))));
 
 /**
  * Reads GeoJSON text. Throws a `bad_request` with a plain explanation for anything that
@@ -94,6 +107,12 @@ export function readGeoJson(source: string): ParsedMapFile {
       `That file's positions are in another coordinate system (${crs.properties.name.slice(0, 80)}), not longitude and latitude. Export it again as GeoJSON in WGS 84 (EPSG:4326), and try again.`,
     );
   }
+
+  // A file Outpost wrote says so, and names its routes; each feature then says which it is part of.
+  const ownMark = isObject(root.outpost) ? root.outpost : undefined;
+  const own = ownMark !== undefined;
+  /** The times the feature being read gives its points, in a file Outpost wrote. */
+  let pendingTimes: Json;
 
   const places: TrackFeature[] = [];
   const lines: TrackFeature[] = [];
@@ -161,10 +180,28 @@ export function readGeoJson(source: string): ParsedMapFile {
         recognised = true;
         const parts = (geometry.type === "LineString" ? [lineOf(coordinates)] : list.map(lineOf)).filter((part) => part.length >= 2);
         for (const part of parts) countLine(part.length);
+        const times = pendingTimes;
+        const timed: TrackProperties =
+          geometry.type === "LineString" && parts.length === 1 && timesFit(times, parts[0]!.length)
+            ? { coordinateProperties: { times } }
+            : geometry.type === "MultiLineString" &&
+                Array.isArray(times) &&
+                times.length === parts.length &&
+                times.every((item, index) => timesFit(item, parts[index]!.length))
+              ? { coordinateProperties: { times: times as Array<Array<string | null>> } }
+              : {};
         if (parts.length === 1)
-          lines.push({ type: "Feature", properties: { ...properties }, geometry: { type: "LineString", coordinates: parts[0]! } });
+          lines.push({
+            type: "Feature",
+            properties: { ...properties, ...timed },
+            geometry: { type: "LineString", coordinates: parts[0]! },
+          });
         else if (parts.length > 1)
-          lines.push({ type: "Feature", properties: { ...properties }, geometry: { type: "MultiLineString", coordinates: parts } });
+          lines.push({
+            type: "Feature",
+            properties: { ...properties, ...timed },
+            geometry: { type: "MultiLineString", coordinates: parts },
+          });
         return;
       }
       case "Polygon":
@@ -179,7 +216,8 @@ export function readGeoJson(source: string): ParsedMapFile {
             if (closed) rings.push(closed);
           }
         }
-        const outline: TrackProperties = { ...properties, _outline: true };
+        const { _recorded, ...rest } = properties;
+        const outline: TrackProperties = { ...rest, _outline: true };
         if (rings.length === 1)
           outlines.push({ type: "Feature", properties: outline, geometry: { type: "LineString", coordinates: rings[0]! } });
         else if (rings.length > 1)
@@ -196,16 +234,29 @@ export function readGeoJson(source: string): ParsedMapFile {
   const describe = (value: Json): TrackProperties => {
     const properties: TrackProperties = {};
     if (!isObject(value)) return properties;
-    const name = text(value.name) ?? text(value.title) ?? text(value.Name) ?? text(value.NAME);
-    const desc = text(value.description) ?? text(value.desc) ?? text(value.Description);
+    const name =
+      text(value.name, "name", own) ?? text(value.title, "name", own) ?? text(value.Name, "name", own) ?? text(value.NAME, "name", own);
+    const desc =
+      text(value.description, "description", own) ?? text(value.desc, "description", own) ?? text(value.Description, "description", own);
     if (name) properties.name = name;
     if (desc) properties.desc = desc;
+    if (own) {
+      const mark = isObject(value.outpost) ? value.outpost : {};
+      const route = routeNumber(mark.route);
+      if (route !== undefined) properties._route = route;
+      if (isObject(mark.place)) properties._place = placeMark(mark.place.color, mark.place.icon, mark.place.favourite);
+      if (mark.recorded === true) properties._recorded = true;
+      if (typeof value.sym === "string" && value.sym) properties.sym = ownText(value.sym);
+      if (typeof value.time === "string" && value.time.length <= 100 && !Number.isNaN(Date.parse(value.time))) properties.time = value.time;
+    }
     return properties;
   };
 
   const addFeature = (feature: Json) => {
     if (!isObject(feature) || feature.type !== "Feature") return;
     recognised = true;
+    const properties = isObject(feature.properties) ? feature.properties : {};
+    pendingTimes = own && isObject(properties.coordinateProperties) ? properties.coordinateProperties.times : undefined;
     addGeometry(feature.geometry, describe(feature.properties));
   };
 
@@ -223,10 +274,24 @@ export function readGeoJson(source: string): ParsedMapFile {
     );
   }
   if (features.length === 0) throw badRequest("That GeoJSON file has no points, lines or outlines in it.");
+  const name = text(root.name, "name", own) ?? lines[0]?.properties.name ?? outlines[0]?.properties.name ?? null;
+  const routeMarks: Array<RouteMark | undefined> = (Array.isArray(ownMark?.routes) ? ownMark.routes : [])
+    .slice(0, MAP_FILE_LIMITS.lines)
+    .map((route, index) => {
+      if (!isObject(route)) return undefined;
+      const description = text(route.description, "description", true);
+      const color = markColor(route.color);
+      return {
+        name: text(route.name, "name", true) ?? `Route ${index + 1}`,
+        ...(description ? { description } : {}),
+        ...(color ? { color } : {}),
+      };
+    });
   return {
     collection: { type: "FeatureCollection", features },
-    name: text(root.name) ?? lines[0]?.properties.name ?? outlines[0]?.properties.name ?? null,
-    description: text(root.description) ?? null,
+    ...(own ? { outpost: true as const, routes: ownRoutes(features, routeMarks, name ?? "Imported route") } : {}),
+    name,
+    description: text(root.description, "description", own) ?? null,
     lines: lines.length,
     outlines: outlines.length,
     waypoints: places.length,

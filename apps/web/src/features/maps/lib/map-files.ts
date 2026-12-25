@@ -24,10 +24,19 @@ export function previewParts(preview: MapFilePreview, gpxWaypointsAsPlaces: bool
   ]
     .filter((part) => part !== null)
     .join(" and ");
+  const own = preview.places !== undefined;
   if (shapes && (preview.routes ?? 1) > 1) {
-    parts.push(`${formatNumber(preview.routes!)} new routes, one for each folder, of ${shapes}, ${plural(preview.linePoints, "point")}`);
+    parts.push(
+      `${formatNumber(preview.routes!)} new routes${own ? "" : ", one for each folder,"} of ${shapes}, ${plural(preview.linePoints, "point")}`,
+    );
   } else if (shapes) parts.push(`A new route of ${shapes}, ${plural(preview.linePoints, "point")}`);
-  if (preview.points > 0) {
+  if (own) {
+    // A file Outpost wrote says which points were places and which are waypoints on its routes (outpost-b77z).
+    const places = preview.places!;
+    const waypoints = preview.points - places;
+    if (places > 0) parts.push(`${formatNumber(places)} new ${places === 1 ? "place" : "places"}`);
+    if (waypoints > 0) parts.push(`${plural(waypoints, "waypoint")} kept on ${(preview.routes ?? 1) > 1 ? "their routes" : "the route"}`);
+  } else if (preview.points > 0) {
     if (preview.format === "gpx" && !gpxWaypointsAsPlaces) {
       parts.push(`${plural(preview.points, "waypoint")} kept on the route`);
     } else {
