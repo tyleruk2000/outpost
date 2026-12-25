@@ -52,7 +52,7 @@ import { locatorGridShown } from "../radio/use-locator-grid";
 import { REACH_LINE_WORDS, reachData, reachSentence, reachShown } from "../reach/reach-map";
 import { ROAD_ROUTE_SOURCE } from "../road-route/layers";
 import { reachTimeText } from "../road-route/street-words";
-import { formatWalkTime, walkShown } from "../walk/walk-map";
+import { formatWalkTime, walkReaches, walkShown } from "../walk/walk-map";
 import { WALK_PAPER_SOURCE, walkNotes, walkPaperLayers, walkPaperShade } from "../walk/walk-paper";
 import { readable } from "./coverage";
 import { onScreenHere } from "./on-screen";
@@ -363,12 +363,17 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
     // its time at each, and the start; in the page's notes, the key in words, the pace and what the walk leaves out.
     id: "walk",
     label: "Reachable on foot",
-    unavailable: () => (walkShown() ? undefined : "No walk is showing on the map."),
+    unavailable: () =>
+      !walkShown()
+        ? "No walk is showing on the map."
+        : walkReaches(walkShown())
+          ? undefined
+          : "Nowhere is within reach of the walk showing on the map.",
     hint: () => {
       const shown = walkShown();
       return shown ? `${formatWalkTime(shown.minutes)} on foot, with its rings and their times.` : undefined;
     },
-    initially: () => walkShown() !== null,
+    initially: () => walkReaches(walkShown()),
     usesTerrain: true,
     apply: (draft, context) => {
       const shown = walkShown();

@@ -125,4 +125,9 @@ export interface WalkReach {
   paths: boolean;
   /** The furthest the walk reaches from the start, straight-line, in metres. */
   furthestMeters: number;
+  /**
+   * The start itself is in water, or on a river or a cliff the map marks: no step can be taken from it, so nowhere is
+   * in reach because of where the walk starts, not the ground round it. Absent in a reply from before it was given.
+   */
+  startBarred?: boolean;
 }

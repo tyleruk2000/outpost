@@ -53,7 +53,8 @@ ring and its time at each half hour (up to an hour) or each hour. The pace is To
 hiking function on the installed terrain: about 5 km/h on a flat path, 6 km/h on a gentle
 descent, slower up and on steep descents, and three fifths of that off paths and roads.
 Paths and roads come from the installed map; water, rivers, canals and cliffs are barred
-except at bridges, and so are slopes over 45°. It is for a fit adult with no load: under
+except at bridges, and so are slopes over 45°. A point in water, or on a river or a cliff, is
+said to be one, with nothing drawn and nothing to print: choose a point on land. It is for a fit adult with no load: under
 **Pace and what this is**, choose **Slower** (three quarters: a pack, children) or **Much
 slower** (half: someone hurt or tired). **It does not know** fences, private land, bog,
 woods, snow, darkness or weather, which can halve a pace or stop it, and it can miss a

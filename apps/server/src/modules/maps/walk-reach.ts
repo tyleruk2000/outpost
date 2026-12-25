@@ -350,6 +350,7 @@ export function createWalkReacher(ctx: AppContext, sampler: ElevationSampler, ti
       minutesStep: step / 60,
       paths,
       furthestMeters: Math.round(furthest),
+      startBarred: !open(start),
     };
   };
 

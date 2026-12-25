@@ -177,6 +177,11 @@ describe("how far on foot", () => {
     expect(east).toBeGreaterThan(2300);
     expect(west).toBeLessThan(650);
     expect(west).toBeGreaterThan(450);
+    expect(body.startBarred).toBe(false);
+
+    // Started in the lake: nowhere is in reach, and the reply says it is the start that is barred, not the ground round it.
+    const { body: wet } = await walkOf({ lat: AT.lat, lon: AT.lon - 0.02 }, 30);
+    expect(wet).toMatchObject({ coverage: "terrain", furthestMeters: 0, startBarred: true });
   });
 
   it("with no terrain says so, and refuses a time it does not offer", async () => {

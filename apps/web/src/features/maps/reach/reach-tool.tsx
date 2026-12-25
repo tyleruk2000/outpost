@@ -39,7 +39,7 @@ import { useRoadCoverage } from "../road-route/data";
 import { AddRoadsButton, CountryProgress, progressText } from "../road-route/route-needs";
 import { addStreetsLabel, reachTimeShort, reachTimeText, streetsMissFor, unavailableLine } from "../road-route/street-words";
 import { useStreetsReach, useStreetsStatus } from "../road-route/streets-data";
-import { formatWalkTime } from "../walk/walk-map";
+import { formatWalkTime, walkReaches } from "../walk/walk-map";
 import { useWalkArea } from "../walk/walk-reach";
 import { REACH_DASHES, REACH_FILL_OPACITY, REACH_SOURCE, reachBounds, reachData, setReachShown } from "./reach-map";
 
@@ -298,7 +298,7 @@ export function useReach({
   };
 
   // On a phone the card folds once the areas are drawn, so that they show larger: the key stays, the choices fold away.
-  const drawn = mode === "walk" ? Boolean(walk.reach.data && walk.reach.data.coverage !== "none") : Boolean(shown);
+  const drawn = mode === "walk" ? walkReaches(walk.reach.data) : Boolean(shown);
   const foldable = !isDesktop && drawn;
   const folded = foldable && !unfolded;
   const legend = shown ? (
@@ -405,7 +405,7 @@ export function useReach({
             ) : null}
           </div>
           {mode === "walk" ? walk.details : null}
-          {onPrint && (mode === "walk" ? walk.reach.data && walk.reach.data.coverage !== "none" : shown) ? (
+          {onPrint && drawn ? (
             <Button size="sm" variant="ghost" className="justify-self-start max-md:min-h-11 md:pointer-coarse:min-h-11" onClick={onPrint}>
               <Printer aria-hidden /> Print or save as PDF
             </Button>

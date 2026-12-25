@@ -205,6 +205,33 @@ describe("on foot, in Reachable from here", () => {
     await waitFor(() => expect(latest.card).toBeNull());
   });
 
+  it("started in water, says to choose a point on land, and offers no print of a walk that reaches nowhere", async () => {
+    const stranded = (minutes: number): WalkReach => ({
+      ...reach(minutes),
+      minutesGrid: encodeBits(new Uint8Array(reach(minutes).size ** 2).fill(255)),
+      furthestMeters: 0,
+      startBarred: true,
+    });
+    answerWalks(stranded);
+    show();
+    act(() => latest.start(AT, null, "walk"));
+    expect(await screen.findByText(/This point is in water, or on a river or a cliff, that a walk cannot cross/)).toBeInTheDocument();
+    expect(screen.queryByText(/the ground all round is barred/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Print or save as PDF" })).toBeNull();
+    // Nor is it offered on the page: nothing would be drawn but the start, "as far as 0 m".
+    const overlay = PRINT_OVERLAYS.find((each) => each.id === "walk")!;
+    const context = { theme: { walk: "#c8620f", ink: "#000", page: "#fff" }, regions: [] } as never;
+    await waitFor(() => expect(walkShown()?.furthestMeters).toBe(0));
+    expect(overlay.unavailable?.(context)).toMatch(/Nowhere is within reach/);
+    expect(overlay.initially(context)).toBe(false);
+
+    // On land, but hemmed in all round: said as before.
+    answerWalks((minutes) => ({ ...stranded(minutes), startBarred: false }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Time" })).getByRole("radio", { name: "30 min" }));
+    expect(await screen.findByText(/the ground all round is barred or too steep/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Print or save as PDF" })).toBeNull();
+  });
+
   it("prints the rings with the paces and what the walk leaves out", async () => {
     const overlay = PRINT_OVERLAYS.find((each) => each.id === "walk")!;
     const context = { theme: { walk: "#c8620f", ink: "#000", page: "#fff" }, regions: [] } as never;

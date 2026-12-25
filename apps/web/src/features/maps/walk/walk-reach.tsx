@@ -162,13 +162,17 @@ export function useWalkArea({
       <p className="font-medium text-ink">
         {shown.furthestMeters > 0
           ? `Within ${formatWalkTime(shown.minutes)}: as far as ${formatDistance(shown.furthestMeters)} from here, straight-line.`
-          : `Nowhere is within reach in ${formatWalkTime(shown.minutes)}: the ground all round is barred or too steep.`}
+          : shown.startBarred
+            ? "This point is in water, or on a river or a cliff, that a walk cannot cross: choose a point on land."
+            : `Nowhere is within reach in ${formatWalkTime(shown.minutes)}: the ground all round is barred or too steep.`}
       </p>
-      <p className="text-ink-muted">
-        Shaded by the {shown.minutes <= 60 ? "half hour" : "hour"}, darkest nearest, with a ring at each. Hills, paths and water counted.{" "}
-        {paceSentence(shown.pace)}
-        {shown.minutes > 120 ? " No rests counted: a real walk of hours takes longer." : ""}
-      </p>
+      {shown.startBarred ? null : (
+        <p className="text-ink-muted">
+          Shaded by the {shown.minutes <= 60 ? "half hour" : "hour"}, darkest nearest, with a ring at each. Hills, paths and water counted.{" "}
+          {paceSentence(shown.pace)}
+          {shown.minutes > 120 ? " No rests counted: a real walk of hours takes longer." : ""}
+        </p>
+      )}
       {!shown.paths ? (
         <p className="text-ink-muted">
           No paths or roads from an installed map here: every step is taken as off-path, at three fifths of the pace.

@@ -212,6 +212,13 @@ export function walkLayers(theme: MapTheme): LayerSpecification[] {
   ];
 }
 
+/**
+ * Whether a walk draws anything: terrain is held and somewhere is in reach. A walk that reaches nowhere (started in water,
+ * or hemmed in all round) draws only its start, and is offered neither in print nor on paper (outpost-x0q9).
+ */
+export const walkReaches = (reach: WalkReach | null | undefined): reach is WalkReach =>
+  Boolean(reach && reach.coverage !== "none" && reach.furthestMeters > 0);
+
 let shownWalk: WalkReach | null = null;
 /** The walk shown on the map now, for the printed page (print/overlays.ts). */
 export const walkShown = () => shownWalk;
