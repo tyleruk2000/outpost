@@ -9,7 +9,7 @@ import { boxAtScale, frameOfBox, scaleOfBox } from "@/lib/map/scale";
 import { monoWidth } from "./courier";
 import { textWidth } from "./helvetica";
 import { MARGIN, type Orientation, type PaperId, PT_PER_MM, pageGeometry } from "./paper";
-import { fitPage, layoutPages, layoutSheet, type Sheet, type SheetItem, sheetNotes, sheetWords } from "./sheet";
+import { fitPage, layoutPages, layoutSheet, printedTitle, type Sheet, type SheetItem, sheetNotes, sheetWords } from "./sheet";
 
 const CREDITS =
   "Protomaps © OpenStreetMap, openstreetmap.org/copyright · © Mapterhorn, mapterhorn.com/attribution · Outlines: Natural Earth, naturalearthdata.com";
@@ -251,7 +251,9 @@ describe("what the page says about its own scale", () => {
 
   it("gives the scale along the top and the bottom edge where they differ", () => {
     const tall = boxAtScale({ lat: 54.5, lon: -3.1 }, 250_000, pageGeometry("a4", "portrait").mapPixels);
-    expect(sheetNotes(tall, 250_000, metric)[0]).toMatch(/It changes with latitude: 1:[\d,]+ along the top edge and 1:[\d,]+ along the bottom, [\d.]+% at most\./);
+    expect(sheetNotes(tall, 250_000, metric)[0]).toMatch(
+      /It changes with latitude: 1:[\d,]+ along the top edge and 1:[\d,]+ along the bottom, [\d.]+% at most\./,
+    );
   });
 
   it("does not give two figures that read the same: it says the scale is the same to within the difference", () => {
@@ -260,5 +262,24 @@ describe("what the page says about its own scale", () => {
     const [first] = sheetNotes(small, 3_840, metric);
     expect(first).not.toMatch(/along the top edge/);
     expect(first).toMatch(/Across this sheet it is the same to within 0\.0\d%\./);
+  });
+});
+
+describe("the title as printed", () => {
+  it("is what the page prints, so the dialog can say a long one is cut short before the PDF is made", () => {
+    for (const magnetic of [false, true]) {
+      const { fit, sheets } = pages("a4", "portrait", [], TITLES.long!, CREDITS, magnetic);
+      const printed = printedTitle({
+        geometry: fit.geometry,
+        scale: 90_000,
+        title: TITLES.long!,
+        magnetic: magnetic ? { declination: -1.2, annualChange: 0.18, model: "WMM2025", lines: true } : null,
+      });
+      expect(printed).toMatch(/…$/);
+      expect(printed.length).toBeLessThan(TITLES.long!.length);
+      expect(sheets[0]!.items.some((item) => item.kind === "text" && item.text === printed)).toBe(true);
+    }
+    const { fit } = pages("a4", "portrait", [], TITLES.short!);
+    expect(printedTitle({ geometry: fit.geometry, scale: 90_000, title: ` ${TITLES.short!} ` })).toBe(TITLES.short);
   });
 });

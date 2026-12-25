@@ -366,6 +366,30 @@ export function layoutPages(input: SheetInput): Sheet[] {
  * The map's page. Notes that do not fit under the map are left for the pages `layoutPages` adds after it, and the
  * page says so; a page that prints this alone must lay the page out with `fitPage` first, or use `layoutPages`.
  */
+/** Where the north arrow stands in the strip: at its right-hand end, or a little in from it with magnetic north beside it. */
+const northAt = (geometry: PageGeometry, magnetic: boolean) => geometry.strip.x + geometry.strip.width - (magnetic ? 22 : 5);
+
+/** The scale bars of the strip, where they start, and where the ratio to their left ends. */
+function stripScale(geometry: PageGeometry, scale: number, magnetic: boolean) {
+  const { metric, miles } = stripBars(geometry, scale);
+  const longest = Math.max(metric.length, miles.length);
+  // Room after the bar for the last figure and its unit, which are centred on the last tick.
+  const barLeft = northAt(geometry, magnetic) - 34 - 22 - longest;
+  return { metric, miles, barLeft, ratioRight: barLeft - 14 };
+}
+
+/**
+ * The title as the page prints it: cut short with "…" rather than run into the scale. The dialog compares it with what
+ * was typed to say so before the PDF is made (outpost-x0q9).
+ */
+export function printedTitle(input: Pick<SheetInput, "geometry" | "scale" | "title" | "magnetic">): string {
+  const { geometry } = input;
+  const { ratioRight } = stripScale(geometry, input.scale, Boolean(input.magnetic));
+  const ratio = formatScale(input.scale);
+  const titleRoom = ratioRight - Math.max(textWidth(ratio, 11, true), textWidth("at the middle of the sheet", 6)) - 16 - geometry.strip.x;
+  return fitText(input.title.trim(), 13, titleRoom, true);
+}
+
 export function layoutSheet(input: SheetInput): Sheet {
   return mapPage(input).sheet;
 }
@@ -417,10 +441,8 @@ function mapPage(input: SheetInput): { sheet: Sheet; rest: string[] } {
   }
 
   // ── The strip: north on the right, the scale beside it, the title in the room that is left ──
-  const stripRight = strip.x + strip.width;
-
   // North: an arrowhead on a stem, with its letter; beside it, magnetic north at its own angle, with "MN" to its right.
-  const arrow = stripRight - (input.magnetic ? 22 : 5);
+  const arrow = northAt(geometry, Boolean(input.magnetic));
   items.push({
     kind: "polygon",
     points: [
@@ -451,25 +473,20 @@ function mapPage(input: SheetInput): { sheet: Sheet; rest: string[] } {
   }
 
   // Scale: the ratio, and a bar each for kilometres and miles.
-  const { metric, miles } = stripBars(geometry, input.scale);
-  const longest = Math.max(metric.length, miles.length);
-  // Room after the bar for the last figure and its unit, which are centred on the last tick.
-  const barLeft = arrow - 34 - 22 - longest;
+  const { metric, miles, barLeft, ratioRight } = stripScale(geometry, input.scale, Boolean(input.magnetic));
   bar(items, metric, miles, barLeft, strip.y);
   const ratio = formatScale(input.scale);
-  const ratioRight = barLeft - 14;
   items.push({ kind: "text", x: ratioRight, y: strip.y + 14, text: ratio, size: 11, bold: true, color: ACCENT, anchor: "end" });
   items.push({ kind: "text", x: ratioRight, y: strip.y + 23.5, text: "at the middle of the sheet", size: 6, color: MUTED, anchor: "end" });
 
   // Title and date, cut short rather than run into the scale.
-  const titleRoom = ratioRight - Math.max(textWidth(ratio, 11, true), textWidth("at the middle of the sheet", 6)) - 16 - strip.x;
   const title = input.title.trim();
   if (title) {
     items.push({
       kind: "text",
       x: strip.x,
       y: strip.y + 13,
-      text: fitText(title, 13, titleRoom, true),
+      text: printedTitle(input),
       size: 13,
       bold: true,
       color: ACCENT,

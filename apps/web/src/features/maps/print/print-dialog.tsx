@@ -30,7 +30,7 @@ import { readStored, STORAGE_KEYS } from "@/lib/map/view";
 import type { MadePdf } from "@/lib/pdf/made-pdf";
 import { type PageGeometry, PT_PER_MM, paperName } from "@/lib/pdf/paper";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
-import { fitPage, layoutPages, type MagneticNorth } from "@/lib/pdf/sheet";
+import { fitPage, layoutPages, type MagneticNorth, printedTitle } from "@/lib/pdf/sheet";
 import { usePrinting } from "@/lib/printing";
 import { cn, formatLongDate } from "@/lib/utils";
 import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
@@ -283,6 +283,12 @@ export function PrintDialog({
   const pixels = geometry.mapPixels;
   const frame = useMemo(() => frameOfBox(bbox, pixels), [bbox, pixels]);
   const ticks = useMemo(() => graticule(bbox, geometry.map, format === "dms" ? "dms" : "decimal"), [bbox, geometry, format]);
+  /** The title as the page prints it: cut short where it would run into the scale, which the field then says. */
+  const titleOnPage = useMemo(
+    () => printedTitle({ geometry, scale, title: shownTitle, magnetic }),
+    [geometry, scale, shownTitle, magnetic],
+  );
+  const titleCut = titleOnPage !== shownTitle.trim();
   /** How much shorter than the box on the map the map is, in millimetres, to make room for the notes under it. */
   const shortenedBy = Math.round((chosenGeometry.map.height - geometry.map.height) / PT_PER_MM);
 
@@ -535,7 +541,14 @@ export function PrintDialog({
           </div>
 
           <div className="grid min-w-0 content-start gap-5">
-            <Field label="Title" hint="Printed under the map, and used to name the file.">
+            <Field
+              label="Title"
+              hint={
+                titleCut
+                  ? `Too long for this paper: printed under the map as “${titleOnPage}”. Also used to name the file.`
+                  : "Printed under the map, and used to name the file."
+              }
+            >
               {(ids) => (
                 <Input
                   {...ids}

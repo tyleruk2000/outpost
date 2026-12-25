@@ -13,7 +13,8 @@ device from the installed maps; nothing is sent anywhere until you choose **Add 
    1:10,000 to 1:250,000. On a phone printing is a task: **Print** and the paper and
    scale in its bar at the top, these choices in its sheet at the foot, the box on the map
    between them, and ✕ in the bar to put it away.
-3. **Preview the page**. Give it a title, choose a **Map style** (**Low ink** saves ink), and
+3. **Preview the page**. Give it a title (one too long for the paper is cut short with "…",
+   and the field says so and how it will read), choose a **Map style** (**Low ink** saves ink), and
    tick what to show: names, contour lines, hill shading, road numbers, drawn and recorded
    routes, the route from Directions, saved places, **Magnetic north**, latitude and longitude
    lines, UTM grid lines, Maidenhead squares, the grey line, repeaters, an estimated radio
