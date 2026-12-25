@@ -76,6 +76,21 @@ describe("importing map files", () => {
     expect(await within(dialog).findByText("broken.geojson was not imported")).toBeInTheDocument();
   });
 
+  it("names the files dropped with them that are not map files, and leaves them out (outpost-ocam)", async () => {
+    previewMapFile.mockImplementation(async (chosen) => (chosen.name.endsWith(".gpx") ? gpx : kml));
+    render(
+      <ImportMapFilesDialog
+        files={[file("climb.gpx"), file("notes.txt"), file("pt.geojson"), file("photo.jpg")]}
+        onClose={() => {}}
+        onShow={() => {}}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Import 2 map files" });
+    expect(await within(dialog).findByText(/A new route of 2 lines and 1 outline/)).toBeInTheDocument();
+    expect(within(dialog).getByText("notes.txt and photo.jpg are not map files, so they were left out.")).toBeInTheDocument();
+    expect(previewMapFile.mock.calls.map(([chosen]) => chosen.name)).toEqual(["climb.gpx", "pt.geojson"]);
+  });
+
   it("offers nothing to import when no file can be read", async () => {
     previewMapFile.mockRejectedValue(new Error("Outpost cannot read that kind of file as a map."));
     render(<ImportMapFilesDialog files={[file("route.gpx")]} onClose={() => {}} onShow={() => {}} />);

@@ -2,10 +2,11 @@
  * Importing map files (GPX, KML, KMZ, GeoJSON), whether chosen with the file picker or
  * dropped on the map. Each file is read by the server first, and the dialog says what
  * it would make before anything is saved; afterwards it says what came out of each.
+ * Files that are not map files, dropped or chosen with them, are named and left out.
  */
 import { formatBytes, type MapFilePreview, type MarkerDto, type TrackDto, type TrackImportResponse } from "@outpost/shared";
 import { CircleAlert, CircleCheck } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Joined, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -13,7 +14,7 @@ import { Checkbox, Skeleton, Spinner } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
 import { plural } from "@/lib/utils";
 import { importMapFile, previewMapFile } from "../data";
-import { isGpxFile, previewParts } from "../lib/map-files";
+import { isGpxFile, isMapFile, previewParts } from "../lib/map-files";
 import { trackFacts } from "../lib/tracks";
 import { Fact } from "../ui";
 
@@ -26,6 +27,12 @@ type ImportOutcome =
 
 const fileKey = (file: File) => `${file.name}-${file.size}`;
 
+/** "notes.txt is not a map file, so it was left out." for the files that were (outpost-ocam). */
+function leftOutWords(files: File[]): string {
+  const names = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(files.map((file) => file.name));
+  return files.length === 1 ? `${names} is not a map file, so it was left out.` : `${names} are not map files, so they were left out.`;
+}
+
 function dialogTitle(files: File[] | null): string {
   if (!files) return "Import a file";
   const allGpx = files.every(isGpxFile);
@@ -34,14 +41,17 @@ function dialogTitle(files: File[] | null): string {
 }
 
 export function ImportMapFilesDialog({
-  files,
+  files: chosen,
   onClose,
   onShow,
 }: {
+  /** The files dropped or chosen: those that are not map files are named and left out. */
   files: File[] | null;
   onClose: () => void;
   onShow: (track: TrackDto | null, markers: MarkerDto[]) => void;
 }) {
+  const files = useMemo(() => chosen?.filter(isMapFile) ?? null, [chosen]);
+  const leftOut = useMemo(() => chosen?.filter((file) => !isMapFile(file)) ?? [], [chosen]);
   const waypointsId = useId();
   const [waypoints, setWaypoints] = useState(false);
   const [previews, setPreviews] = useState<Preview[]>([]);
@@ -138,6 +148,7 @@ export function ImportMapFilesDialog({
                   );
                 })}
               </ul>
+              {leftOut.length > 0 ? <p className="text-small text-ink-muted">{leftOutWords(leftOut)}</p> : null}
               {readable.length > 0 ? (
                 <p className="text-small text-ink-muted">
                   {readable.length === 1 ? "It is added" : "Each is added"} beside what you have saved. Nothing already on the map is

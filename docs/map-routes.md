@@ -147,8 +147,9 @@ route on it, the credit must be on it.**
 
 ## GPX tracks
 
-Drop `.gpx` files on the map or press **Import a map file**. Tracks and routes become a
-route; waypoints stay with it or, if you choose, become saved places.
+Drop `.gpx` files on the map (or on the panel beside it) or press **Import a map file**.
+Tracks and routes become a route; waypoints stay with it or, if you choose, become saved
+places. Files dropped with them that are not map files are named in the dialog and left out.
 
 - GPX 1.0 and 1.1, up to 20 MB, 1,000,000 points and 20,000 waypoints a file. A file over a
   limit is refused whole, with a message saying which.

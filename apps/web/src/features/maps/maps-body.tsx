@@ -210,6 +210,7 @@ export function MapsBody(props: MapsBodyProps) {
   const crossDrawn = isDesktop || (inTask ? taskCross && (side || !taskFull) : side || detent !== "full");
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: files dropped beside the map are taken for the import, not opened by the browser
     <div
       data-map-style={mapStyle}
       // The sheet at the leading edge (an iPad held upright): maps.css lays it, a task's sheet and the map's furniture out.
@@ -222,6 +223,8 @@ export function MapsBody(props: MapsBodyProps) {
         !isDesktop && "bg-spine pt-[env(safe-area-inset-top)]",
         inTask ? !isDesktop && "flex-col" : !isDesktop && !side && "pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
       )}
+      onDragOver={drop.page.onDragOver}
+      onDrop={drop.page.onDrop}
     >
       {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
       {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
