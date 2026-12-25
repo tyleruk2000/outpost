@@ -229,6 +229,19 @@ describe("estimating a region", () => {
     expect(gone.status).toBe(502);
     expect(gone.body.error.message).toMatch(/no longer available/);
 
+    // A source that answers with an error of its own is said to have, with what to do: not as a fault of Outpost's.
+    server.failWith = 500;
+    for (const [url, payload] of [
+      ["/api/maps/estimate", { bbox: REGION_BBOX, maxZoom: 4 }],
+      ["/api/maps/regions", { name: "Refused", bbox: REGION_BBOX, maxZoom: 4 }],
+    ] as const) {
+      const refused = await app.api("POST", url, payload);
+      expect(refused.status, url).toBe(502);
+      expect(refused.body.error.message, url).toBe("The map source (127.0.0.1) answered with an error (HTTP 500). Try again later.");
+    }
+    expect(app.ctx.services.downloads.list()).toEqual([]);
+    server.failWith = null;
+
     configure({ "maps.tileSource": "ftp://example.org/planet.pmtiles" });
     const bad = await app.api("POST", "/api/maps/estimate", { bbox: REGION_BBOX, maxZoom: 5 });
     expect(bad.status).toBe(400);

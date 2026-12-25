@@ -13,7 +13,7 @@ import type { HttpClient } from "../../core/http.ts";
 import { fittedBytes, type MemoryReading, memorySource } from "../../core/memory.ts";
 import { HEADER_BYTES } from "./pmtiles/header.ts";
 import { type ExtractPlan, type ExtractRequest, type PlanOptions, planExtract } from "./pmtiles/plan.ts";
-import { createRemoteArchive, type RemoteArchive, SourceGoneError } from "./pmtiles/remote.ts";
+import { createRemoteArchive, type RemoteArchive, SourceAnswerError, SourceGoneError } from "./pmtiles/remote.ts";
 import { countTilesInBbox } from "./pmtiles/tiles.ts";
 import { hostOf } from "./source.ts";
 
@@ -186,6 +186,14 @@ export function createPlanner(client: HttpClient, options: { ttlMs?: number; pla
           throw new AppError(
             "upstream",
             "The map source is no longer available at its address. If you set a custom map source in Settings, check it; otherwise try again in a few minutes.",
+          );
+        }
+        // The source answered, and refused for now: its doing, worth trying again later, not a fault of Outpost's.
+        if (error instanceof SourceAnswerError) {
+          throw new AppError(
+            "upstream",
+            `The map source (${hostOf(sourceUrl)}) answered with an error (HTTP ${error.status}). Try again later.`,
+            { status: error.status },
           );
         }
         if (!(error instanceof AppError) && networkSentence(error, "The map source")) {

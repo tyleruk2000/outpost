@@ -26,6 +26,19 @@ export class SourceGoneError extends Error {
   }
 }
 
+/**
+ * The source answered, with an error worth another try (429, 5xx). A plain error to the download manager, which retries
+ * it; said to a person who asked for a size as what it is, the source's answer, not as a fault of Outpost's.
+ */
+export class SourceAnswerError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`The map source answered with HTTP ${status}.`);
+    this.name = "SourceAnswerError";
+    this.status = status;
+  }
+}
+
 export interface RemoteArchive {
   url: string;
   read: RangeReader;
@@ -65,7 +78,7 @@ export function createRemoteArchive(client: HttpClient, url: string, options: Re
         throw new AppError("forbidden", `The map source refused the request (HTTP ${response.status}).`);
       }
       // 429 and 5xx are worth another try; the download manager decides when.
-      throw new Error(`The map source answered with HTTP ${response.status}.`);
+      throw new SourceAnswerError(response.status);
     }
 
     const seen = response.headers.get("etag");
