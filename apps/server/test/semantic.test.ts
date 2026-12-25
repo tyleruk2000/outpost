@@ -199,6 +199,41 @@ describe("semantic and hybrid search", () => {
     expect((await app.api("GET", "/api/semantic/status")).body.embeddedChunks).toBe(3);
   });
 
+  it("keeps a question's vector for the household that asked it, never for another", async () => {
+    await buildIndex();
+    // Each question the model is asked to read, as it is asked: a question kept for later is not asked again.
+    const questions: string[] = [];
+    const embed = provider.embed.bind(provider);
+    provider.embed = async (texts, kind, signal) => {
+      if (kind === "query") questions.push(...texts);
+      return embed(texts, kind, signal);
+    };
+    const family = (await app.api("POST", "/api/households", { name: "Family" })).body.household;
+    const use = async (id: string) => expect((await app.api("PUT", "/api/households/current", { id })).status).toBe(200);
+    const ask = async () => {
+      const { status, body } = await app.api("GET", "/api/search?q=purification&mode=semantic");
+      expect(status).toBe(200);
+      return body.results.map((result: { entityId: string }) => result.entityId);
+    };
+
+    const first = await ask();
+    expect(questions).toEqual(["purification"]);
+    // Asked again in the same household: the vector kept is used.
+    expect(await ask()).toEqual(first);
+    expect(questions).toHaveLength(1);
+    // Another household asking the same words is not answered from the first's: the model reads the question again,
+    // so that how soon it comes back says nothing of what the first household asked.
+    await use(family.id);
+    await ask();
+    expect(questions).toEqual(["purification", "purification"]);
+    await ask();
+    expect(questions).toHaveLength(2);
+    // And the first household's is still its own.
+    await use("household");
+    expect(await ask()).toEqual(first);
+    expect(questions).toHaveLength(2);
+  });
+
   it("keeps vectors from different models and dimensions apart", async () => {
     await buildIndex();
     app.ctx.services.semantic.overrideProvider(conceptProvider("test:concepts-wide", 8));
