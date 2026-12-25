@@ -17,8 +17,9 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { ZipArchive } from "archiver";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { BackupDamaged, verifyBackupFile } from "../src/modules/backup/archive.ts";
+import { SYNC_EVERY_BYTES } from "../src/core/synced-write.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 import { threadMs } from "./thread-time.ts";
@@ -110,6 +111,33 @@ describe("checking a large backup", () => {
     expect(ms).toBeLessThan(MAX_HOLD_MS);
     // The copy of the database it checked is removed afterwards, as before.
     expect(fs.readdirSync(app.ctx.config.dataDir).filter((name) => name.startsWith("backup-snapshot-"))).toEqual([]);
+  });
+
+  it("hands the copy of its database to the disk as it writes it, not all at the end", { timeout: 60_000 }, async () => {
+    // On the Pi (25 December 2026, outpost-epcw) the check still held the server 1.5 to 3.2 s a few times, waiting on
+    // the disk, not working: the 1.6 GB copy was left in memory to be written, and the server's own small database
+    // writes waited behind it on the SD card (core/synced-write.ts).
+    const app = await createTestApp();
+    apps.push(app);
+    const dir = tempDir("outpost-backup-holds-");
+    const database = path.join(dir, "outpost.db");
+    largeDatabase(database, 3 * SYNC_EVERY_BYTES);
+    const archive = new ZipArchive({ zlib: { level: 1 } });
+    archive.append(JSON.stringify({ format: "outpost-backup", version: 1, appVersion: "test", createdAt: new Date().toISOString() }), {
+      name: "manifest.json",
+    });
+    archive.file(database, { name: "outpost.db" });
+    void archive.finalize();
+    const file = path.join(dir, "backup.zip");
+    await pipeline(archive, fs.createWriteStream(file));
+
+    const synced = vi.spyOn(fs, "fdatasync");
+    try {
+      await verifyBackupFile(file, app.ctx.config.dataDir, undefined, undefined, undefined, { fromStorage: true });
+      expect(synced.mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      synced.mockRestore();
+    }
   });
 
   it("still finds a damaged database inside a backup whose files all match their checksums", { timeout: 60_000 }, async () => {

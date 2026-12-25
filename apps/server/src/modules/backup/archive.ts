@@ -21,6 +21,7 @@ import { assertMayOpen } from "../../core/fs-safe.ts";
 import { workerUrl } from "../../core/paths.ts";
 import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 import { openStorageFile, type StorageFile } from "../../core/storage-read.ts";
+import { syncedWriteStream } from "../../core/synced-write.ts";
 import { VERSION } from "../../core/version.ts";
 import type { BackupCheckAnswer, BackupCheckTask } from "./backup-check.worker.ts";
 import { readProtection } from "./protection.ts";
@@ -359,7 +360,9 @@ export async function verifyBackupFile(
     const source = await entryStream(zip, entry);
     if (entry.fileName === "outpost.db") {
       hasDatabase = true;
-      await pipeline(source, crcCheck(entry), fs.createWriteStream(database, { flags: "wx" }), { signal });
+      // Handed to the disk every 16 MB: left to the kernel, the copy (1.6 GB on the owner's Pi) waits in memory and the
+      // server's own small database writes then wait behind it, holding its thread for seconds (outpost-epcw).
+      await pipeline(source, crcCheck(entry), syncedWriteStream(database, { flags: "wx" }), { signal });
       return;
     }
     // Read to the end and thrown away: the point is that it can be read and matches.

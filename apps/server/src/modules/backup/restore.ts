@@ -19,6 +19,7 @@ import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { statfs } from "../../core/free-space.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { isInstanceFile } from "../../core/instance-lock.ts";
+import { syncedWriteStream } from "../../core/synced-write.ts";
 import { type BackupManifest, checkDatabaseApart, crcCheck, entryStream, migrationCount, openBackup, parseManifest } from "./archive.ts";
 import { readProtection, settleStagedProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked } from "./sealed.ts";
@@ -303,7 +304,8 @@ async function unpack(file: string, target: string, passphrase?: string): Promis
           await fs.promises.mkdir(path.dirname(destination), { recursive: true });
           // Each file must match the checksum the archive recorded for it: a backup that
           // was damaged where it was kept is refused, not restored in part.
-          await pipeline(await entryStream(zip, entry), crcCheck(entry), fs.createWriteStream(destination, { flags: "wx" }));
+          // Handed to the disk as it goes, as the check's copy is (archive.ts): a restored database is gigabytes.
+          await pipeline(await entryStream(zip, entry), crcCheck(entry), syncedWriteStream(destination, { flags: "wx" }));
           if (name === "manifest.json") manifest = parseManifest(await fs.promises.readFile(destination, "utf8"));
           zip.readEntry();
         })().catch(reject);

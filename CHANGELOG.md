@@ -536,7 +536,11 @@ entry below says so where it applies; in short:
   a damaged one is never counted or removed automatically, and restoring it warns first.
   SQLite's check of the database in a backup (after it is written, when stored backups
   are checked again, and before a restore) is made in a worker: on the server's thread a
-  large database held every request for up to a minute on a Raspberry Pi. A disconnected location is skipped, never replaced by another, and a
+  large database held every request for up to a minute on a Raspberry Pi. After that the
+  Pi still waited 1.5 to 3.2 s a few times while 11 backups were checked: the copy of the
+  database the check reads (1.6 GB) was left in memory to be written, and the server's own
+  database writes waited behind it on the card. It is now handed to the disk every 16 MB,
+  as a restored database is; not yet timed on the Pi. A disconnected location is skipped, never replaced by another, and a
   backup slept through is made on waking. The newest seven scheduled and seven
   hand-started are kept by default, and only files Outpost can read as its own backups
   are ever removed. Two Outposts sharing one backup folder each keep and delete only their
