@@ -200,9 +200,9 @@ export function RepeatersMap({
   const within = useMemo(() => (position && withinKm ? { centre: position, meters: withinKm * 1000 } : null), [position, withinKm]);
   useEffect(() => {
     if (!engine) return;
-    const ring = ringLat !== undefined && ringLon !== undefined ? { lat: ringLat, lon: ringLon } : null;
+    const ring = ringLat !== undefined && ringLon !== undefined ? { lat: ringLat, lon: ringLon, id: selectedId } : null;
     engine.setOverlay(REPEATER_SOURCE, repeatersData(overlay.data, ring, within));
-  }, [engine, overlay.data, ringLat, ringLon, within]);
+  }, [engine, overlay.data, ringLat, ringLon, selectedId, within]);
 
   // A repeater chosen in the list is brought into view.
   useEffect(() => {

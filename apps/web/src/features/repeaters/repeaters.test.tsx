@@ -17,10 +17,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hereHome, household, households } from "@/features/households/test-support";
 import { ApiError, api } from "@/lib/api";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { exportHref, NO_FILTERS } from "./data";
 import { DuplicatesDialog } from "./duplicates-dialog";
 import { ImportDialog } from "./import-dialog";
-import { nearestHit, overlayBox, repeatersData } from "./map/layers";
+import { nearestHit, openRepeaterLayers, overlayBox, repeaterLayers, repeatersData } from "./map/layers";
 import { sightEndOf } from "./map/use-repeaters-on-map";
 import { positionReadings, readDraft } from "./repeater-form";
 import { GetListDialogs, orderRegions, SourcesSection, useGetList } from "./sources-section";
@@ -172,10 +173,28 @@ describe("repeaters on the map", () => {
       detail: "QZ3AB\n145.6625",
       offAir: false,
       shape: "circle",
+      open: true,
     });
     expect(data.features[2]!.properties.offAir).toBe(true);
     expect(data.features[1]!.geometry).toEqual({ type: "Point", coordinates: [-3.1, 54.5] });
     expect(repeatersData(undefined, null).features).toEqual([]);
+  });
+
+  it("marks the open repeater, by its id or else where it is, so that it is drawn over stations heard (outpost-deh2)", () => {
+    const byId = repeatersData(overlay, { lat: 0, lon: 0, id: "r2" });
+    expect(byId.features.filter((feature) => feature.properties.open).map((feature) => feature.properties.id)).toEqual(["r2"]);
+    const byPlace = repeatersData(overlay, { lat: 54.5, lon: -3.1 });
+    expect(byPlace.features.filter((feature) => feature.properties.open).map((feature) => feature.properties.id)).toEqual(["r1"]);
+    expect(repeatersData(overlay, null).features.some((feature) => feature.properties.open)).toBe(false);
+  });
+
+  it("draws the open repeater's mark and words over the rest, its words always written", () => {
+    const layers = openRepeaterLayers(FALLBACK_THEME.light as never);
+    expect(layers.map((layer) => layer.id)).toEqual(["o-repeaters-selected", "o-repeaters-open-point", "o-repeaters-open-label"]);
+    const words = layers.find((layer) => layer.id === "o-repeaters-open-label") as { layout: Record<string, unknown> };
+    expect(words.layout["text-allow-overlap"]).toBe(true);
+    const rest = repeaterLayers(FALLBACK_THEME.light as never).find((layer) => layer.id === "o-repeaters-label") as { filter: unknown };
+    expect(JSON.stringify(rest.filter)).toContain('"open"');
   });
 
   it("finds the repeater under a press, within a finger's reach, and prefers one to a patch", () => {

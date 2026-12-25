@@ -194,9 +194,9 @@ export function useRepeatersOnMap({
   });
   useEffect(() => {
     if (!engine) return;
-    const ring = ringLat !== undefined && ringLon !== undefined ? { lat: ringLat, lon: ringLon } : null;
+    const ring = ringLat !== undefined && ringLon !== undefined ? { lat: ringLat, lon: ringLon, id: selectedId } : null;
     engine.setOverlay(REPEATER_SOURCE, on ? repeatersData(overlay.data, ring) : EMPTY);
-  }, [engine, on, overlay.data, ringLat, ringLon]);
+  }, [engine, on, overlay.data, ringLat, ringLon, selectedId]);
 
   // On a phone the card covers the lower part of the map: the repeater it is about is kept clear of it.
   useEffect(() => {
