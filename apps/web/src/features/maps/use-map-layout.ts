@@ -41,10 +41,12 @@ export function useCompactMap({
   /** The part of the screen the map has. */
   area: RefObject<HTMLDivElement | null>;
   isDesktop: boolean;
-  /** Where the answer is kept, with the rest of the layout. */
-  sheet: Pick<SheetState, "setCompact">;
+  /** Where the answer is kept, with the rest of the layout; and the panel beside the map, folded where it leaves too little. */
+  sheet: Pick<SheetState, "setCompact" | "setPanel">;
 }) {
-  const { setCompact } = sheet;
+  const { setCompact, setPanel } = sheet;
+  /** The panel has been folded once on this visit for want of room: opened again, it stays open. */
+  const folded = useRef(false);
   // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of named
   // buttons (six, about 3.6rem each with the gaps) above the line of credits.
   useEffect(() => {
@@ -61,10 +63,17 @@ export function useCompactMap({
       const narrow = element.clientWidth < 30 * rem;
       const short = element.clientHeight - 3 * rem < 6 * 3.6 * rem;
       setCompact(narrow || short);
+      // With larger text (a root of 20 px or more) the panel, which grows with it, left a map of 420 px at 200% on a
+      // 1440 px screen, its buttons and readout over one another (outpost-22bx). There the panel starts folded, once a
+      // visit; "Show places, routes and offline maps" at the head of the search box opens it again.
+      if (narrow && rem >= 20 && !folded.current) {
+        folded.current = true;
+        setPanel((current) => (current.open ? { ...current, open: false } : current));
+      }
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [isDesktop, area, setCompact]);
+  }, [isDesktop, area, setCompact, setPanel]);
 }

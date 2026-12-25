@@ -94,7 +94,9 @@ that part on the map. **Add a stop** adds one where you want it, ✕ beside a st
 **⇅** swaps the ends and, with the Walking and cycling add-on, **Drive**, **Door to door**,
 **Walk** and **Cycle** change the way; each change plans it again. **End directions** clears it.
 Under Directions the panel is the Maps list (**Places**, **Routes**, **Sun**, favourites), each
-a page with **← Maps**; **Hide this panel** gives the map the room. The map's buttons are one
+a page with **← Maps**; **Hide this panel** gives the map the room. With larger text, where
+the panel would leave the map too narrow for its buttons and readout, it starts hidden once a
+visit; the button at the start of the search box brings it back. The map's buttons are one
 column at its right, each with its name under its icon: **Layers** and **Tools** open popovers
 with the same lists as the phone's sheets (Offline maps is a page in Layers), then **Where I
 am**, **North up** while the map is turned, **Zoom in** and **Zoom out**. Links such as

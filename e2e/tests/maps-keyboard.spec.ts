@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { accessibilityFindings } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "./map-fixture";
-import { openLayers, openPanelPage, openTools, takeUpTool } from "./maps-phone";
+import { MAPS_PANEL, openLayers, openPanelPage, openTools, takeUpTool } from "./maps-phone";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
 
@@ -236,14 +236,17 @@ test.describe("the map's layout on a wide screen", () => {
     expect(box.width).toBeGreaterThan(area.width - 2);
   });
 
-  test("with the largest text, the map too narrow for the wide layout takes the phone's", async ({ page }) => {
+  test("with the largest text, the panel starts hidden rather than leave the map too narrow for the wide layout", async ({ page }) => {
     await page.addInitScript(() => {
       const apply = () => document.documentElement.style.setProperty("font-size", "24px", "important");
       if (document.documentElement) apply();
       document.addEventListener("DOMContentLoaded", apply);
     });
     await open(page);
-    await expect(page.locator(".outpost-touch")).toHaveAttribute("data-compact", "");
+    // The panel beside it would have left the map under 30rem wide: it is put away once, and the map keeps its wide
+    // layout, its buttons and readout clear of each other (outpost-22bx).
+    await expect(page.locator(MAPS_PANEL)).toHaveCount(0);
+    await expect(page.locator(".outpost-touch")).not.toHaveAttribute("data-compact");
     await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByRole("button", { name: "Layers", exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByLabel("Search the map")).toBeInViewport({ ratio: 1 });

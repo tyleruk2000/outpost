@@ -70,6 +70,20 @@ async function checkButtons(page: Page, when: string) {
     page.getByRole("button", { name: "Zoom out", exact: true }),
   ];
   for (const button of others) expect(await pressable(button), `${button} ${when}`).toBe(true);
+  // Nor does the readout lie under or over any of them (at 200% text it covered Zoom in and Zoom out).
+  const crossings = await page.evaluate(() => {
+    const readout = document.querySelector("[data-map-footer] .outpost-readout-row")?.getBoundingClientRect();
+    if (!readout || readout.height === 0) return [];
+    const names = ["Layers", "Zoom in", "Zoom out", "Where I am"];
+    return [...document.querySelectorAll<HTMLElement>(".outpost-touch button")]
+      .filter((button) => names.some((name) => button.textContent?.trim() === name))
+      .filter((button) => {
+        const box = button.getBoundingClientRect();
+        return box.height > 0 && box.left < readout.right && box.right > readout.left && box.top < readout.bottom && box.bottom > readout.top;
+      })
+      .map((button) => button.textContent?.trim());
+  });
+  expect(crossings, `buttons the readout crosses ${when}`).toEqual([]);
   const format = page.getByRole("button", { name: /^Coordinate format/ });
   if (await format.isVisible()) expect(await pressable(format), `the coordinate format ${when}`).toBe(true);
   // The column back at its top, as a person would find it.
@@ -81,6 +95,7 @@ const SIZES = [
   { name: "1280 by 720", width: 1280, height: 720, root: 16 },
   { name: "1440 by 900", width: 1440, height: 900, root: 16 },
   { name: "1920 by 1080", width: 1920, height: 1080, root: 16 },
+  { name: "1440 by 900 at 200% text", width: 1440, height: 900, root: 32 },
 ];
 
 for (const size of SIZES) {

@@ -1,8 +1,10 @@
 /** Which model Maps has at a screen's size and pointer (hooks.ts), and where it keeps the map's centre (use-map-padding.ts). */
 import { renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isWideNow, useIsDesktop, useOnceTrue, useSheetAtSide } from "./hooks";
+import { useCompactMap } from "./use-map-layout";
 import { mapPadding } from "./use-map-padding";
+import type { PanelState } from "./use-open-things";
 
 const original = window.matchMedia;
 afterEach(() => {
@@ -116,5 +118,60 @@ describe("the map once it has started", () => {
     expect(result.current).toBe(true);
     rerender({ ready: true });
     expect(result.current).toBe(true);
+  });
+});
+
+describe("a wide screen's map with larger text", () => {
+  /** The map's element at a size, measured once and again each time `resize` is called. */
+  function measured(width: number, height: number, root: number) {
+    document.documentElement.style.fontSize = `${root}px`;
+    const element = document.createElement("div");
+    Object.defineProperty(element, "clientWidth", { get: () => width, configurable: true });
+    Object.defineProperty(element, "clientHeight", { get: () => height, configurable: true });
+    const callbacks: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let panel: PanelState = { open: true, tab: "maps" };
+    const setPanel = vi.fn((next: PanelState | ((current: PanelState) => PanelState)) => {
+      panel = typeof next === "function" ? next(panel) : next;
+    });
+    const setCompact = vi.fn();
+    renderHook(() => useCompactMap({ area: { current: element }, isDesktop: true, sheet: { setCompact, setPanel } }));
+    return {
+      panel: () => panel,
+      setPanel,
+      setCompact,
+      resize: () => {
+        for (const callback of callbacks) callback();
+      },
+    };
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("at 200% folds the panel that left a 420 px map, once a visit (outpost-22bx)", () => {
+    const map = measured(420, 900, 32);
+    expect(map.setCompact).toHaveBeenLastCalledWith(true);
+    expect(map.panel().open).toBe(false);
+    // Opened again by the person, it stays open.
+    map.setPanel(() => ({ open: true, tab: "maps" }));
+    map.resize();
+    expect(map.panel().open).toBe(true);
+  });
+
+  it("keeps the panel at the usual text size, however narrow the map", () => {
+    const map = measured(416, 768, 16);
+    expect(map.setCompact).toHaveBeenLastCalledWith(true);
+    expect(map.panel().open).toBe(true);
   });
 });
