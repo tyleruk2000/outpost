@@ -89,6 +89,9 @@ export function planHeights(ctx: AppContext, areas: ReadonlyArray<Bbox>): Height
     key: JSON.stringify([
       cells.map((cell) => [cell.lat, cell.lon]),
       used.map((region) => [region.id, region.installedAt, region.sizeBytes]),
+      // Heights made from several archives before each was read where its own box holds it, with its own zooms
+      // (outpost-cpo8), could have gaps where a coarser archive held the ground: they are made again, once.
+      ...(used.length > 1 ? ["each archive where it holds"] : []),
     ]),
   };
 }
