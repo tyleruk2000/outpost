@@ -245,7 +245,9 @@ export default function MapsPage() {
   // On a wide screen a card stands for most tools, and Back closes it as its ✕ does (MapCard). Line of sight has the panel
   // once its points are chosen, and a route being drawn has it while Routes shows: no card, so the tool itself is what
   // Back puts down (on a phone each is a task with a bar, which does the same: radio/sight-task.tsx, draw/draw-task.tsx).
-  useBackLayer(isDesktop && tool === "sight" ? "task:sight" : null, leaveTool);
+  // Print's card arrives a moment after the tool is taken up (it is fetched then): the tool takes the Tools popover's
+  // entry in the same step, as on a phone (map-tasks.tsx), or the popover's entry was taken back and Print had none.
+  useBackLayer(isDesktop && (tool === "sight" || tool === "print") ? `task:${tool}` : null, leaveTool);
   useBackLayer(isDesktop && routeDraft ? "task:draw" : null, () => closeDrawing());
 
   useMapGestures({
