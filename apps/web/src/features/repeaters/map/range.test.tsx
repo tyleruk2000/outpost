@@ -648,6 +648,7 @@ function Harness({ open: first, visible, onOpenOffline }: { open: string | null;
       <button type="button" onClick={() => setOpen(null)}>
         Close the card
       </button>
+      {range.notice}
       {open ? (
         <div data-testid="card">
           {range.folded ?? (
@@ -877,6 +878,24 @@ describe("ranges chosen repeater by repeater", () => {
     expect(asked().every((url) => url.searchParams.get("station") === "2")).toBe(true);
     // Nothing is fitted or folded for ranges that were already on.
     expect(engine.fitBounds).not.toHaveBeenCalled();
+  });
+
+  it("with no card open, says over the map whose ranges are drawn, gives their key, and hides them", async () => {
+    localStorage.setItem(RANGE_KEY, JSON.stringify({ chosen: ["r1", "r3"], station: "handheld", assumedAerial: 10 }));
+    show(15, vi.fn(), false, { open: null });
+    const notice = await screen.findByRole("region", { name: "Estimated ranges shown" });
+    await waitFor(() => expect(notice).toHaveTextContent(/^Estimated ranges: QZ3RNG and QZ3RN3/));
+    expect(screen.queryByRole("list", { name: "What the map shows" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Key" }));
+    expect(screen.getByRole("list", { name: "What the map shows" })).toHaveTextContent(/In sight.*Typical range.*Distance rings/);
+    // A card open says it all itself: the line gives way to it.
+    await userEvent.click(screen.getByRole("button", { name: "Open QZ3RNG" }));
+    expect(screen.queryByRole("region", { name: "Estimated ranges shown" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Close the card" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide the estimated ranges" }));
+    expect(overlay().features).toEqual([]);
+    expect(stored().chosen).toEqual([]);
+    expect(screen.queryByRole("region", { name: "Estimated ranges shown" })).toBeNull();
   });
 
   it("migrates what an earlier version stored: the station and height kept, nothing chosen", async () => {

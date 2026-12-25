@@ -303,10 +303,12 @@ export function MapsBody(props: MapsBodyProps) {
             // The grey line's key is one of the things under the search box, on every screen: laid over the map at a
             // fixed place, it covered the column of buttons on a narrow map, Layers among them, so it could not be
             // switched off with a mouse, and it is remembered (outpost-oqir).
-            mapNotice || greyLine.legend ? (
+            mapNotice || greyLine.legend || repeaters.notice ? (
               <>
                 {mapNotice}
                 {greyLine.legend}
+                {/* The repeaters' ranges left on the map with no card open: whose they are, their key, and Hide. */}
+                {repeaters.notice}
               </>
             ) : undefined
           }

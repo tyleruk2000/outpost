@@ -44,7 +44,7 @@ import { canShade } from "@/features/maps/map/shades";
 import { useShades } from "@/features/maps/map/use-shades";
 import { RangeWhy } from "@/features/maps/radio/range-why";
 import { NumberField } from "@/features/maps/radio/sight-panel";
-import { mapCard } from "@/features/maps/ui";
+import { mapCard, mapSurface } from "@/features/maps/ui";
 import { ScrollBox } from "@/features/radio/scroll-box";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { readStored, useStoredState } from "@/lib/device-storage";
@@ -83,6 +83,8 @@ import {
   setRangesShown,
   shadesOf,
   stationOf,
+  typicalOf,
+  typicalStopsAtTerrain,
 } from "./range";
 import { RangeKey } from "./range-key";
 
@@ -184,6 +186,11 @@ export interface RepeaterRange {
   cardClass: string | undefined;
   /** Switches this repeater's range on and brings its outline into view once it is worked out: what a link from the repeater's page does. */
   show(id: string): void;
+  /**
+   * While ranges are drawn and no repeater's card is open: one line for under the search box that names whose they
+   * are, opens their key and hides them all. Null otherwise: an open card says all that itself.
+   */
+  notice: ReactNode | null;
 }
 
 export function useRepeaterRange({
@@ -228,14 +235,15 @@ export function useRepeaterRange({
     combine: outlinesOf,
   });
   const names = placedChosen.map((one) => one.callsign).join("\n");
-  const drawn = useMemo(() => {
+  // Each as the map draws it: its reach where the answer carries one, else its line of sight.
+  const repeatersDrawn = useMemo(() => {
     const callsigns = names.split("\n");
-    // Each as the map draws it: its reach where the answer carries one, else its line of sight.
-    const repeaters: Array<{ range: SightRange; name: string; dim?: boolean }> = outlines.flatMap((range, index) =>
-      range ? [{ range: drawnRange(range), name: callsigns[index] ?? "" }] : [],
+    return outlines.flatMap(
+      (range, index): Array<{ range: SightRange; name: string; dim?: boolean }> =>
+        range ? [{ range: drawnRange(range), name: callsigns[index] ?? "" }] : [],
     );
-    return extra ? [...repeaters, extra] : repeaters;
-  }, [outlines, names, extra]);
+  }, [outlines, names]);
+  const drawn = useMemo(() => (extra ? [...repeatersDrawn, extra] : repeatersDrawn), [repeatersDrawn, extra]);
   useEffect(() => {
     engine?.setOverlay(RANGE_SOURCE, drawn.length > 0 ? rangesData(drawn) : EMPTY);
     setRangesShown(engine ? drawn : []);
@@ -401,7 +409,77 @@ export function useRepeaterRange({
     ) : null;
   // At most three quarters of a wide screen: the outline is fitted into the map beside it, and needs the rest.
   const cardClass = placed && on ? "md:max-h-[min(40rem,75vh)] md:overflow-y-auto md:overscroll-contain" : undefined;
-  return { control, foldButton, folded: foldedCard, cardClass, show };
+  const notice =
+    !repeater && repeatersDrawn.length > 0 ? (
+      <ShownRangesNotice
+        names={repeatersDrawn.map((one) => one.name)}
+        reach={repeatersDrawn.some((one) => isReachDrawn(one.range))}
+        typical={repeatersDrawn.some((one) => (typicalOf(one.range) ?? 0) > 0 && !typicalStopsAtTerrain(one.range))}
+        onHide={hideAll}
+      />
+    ) : null;
+  return { control, foldButton, folded: foldedCard, cardClass, show, notice };
+}
+
+/**
+ * The repeaters' ranges drawn with no card open, in one line under the search box (as the grey line's key is): whose
+ * they are, their key behind a button, and a way to hide them all. Without it the shading, once a card was closed or
+ * the page reloaded, said nothing of whose it was or what its colours meant, and nothing on the map took it away.
+ */
+function ShownRangesNotice({
+  names,
+  reach,
+  typical,
+  onHide,
+}: {
+  names: readonly string[];
+  reach: boolean;
+  typical: boolean;
+  onHide: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const keyId = useId();
+  const many = names.length > 1;
+  return (
+    <section
+      aria-label="Estimated ranges shown"
+      className={cn(mapSurface, "pointer-events-auto grid w-full gap-1.5 px-3 py-1.5 md:max-w-[24rem]")}
+    >
+      <div className="flex items-center gap-1">
+        <p className="min-w-0 flex-1 text-small text-ink">
+          <span className="font-semibold">{many ? "Estimated ranges" : "Estimated range"}</span>: {listed(names)}
+        </p>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-expanded={open}
+          aria-controls={open ? keyId : undefined}
+          onClick={() => setOpen(!open)}
+          className="text-primary"
+        >
+          Key
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={many ? "Hide the estimated ranges" : "Hide the estimated range"}
+          onClick={onHide}
+          className="-mr-1.5 text-primary"
+        >
+          Hide
+        </Button>
+      </div>
+      {open ? (
+        <div id={keyId} className="grid gap-1 pb-1">
+          <RangeKey typical={typical} reach={reach} />
+          <p className="text-micro text-ink-muted">
+            {reach ? "Where a handheld should get into each repeater." : "The ground in sight of each repeater."}
+            {many && reach ? " Where their reaches overlap, the colour is the strongest of them." : ""} Press a repeater for its own.
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 const STATION_OPTIONS = RANGE_STATIONS.map((station) => ({ value: station.id, label: station.name }));

@@ -182,7 +182,10 @@ at least half of all directions are still within reach); **Why this shape: look 
 direction** shows the cross-section along any bearing. The cross-section is read more finely
 than the shading (every 10 to 250 m along 720 bearings), so right at the edge of a shaded
 patch the two can be a reading apart; where they are, the view says so under its verdict. Up to eight ranges can be on;
-**Hide all ranges** clears them.
+**Hide all ranges** clears them. A range stays on the map after its card is closed, and after a
+reload; while no repeater's card is open, a line under the search box names the repeaters
+whose ranges are drawn ("Estimated ranges: GB3XX and GB3YY"), with **Key** for what the
+colours and lines mean and **Hide** to clear them all.
 
 On the map:
 

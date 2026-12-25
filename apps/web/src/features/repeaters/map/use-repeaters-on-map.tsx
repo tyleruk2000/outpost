@@ -49,6 +49,8 @@ export interface RepeatersOnMap {
   card: ReactNode | null;
   /** The open repeater's estimated range is drawn and its card folded to one line: on a phone the readout steps aside for the outline. */
   ranging: boolean;
+  /** Ranges drawn with no repeater's card open: whose they are, their key and Hide, for under the search box. */
+  notice: ReactNode | null;
 }
 
 /** The end of a line-of-sight path that a repeater makes, named so that the check says what its position is worth. */
@@ -362,5 +364,11 @@ export function useRepeatersOnMap({
     }
   }
 
-  return { on, setOn, card, ranging: Boolean(card && range.folded && card === range.folded) };
+  return {
+    on,
+    setOn,
+    card,
+    ranging: Boolean(card && range.folded && card === range.folded),
+    notice: selectedId ? null : range.notice,
+  };
 }
