@@ -53,6 +53,15 @@ part that waits for a person.
   Turn it off and update again: it should be gone.
 - [ ] **Start Outpost from the drive** on another computer, change a page, highlight a
   passage in a reference collection, and **Bring changes back** at home.
+- [ ] **Pull the drive out in the middle of a download.** On the Pi, start writing a
+  portable drive (or any download to a location on a USB drive) and pull the drive out
+  while an item is downloading. The write should stop, saying the drive is not connected,
+  and **Storage** should show the location as disconnected. Then look at the empty folder
+  it was mounted at (`ls` the mount point): nothing should have been written there, on the
+  Pi's card. Plug it back in, choose **Try again**, and see it carry on from the partial
+  file rather than start again ([portable.md](../portable.md),
+  [storage.md](../storage.md#what-happens-when-a-drive-is-unplugged)). Only a removed folder
+  has stood in for a pulled drive so far.
 
 ## A Quansheng UV-K5
 
