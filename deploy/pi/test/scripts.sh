@@ -228,6 +228,44 @@ else
   fail "install.sh --help does not say what the readsb step downloads and runs, or how to leave it out"
 fi
 
+# ── decoders.sh: the error for a start it refuses says why ───────────────────
+# Run as your own user on a stand-in Pi: stat, setpriv and mv (for -T) as Linux has them, systemctl that starts
+# nothing, Dire Wolf installed, and a sound card only where a case plugs one in. Nothing is started or written outside
+# the folder: each refused start stops before the runner is written.
+bin="$SCRATCH/decoders-bin"
+mkdir -p "$bin"
+printf '#!/bin/sh\nid -u\n' >"$bin/stat"
+printf '#!/bin/sh\nwhile [ "$#" -gt 0 ] && [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n' >"$bin/setpriv"
+printf '#!/bin/sh\nargs=""\nfor a in "$@"; do [ "$a" = -T ] || [ "$a" = -fT ] || args="$args \\"$a\\""; done\neval "set -- $args"\nexec /bin/mv -f "$@"\n' >"$bin/mv"
+printf '#!/bin/sh\nexit 1\n' >"$bin/systemctl"
+printf '#!/bin/sh\nexit 0\n' >"$bin/direwolf"
+printf '#!/bin/sh\nexit 0\n' >"$bin/lsusb"
+chmod +x "$bin"/*
+mkdir -p "$SCRATCH/decoders-card"
+printf '#!/bin/sh\necho "card 1: Device [USB Audio Device], device 0: USB Audio [USB Audio]"\n' >"$SCRATCH/decoders-card/arecord"
+chmod +x "$SCRATCH/decoders-card/arecord"
+decoders_error() { # decoders_error REQUEST [EXTRA_PATH]: the error status.json gives for one request
+  local folder
+  folder="$(mktemp -d "$SCRATCH/decoders.XXXXXX")"
+  printf '%s\n' "$1" >"$folder/request"
+  PATH="${2:+$2:}$bin:/usr/bin:/bin" sh "$REPO/deploy/pi/decoders.sh" "$folder" >/dev/null 2>&1
+  sed -nE 's/^\{"at":[0-9]+,"error":(null|"[^"]*"),.*/\1/p' "$folder/status.json" 2>/dev/null
+}
+none_named="$(decoders_error "start direwolf -")"
+none_plugged_named="$(decoders_error "start direwolf plughw:1,0")"
+card_none_named="$(decoders_error "start direwolf -" "$SCRATCH/decoders-card")"
+card_other_named="$(decoders_error "start direwolf plughw:2,0" "$SCRATCH/decoders-card")"
+refreshed="$(decoders_error "refresh direwolf -")"
+if [ "$none_named" = '"No sound device or radio is plugged in. Plug one in, look again, and choose it from the list."' ] &&
+  [ "$none_plugged_named" = '"That device is not plugged in now. Look again and choose from the list."' ] &&
+  [ "$card_none_named" = '"No device was chosen. Choose a sound device or radio from the list."' ] &&
+  [ "$card_other_named" = '"That device is not plugged in now. Look again and choose from the list."' ] &&
+  [ "$refreshed" = null ]; then
+  pass "decoders.sh says no device is plugged in, none was chosen, or the one named is gone, each when it is so"
+else
+  fail "decoders.sh errors: none named [$none_named], named with none plugged in [$none_plugged_named], none named with a card [$card_none_named], another named [$card_other_named], refresh [$refreshed]"
+fi
+
 # ── install.sh gives the container the Pi's time zone ────────────────────────
 mkdir -p "$SCRATCH/zone"
 printf '#!/bin/sh\n[ "$1 $2 $3" = "show -p Timezone" ] && echo Europe/London\n' >"$SCRATCH/zone/timedatectl"

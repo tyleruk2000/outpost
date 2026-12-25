@@ -120,6 +120,13 @@ elif [ -f request ]; then
       start)
         if ! command -v "$(binary_of "$decoder")" >/dev/null 2>&1; then
           error="$decoder is not installed on this Pi."
+        elif [ -z "$device" ] || [ "$device" = "-" ]; then
+          # Asked to start with no device named: whether there is one to choose says what to do.
+          if [ -z "$({ sound_devices; sdr_devices; } | head -n 1)" ]; then
+            error="No sound device or radio is plugged in. Plug one in, look again, and choose it from the list."
+          else
+            error="No device was chosen. Choose a sound device or radio from the list."
+          fi
         elif ! listed "$device"; then
           error="That device is not plugged in now. Look again and choose from the list."
         else

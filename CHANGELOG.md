@@ -624,7 +624,9 @@ entry below says so where it applies; in short:
 - **Radio decoders on a Pi.** `--decoders --no-readsb` installs Dire Wolf and the switch
   service without running readsb's install script; the help says what that step
   downloads and runs as root. On a Pi 5 the switch in Outpost reached the Pi's helper and
-  said so when no sound device was plugged in; no radio has been attached yet. A
+  said so when no sound device was plugged in; no radio has been attached yet. Starting a
+  decoder with no device chosen says whether there is one to choose, rather than that the
+  device is no longer plugged in. A
   position past a pole or the date line, from any source, is dropped and the station
   kept.
 - **Less memory and quieter logs.** The packaged server starts sooner and holds less
