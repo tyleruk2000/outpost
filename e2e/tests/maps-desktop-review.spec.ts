@@ -287,3 +287,45 @@ test.describe("Measure and Print at 1440 by 900", () => {
     await picture(page, "print-in-panel");
   });
 });
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]) {
+  test.describe(`Back on Maps at ${size.width} by ${size.height}`, () => {
+    test.use({ viewport: size });
+
+    test("steps out of the task in hand before it leaves Maps (outpost-tsev)", async ({ page }) => {
+      test.setTimeout(120_000);
+      // Come from another screen, as a person would: Back with nothing in hand goes there.
+      await page.goto("/notes");
+      await expect(page.getByRole("heading", { level: 1, name: "Notes" })).toBeVisible();
+      await page.goto(VIEW);
+      await mapAtRest(page);
+      const map = (await page.locator(".outpost-touch").boundingBox())!;
+      const centre = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+
+      for (const task of [
+        { tool: "Measure a distance", card: "Measure" },
+        { tool: "Print or save as PDF", card: "Print or save as PDF" },
+        { tool: "Draw a route", card: null },
+        { tool: "Line of sight", card: null },
+      ]) {
+        await takeUpTool(page, task.tool);
+        const inHand = page.getByRole("button", { name: /^Tools: .*, in hand$/ });
+        await expect(inHand, task.tool).toBeVisible();
+        // A press on the map for the tools that take one: what Back would lose.
+        if (task.tool === "Draw a route") await page.mouse.click(centre.x + 40, centre.y + 30);
+        await page.goBack();
+        await expect(page, `${task.tool}: still on Maps`).toHaveURL(/\/maps/);
+        // A route with a point not saved asks first, as its ✕ does.
+        if (task.tool === "Draw a route") await page.getByRole("button", { name: "Discard route" }).click();
+        await expect(inHand, `${task.tool}: put down`).toHaveCount(0);
+        if (task.card) await expect(page.getByRole("heading", { name: task.card, exact: true })).toHaveCount(0);
+      }
+      // Nothing in hand: Back leaves Maps, as it did.
+      await page.goBack();
+      await expect(page).toHaveURL(/\/notes/);
+    });
+  });
+}

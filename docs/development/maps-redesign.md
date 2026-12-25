@@ -373,7 +373,9 @@ saved route's page stays, as a saved road route's Details).
   `PlaceBar`, Measure, Draw and its Details, Line of sight, Print, Find in layers, Keep a map
   of…, Find a route), Directions' picker, choosing on the map, a step and its pages, a page of
   the sheet (Places, Routes, Sun, a route's page), the Layers sheet and its Offline maps page,
-  the Tools sheet and Nearest. The Maps screen attaches it on a phone (`useBackStack`).
+  the Tools sheet and Nearest. The Maps screen attaches it on a phone (`useBackStack`), and since
+  outpost-tsev on a wide screen too, where a tool's card, Line of sight and a route being drawn
+  are what Back closes before it leaves Maps.
 - **Press to move the cross** (`MapEngine.moveCrossTo`, `pressMovesCross` in `task/task.ts`):
   while Directions chooses on the map, or a place is put where the cross is (placed or moved),
   a press glides the map (200 ms, at once with reduced motion) until the cross is on it.

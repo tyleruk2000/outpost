@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
-import { useBackStack } from "./back/use-back";
+import { useBackLayer, useBackStack } from "./back/use-back";
 import { phonePage } from "./browse/sheet-page";
 import { toolListsOf } from "./browse/tool-lists";
 import { useBrowse } from "./browse/use-browse";
@@ -123,7 +123,9 @@ export default function MapsPage() {
     onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
-  useBackStack(!isDesktop);
+  // Back closes the last thing opened on Maps (back/use-back.ts) on every screen. It was attached on a phone only, and on
+  // a wide screen Back left Maps in the middle of Print, Measure or a route being drawn (outpost-tsev).
+  useBackStack(true);
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
   /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
   const findLayers = useFindInLayers();
@@ -239,6 +241,12 @@ export default function MapsPage() {
     // Defined further down, with the device's position.
     hereNow: () => hereNow(),
   });
+
+  // On a wide screen a card stands for most tools, and Back closes it as its ✕ does (MapCard). Line of sight has the panel
+  // once its points are chosen, and a route being drawn has it while Routes shows: no card, so the tool itself is what
+  // Back puts down (on a phone each is a task with a bar, which does the same: radio/sight-task.tsx, draw/draw-task.tsx).
+  useBackLayer(isDesktop && tool === "sight" ? "task:sight" : null, leaveTool);
+  useBackLayer(isDesktop && routeDraft ? "task:draw" : null, () => closeDrawing());
 
   useMapGestures({
     ...{ sheet, hand, asks, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack, startPlace },

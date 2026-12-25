@@ -78,6 +78,8 @@ foot. Quick search is the first row of **More** in the bar of screens.
   leaves Maps with the recording still running ([map-routes.md](map-routes.md)). A
   place with a change not saved asks first, as ✕ does; **Keep editing** keeps it, and Back
   asks again. Forward does not bring back what Back closed. After a reload, Back leaves Maps.
+  On a wider screen the browser's Back does the same: it puts down the tool in hand (Measure,
+  Print, Line of sight, a route being drawn) and closes a card before it leaves Maps.
 
 An **iPad held upright** (or any screen 768 to 1023 px wide pressed with a finger) has the
 phone's bar, map and sheet, with the sheet as a panel at the leading edge of the map rather

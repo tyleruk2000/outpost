@@ -1,9 +1,9 @@
 /**
  * Back on Maps, for components (back-stack.ts says how it works). The Maps screen calls
- * `useBackStack(phone)` once; each thing that can be opened calls `useBackLayer(key, close)`
- * while it is open (a null key while it is not), with what its own way out does. A close that
- * asks a question first answers "refused"; the question's "keep" calls `keepOpen()` inside its
- * press. There is one history in a tab, so there is one stack; elsewhere, and on a wide screen,
+ * `useBackStack(true)` once, on every size of screen; each thing that can be opened calls
+ * `useBackLayer(key, close)` while it is open (a null key while it is not), with what its own way
+ * out does. A close that asks a question first answers "refused"; the question's "keep" calls
+ * `keepOpen()` inside its press. There is one history in a tab, so there is one stack; elsewhere
  * nothing is attached and registering does nothing.
  */
 import { useEffect, useRef } from "react";
@@ -27,7 +27,7 @@ function theStack(): BackStack {
 /** A name for this visit of Maps: no `crypto.randomUUID` at a plain http address. */
 const visitName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
-/** Keeps the history in step with what is open on Maps, while `enabled` (a phone, or a tablet held as one). */
+/** Keeps the history in step with what is open on Maps, while `enabled`. */
 export function useBackStack(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
@@ -46,8 +46,8 @@ export function useBackStack(enabled: boolean): void {
       window.removeEventListener("popstate", onPop);
       window.removeEventListener("pointerdown", touched, { capture: true });
       window.removeEventListener("keydown", touched, { capture: true });
-      // Still on Maps (a phone turned into a wide screen): its entries are taken back. Gone to another screen: the
-      // history has moved on already.
+      // Still on Maps (no longer enabled): its entries are taken back. Gone to another screen: the history has moved on
+      // already.
       own.detach(window.location.pathname === page);
     };
   }, [enabled]);
