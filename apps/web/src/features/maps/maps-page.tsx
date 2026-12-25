@@ -242,7 +242,7 @@ export default function MapsPage() {
     hereNow: () => hereNow(),
   });
 
-  // On a wide screen a card stands for most tools, and Back closes it as its ✕ does (MapCard). Line of sight has the panel
+  // On a wide screen a card stands for most tools, and Back closes it as its close button does (MapCard). Line of sight has the panel
   // once its points are chosen, and a route being drawn has it while Routes shows: no card, so the tool itself is what
   // Back puts down (on a phone each is a task with a bar, which does the same: radio/sight-task.tsx, draw/draw-task.tsx).
   // Print's card arrives a moment after the tool is taken up (it is fetched then): the tool takes the Tools popover's

@@ -397,7 +397,7 @@ export function usePointRange({
       title="Estimated radio range"
       onClose={close}
       back={false}
-      // Escape closes it as its ✕ does: held to Back's rule, it took no Escape at all (outpost-6dsx).
+      // Escape closes it as its close button does: held to Back's rule, it took no Escape at all (outpost-6dsx).
       escapeCloses
       closeLabel="Stop showing this range"
       action={
