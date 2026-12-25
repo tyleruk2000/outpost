@@ -229,6 +229,17 @@ export function MapsBody(props: MapsBodyProps) {
     >
       {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
       {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
+      {/* The panel beside the map comes first in the page, and with Directions and the Maps list in it Tab took some 60
+          stops to reach the map: the first stop on Maps goes straight to it, as Skip to content does to the page (outpost-deh2). */}
+      {isDesktop && panel.open && engine ? (
+        <button
+          type="button"
+          onClick={() => engine.focus()}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-(--z-tooltip) focus:rounded-control focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-ink"
+        >
+          Skip to the map
+        </button>
+      ) : null}
       {isDesktop && panel.open ? (
         <DesktopPanel ref={setPanelBox} onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>
           {panelBody}
