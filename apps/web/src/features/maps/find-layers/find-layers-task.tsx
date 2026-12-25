@@ -103,6 +103,7 @@ export function FindLayersBar({
       value={find.text}
       onChange={find.setText}
       closeLabel="Stop finding in layers"
+      maxLength={200}
       onClose={onClose}
       rows={rows}
       rowsScrollTop={scrolled.current.text === find.text ? scrolled.current.top : 0}

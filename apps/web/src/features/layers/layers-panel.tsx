@@ -243,6 +243,7 @@ export function LayersPanel({
               onChange={(event) => setText(event.target.value)}
               placeholder="Find in the reference layers"
               aria-label="Find in the reference layers"
+              maxLength={200}
               className="pl-8"
             />
           </div>

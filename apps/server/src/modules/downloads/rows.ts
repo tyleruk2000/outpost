@@ -154,7 +154,7 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
  * Whether the person chose to keep this download's file for itself, beyond what is read out of it. A download
  * says so in its own words, as the module that started it wrote them:
  *
- * - a country file (`meta.countryFile.keep`): "keep the source file" in Add a place and Map data (`keep` on
+ * - a country file (`meta.countryFile.keep`): "keep the source file" in Keep a map and Map data (`keep` on
  *   `/api/maps/data/add`, optionally remembered as `maps.countryFileKeep`), and "keep the file" on Places to find;
  * - a road extract from before country files (`meta.roads.keepExtract`);
  * - a places file from before country files (`meta.reference.options.keep` of "file").

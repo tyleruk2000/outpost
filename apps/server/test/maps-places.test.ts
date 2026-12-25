@@ -565,6 +565,18 @@ describe("installing a places dataset", () => {
 });
 
 describe("searching places", () => {
+  it("refuses a search longer than it reads in words, not the validator's", async () => {
+    const long = await app.api("GET", `/api/maps/places?q=${"a".repeat(201)}`);
+    expect(long.status).toBe(400);
+    expect(long.body.error.message).toBe("q: Search for 200 characters at most.");
+    const where = await app.api("GET", `/api/maps/data/where?q=${"a".repeat(121)}`);
+    expect(where.status).toBe(400);
+    expect(where.body.error.message).toBe("q: Search for 120 characters at most.");
+    const layers = await app.api("GET", `/api/reference/search?q=${"a".repeat(201)}`);
+    expect(layers.status).toBe(400);
+    expect(layers.body.error.message).toBe("q: Search for 200 characters at most.");
+  });
+
   beforeEach(async () => {
     await install();
   });

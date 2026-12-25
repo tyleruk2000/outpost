@@ -107,7 +107,7 @@ const flag = z
   .transform((value) => value === "1" || value === "true");
 
 const placesQuery = z.object({
-  q: z.string().max(200).default(""),
+  q: z.string().max(200, "Search for 200 characters at most.").default(""),
   limit: z.coerce.number().int().min(1).max(50).optional(),
   near: z
     .string()

@@ -122,6 +122,7 @@ export function KeepBar({ keep, onClose }: { keep: KeepMap; onClose: () => void 
       value={keep.text}
       onChange={keep.setText}
       closeLabel="Stop keeping a map"
+      maxLength={120}
       onClose={onClose}
       rows={rows}
     />

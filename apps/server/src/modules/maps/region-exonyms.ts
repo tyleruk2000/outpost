@@ -1,6 +1,6 @@
 /**
  * English names for the parts of countries that Geofabrik names in their own language
- * ("Bayern", "Cataluña"), so that "Bavaria" finds Bayern in Add a place, before and after
+ * ("Bayern", "Cataluña"), so that "Bavaria" finds Bayern in Keep a map, before and after
  * Geofabrik's list of regions is read. Each is keyed by Geofabrik's own id for the part, as
  * in its download addresses (download.geofabrik.de/europe/germany/bayern-latest.osm.pbf).
  * Only names in common English use; a part whose English name is its Geofabrik name (or is

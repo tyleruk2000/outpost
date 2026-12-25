@@ -23,6 +23,7 @@ export function SuggestBar({
   rows,
   rowsScrollTop,
   onRowsScroll,
+  maxLength,
   autoFocus = true,
 }: {
   /** The task's name, its heading for a screen reader: the field's name when left out. */
@@ -43,6 +44,8 @@ export function SuggestBar({
   /** Where the rows were scrolled to when they last went: they come back there (`onRowsScroll` says where that is). */
   rowsScrollTop?: number;
   onRowsScroll?: (top: number) => void;
+  /** The most the search behind it reads (200 for the map's and the layers'), so that a long paste is cut, not refused. */
+  maxLength?: number;
   autoFocus?: boolean;
 }) {
   const field = useRef<HTMLInputElement>(null);
@@ -82,6 +85,7 @@ export function SuggestBar({
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="search"
+            maxLength={maxLength}
             onChange={(event) => onChange(event.target.value)}
             className="h-11 min-w-0 flex-1 bg-transparent px-2 text-body text-spine-ink placeholder:text-spine-ink-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
           />

@@ -864,7 +864,7 @@ export function createMapDataUpdates(ctx: AppContext, client: HttpClient, osName
 
 export const mapDataWhereSchema = z
   .object({
-    q: z.string().trim().max(120).optional(),
+    q: z.string().trim().max(120, "Search for 120 characters at most.").optional(),
     lat: z.coerce.number().min(-90).max(90).optional(),
     lon: z.coerce.number().min(-180).max(180).optional(),
     countries: z

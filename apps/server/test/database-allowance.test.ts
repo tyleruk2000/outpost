@@ -1,6 +1,6 @@
 /**
  * What reading a source file is allowed in the database, as an upper bound: the server reserves
- * room by it (an estimate's databaseBytes) and Add a place shows each kind's "up to". Checked
+ * room by it (an estimate's databaseBytes) and Keep a map shows each kind's "up to". Checked
  * against Monaco's real extract of 16 November 2026, which the figures were worked out from
  * (708,123 bytes: 84 places of food and supplies, 23 of the five point layers between them).
  * The made-up extracts of the stand-ins are a few hundred bytes with a place or two: no measure

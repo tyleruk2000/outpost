@@ -3,7 +3,7 @@
  * the `places` table beside GeoNames and OS Open Names, so that a street missing from those is
  * found by name (street-names-read.ts says what a street is and how ways become streets).
  *
- * Read only on a press: Add a place with "Street names from OpenStreetMap" ticked, "Add street
+ * Read only on a press: Keep a map with "Street names from OpenStreetMap" ticked, "Add street
  * names" on a country's row, or Update of what the country holds, as one more step of the read
  * of its source file (country-files.ts). Nothing is read on upgrade or on its own.
  *

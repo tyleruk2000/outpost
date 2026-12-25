@@ -2,7 +2,7 @@
  * Map data by place: each country one place whose Map, Routes, Nearby places and Walk/cycle say
  * where they stand in one word; drawn areas and the world's basics apart; a download that feeds
  * two bundles counted once; sets made once (ageless) never "over a year old". And "Where?" for
- * Add a place, answered offline: countries by name, parts once Geofabrik's list is read, the
+ * Keep a map, answered offline: countries by name, parts once Geofabrik's list is read, the
  * country of a point, several countries from a link.
  */
 import http from "node:http";
@@ -100,7 +100,7 @@ describe("places from the rows", () => {
     expect(france.sourceFile?.downloadId).toBe("d1");
     // On disk: the map, terrain and names; the download is not yet.
     expect(france.sizeBytes).toBe(300);
-    // A drawn area always offers a map and its nearby places, as Add a place does for an area.
+    // A drawn area always offers a map and its nearby places, as Keep a map does for an area.
     expect(places[1]!.bundles.map((bundle) => bundle.kind)).toEqual(["map", "nearby"]);
     expect(places[1]!.items).toHaveLength(2);
     expect(places[2]!.bundles.map((bundle) => [bundle.kind, bundle.state])).toEqual([

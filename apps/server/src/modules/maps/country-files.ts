@@ -60,7 +60,7 @@ export interface CountryFileWork {
   roads: boolean;
   /** The places pack to read, or null for none. */
   reference: ReferenceMeta | null;
-  /** Walking and cycling to build from the file once it is kept (Add a place's tick), and where the build works. */
+  /** Walking and cycling to build from the file once it is kept (Keep a map's tick), and where the build works. */
   streets?: { workLocationId: string | null } | null;
   /** Its named streets to read into place search (street names from OpenStreetMap, street-names.ts). */
   streetNames?: boolean;
@@ -440,7 +440,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
   });
 
   /**
-   * Walking and cycling asked for in Add a place, built from the file now kept. While another build is
+   * Walking and cycling asked for in Keep a map, built from the file now kept. While another build is
    * under way it waits for it, and Offline maps says so; one that cannot start at all is said in the log,
    * and its row on Offline maps still offers it.
    */

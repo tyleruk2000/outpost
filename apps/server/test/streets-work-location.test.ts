@@ -93,7 +93,7 @@ describe("where a walking and cycling build works", () => {
     expect(onShare()).toEqual(["notes.txt"]);
   });
 
-  it("refuses it from Add a place too, before any source file is fetched", async () => {
+  it("refuses it from Keep a map too, before any source file is fetched", async () => {
     const refused = await app.api("POST", "/api/maps/data/add", {
       regionId: KENT,
       kinds: ["extract"],
@@ -116,7 +116,7 @@ describe("where a walking and cycling build works", () => {
   });
 
   it("works on this device's own disk where a network share was remembered from before, and says so once", async () => {
-    // As a download kept for Add a place hands it on, or a build queued by an Outpost from before this one.
+    // As a download kept for Keep a map hands it on, or a build queued by an Outpost from before this one.
     const { jobId } = app.ctx.services.streets.tiles.buildOrWait({ regions: [KENT], workLocationId: nas.id });
     await waitFor(() => fs.existsSync(request()), "the request", 10_000);
     const asked = JSON.parse(fs.readFileSync(request(), "utf8"));

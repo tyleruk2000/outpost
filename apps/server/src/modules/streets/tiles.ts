@@ -369,11 +369,11 @@ export interface StreetsTiles {
   build(input: { regions: string[]; workLocationId?: string }): { jobId: string; estimate: StreetsEstimate };
   /**
    * Refuses, in words, a storage location a build may not work on: one not known, not connected, or a network
-   * share. For a choice made now (Add a place checks it before a source file is fetched).
+   * share. For a choice made now (Keep a map checks it before a source file is fetched).
    */
   assertWorkLocation(locationId: string): void;
   /**
-   * A build asked for as a consequence of something else (Add a place, once the source file is kept):
+   * A build asked for as a consequence of something else (Keep a map, once the source file is kept):
    * started now with the streets in use kept, or, while another build runs, kept waiting and started
    * once that one has finished. Offline maps says it is waiting. Its work location was chosen before (and
    * checked then): a network share named still, from before a build could not work on one, is not refused
@@ -471,7 +471,7 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
   function estimate(regionIds: string[], coming: NonNullable<StreetsEstimateRequest["coming"]> = []) {
     const files = [
       ...(regionIds.length > 0 || coming.length === 0 ? chosen(regionIds) : []),
-      // Files on their way (Add a place downloads them first): their size as Check size found it.
+      // Files on their way (Keep a map downloads them first): their size as Check size found it.
       ...coming.map((c) => ({ ...c, dataDate: null })),
     ];
     return estimateBuild(

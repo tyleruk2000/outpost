@@ -300,7 +300,7 @@ export interface MapDataPlace {
   locations: string[];
   /** How many of its items are over a year old (ageless sets left out). */
   stale: number;
-  /** A drawn area's box, where its items say it: what Add a place adds more to. */
+  /** A drawn area's box, where its items say it: what Keep a map adds more to. */
   bbox?: [number, number, number, number] | null;
 }
 
@@ -350,7 +350,7 @@ export interface MapDataAddRequest {
   locationId?: string;
   /** The country file once read: keep it (true) or delete it (false). Required whenever a country file is involved. */
   keep?: boolean;
-  /** Only when the person chose a new default in Add a place. */
+  /** Only when the person chose a new default in Keep a map. */
   remember?: boolean;
   /** For places to find: the layers to read; the five safety layers and food and supplies when left out. */
   layers?: string[];

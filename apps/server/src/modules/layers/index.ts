@@ -74,7 +74,7 @@ const filterQuery = z.object({ layers: list(REFERENCE_LAYERS), countries: codes,
 const overlayQuery = filterQuery.extend({ bbox, zoom: z.coerce.number().min(0).max(24) });
 const atQuery = filterQuery.extend({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) });
 const searchQuery = filterQuery.extend({
-  q: z.string().max(200).default(""),
+  q: z.string().max(200, "Search for 200 characters at most.").default(""),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   /** "lat,lon": the nearest first, each with its distance and the town it is in or near. */
   near: z

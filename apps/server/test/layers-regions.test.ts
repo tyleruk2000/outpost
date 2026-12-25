@@ -322,7 +322,7 @@ describe("a region on a real test server", () => {
       covers: { type: "part", name: "Ohio", regionId: "us/ohio" },
     });
     // The summary's countries are where any place of a layer is: the United States has some. It is not what a country
-    // holds whole, which Add a place and Offline maps take from each set's coverage instead.
+    // holds whole, which Keep a map and Offline maps take from each set's coverage instead.
     const summary = (await app.api("GET", "/api/reference/layers")).body as ReferenceLayersResponse;
     expect(summary.layers.find((layer) => layer.id === "food")?.countries).toEqual(["US"]);
   });

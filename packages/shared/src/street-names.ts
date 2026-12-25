@@ -13,7 +13,7 @@ export const OSM_STREETS_CREDIT = "© OpenStreetMap contributors";
 
 /**
  * What street names take in Outpost's database for each byte of the source file they are read
- * from, at most: an upper bound, for the size Add a place says before anything is downloaded.
+ * from, at most: an upper bound, for the size Keep a map says before anything is downloaded.
  * An estimate, not a measurement of a real country (docs/map-places.md): about 230 bytes a
  * street, measured on a made-up file, times about a million streets for the United Kingdom's
  * 2.3 GB file is about 0.1 of the file; set a little above that.

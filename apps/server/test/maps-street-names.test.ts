@@ -189,7 +189,7 @@ describe("street names in place search", () => {
       OUTPOST_OS_DOWNLOADS_URL: osStandIn.base,
     });
     expect((await app.api("POST", "/api/reference/regions")).status).toBe(200);
-    // OS Open Names, as Add a place fetches it for Great Britain.
+    // OS Open Names, as Keep a map fetches it for Great Britain.
     expect((await app.api<OsNamesCheck>("POST", "/api/maps/places/os-names/check")).status).toBe(200);
     const started = await app.api("POST", "/api/maps/places/os-names", {});
     expect(started.status).toBe(200);

@@ -252,7 +252,7 @@ describe("one country file for roads and places", () => {
         .map((pack) => [...(pack.request?.layers ?? [])].sort());
     const held = (await layersOf())[0]!;
     expect(held).toEqual(expect.arrayContaining(["hospitals", "food"]));
-    // Waymarked routes, from Add a place › Nearby places › Which kinds: read from the kept file, nothing downloaded.
+    // Waymarked routes, from Keep a map › Nearby places › Which kinds: read from the kept file, nothing downloaded.
     const added = await app.api("POST", "/api/maps/data/add", { regionId: "monaco", kinds: ["places"], keep: true, layers: ["routes"] });
     expect(added.status, JSON.stringify(added.body)).toBe(200);
     expect(added.body.downloadIds).toEqual([]);
