@@ -291,7 +291,9 @@ that, the rounds are smaller and there are more of them: the read takes longer, 
 not stop. The United Kingdom (2.29 GB) with every kind ticked took 3 minutes 10 seconds
 and 430 MB of memory in all on a Mac. On a Raspberry Pi 5 with 8 GB and an SD card,
 England with all eight kinds (1.73 GB) took 31 minutes including the download, under
-Outpost's 1 GB limit. The server was slow to answer at times. See the
+Outpost's 1 GB limit. The server was slow to answer at times then; on a Mac, with a
+made-up set of the same size, nothing now holds it up for more than a fraction of a second,
+but that has not been timed on the Pi yet. See the
 [measurements](development/pi-only-review.md) under M9. Germany's whole-country
 file is on another host, which Outpost does not follow: choose its Länder.
 

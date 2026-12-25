@@ -549,10 +549,15 @@ entry below says so where it applies; in short:
   page) and a 367 MB PDF was read, all within Outpost's 1 GB. Reading nearby places for
   England with every kind took 31 minutes including the download. Outpost now sets
   matches aside on disk, writes paths in smaller batches and allows for a busy server
-  when checking whether a drive is still connected. Once such a set is made visible,
-  copying the database's log, reading the set's figures for the list and removing it no
-  longer hold up other requests; making it visible still does, for about a second on a
-  Mac, and has not been timed on the Pi since. Workers that
+  when checking whether a drive is still connected. Such a set no longer holds up other
+  requests while it is read in, checked for duplicates, made visible, replaced or removed:
+  it is written under its own id and held back until a change of a few rows shows it
+  whole, the database's log is copied by a worker, Wikidata's items are matched against it
+  in slices, and its removal goes in turns of about 20 ms. On a Mac, with a made-up set of
+  England's size (523,614 records), the longest any step held other requests went from
+  125 s (Wikidata's nuclear sites after it) and 18 s (reading it again) to under 0.2 s of
+  the server's own work, with the same records kept and the same duplicates hidden. It
+  has not been timed on the Pi since. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost
   stopped can be tried again without fetching it, and goes with its download when removed,

@@ -1537,7 +1537,7 @@ export const referenceFeatures = sqliteTable(
   "reference_features",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    /** The collection of the pack, or "pending:<download id>" while one is being installed. */
+    /** The collection of the pack: its own id from the start, held back in `reference_unpublished` until published. */
     collectionId: text("collection_id").notNull(),
     /** The adapter that read it: "natural-earth", "ourairports", "osm", "wikidata", "import". */
     provider: text("provider").notNull(),

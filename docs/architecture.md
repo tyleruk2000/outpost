@@ -108,7 +108,12 @@ reading GPX (a streaming reader whose memory is bounded by the points kept) run 
 worker threads. So do the count of what each map layer holds and of an installed set of
 nearby places, and the copy of the database's log after a set is made visible
 (`core/wal-checkpoint.ts`, with SQLite's own checkpoint off on the server's connection
-meanwhile); making the set visible is one transaction on the server's thread. Imported Markdown, HTML and text are converted in a child process,
+meanwhile). A set of nearby places is written under its own id and held back by a row in
+`reference_unpublished`; making it visible takes that row out (and puts one in for a set
+it replaces, whose records then go in turns of about 20 ms), so it costs the same for ten
+records as for half a million; its duplicate check works in pages of at most 25 ms, and
+while a set is read in or removed a worker copies the log now and then in place of the
+commits. Imported Markdown, HTML and text are converted in a child process,
 because their memory is not bounded by file size and a worker out of heap can take the
 server with it ([security.md](security.md#files-people-upload)).
 
