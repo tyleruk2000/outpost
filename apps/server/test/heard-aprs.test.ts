@@ -172,6 +172,10 @@ describe("APRS packets written by hand", () => {
     expect(decode("G4ABC>APRS:@991230z5130.00N/00010.00W>")).toHaveProperty("error");
     expect(decode("G4ABC>APRS:!/!!!")).toHaveProperty("error");
     expect(decode("G4ABC>APRS:`abc")).toHaveProperty("error");
+    // Mic-E at 90 degrees and more minutes: past either pole, which the plain reader refuses too.
+    expect(decode("M0ZZZ-9>9059YY:`&X<l00>/Polar")).toHaveProperty("error");
+    expect(decode("M0ZZZ-9>9059PP:`&X<l00>/Polar")).toHaveProperty("error");
+    expect(Math.abs((decode("M0ZZZ-9>9000PP:`&X<l00>/Polar") as AprsPosition).lat!)).toBe(90);
   });
 });
 

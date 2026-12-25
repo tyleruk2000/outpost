@@ -279,7 +279,8 @@ function micE(destination: string, info: string): Located | null {
   const digits = [...dest].map(micEDigit);
   const latDegrees = digits[0]! * 10 + digits[1]!;
   const latMinutes = digits[2]! * 10 + digits[3]! + (digits[4]! * 10 + digits[5]!) / 100;
-  if (latDegrees > 90 || latMinutes >= 60) return null;
+  // 90 degrees and any minutes is past the pole, as the plain reader also refuses.
+  if (latDegrees > 90 || latMinutes >= 60 || (latDegrees === 90 && latMinutes > 0)) return null;
   const lat = (latDegrees + latMinutes / 60) * (micEHigh(dest[3]!) ? 1 : -1);
 
   const bytes = [...info.slice(1, 9)].map((char) => char.charCodeAt(0) - 28);
@@ -291,6 +292,7 @@ function micE(destination: string, info: string): Located | null {
   if (lonMinutes >= 60) lonMinutes -= 60;
   const hundredths = bytes[2]!;
   if (lonDegrees < 0 || lonDegrees > 180 || lonMinutes < 0 || lonMinutes > 59 || hundredths < 0 || hundredths > 99) return null;
+  if (lonDegrees === 180 && (lonMinutes > 0 || hundredths > 0)) return null;
   const lon = (lonDegrees + (lonMinutes + hundredths / 100) / 60) * (micEHigh(dest[5]!) ? -1 : 1);
 
   const sp = bytes[3]!;

@@ -118,6 +118,16 @@ export function createHeardService(ctx: AppContext) {
 
   /** Gathers what was heard of one station until the next flush. */
   function heard(entry: StationWrite, trail: "every" | "sometimes"): void {
+    // Every source's last word on where a station is: a position no map can draw is dropped, the station is not.
+    const { lat, lon } = entry.fields;
+    if ((lat !== undefined && lat !== null) || (lon !== undefined && lon !== null)) {
+      if (!onTheGlobe(lat, lon)) {
+        delete entry.fields.lat;
+        delete entry.fields.lon;
+        delete entry.fields.positionAt;
+      }
+    }
+    entry.reports = entry.reports.filter((report) => onTheGlobe(report.lat, report.lon));
     const id = `${entry.source}:${entry.key}`;
     const report = entry.reports[0];
     if (report && trail === "sometimes") {
@@ -144,6 +154,15 @@ export function createHeardService(ctx: AppContext) {
     sourcesChanged.add(entry.source);
     schedule();
   }
+
+  /** Whether a latitude and longitude are a place on Earth: finite, within the poles and the date line. */
+  const onTheGlobe = (lat: number | null | undefined, lon: number | null | undefined) =>
+    typeof lat === "number" &&
+    typeof lon === "number" &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180;
 
   /** Values that are known, leaving out the ones a message did not carry. */
   const known = <T extends object>(value: T): Partial<T> =>

@@ -282,6 +282,24 @@ describe("heard on the radio", () => {
     expect(body.reports[0]).toMatchObject({ name: "Sam's radio", source: "mesh", snr: 6.5, rssi: -90, hops: 0, direct: true });
   });
 
+  it("never keeps a position past a pole or past the date line, whatever the source said", async () => {
+    const { heard } = app.ctx.services;
+    for (const [id, lat, lon] of [
+      ["!00000001", 90.5, 0],
+      ["!00000002", -91, 0],
+      ["!00000003", 10, 180.5],
+      ["!00000004", Number.NaN, 0],
+    ] as const) {
+      heard.recordMesh({ id, name: id, lat, lon, altitude: null, at: Date.now(), hops: 0, snr: null, rssi: null });
+    }
+    flush();
+    const crafted = (await stations("mesh")).filter((station: { key: string }) => station.key.startsWith("!0000000"));
+    expect(crafted).toHaveLength(4);
+    expect(crafted.every((station: { lat: number | null; lon: number | null }) => station.lat === null && station.lon === null)).toBe(true);
+    const { body } = await app.api("GET", "/api/heard/reports?receiverId=mesh");
+    expect(body.reports.filter((report: { name: string }) => report.name.startsWith("!0000000"))).toEqual([]);
+  });
+
   it("keeps range tests by name", async () => {
     const made = await app.api("POST", "/api/heard/range-tests", {
       name: "Saturday walk",
