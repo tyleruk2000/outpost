@@ -132,7 +132,9 @@ and an area is only as detailed as the map at home.
 2. Choose the detail and whether terrain comes too. Press **Measure the area in view**
    for the exact size (plus up to about 2 MB of lettering and icons).
 3. Press **Keep this area** and keep Outpost open until it says the area is kept. If it
-   is interrupted, **Carry on** fetches only what is missing.
+   is interrupted, **Carry on** fetches only what is missing. If the browser runs out of
+   room part of the way, Outpost says so and "On this phone" lists the area with what it
+   really holds, so you can see what to remove.
 
 One area holds at most 12,000 map tiles, 12,000 terrain tiles and 400 MB, and is refused
 if the browser reports too little room. A whole country usually fits only at less

@@ -42,8 +42,11 @@ import { getKept, type KeptArea, openKept, outOfRoomMessage, putKept, putKeptByt
 
 /** Tiles asked for at once. A browser opens about this many connections to one server. */
 const PARALLEL = 6;
-/** How often the record of an unfinished area is written, in tiles. */
-const RECORD_EVERY = 150;
+/**
+ * How often the record of an unfinished area is written, in tiles: often enough that a tab closed part of the
+ * way leaves a list that says about what is stored (it said "0 tiles" for anything closed before 150).
+ */
+const RECORD_EVERY = 25;
 
 export function measureArea(bbox: Bbox, maxZoom: number, terrain: boolean, signal?: AbortSignal): Promise<MapAreaSize> {
   return api.get<MapAreaSize>(
@@ -288,6 +291,8 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
   let stored = 0;
   let bytes = again ? 0 : start.bytes;
   let next = 0;
+  /** Tiles written by this run, newest last: the first to go when the browser has no room left even for the record. */
+  const written: Array<{ path: string; size: number }> = [];
 
   const record = async (complete: boolean) => {
     if (removed.has(start.id)) return;
@@ -302,6 +307,29 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
   };
   // Said before the first tile is replaced, so that a tab closed part of the way through leaves a true record.
   if (earlier) await record(false);
+
+  /**
+   * The record of how far it came, written when the keeping stops. Out of room, the browser refuses even that small
+   * write, and the list would go on saying what the first record said ("0 tiles, 0 bytes") over tiles that are stored:
+   * the newest tiles are let go, one at a time, until the record fits. False when it could not be written at all.
+   */
+  const recordMakingRoom = async (): Promise<boolean> => {
+    for (;;) {
+      try {
+        await record(false);
+        return true;
+      } catch (error) {
+        const last = outOfRoomMessage(error) ? written.pop() : undefined;
+        if (!last) return false;
+        await cache.delete(last.path).catch(() => undefined);
+        fresh.delete(last.path);
+        bytes -= last.size;
+        stored -= 1;
+        entry.done -= 1;
+        entry.bytes = bytes;
+      }
+    }
+  };
 
   const fetchTile = async (position: Position): Promise<void> => {
     if (have.has(position.path)) {
@@ -328,6 +356,7 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
     const size = await putKeptBytes(cache, position.path, body, headers);
     bytes += size;
     fresh.add(position.path);
+    written.push({ path: position.path, size });
     stored += 1;
     if (position.vector) collectGlyphRanges(encoding === "gzip" ? await gunzip(body) : new Uint8Array(body), ranges);
   };
@@ -383,7 +412,7 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
     toast.success(`“${start.title}” is kept on this ${DEVICE} (${formatBytes(bytes)}).`);
   } catch (error) {
     abort.abort();
-    await record(false).catch(() => undefined);
+    const recorded = await recordMakingRoom();
     if (removed.has(start.id)) return;
     entry.state = error instanceof DOMException && error.name === "AbortError" ? "stopped" : "failed";
     entry.message =
@@ -395,6 +424,9 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
             (again
               ? "The server stopped answering part of the way through. The area is still whole: the tiles that arrived are new and the rest are the copy that was here. Fetch it again when the server is back in reach."
               : "The server stopped answering part of the way through. What was fetched is kept; carry on when it is back in reach."));
+    if (!recorded)
+      entry.message =
+        `${entry.message ?? ""} The list on this ${DEVICE} may say less than is stored; removing the area frees all of it.`.trim();
     if (entry.message) notify.error(`“${start.title}” was not finished. ${entry.message}`);
   }
   publish();
