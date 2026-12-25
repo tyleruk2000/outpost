@@ -21,7 +21,17 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
-import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
@@ -909,6 +919,29 @@ export function ContextMenu({
   const top = Math.max(8, Math.min(point.y, bounds.height - Math.min(height, room) - 8));
   const item =
     "flex w-full items-center rounded-[4px] px-2.5 py-1.5 text-left text-small text-ink hover:bg-surface-strong focus-visible:bg-surface-strong max-md:py-2.5 md:pointer-coarse:py-2.5";
+  // One stop for Tab, as a menu is: the arrow keys, Home and End move between its items, and Tab closes it (outpost-6og7).
+  const menuItem = { type: "button", role: "menuitem", tabIndex: -1, className: item } as const;
+  const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to =
+      event.key === "ArrowDown"
+        ? (at + 1) % items.length
+        : event.key === "ArrowUp"
+          ? (at - 1 + items.length) % items.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? items.length - 1
+              : null;
+    if (to !== null && items.length > 0) {
+      event.preventDefault();
+      items[to]?.focus();
+    } else if (event.key === "Tab") {
+      event.preventDefault();
+      close.current();
+    }
+  };
 
   return (
     <div
@@ -927,50 +960,49 @@ export function ContextMenu({
         pressedInside.current = true;
       }}
       onClickCapture={onClickCapture}
+      onKeyDown={onMenuKey}
     >
       <p className={cn("tabular truncate px-2.5 pt-1.5 font-mono text-micro text-ink-muted", locator ? "pb-0" : "pb-1")}>{coordinates}</p>
       {locator ? <p className="tabular truncate px-2.5 pb-1 text-micro text-ink-muted">Locator {locator}</p> : null}
       {place ? (
-        <button type="button" role="menuitem" className={item} onClick={place.onMove}>
+        <button {...menuItem} onClick={place.onMove}>
           <span className="truncate">Move “{place.name}”</span>
         </button>
       ) : null}
-      <button type="button" role="menuitem" className={item} onClick={onSave}>
+      <button {...menuItem} onClick={onSave}>
         Save a place here
       </button>
-      <button type="button" role="menuitem" className={item} onClick={onMeasure}>
+      <button {...menuItem} onClick={onMeasure}>
         Measure from here
       </button>
-      <button type="button" role="menuitem" className={item} onClick={onDraw}>
+      <button {...menuItem} onClick={onDraw}>
         Draw a route from here
       </button>
       {onRoadRoute ? (
         <>
-          <button type="button" role="menuitem" className={item} onClick={() => onRoadRoute("from")}>
+          <button {...menuItem} onClick={() => onRoadRoute("from")}>
             Directions from here
           </button>
-          <button type="button" role="menuitem" className={item} onClick={() => onRoadRoute("to")}>
+          <button {...menuItem} onClick={() => onRoadRoute("to")}>
             Directions to here
           </button>
         </>
       ) : null}
       {onReach ? (
-        <button type="button" role="menuitem" className={item} onClick={onReach}>
+        <button {...menuItem} onClick={onReach}>
           Reachable from here
         </button>
       ) : null}
-      <button type="button" role="menuitem" className={item} onClick={onSun}>
+      <button {...menuItem} onClick={onSun}>
         Sun times here
       </button>
       {onRange ? (
-        <button type="button" role="menuitem" className={item} onClick={onRange}>
+        <button {...menuItem} onClick={onRange}>
           Estimated radio range from here
         </button>
       ) : null}
       <button
-        type="button"
-        role="menuitem"
-        className={item}
+        {...menuItem}
         onClick={async () => {
           if (await copyText(coordinates)) toast.success(`Copied ${coordinates}`);
           onClose();

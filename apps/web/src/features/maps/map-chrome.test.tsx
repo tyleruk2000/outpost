@@ -189,6 +189,42 @@ describe("the menu at a point on the map", () => {
   });
 });
 
+describe("the menu at a point from the keyboard (outpost-6og7)", () => {
+  const props = {
+    point: { x: 100, y: 100 },
+    bounds: { width: 800, height: 600 },
+    coordinates: "54.46100, -3.18400",
+    onSave: () => {},
+    onMeasure: () => {},
+    onDraw: () => {},
+    onSun: () => {},
+  };
+
+  it("moves between its items with the arrow keys, Home and End, round from the last to the first", async () => {
+    render(<ContextMenu {...props} onClose={() => {}} />);
+    const item = (name: string) => screen.getByRole("menuitem", { name });
+    expect(item("Save a place here")).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(item("Measure from here")).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(item("Copy coordinates")).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(item("Save a place here")).toHaveFocus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(item("Copy coordinates")).toHaveFocus();
+    await userEvent.keyboard("{Home}");
+    expect(item("Save a place here")).toHaveFocus();
+  });
+
+  it("is one stop for Tab, which closes it", async () => {
+    const onClose = vi.fn();
+    render(<ContextMenu {...props} onClose={onClose} />);
+    for (const item of screen.getAllByRole("menuitem")) expect(item).toHaveAttribute("tabindex", "-1");
+    await userEvent.keyboard("{Tab}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the menu at a point, opened by a finger held on the map (outpost-jjn1)", () => {
   const props = (over: Partial<Parameters<typeof ContextMenu>[0]> = {}) => ({
     point: { x: 100, y: 500 },
