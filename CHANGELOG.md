@@ -285,7 +285,10 @@ entry below says so where it applies; in short:
   to 19 dB cautious, so that reach is drawn short; over an open plain toward higher
   ground on 2 m it is about 10 dB generous. CB is the roughest. The rainbow of colours
   is hard to read with some colour blindness; the key's words and the card's figures
-  say the same.
+  say the same. Where the terrain held runs out before the radio does, the usual reach is
+  said as "at least" that far and no circle is drawn at the terrain's edge. Beside
+  repeaters' ranges only the point's is shaded, so that its colours mean what its key
+  says; theirs are left as outlines, and each circle is named.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
   with scale bars, north, a grid, credits and optional magnetic north. The notes on what
   is drawn and the credits are measured first and the map takes the rest of the page;
@@ -302,6 +305,12 @@ entry below says so where it applies; in short:
   before anything puts it away. Downloading an area is **Keep a map of…** everywhere.
   On a wide screen the map's buttons have a lane of their own: no key, card or notice
   lies over them at any size (the grey line's key covered Layers at 1024 by 768).
+- **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
+  can be on together: the words of one source are drawn over every source's marks and
+  give way where they would overprint, and a press on a mark's words opens it as a press
+  on the mark does; a press elsewhere closes a repeater's or a heard station's card.
+  The Night (red) style draws them all in its reds, nearby places, food marks and
+  repeaters' marks among them.
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
@@ -323,7 +332,9 @@ entry below says so where it applies; in short:
 - **A repeater's estimated range.** On 2 m and 70 cm it is where a typical handheld
   should get into the repeater, with the repeater's aerial taken as a little better than
   a handheld's (3 dBi), or **Line of sight only**. Other bands stay line of sight and the
-  card says so.
+  card says so. A range stays on the map after its card is closed; while no card is
+  open, a line under the search box names whose ranges are drawn, with their key and
+  **Hide**.
 - **HF propagation.** Reliability, signal-to-noise, MUF, FOT, HPF and LUF, hops and
   take-off angle for every band from 80 m to 10 m and four modes, from VOACAP in
   WebAssembly. Every answer names the source of its sunspot number and is never called
