@@ -125,7 +125,9 @@ export function useTick(id: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: { stepId: string; done: boolean }) => api.post<EmergencyPlanResponse>(`/api/emergency-plans/${id}/ticks`, input),
-    onMutate: ({ stepId, done }) => {
+    onMutate: async ({ stepId, done }) => {
+      // A fetch of the plan already under way (the server said it changed) would answer without this tick and take it away.
+      await client.cancelQueries({ queryKey: planKeys.one(id) });
       const before = client.getQueryData<EmergencyPlanResponse>(planKeys.one(id));
       if (before) {
         const ticks = { ...before.plan.use.ticks };

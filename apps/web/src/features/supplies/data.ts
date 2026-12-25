@@ -87,7 +87,12 @@ export function useAdjust(householdId: string | undefined) {
       api
         .post<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}/adjust`, namedFor({ by }, householdId))
         .then((data) => data.item),
-    onMutate: ({ id, by }) => {
+    onMutate: async ({ id, by }) => {
+      // A fetch already under way (after the last press) would answer with the number before this one.
+      await Promise.all([
+        client.cancelQueries({ queryKey: suppliesKeys.stock }),
+        client.cancelQueries({ queryKey: suppliesKeys.item(id) }),
+      ]);
       client.setQueryData<SuppliesResponse>(suppliesKeys.stock, (data) =>
         data
           ? { ...data, items: data.items.map((item) => (item.id === id ? { ...item, quantity: Math.max(0, item.quantity + by) } : item)) }
