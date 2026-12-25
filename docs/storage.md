@@ -323,6 +323,9 @@ location, in a folder `outpost-backups`.
   checked the weaker way, as every check was before 25 December 2026 and as every check still
   is where the system cannot read past its memory (macOS; a file system refusing O_DIRECT).
   Before then, backups to a network share could be recorded as verified and yet be damaged.
+  SQLite's check of the database inside is made in a worker thread: on the server's own
+  thread it held every request for up to a minute on a Raspberry Pi with a large database
+  (outpost-k9zp), so that the server stopped answering while a backup was checked.
 - **Check stored backups again** reads every one of this Outpost's stored backups from the
   storage again and adds `<name>.rechecked.json` beside each: every later check, newest
   first, with when, what it found (`verified` or `damaged`), how it read the file, and which

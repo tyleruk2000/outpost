@@ -471,7 +471,10 @@ entry below says so where it applies; in short:
   computer's memory of it, so a backup to a network share could be recorded as verified and
   yet be damaged: on one Pi, three of ten were. **Check stored backups again** reads each
   stored backup from the storage and marks one found damaged, deleting and changing nothing;
-  a damaged one is never counted or removed automatically, and restoring it warns first. A disconnected location is skipped, never replaced by another, and a
+  a damaged one is never counted or removed automatically, and restoring it warns first.
+  SQLite's check of the database in a backup (after it is written, when stored backups
+  are checked again, and before a restore) is made in a worker: on the server's thread a
+  large database held every request for up to a minute on a Raspberry Pi. A disconnected location is skipped, never replaced by another, and a
   backup slept through is made on waking. The newest seven scheduled and seven
   hand-started are kept by default, and only files Outpost can read as its own backups
   are ever removed. Two Outposts sharing one backup folder each keep and delete only their
