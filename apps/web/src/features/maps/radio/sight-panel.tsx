@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
-import { formatBearing, formatDistanceWithMiles, initialBearing } from "@/lib/map/geo";
+import { formatDistanceWithMiles, formatTrueBearing, initialBearing } from "@/lib/map/geo";
 import { formatPosition, type ReadoutFormat } from "../lib/coords";
 import { pressWord } from "../lib/press";
 import type { MapEngine } from "../map/engine";
@@ -198,8 +198,8 @@ export function SightDistance({ sight }: { sight: Sight }) {
       <div className="flex items-baseline justify-between gap-3 border-b border-border py-2">
         <dt className="shrink-0 text-small text-ink-muted">Bearing</dt>
         <dd className="tabular text-right text-small text-ink">
-          <span className="block">A to B {formatBearing(initialBearing(from.position, to.position))}</span>
-          <span className="block">B to A {formatBearing(initialBearing(to.position, from.position))}</span>
+          <span className="block">A to B {formatTrueBearing(initialBearing(from.position, to.position))}</span>
+          <span className="block">B to A {formatTrueBearing(initialBearing(to.position, from.position))}</span>
         </dd>
       </div>
     </>

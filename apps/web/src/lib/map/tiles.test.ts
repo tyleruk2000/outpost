@@ -24,6 +24,11 @@ describe("tile addresses", () => {
     expect(tilePath("https://example.com/api/maps/tiles/1/1/1.mvt")).toBeNull();
     expect(tilePath("outpost-tiles://local/api/settings")).toBeNull();
     expect(tilePath("outpost-tiles://example.com/api/maps/tiles/1/1/1.mvt")).toBeNull();
+    // A path that climbs out of the maps API is refused, however it is spelt (outpost-chj7).
+    expect(tilePath("outpost-tiles://local/api/maps/../backup/download")).toBeNull();
+    expect(tilePath("outpost-tiles://local/api/maps/tiles/../../settings")).toBeNull();
+    expect(tilePath("outpost-tiles://local/api/maps/%2e%2e/backup")).toBeNull();
+    expect(tilePath("outpost-tiles://local/api/maps/tiles/./12/1/1.mvt?v=a")).toBe("/api/maps/tiles/12/1/1.mvt?v=a");
   });
 });
 

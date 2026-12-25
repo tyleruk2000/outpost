@@ -7,7 +7,7 @@ import type { Bbox, ImageryStyleSource } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useStoredFlag } from "@/lib/device-storage";
-import { overlaps } from "@/lib/map/geo";
+import { overlaps, viewBoxes } from "@/lib/map/geo";
 import { parseAttribution } from "../lib/attribution";
 import type { MapEngine } from "../map/engine";
 import type { Credit } from "../map-footer";
@@ -31,7 +31,9 @@ export const SATELLITE_NOTES: Record<Exclude<SatelliteReach, "drawn">, { label: 
 
 /** The imagery sets that can be seen in a view: those overlapping it and not too coarse to be drawn. */
 export function setsInView(sets: ImageryStyleSource[], view: { bounds: Bbox; zoom: number }): ImageryStyleSource[] {
-  return sets.filter((set) => overlaps(set.bounds, view.bounds) && view.zoom >= set.minzoom - 0.5);
+  // The view as boxes within one world: across the 180° meridian the map's bounds run past it (outpost-chj7).
+  const seen = viewBoxes(view.bounds);
+  return sets.filter((set) => seen.some((part) => overlaps(set.bounds, part)) && view.zoom >= set.minzoom - 0.5);
 }
 
 /** The credits for the imagery in view: the publisher's words, and the day of the picture, most detailed first. */

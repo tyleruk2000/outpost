@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { useRepeatersOverview } from "@/features/repeaters/data";
 import { isReachDrawn, rangeExtent, reachLevelAt, reachLevelWord, seenAt } from "@/features/repeaters/map/range";
 import { api, errorMessage } from "@/lib/api";
-import { formatBearing, formatDistance } from "@/lib/map/geo";
+import { formatDistance, formatTrueBearing } from "@/lib/map/geo";
 import { cn, plural } from "@/lib/utils";
 
 /** How many are asked for at a time: the most the list gives in one answer. */
@@ -180,7 +180,7 @@ export function RangeRepeaters({
                 </Link>
                 <span className="font-mono text-ink">{formatMHz(repeater.outputHz)} MHz</span>
                 <span>
-                  {formatDistance(meters)}, {formatBearing(bearingDeg)}
+                  {formatDistance(meters)}, {formatTrueBearing(bearingDeg)}
                 </span>
                 {level !== null ? <span>{reachLevelWord(level)}</span> : null}
               </li>

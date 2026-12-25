@@ -9,7 +9,7 @@
  * Nothing here touches MapLibre or a worker, so it can be checked in tests.
  */
 import type { Bbox } from "@outpost/shared";
-import { overlaps } from "./geo";
+import { overlaps, viewBoxes } from "./geo";
 
 /** The address scheme the map asks for contour tiles through. It never leaves the browser. */
 export const CONTOUR_PROTOCOL = "outpost-contours";
@@ -116,7 +116,9 @@ export type ContourReach =
  */
 export function contourReach(view: { bounds: Bbox; zoom: number }, terrain: Bbox[]): ContourReach {
   if (terrain.length === 0) return "no-terrain";
-  if (!terrain.some((box) => overlaps(view.bounds, box))) return "no-terrain-here";
+  // The view as boxes within one world: the map's own bounds run past 180° in a view across the meridian.
+  const seen = viewBoxes(view.bounds);
+  if (!terrain.some((box) => seen.some((part) => overlaps(part, box)))) return "no-terrain-here";
   // Tiles are chosen by the whole zoom the map is past, as MapLibre does.
   return Math.floor(view.zoom) >= CONTOUR_MIN_ZOOM ? "drawn" : "too-far-out";
 }

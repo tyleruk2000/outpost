@@ -71,6 +71,9 @@ describe("the Satellite button", () => {
     const view = { bounds: [-3.15, 54.52, -3.1, 54.58] as [number, number, number, number], zoom: 13 };
     expect(setsInView([WORLD, AREA], view).map((set) => set.id)).toEqual(["world", "area"]);
     expect(setsInView([WORLD, AREA], { ...view, bounds: [10, 10, 11, 11] }).map((set) => set.id)).toEqual(["world"]);
+    // Across the 180° meridian, as the map gives such a view: a set on the far side is in it (outpost-chj7).
+    const east = { ...AREA, id: "east", bounds: [-180, -20, -175, -15] as [number, number, number, number], minzoom: 0 };
+    expect(setsInView([east], { bounds: [176, -19, 184, -16], zoom: 10 }).map((set) => set.id)).toEqual(["east"]);
     const credits = imageryCredits([WORLD, AREA]);
     expect(credits.map((credit) => credit.parts.map((part) => part.text).join(""))).toEqual([
       "Imagery 12 July 2026: Credit area",

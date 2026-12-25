@@ -89,13 +89,16 @@ function CoverRow({ region }: { region: InstalledRegion }) {
   );
 }
 
-/** The maps and terrain whose area meets the view, kept up to date as the map moves. */
-function useView(engine: MapEngine | null): Bbox | null {
-  const [view, setView] = useState<Bbox | null>(() => engine?.getBounds() ?? null);
+/**
+ * The view, as the boxes within one world it covers (two across the 180° meridian), kept up to date as the map moves:
+ * for the maps and terrain whose area meets it.
+ */
+function useView(engine: MapEngine | null): Bbox[] | null {
+  const [view, setView] = useState<Bbox[] | null>(() => engine?.getViewBoxes() ?? null);
   useEffect(() => {
     if (!engine) return;
-    setView(engine.getBounds());
-    return engine.on("moveend", () => setView(engine.getBounds()));
+    setView(engine.getViewBoxes());
+    return engine.on("moveend", () => setView(engine.getViewBoxes()));
   }, [engine]);
   return view;
 }
@@ -206,7 +209,7 @@ export function OfflinePanel({
   const [drawing, setDrawing] = useState(false);
   const view = useView(engine);
   const regions = overview.data?.regions ?? [];
-  const covering = view ? regions.filter((region) => overlaps(region.bounds, view)) : regions;
+  const covering = view ? regions.filter((region) => view.some((part) => overlaps(region.bounds, part))) : regions;
 
   useEffect(() => {
     if (!intent) return;
@@ -236,7 +239,9 @@ export function OfflinePanel({
       (ACTIVE_DOWNLOAD_STATES.includes(download.state) || download.state === "failed"),
   );
   const nothingYet = regions.length === 0;
-  const area = view ? viewArea(view) : null;
+  // An area is one box, west to east: a view across the 180° meridian cannot be one.
+  const acrossMeridian = view !== null && view.length > 1;
+  const area = view && !acrossMeridian ? viewArea(view[0]!) : null;
   const canAddView = area !== null && isValidBbox(area) && area[2] - area[0] < 300;
 
   return (
@@ -279,7 +284,11 @@ export function OfflinePanel({
           </Button>
         </div>
         {!canAddView && view ? (
-          <p className="mt-1 text-small text-ink-muted">Zoom in to add the view: it shows more than one area can hold.</p>
+          <p className="mt-1 text-small text-ink-muted">
+            {acrossMeridian
+              ? "Move the map off the 180° meridian to add the view: an area cannot cross it. Draw an area each side instead."
+              : "Zoom in to add the view: it shows more than one area can hold."}
+          </p>
         ) : null}
         <p className="mt-4 text-small">
           <Link

@@ -127,7 +127,7 @@ describe("the repeaters inside a point's range, on its card", () => {
     expect(within(rows[0]!).getByRole("link")).toHaveAttribute("href", "/radio/repeaters/gb3nr");
     expect(rows[0]).toHaveTextContent("145.7500 MHz");
     expect(rows[0]).toHaveTextContent(/(4\.99|5\.0\d) km/);
-    expect(rows[0]).toHaveTextContent("270° W");
+    expect(rows[0]).toHaveTextContent("270° W (true)");
     expect(rows[0]).toHaveTextContent("strong");
     expect(rows[3]).toHaveTextContent("weak");
     // What the count is, and is not.

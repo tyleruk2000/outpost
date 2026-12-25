@@ -100,7 +100,7 @@ describe("Maps' Nearest", () => {
     expect(within(kinds).getByRole("button", { name: "Hospital" })).toHaveAttribute("aria-pressed", "true");
     const list = await within(dialog).findByRole("list", { name: "Nearest to Home" });
     expect(within(list).getByText("St Helier Hospital")).toBeInTheDocument();
-    expect(list).toHaveTextContent(/2\.40 km \(1\.49 mi\) · 45° NE/);
+    expect(list).toHaveTextContent(/2\.40 km \(1\.49 mi\) · 45° NE \(true\)/);
     expect(get).toHaveBeenCalledWith("/api/reference/nearest?lat=51.3600&lon=-0.2000&layer=hospitals&limit=5&any=1");
     await userEvent.click(within(list).getByRole("button", { name: /Directions to St Helier Hospital/ }));
     expect(onDirections).toHaveBeenCalledWith(HOSPITALS.hits[0]);

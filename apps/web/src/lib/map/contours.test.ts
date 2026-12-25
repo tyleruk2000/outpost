@@ -94,6 +94,11 @@ describe("whether contour lines can be drawn where the map is looking", () => {
     expect(contourReach({ bounds: lakes, zoom: CONTOUR_MIN_ZOOM - 0.01 }, [britain])).toBe("too-far-out");
   });
 
+  it("finds terrain on the far side of the 180° meridian, in a view across it as the map gives it (outpost-chj7)", () => {
+    const fiji: Bbox = [-180, -20, -178, -16];
+    expect(contourReach({ bounds: [178, -19, 182, -17], zoom: 13 }, [fiji])).toBe("drawn");
+  });
+
   it("is satisfied when any installed terrain reaches into the view at a close enough zoom", () => {
     expect(contourReach({ bounds: lakes, zoom: CONTOUR_MIN_ZOOM }, [britain])).toBe("drawn");
     expect(contourReach({ bounds: [1.5, 50.8, 2.4, 51.2], zoom: 11 }, [[10, 40, 11, 41], britain])).toBe("drawn");

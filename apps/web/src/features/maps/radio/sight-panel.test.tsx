@@ -107,8 +107,8 @@ describe("the line-of-sight panel", () => {
     expect(screen.getByText("Repeater site")).toBeInTheDocument();
     expect(screen.getByText("IO87HA")).toBeInTheDocument();
     expect(screen.getByText(/^12\.1 km \(7\.5\d mi\)$/)).toBeInTheDocument();
-    expect(screen.getByText("A to B 90° E")).toBeInTheDocument();
-    expect(screen.getByText("B to A 270° W")).toBeInTheDocument();
+    expect(screen.getByText("A to B 90° E (true)")).toBeInTheDocument();
+    expect(screen.getByText("B to A 270° W (true)")).toBeInTheDocument();
   });
 
   it("gives the answer in words, the path from the side, and what the answer rests on", () => {
@@ -164,7 +164,7 @@ describe("the line-of-sight panel", () => {
     expect(screen.getByText("No terrain here")).toBeInTheDocument();
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
     // Distance and bearings need no terrain.
-    expect(screen.getByText("A to B 90° E")).toBeInTheDocument();
+    expect(screen.getByText("A to B 90° E (true)")).toBeInTheDocument();
   });
 
   it("shows that the ground is being read, and says when it could not be", async () => {

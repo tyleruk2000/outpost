@@ -7,7 +7,7 @@
 import { Crosshair, PenLine, RadioTower, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { formatBearing, formatDistance, formatDistanceWithMiles } from "@/lib/map/geo";
+import { formatDistance, formatDistanceWithMiles, formatTrueBearing } from "@/lib/map/geo";
 import { useBackLayer } from "../back/use-back";
 import { pressWord } from "../lib/press";
 import { PathLocators } from "../radio/locator";
@@ -86,7 +86,7 @@ export function MeasureSheet({
               <p className="sr-only">{formatDistanceWithMiles(result.totalMeters)}.</p>
               <p className="tabular text-small text-ink-muted">
                 {result.legs.length === 1 ? "One leg" : `${result.legs.length} legs`}, last leg heading{" "}
-                {formatBearing(result.lastBearing ?? 0)}
+                {formatTrueBearing(result.lastBearing ?? 0)}
               </p>
             </>
           ) : (
@@ -104,7 +104,7 @@ export function MeasureSheet({
               // biome-ignore lint/suspicious/noArrayIndexKey: legs are identified by their order
               <li key={index} className="tabular flex items-baseline justify-between gap-4 py-1.5 text-small">
                 <span className="text-ink-muted">
-                  Leg {index + 1}, {formatBearing(leg.bearing)}
+                  Leg {index + 1}, {formatTrueBearing(leg.bearing)}
                 </span>
                 <span className="text-ink">
                   {formatDistance(leg.meters)}

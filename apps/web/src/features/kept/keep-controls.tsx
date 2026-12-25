@@ -331,7 +331,13 @@ export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
       return;
     }
     if (!engine) return;
-    const view = engine.getBounds();
+    const boxes = engine.getViewBoxes();
+    if (boxes.length > 1) {
+      // Clamped at 180°, only the half of the view west of it was kept (outpost-chj7).
+      setRefusal("The view crosses the 180° meridian, and an area cannot. Move the map to one side of it, then try again.");
+      return;
+    }
+    const view = boxes[0]!;
     const bbox: Bbox = [Math.max(-180, view[0]), Math.max(-85, view[1]), Math.min(180, view[2]), Math.min(85, view[3])];
     if (!isValidBbox(bbox)) {
       setRefusal("The view spans more than the whole world. Zoom in, then try again.");

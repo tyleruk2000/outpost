@@ -28,7 +28,7 @@ import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigge
 import { Spinner, Tooltip } from "@/components/ui/misc";
 import { copyText } from "@/lib/clipboard";
 import type { ContourReach } from "@/lib/map/contours";
-import { formatBearing, formatDistance, formatDistanceWithMiles, type LatLon } from "@/lib/map/geo";
+import { formatDistance, formatDistanceWithMiles, formatTrueBearing, type LatLon } from "@/lib/map/geo";
 import { MAP_STYLE_IDS, MAP_STYLES, type MapStyleId } from "@/lib/map/map-styles";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "./back/use-back";
@@ -529,7 +529,8 @@ export function MeasureCard({
       {points.length >= 2 ? (
         <>
           <p className="tabular text-small text-ink-muted">
-            {result.legs.length === 1 ? "One leg" : `${result.legs.length} legs`}, last leg heading {formatBearing(result.lastBearing ?? 0)}
+            {result.legs.length === 1 ? "One leg" : `${result.legs.length} legs`}, last leg heading{" "}
+            {formatTrueBearing(result.lastBearing ?? 0)}
           </p>
           <PathLocators points={points} />
           {result.legs.length > 1 ? (
@@ -542,7 +543,7 @@ export function MeasureCard({
                 // biome-ignore lint/suspicious/noArrayIndexKey: legs are identified by their order
                 <li key={index} className="tabular flex items-baseline justify-between gap-4 py-1.5 text-small">
                   <span className="text-ink-muted">
-                    Leg {index + 1}, {formatBearing(leg.bearing)}
+                    Leg {index + 1}, {formatTrueBearing(leg.bearing)}
                   </span>
                   <span className="text-ink">
                     {formatDistance(leg.meters)}

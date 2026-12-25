@@ -26,9 +26,16 @@ export function tileTemplate(template: string, cacheKey: string): string {
 export function tilePath(url: string): string | null {
   const prefix = `${TILE_PROTOCOL}://local/`;
   if (!url.startsWith(prefix)) return null;
-  const path = url.slice(prefix.length - 1);
+  // Resolved as fetch would resolve it, so "/api/maps/../backup" is seen as the "/api/backup" it is (outpost-chj7).
+  let resolved: URL;
+  try {
+    resolved = new URL(url.slice(prefix.length - 1), "http://local");
+  } catch {
+    return null;
+  }
+  const path = `${resolved.pathname}${resolved.search}`;
   // Only the maps API is reachable through this protocol, whatever a style might say.
-  return path.startsWith("/api/maps/") ? path : null;
+  return resolved.pathname.startsWith("/api/maps/") ? path : null;
 }
 
 /**

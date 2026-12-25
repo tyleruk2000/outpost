@@ -33,7 +33,7 @@ import {
 } from "@/lib/map/box-handles";
 import { CONTOUR_PROTOCOL } from "@/lib/map/contours";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
-import { type BoxResult, boxFromCorners, type LatLon, wrapLongitude } from "@/lib/map/geo";
+import { type BoxResult, boxFromCorners, type LatLon, viewBoxes, wrapLongitude } from "@/lib/map/geo";
 import { arrowNudge } from "@/lib/map/nudge";
 import { buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput } from "@/lib/map/style";
 import { createTileLoader, TILE_PROTOCOL } from "@/lib/map/tiles";
@@ -572,9 +572,18 @@ export class MapEngine {
     return this.map.getZoom();
   }
 
+  /**
+   * The view's corners as the map has them: not wrapped, so across the 180° meridian one edge is past ±180. Right for
+   * drawing over the view (a grid, the print box); to compare the view with regions or data, use `getViewBoxes`.
+   */
   getBounds(): Bbox {
     const bounds = this.map.getBounds();
     return [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+  }
+
+  /** The view as one or two boxes within -180 to 180 (two across the 180° meridian), to compare with regions' bounds. */
+  getViewBoxes(): Bbox[] {
+    return viewBoxes(this.getBounds());
   }
 
   /**

@@ -9,10 +9,12 @@ import {
   formatDistance,
   formatDistanceWithMiles,
   formatHeight,
+  formatTrueBearing,
   initialBearing,
   isValidBbox,
   metersPerPixel,
   scaleBar,
+  viewBoxes,
   wrapLongitude,
 } from "./geo";
 
@@ -133,5 +135,36 @@ describe("circleRing", () => {
     expect(ring[0]).toEqual(ring[12]);
     // North point: about 0.009° of latitude per kilometre.
     expect(ring[0]![1] - 53).toBeCloseTo(0.009, 3);
+  });
+});
+
+describe("the boxes a view covers (outpost-chj7)", () => {
+  it("are the view itself when it is within one world", () => {
+    expect(viewBoxes([-3.6, 54.2, -2.7, 54.8])).toEqual([[-3.6, 54.2, -2.7, 54.8]]);
+  });
+
+  it("are two, one each side of the 180° meridian, for a view across it as the map gives it", () => {
+    // Over Fiji: MapLibre's east edge is past 180.
+    expect(viewBoxes([175, -19, 185, -15])).toEqual([
+      [175, -19, 180, -15],
+      [-180, -19, -175, -15],
+    ]);
+    // Over the Aleutians from the other side: the west edge is past -180.
+    expect(viewBoxes([-190, 50, -170, 55])).toEqual([
+      [170, 50, 180, 55],
+      [-180, 50, -170, 55],
+    ]);
+    // A view wholly in the next world over.
+    expect(viewBoxes([190, 10, 200, 20])).toEqual([[-170, 10, -160, 20]]);
+  });
+
+  it("are the whole world for a view wider than it, and never past the poles", () => {
+    expect(viewBoxes([-400, -95, 400, 95])).toEqual([[-180, -90, 180, 90]]);
+  });
+});
+
+describe("a true bearing (outpost-chj7)", () => {
+  it("says it is true, as Outdoors does, so it is not set on a compass as it stands", () => {
+    expect(formatTrueBearing(284.4)).toBe("284° WNW (true)");
   });
 });

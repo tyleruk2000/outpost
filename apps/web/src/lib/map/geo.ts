@@ -55,6 +55,27 @@ export function isValidBbox(bbox: Bbox): boolean {
   );
 }
 
+/**
+ * The boxes, each within -180 to 180, that a view covers. A map's own bounds are not wrapped: over Fiji the east edge
+ * is past 180 (MapLibre unprojects the screen's corners), and such bounds compared with a region's missed the regions
+ * on the far side of the meridian (outpost-chj7). A view across the meridian is two boxes, one each side; one wider
+ * than the world is the world.
+ */
+export function viewBoxes(bounds: Bbox): Bbox[] {
+  const south = Math.max(-90, bounds[1]);
+  const north = Math.min(90, bounds[3]);
+  if (bounds[2] - bounds[0] >= 360) return [[-180, south, 180, north]];
+  // The view moved by whole turns until its west edge is in [-180, 180): a view within one world is left exactly as it is.
+  const turns = Math.floor((bounds[0] + 180) / 360);
+  const west = bounds[0] - turns * 360;
+  const east = bounds[2] - turns * 360;
+  if (east <= 180) return [[west, south, east, north]];
+  return [
+    [west, south, 180, north],
+    [-180, south, east - 360, north],
+  ];
+}
+
 export function bboxCenter(bbox: Bbox): LatLon {
   return { lat: (bbox[1] + bbox[3]) / 2, lon: (bbox[0] + bbox[2]) / 2 };
 }
@@ -123,6 +144,15 @@ export function initialBearing(from: LatLon, to: LatLon): number {
 export function formatBearing(degrees: number): string {
   const rounded = Math.round(degrees) % 360;
   return `${rounded}° ${compassPoint(degrees)}`;
+}
+
+/**
+ * "284° WNW (true)": a bearing from true north, said so, as Outdoors and the solar clock say it. Where the compass's
+ * north is 10° to 20° off (much of North America, the Arctic), a figure set on a compass as it stands goes wrong by
+ * that much (outpost-chj7).
+ */
+export function formatTrueBearing(degrees: number): string {
+  return `${formatBearing(degrees)} (true)`;
 }
 
 /** "420 m" or "3.42 km": three significant figures, as much as a map measurement can honestly claim. */

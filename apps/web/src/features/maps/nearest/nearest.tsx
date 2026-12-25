@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useLayersSummary, useNearest } from "@/features/layers/data";
-import { formatBearing, formatDistanceWithMiles, type LatLon } from "@/lib/map/geo";
+import { formatDistanceWithMiles, formatTrueBearing, type LatLon } from "@/lib/map/geo";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
@@ -183,7 +183,7 @@ export function NearestDialog({
                         >
                           <span className="block text-body font-semibold break-words text-ink">{hit.name || hit.kindLabel}</span>
                           <span className="tabular block text-small text-ink-muted">
-                            {formatDistanceWithMiles(hit.distanceMeters)} · {formatBearing(hit.bearingDegrees)}
+                            {formatDistanceWithMiles(hit.distanceMeters)} · {formatTrueBearing(hit.bearingDegrees)}
                             {hit.name ? ` · ${hit.kindLabel}` : ""}
                           </span>
                           <span className="sr-only">{`, from ${originName}. Show on the map`}</span>
