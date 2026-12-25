@@ -166,20 +166,33 @@ export interface OverlayHit {
 }
 
 /**
+ * How far below a repeater's mark its words reach on screen, in pixels, at a zoom (`o-repeaters-label`): none before
+ * they are written, the callsign from 7.5, and the frequency under it from 10.5.
+ */
+export function repeaterLabelDepth(zoom: number): number {
+  return zoom >= 10.5 ? 38 : zoom >= 7.5 ? 24 : 0;
+}
+
+/**
  * The repeater or patch nearest a press, if one is within reach. Worked out from the
  * data that was drawn and where it is on screen, so the map engine needs to know
- * nothing about repeaters.
+ * nothing about repeaters. `labelBelow` is how far its words reach under a repeater's
+ * mark (`repeaterLabelDepth`): a press on them is a press on it.
  */
 export function nearestHit(
   overlay: RepeaterOverlayResponse | undefined,
   press: { x: number; y: number },
   project: (position: { lat: number; lon: number }) => { x: number; y: number },
   reach = 22,
+  labelBelow = 0,
 ): OverlayHit | null {
   let best: (OverlayHit & { distance: number }) | null = null;
   const consider = (hit: OverlayHit) => {
     const point = project(hit);
-    const distance = Math.hypot(point.x - press.x, point.y - press.y);
+    const below = press.y - point.y;
+    // Under a repeater's mark, as far down as its words go, only the distance across counts.
+    const down = hit.kind === "point" && below > 0 ? Math.max(0, below - labelBelow) : below;
+    const distance = Math.hypot(point.x - press.x, down);
     // A single repeater wins over a patch it sits beside.
     const weighted = hit.kind === "point" ? distance : distance + 4;
     if (distance <= reach && (!best || weighted < best.distance)) best = { ...hit, distance: weighted };

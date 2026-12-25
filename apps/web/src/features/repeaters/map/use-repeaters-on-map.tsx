@@ -31,7 +31,7 @@ import { formatBearing, formatDistance, type LatLon } from "@/lib/map/geo";
 import { notify } from "@/lib/notify";
 import { useRepeater, useRepeaterOverlay, useRepeatersOverview } from "../data";
 import { accessParts, isApproximate, modesLine, precisionText, shiftWords, sourceOf } from "../words";
-import { nearestHit, overlayBox, REPEATER_SOURCE, repeatersData } from "./layers";
+import { nearestHit, overlayBox, REPEATER_SOURCE, repeaterLabelDepth, repeatersData } from "./layers";
 import { useRepeaterRange } from "./use-repeater-range";
 
 const KEY = "outpost.maps.repeaters";
@@ -206,17 +206,23 @@ export function useRepeatersOnMap({
     if (covered > 0 && !engine.isInView(position, covered)) engine.panTo(position, covered);
   }, [engine, ringLat, ringLon]);
 
-  // A press on a repeater opens it; a press on a patch goes in closer to it.
+  // A press on a repeater (or its words) opens it; a press on a patch goes in closer to it; a press anywhere else
+  // closes the card, as a press away from any card on the map does.
   const latest = useRef({ browsing, on, data: overlay.data });
   latest.current = { browsing, on, data: overlay.data };
   useEffect(() => {
     if (!engine) return;
     return engine.on("click", ({ point, hit }) => {
       const now = latest.current;
-      // A saved place or a route under the press is what was meant.
-      if (!now.browsing || !now.on || hit) return;
-      const found = nearestHit(now.data, point, (position) => engine.project(position));
-      if (!found) return;
+      if (!now.browsing || !now.on) return;
+      // A saved place or a route under the press is what was meant: its card, not this one.
+      const found = hit
+        ? null
+        : nearestHit(now.data, point, (position) => engine.project(position), 22, repeaterLabelDepth(engine.getZoom()));
+      if (!found) {
+        setSelectedId(null);
+        return;
+      }
       if (found.kind === "point" && found.id) setSelectedId(found.id);
       else engine.flyTo({ lat: found.lat, lon: found.lon }, Math.min(engine.getZoom() + 2, 14));
     });

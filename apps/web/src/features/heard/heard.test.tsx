@@ -12,7 +12,7 @@ import { heardLayers } from "./heard";
 import HeardPage from "./heard-page";
 import { meshItem, stationItem } from "./items";
 import { computeRange, type RangeReport } from "./range";
-import { stationFeatures } from "./use-heard-on-map";
+import { heardUnder, stationFeatures } from "./use-heard-on-map";
 import { fromHome, pathWords } from "./words";
 
 const now = Date.now();
@@ -147,6 +147,18 @@ describe("several sources on the map at once", () => {
       layout: Record<string, unknown>;
     };
     expect(cell.layout["text-ignore-placement"]).toBe(false);
+  });
+});
+
+describe("a press on the map", () => {
+  it("opens a mark pressed on its words as on its dot, prefers the dot, and tells a count and a miss apart", () => {
+    const mark = (layer: string, id: string) => ({ layer, properties: { id, source: "aprs" } });
+    expect(heardUnder([mark("o-heard-aprs-label", "s1")])).toEqual({ source: "aprs", id: "s1" });
+    expect(heardUnder([mark("o-heard-pinned-label", "s2")])).toEqual({ source: "aprs", id: "s2" });
+    expect(heardUnder([mark("o-heard-aprs-label", "s1"), mark("o-heard-aprs-point", "s3")])).toEqual({ source: "aprs", id: "s3" });
+    expect(heardUnder([{ layer: "o-heard-adsb-count-label", properties: {} }])).toBe("count");
+    expect(heardUnder([{ layer: "o-heard-adsb-count", properties: {} }])).toBe("count");
+    expect(heardUnder([])).toBeNull();
   });
 });
 

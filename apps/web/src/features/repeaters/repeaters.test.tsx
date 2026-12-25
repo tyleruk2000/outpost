@@ -189,6 +189,11 @@ describe("repeaters on the map", () => {
     // Equally near a repeater and a patch: the repeater.
     const beside: RepeaterOverlayResponse = { total: 2, points: [overlay.points[0]!], cells: [{ lat: 54.5, lon: -3.0, count: 5 }] };
     expect(nearestHit(beside, { x: 95, y: 150 }, project)?.kind).toBe("point");
+    // Its callsign, written under it, is part of what can be pressed: 30 px below, where the words are, opens it.
+    expect(nearestHit(overlay, { x: 90, y: 180 }, project, 22, 36)?.id).toBe("r1");
+    expect(nearestHit(overlay, { x: 90, y: 180 }, project)).toBeNull();
+    // Not above it, where nothing is written.
+    expect(nearestHit(overlay, { x: 90, y: 120 }, project, 22, 36)?.kind).not.toBe("point");
   });
 });
 

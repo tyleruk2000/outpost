@@ -222,6 +222,9 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
 /** The layers a press on the map opens a mark from, and gathers counts from. */
 export const HEARD_POINT_LAYERS = [...Object.values(HEARD_SOURCES).map((id) => `${id}-point`), "o-heard-pinned-point"];
 export const HEARD_COUNT_LAYERS = Object.values(HEARD_SOURCES).map((id) => `${id}-count`);
+/** The words written under each mark and each count: a press on them is a press on what they name. */
+export const HEARD_LABEL_LAYERS = [...Object.values(HEARD_SOURCES).map((id) => `${id}-label`), "o-heard-pinned-label"];
+export const HEARD_COUNT_LABEL_LAYERS = Object.values(HEARD_SOURCES).map((id) => `${id}-count-label`);
 
 // ── What is on the map now, for a printed page ──
 

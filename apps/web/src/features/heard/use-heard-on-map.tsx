@@ -19,7 +19,9 @@ import { usePageVisible } from "@/lib/page-visible";
 import { HeardCard, type HeardTools } from "./card";
 import { useReceivers, useStation, useStations } from "./data";
 import {
+  HEARD_COUNT_LABEL_LAYERS,
   HEARD_COUNT_LAYERS,
+  HEARD_LABEL_LAYERS,
   HEARD_PINNED,
   HEARD_POINT_LAYERS,
   HEARD_SOURCES,
@@ -73,6 +75,25 @@ function useSourceSwitch(source: ReceiverKind) {
 }
 
 type Selected = { source: HeardSourceId; id: string } | null;
+
+/** The layers a press is looked for in: the marks and counts, and the words under them. */
+const HEARD_PRESS_LAYERS = [...HEARD_POINT_LAYERS, ...HEARD_LABEL_LAYERS, ...HEARD_COUNT_LAYERS, ...HEARD_COUNT_LABEL_LAYERS];
+
+/**
+ * What a press found, of what was drawn near it (`MapEngine.renderedAt` over the marks, counts and their words): a
+ * mark, a mark's dot before its words; "count" for a count or its words; null for nothing heard there.
+ */
+export function heardUnder(found: ReadonlyArray<{ layer: string; properties: Record<string, unknown> }>): Selected | "count" {
+  const asMark = (entry: { properties: Record<string, unknown> } | undefined): Selected =>
+    entry && typeof entry.properties.id === "string" && typeof entry.properties.source === "string"
+      ? { source: entry.properties.source as HeardSourceId, id: entry.properties.id }
+      : null;
+  const mark =
+    asMark(found.find((entry) => HEARD_POINT_LAYERS.includes(entry.layer))) ??
+    asMark(found.find((entry) => HEARD_LABEL_LAYERS.includes(entry.layer)));
+  if (mark) return mark;
+  return found.some((entry) => HEARD_COUNT_LAYERS.includes(entry.layer) || HEARD_COUNT_LABEL_LAYERS.includes(entry.layer)) ? "count" : null;
+}
 
 export function useHeardOnMap({
   engine,
@@ -129,15 +150,16 @@ export function useHeardOnMap({
   useEffect(() => {
     if (!engine) return;
     return engine.on("click", ({ point, position, hit }) => {
-      if (!latest.current.browsing || hit) return;
-      const found = engine.renderedAt(point, [...HEARD_POINT_LAYERS, ...HEARD_COUNT_LAYERS], 12);
-      const mark = found.find((entry) => HEARD_POINT_LAYERS.includes(entry.layer));
-      if (mark && typeof mark.properties.id === "string" && typeof mark.properties.source === "string") {
-        setSelected({ source: mark.properties.source as HeardSourceId, id: mark.properties.id });
+      if (!latest.current.browsing) return;
+      // A saved place or a route under the press is what was meant: its card, not this one.
+      const under = hit ? null : heardUnder(engine.renderedAt(point, HEARD_PRESS_LAYERS, 12));
+      if (under === "count") {
+        // A count: closer in, where it comes apart.
+        engine.flyTo(position, Math.min(engine.getZoom() + 2, 13));
         return;
       }
-      // A count: closer in, where it comes apart.
-      if (found.length > 0) engine.flyTo(position, Math.min(engine.getZoom() + 2, 13));
+      // A mark, or its words, opens it; a press anywhere else closes the card, as a press away from any card does.
+      setSelected(under);
     });
   }, [engine]);
 
