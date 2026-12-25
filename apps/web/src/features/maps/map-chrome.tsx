@@ -472,7 +472,7 @@ export function MapCard({
   titleHidden,
   onClose,
   back = true,
-  escape = back,
+  escapeCloses = back,
   closeLabel,
   action,
   focusOnOpen,
@@ -505,7 +505,7 @@ export function MapCard({
    * On a wide screen Escape closes it, as Close does: as `back` unless said, so true for a card whose Back entry is its
    * owner's rather than its own (Estimated radio range's, which is Back's whether folded or not: radio/point-range.tsx).
    */
-  escape?: boolean;
+  escapeCloses?: boolean;
   closeLabel?: string;
   children: ReactNode;
   className?: string;
@@ -513,7 +513,7 @@ export function MapCard({
   useBackLayer(onClose && back ? "card" : null, () => onClose?.());
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
-  useCardKeys(escape ? onClose : undefined, card, returnTo);
+  useCardKeys(escapeCloses ? onClose : undefined, card, returnTo);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card opens
   useEffect(() => {
     if (focusOnOpen) card.current?.focus({ preventScroll: true });

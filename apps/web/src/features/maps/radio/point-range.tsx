@@ -386,7 +386,7 @@ export function usePointRange({
       onClose={close}
       back={false}
       // Escape closes it as its ✕ does: held to Back's rule, it took no Escape at all (outpost-6dsx).
-      escape
+      escapeCloses
       closeLabel="Stop showing this range"
       action={
         <Button variant="ghost" size="icon-sm" aria-label="Show less" aria-expanded onClick={() => setFolded(true)} className="-mt-1">
