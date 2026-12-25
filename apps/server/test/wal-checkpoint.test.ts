@@ -10,7 +10,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { betweenWrites, checkpointerState, checkpointTuning, logPages, writesHeldBack } from "../src/core/wal-checkpoint.ts";
+import {
+  betweenWrites,
+  checkpointerState,
+  checkpointNow,
+  checkpointTuning,
+  logPages,
+  workerCheckpoints,
+  writesHeldBack,
+} from "../src/core/wal-checkpoint.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp | undefined;
@@ -254,4 +262,72 @@ describe("the database's write-ahead log", () => {
     expect(watching.asked).toEqual([]);
     expect([...watching.autocheckpoint]).toEqual([0]);
   }, 60_000);
+
+  /** The log's header: its checkpoint sequence and salts, which SQLite renews when a write starts the log again (https://sqlite.org/walformat.html). */
+  function logHeader(file: string): string {
+    const header = Buffer.alloc(24);
+    const fd = fs.openSync(`${file}-wal`, "r");
+    try {
+      fs.readSync(fd, header, 0, 24, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+    return [12, 16, 20].map((offset) => header.readUInt32BE(offset)).join(":");
+  }
+
+  it("is started again by the worker once all of it is copied, so that the server's next write does not sync it", async () => {
+    // The first write after a copy of all the log starts it again from its beginning: it writes a new header and, with
+    // `synchronous = NORMAL`, syncs the log before going on (sqlite3WalFrames, `syncHeader`), on the thread that wrote.
+    // On a Raspberry Pi's card busy with a check of stored backups, the server's thread was caught in that sync for up
+    // to 7.4 s (outpost-epcw). Before, the worker left that first write to the server.
+    checkpointTuning.frames = 1e9;
+    checkpointTuning.quietMs = 1e9;
+    app = await createTestApp();
+    const { sqlite } = app.ctx;
+    const file = path.join(app.ctx.config.dataDir, "outpost.db");
+    const watching = watchConnection(sqlite);
+    const row = sqlite.prepare(
+      "INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    );
+    try {
+      for (let round = 0; round < 3; round += 1) {
+        for (let i = 0; i < 20; i += 1) row.run(`test.start.${i}`, "x".repeat(3_000));
+        const written = logHeader(file);
+        await checkpointNow(sqlite);
+        // Started again, by the worker: a new header, and nothing in the log but the worker's own small write.
+        const copied = logHeader(file);
+        expect(copied).not.toBe(written);
+        expect(logPages(file)!.pages).toBeLessThanOrEqual(2);
+        expect(workerCheckpoints.last).toMatchObject({ whole: true, held: true, restarted: true });
+        // The server's write goes on in the log as the worker started it: no new header, so no sync on its thread.
+        row.run("test.after", String(round));
+        expect(logHeader(file)).toBe(copied);
+      }
+    } finally {
+      watching.stop();
+    }
+    expect(watching.asked).toEqual([]);
+    expect(writesHeldBack()).toBe(false);
+    // Nothing of the database changed by it.
+    expect((sqlite.prepare("SELECT value FROM library_meta WHERE key = 'test.after'").get() as { value: string }).value).toBe("2");
+  }, 60_000);
+
+  it("is not copied for a small remainder left quiet, so that the log is not started again for every few pages written", async () => {
+    checkpointTuning.quietMs = 50;
+    checkpointTuning.tickMs = 10;
+    app = await createTestApp();
+    const { sqlite } = app.ctx;
+    const file = path.join(app.ctx.config.dataDir, "outpost.db");
+    await checkpointNow(sqlite);
+    const made = checkpointerState(sqlite)!.made;
+    sqlite.prepare("INSERT INTO library_meta (key, value) VALUES ('test.small', 'x')").run();
+    await wait(300);
+    // Left in the log (SQLite reads it there, a crash keeps it, closing the server copies it), not copied every 10 s.
+    expect(checkpointerState(sqlite)!.made).toBe(made);
+    expect(logPages(file)!.pending).toBeGreaterThan(0);
+    // A remainder of `quietFrames` or more is still copied once quiet.
+    checkpointTuning.quietFrames = 1;
+    await wait(300);
+    expect(checkpointerState(sqlite)!.made).toBeGreaterThan(made);
+  }, 30_000);
 });
