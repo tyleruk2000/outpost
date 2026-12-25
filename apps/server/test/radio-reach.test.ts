@@ -17,6 +17,7 @@ import {
   isReachFarEnd,
   isReachSurroundings,
   knifeEdgeLossDb,
+  noiseRiseDb,
   RANGE_BEARINGS,
   RANGE_RADIOS,
   RANGE_SHARE_WITHIN_METERS,
@@ -840,13 +841,32 @@ describe("a handheld's reach into a repeater", () => {
     expect(REPEATER_END.gainDbi).toBe(3);
     // A handheld's aerial against the head hears little of the noise outside: 0.3 dB of it on 2 m in the country.
     expect(vhf.eirpDbm + vhf.rxAerialDbi - vhf.sensitivityDbm - reachBudgetDb(vhf)).toBeCloseTo(0.3, 1);
-    // The repeater's 3 dBi in place of the handheld's −9.2 dBi is 12.2 dB, of which the noise it then hears takes 3.
-    expect(reachBudgetDb(vhf, "repeater") - reachBudgetDb(vhf)).toBeCloseTo(9.1, 1);
-    expect(reachBudgetDb(uhf, "repeater") - reachBudgetDb(uhf)).toBeCloseTo(5.9, 1);
+    // The repeater's 3 dBi in place of the handheld's −9.2 dBi is 12.2 dB, of which the noise it then hears takes 1.7:
+    // 2.0 dB of noise, as a lossless aerial hears it, less the handheld's 0.3.
+    expect(reachBudgetDb(vhf, "repeater") - reachBudgetDb(vhf)).toBeCloseTo(10.5, 1);
+    expect(reachBudgetDb(uhf, "repeater") - reachBudgetDb(uhf)).toBeCloseTo(6.5, 1);
     // In a town the repeater hears more noise, and the handheld gets in less far.
-    expect(reachBudgetDb(vhf, "repeater", "city")).toBeLessThan(reachBudgetDb(vhf, "repeater", "rural") - 4);
+    expect(reachBudgetDb(vhf, "repeater", "city")).toBeLessThan(reachBudgetDb(vhf, "repeater", "rural") - 3.5);
     expect(isReachFarEnd("repeater")).toBe(true);
     expect(isReachFarEnd("satellite")).toBe(false);
+  });
+
+  it("counts a gain above 0 dBi as gathering no more of the noise from all round than a lossless aerial (outpost-4re0)", () => {
+    // P.372's f_a is the noise a lossless aerial hears; directivity does not raise noise that comes from everywhere.
+    for (const place of ["rural", "residential", "city"] as const)
+      for (const frequencyMHz of [145, 433]) {
+        expect(noiseRiseDb(frequencyMHz, place, 3, 7), `${place}, ${frequencyMHz} MHz`).toBeCloseTo(
+          noiseRiseDb(frequencyMHz, place, 0, 7),
+          9,
+        );
+        expect(noiseRiseDb(frequencyMHz, place, 6, 7)).toBeCloseTo(noiseRiseDb(frequencyMHz, place, 0, 7), 9);
+      }
+    // At 145 MHz with a 7 dB receiver: 2.03, 3.14 and 5.98 dB, as the review worked them out at 0 dBi.
+    expect(noiseRiseDb(145, "rural", 3, 7)).toBeCloseTo(2.03, 2);
+    expect(noiseRiseDb(145, "residential", 3, 7)).toBeCloseTo(3.14, 2);
+    expect(noiseRiseDb(145, "city", 3, 7)).toBeCloseTo(5.98, 2);
+    // A lossy aerial still hears that much less of it.
+    expect(noiseRiseDb(145, "rural", -9.2, 7)).toBeLessThan(0.4);
   });
 
   it("chooses the handheld by the repeater's band, and none for a band with no handheld", () => {

@@ -162,8 +162,8 @@ repeater. On 2 m and 70 cm (by the repeater's output frequency) that is **a hand
 reach**: a typical 2 m or 70 cm handheld (5 W, its own short aerial, held at the head) at the
 chosen height, reaching an aerial at the repeater a little better than a handheld's (3 dBi in
 place of the handheld's −9.2 dBi on 2 m and −4.0 dBi on 70 cm, less the noise a good aerial
-hears: 9 dB more on 2 m and 6 dB more on 70 cm than handheld to handheld in the country, 5 dB
-and 4 dB in a town). The repeater's aerial is at the height its list gives, and the buildings
+hears, as an aerial with no gain hears it: 10.5 dB more on 2 m and 6.5 dB more on 70 cm than
+handheld to handheld in the country, 7.5 dB and 6 dB in a town). The repeater's aerial is at the height its list gives, and the buildings
 and woods the map shows from 50 m out count against it as against any aerial. It is worked out with the same model as a point's reach
 ([map-sun-and-radio.md](map-sun-and-radio.md#the-radio)): the surroundings come from the
 installed map unless you choose one kind everywhere, the shading is where the handheld should

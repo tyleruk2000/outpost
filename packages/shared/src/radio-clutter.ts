@@ -261,13 +261,15 @@ export function outsideNoiseDb(frequencyMHz: number, place: NoisePlace): number 
  * temperature: the noises are added as powers, not as dB, and outside noise no greater than thermal (f_a = 1) adds
  * nothing. A lossy aerial (a handheld's against the body, −9 dBi on 2 m) picks up that much less of the noise outside
  * as well as of the signal, so a handheld is nearly always limited by its own noise and a repeater's good aerial by
- * the noise round it. The whole of the aerial's figure is taken as loss here; whatever part of it is the pattern or
- * the polarisation would let more noise in, so this is the kinder reading.
+ * the noise round it. The whole of a figure below 0 dBi is taken as loss here; whatever part of it is the pattern or
+ * the polarisation would let more noise in, so this is the kinder reading. A gain above 0 dBi is directivity, not
+ * more of the noise: P.372's f_a is what a lossless aerial hears of noise from all round, which an aerial that favours
+ * some directions hears no more of (outpost-4re0). So g is never taken above 1.
  */
 export function noiseRiseDb(frequencyMHz: number, place: NoisePlace, aerialDbi: number, noiseFigureDb: number): number {
   const outside = 10 ** (outsideNoiseDb(frequencyMHz, place) / 10) - 1;
   if (!(outside > 0)) return 0;
-  return 10 * Math.log10(1 + (outside * 10 ** (aerialDbi / 10)) / 10 ** (noiseFigureDb / 10));
+  return 10 * Math.log10(1 + (outside * 10 ** (Math.min(aerialDbi, 0) / 10)) / 10 ** (noiseFigureDb / 10));
 }
 
 /** The noisier of two kinds of place. */

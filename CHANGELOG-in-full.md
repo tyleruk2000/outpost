@@ -1212,6 +1212,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   nothing; it runs once by itself after the update for backups on a network share. A backup
   found damaged is listed so, not counted, never removed to keep fewer, and restoring it
   warns first. Run the check once after updating.
+- **Radio: a repeater's 3 dBi aerial no longer counts as hearing 3 dB more of the noise
+  round it** (outpost-4re0). ITU-R P.372's outside noise is what a lossless aerial hears
+  from all round, and an aerial's directivity does not add to it; only a lossy aerial's
+  figure below 0 dBi lowers it. A handheld's reach into a repeater on 2 m is 1.4 dB longer
+  in the country and 2.4 dB in a town (10.5 and 7.5 dB more than handheld to handheld).
+
+- **Road routes: a start or end is joined to the road across the 180° meridian, and to
+  the whole 40 km round it far north** (outpost-4re0). The grid of road nodes did not wrap,
+  so a point at 179.99° E never found a road at 179.99° W (Taveuni, Chukotka, the
+  Aleutians); and above about 78° N its cells were taken as wider than they are, so at
+  80° N only about 35 km east and west were looked at (Svalbard).
+
 - **Maps: a radio range over the sea is worked out at sea level** (outpost-io5n). Terrain
   that holds the sea floor (Terrarium tiles from some sources do) was taken as the ground,
   so a boat's aerial stood under water and the reach over the sea came out far too long

@@ -188,7 +188,7 @@ export function isReachFarEnd(value: unknown): value is ReachFarEnd {
  * The receiving end at a repeater, an assumption that may be tuned: an aerial better than a handheld's own, a collinear's
  * gain less its feeder's loss, taken at a deliberately modest 3 dBi. It replaces the preset's `rxAerialDbi` (−9.2 dBi
  * on 2 m, −4.0 on 70 cm), the receiver being taken as good as the handheld's. So good an aerial hears the noise round
- * it in full, which takes back 4 to 9 dB of that on 2 m (`noiseRiseDb`). A repeater's listing gives no power or gain to
+ * it in full, as a lossless aerial does, which takes back 2 to 6 dB of that on 2 m (`noiseRiseDb`). A repeater's listing gives no power or gain to
  * do better with.
  *
  * `clearFromMeters`: a repeater's aerial this high or higher is taken to stand in the open, whatever the map says

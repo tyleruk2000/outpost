@@ -351,10 +351,11 @@ describe("what each radio has to spend", () => {
     const quiet = cb.eirpDbm + cb.rxAerialDbi - cb.sensitivityDbm;
     expect(quiet - reachBudgetDb(cb, undefined, "rural")).toBeCloseTo(8.3, 0);
     expect(quiet - reachBudgetDb(cb, undefined, "city")).toBeCloseTo(17.3, 0);
-    // A repeater's aerial hears the town in full: 4 dB of its 12 dB over a handheld's aerial on a farm, 9 dB in a town.
+    // A repeater's aerial hears the noise round it as a lossless aerial does, its 3 dBi being directivity and not more
+    // noise (outpost-4re0): 2 dB of its 12 dB over a handheld's aerial on a farm, 6 dB in a town.
     const vhf = rangeRadio("vhf");
-    expect(reachBudgetDb(vhf, "repeater", "rural")).toBeCloseTo(148.4, 0);
-    expect(reachBudgetDb(vhf, "repeater", "city")).toBeCloseTo(143.4, 0);
+    expect(reachBudgetDb(vhf, "repeater", "rural")).toBeCloseTo(149.8, 0);
+    expect(reachBudgetDb(vhf, "repeater", "city")).toBeCloseTo(145.8, 0);
   });
 
   it("allows about 2.5 dB for the place, for 9 places in 10: P.1812-8 eq. (64) at 100 m, on every band", () => {

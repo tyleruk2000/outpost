@@ -87,10 +87,12 @@ export interface Graph {
 }
 
 export const SNAP_CELL_DEG = 0.05;
+/** Cells round a parallel: 7,200, numbered from 180° W eastward. 180° E is 180° W, cell 0. */
+const LON_CELLS = Math.round(360 / SNAP_CELL_DEG);
 /** Packs a cell and a node into one number for sorting: room for 67 million nodes. */
 const CELL_SHIFT = 2 ** 26;
-export const cellOf = (lat: number, lon: number) =>
-  Math.floor((lat + 90) / SNAP_CELL_DEG) * 10_000 + Math.floor((lon + 180) / SNAP_CELL_DEG);
+const lonCellOf = (lon: number) => ((Math.floor((lon + 180) / SNAP_CELL_DEG) % LON_CELLS) + LON_CELLS) % LON_CELLS;
+export const cellOf = (lat: number, lon: number) => Math.floor((lat + 90) / SNAP_CELL_DEG) * 10_000 + lonCellOf(lon);
 
 const RAD = Math.PI / 180;
 export function meters(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -444,25 +446,37 @@ export function nearbyInGrid(
   accept: (node: number) => boolean,
   limit = 1,
 ): Array<{ node: number; distanceM: number }> {
-  const rings = Math.ceil(withinM / (SNAP_CELL_DEG * 111_000 * Math.max(0.2, Math.cos(lat * RAD)))) + 1;
+  // A cell is 5.6 km from south to north everywhere, and narrower from west to east the further from the equator: as
+  // narrow as it is at the poleward edge of the search, so that the whole distance is looked at (outpost-4re0). Rows
+  // and columns are counted apart, so that far north the many narrow columns do not make as many rows.
+  const cellHeightM = SNAP_CELL_DEG * 111_000;
+  const poleward = Math.min(89.9, Math.abs(lat) + withinM / 111_000);
+  const cellWidthM = cellHeightM * Math.cos(poleward * RAD);
+  const rows = Math.ceil(withinM / cellHeightM) + 1;
+  // Never more columns than go round the parallel once, half to each side.
+  const columns = Math.min(Math.floor((LON_CELLS - 1) / 2), Math.ceil(withinM / cellWidthM) + 1);
+  const rings = Math.max(rows, columns);
   const found: Array<{ node: number; distanceM: number }> = [];
   const latCell = Math.floor((lat + 90) / SNAP_CELL_DEG);
-  const lonCell = Math.floor((lon + 180) / SNAP_CELL_DEG);
-  for (let ring = 0; ring <= rings; ring += 1) {
-    for (let dy = -ring; dy <= ring; dy += 1) {
-      for (let dx = -ring; dx <= ring; dx += 1) {
-        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
-        const cell = (latCell + dy) * 10_000 + (lonCell + dx);
-        for (let i = lowerBound(grid.cells, cell); i < grid.cells.length && grid.cells[i] === cell; i += 1) {
-          const node = grid.nodes[i]!;
-          if (!accept(node)) continue;
-          const d = meters(lat, lon, latArr[node]!, lonArr[node]!);
-          if (d <= withinM) found.push({ node, distanceM: d });
-        }
-      }
+  const lonCell = lonCellOf(lon);
+  const visit = (dx: number, dy: number) => {
+    // Round the parallel: east of the last column is the first, across the 180° meridian.
+    const cell = (latCell + dy) * 10_000 + ((((lonCell + dx) % LON_CELLS) + LON_CELLS) % LON_CELLS);
+    for (let i = lowerBound(grid.cells, cell); i < grid.cells.length && grid.cells[i] === cell; i += 1) {
+      const node = grid.nodes[i]!;
+      if (!accept(node)) continue;
+      const d = meters(lat, lon, latArr[node]!, lonArr[node]!);
+      if (d <= withinM) found.push({ node, distanceM: d });
     }
+  };
+  for (let ring = 0; ring <= rings; ring += 1) {
+    // The ring's edge only: its top and bottom rows, then its two sides between them, as far as the search goes.
+    const across = Math.min(ring, columns);
+    if (ring <= rows) for (const dy of ring === 0 ? [0] : [-ring, ring]) for (let dx = -across; dx <= across; dx += 1) visit(dx, dy);
+    if (ring > 0 && ring <= columns)
+      for (const dx of [-ring, ring]) for (let dy = -Math.min(ring - 1, rows); dy <= Math.min(ring - 1, rows); dy += 1) visit(dx, dy);
     // Every node in a further ring is at least `ring` cells away: stop once enough are nearer than that.
-    const reach = ring * SNAP_CELL_DEG * 111_000 * Math.max(0.2, Math.cos(lat * RAD)) * 0.9;
+    const reach = ring * Math.min(cellWidthM, cellHeightM) * 0.9;
     if (found.length >= limit && found.filter((f) => f.distanceM <= reach).length >= limit) break;
   }
   return found.sort((a, b) => a.distanceM - b.distanceM).slice(0, limit);
