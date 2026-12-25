@@ -87,6 +87,13 @@ describe("the database's write-ahead log", () => {
       if (/checkpoint|vacuum/i.test(source)) asked.push(source);
       return exec(source);
     }) as typeof sqlite.exec;
+    // And the duplicate check's reads, made in a worker (layers/duplicates.ts), never on the server's connection.
+    const prepared: string[] = [];
+    const prepare = sqlite.prepare.bind(sqlite);
+    sqlite.prepare = ((source: string) => {
+      prepared.push(source);
+      return prepare(source);
+    }) as typeof sqlite.prepare;
     // Whether SQLite's own checkpoint was ever on, and the longest the log grew, looked at every few milliseconds;
     // and, as a job's progress and the downloads' figures are on a Pi while a worker copies, a small write now and then.
     const autocheckpoint = new Set<number>();
@@ -111,8 +118,10 @@ describe("the database's write-ahead log", () => {
       clearInterval(watch);
       sqlite.pragma = pragma;
       sqlite.exec = exec;
+      sqlite.prepare = prepare;
     }
     expect(asked).toEqual([]);
+    expect(prepared.filter((source) => /duplicate_marks|json_extract\(props, '\$\.wikidata'\) AS q/.test(source))).toEqual([]);
     expect([...autocheckpoint]).toEqual([0]);
     expect(checkpointerState(sqlite)).toMatchObject({ warnings: 0 });
     expect(checkpointerState(sqlite)!.made).toBeGreaterThan(madeBefore);

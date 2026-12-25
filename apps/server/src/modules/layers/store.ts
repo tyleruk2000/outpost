@@ -37,10 +37,19 @@ import { FOOD_KINDS, haversineMeters, initialBearingDeg, LINE_LAYER_ZOOM, LINE_L
 import type { Statement } from "better-sqlite3";
 import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
-import { foldName } from "../../core/geo/fold-name.ts";
-import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
+import { classifyFood, foodFacts, foodKindSql } from "../../core/geo/food-tags.ts";
 import { betweenWrites, measureWait } from "../../core/wal-checkpoint.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
+import {
+  createDuplicateFinder,
+  type DuplicateFinder,
+  type DuplicatePage,
+  type DuplicateReader,
+  type ImportedRow,
+  MARK_BUDGET_MS,
+  sameImportedRecord,
+  startDuplicateReader,
+} from "./duplicates.ts";
 import { kindLabel } from "./kinds.ts";
 import {
   PACK_DISTINCT_LAYERS_SQL,
@@ -70,10 +79,6 @@ const DELETE_BATCH = 1_000;
  * the commit (outpost-g1h3); a Raspberry Pi's card is slower again. A turn sized by the clock is as short on either.
  */
 const REMOVE_TURN_MS = 20;
-/** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
-const LINK_SLICE = 5_000;
-/** How long one page of a set's duplicate check works before it commits and lets the server's other requests through. */
-const MARK_BUDGET_MS = 25;
 /** More features than this in a view are counted by patch rather than sent one by one. */
 export const POINT_LIMIT = 1_500;
 /** At most this many shapes in one answer. */
@@ -92,8 +97,6 @@ const SHAPE_ZOOM = 9;
 const LINE_SHAPE_LIMIT = 2_500;
 /** The nearest list looks this far and no further. */
 export const NEAREST_WITHIN_METRES = 100_000;
-/** How far apart two records of one thing from different sources may be placed. */
-const SAME_PLACE_METRES = 1_000;
 
 interface FeatureRow {
   id: number;
@@ -130,55 +133,7 @@ const COLUMNS = `f.id AS id, f.collection_id AS collectionId, f.provider AS prov
   f.provenance AS provenance, f.accuracy AS accuracy, f.accuracy_m AS accuracyMeters, f.publisher AS publisher, f.license AS license,
   f.source_url AS sourceUrl, f.published_at AS publishedAt, f.retrieved_at AS retrievedAt, f.duplicate_of AS duplicateOf`;
 
-/**
- * The ids an import gives a row whose file has none (adapters/imports.ts): its line or its place in the file. They say
- * where the row was, not what it is, so they are never matched between files.
- */
-export const MADE_UP_IMPORT_ID = /^(line|feature)-\d+$/;
-/** How close two rows of imported files must be placed to be one record told twice (rounding in the files aside). */
-const SAME_IMPORTED_METRES = 1;
-
-/** What a row of an imported file is, for telling whether a row of another file is the same record. */
-export interface ImportedRow {
-  sourceId: string;
-  layer: string;
-  kind: string;
-  name: string;
-  publisher: string;
-  lat: number | null;
-  lon: number | null;
-  geometry: string | null;
-}
-
-/**
- * Whether two rows of imported files are one record (outpost-loks), always of one layer:
- * - where both files gave the row an id: the same publisher's same id (a newer copy of a council's list may correct a
- *   name or a position, and is still the council's record);
- * - where either has only the id Outpost made up for it: what they say is the same, its kind, name, publisher, place
- *   and shape. A line number says where a row was in its file, not what it is.
- * So the same file brought twice is recognised, and two different files do not hide each other.
- */
-export function sameImportedRecord(a: ImportedRow, b: ImportedRow): boolean {
-  if (a.layer !== b.layer || a.publisher !== b.publisher) return false;
-  if (!MADE_UP_IMPORT_ID.test(a.sourceId) && !MADE_UP_IMPORT_ID.test(b.sourceId)) return a.sourceId === b.sourceId;
-  if (a.lat === null || a.lon === null || b.lat === null || b.lon === null) return false;
-  return (
-    a.kind === b.kind &&
-    foldName(a.name) === foldName(b.name) &&
-    a.geometry === b.geometry &&
-    haversineMeters(a.lat, a.lon, b.lat, b.lon) <= SAME_IMPORTED_METRES
-  );
-}
-
-/** Whether two names plausibly name the same thing: equal once folded, or one wholly inside the other. */
-export function sameName(a: string, b: string): boolean {
-  const x = foldName(a);
-  const y = foldName(b);
-  if (!x || !y) return false;
-  if (x === y) return true;
-  const [short, long] = x.length < y.length ? [x, y] : [y, x];
-  return short.length >= 5 && ` ${long} `.includes(` ${short} `);
-}
+export { type ImportedRow, MADE_UP_IMPORT_ID, sameImportedRecord, sameName } from "./duplicates.ts";
 
 // ── Geometry helpers ─────────────────────────────────────────────────────────
 
@@ -650,245 +605,66 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     };
   }
 
-  const markDuplicate = sqlite.prepare("UPDATE reference_features SET duplicate_of = ? WHERE id = ?");
+  /**
+   * A page's marks, written in one transaction in the order they were made: each only if the record hidden and the
+   * record kept are both still shown and not hidden, as they were when the page decided (only a write in between, of
+   * a set removed say, could have changed that). Returns how many were written.
+   */
+  const writeMark = sqlite.prepare(
+    `UPDATE reference_features SET duplicate_of = @kept WHERE id = @hidden AND duplicate_of IS NULL AND ${shownSql()}
+     AND EXISTS (SELECT 1 FROM reference_features o WHERE o.id = @kept AND o.duplicate_of IS NULL AND ${shownSql("o.collection_id")})`,
+  );
+  const writeMarks = sqlite.transaction((marks: Array<[number, number]>): number => {
+    let written = 0;
+    for (const [kept, hidden] of marks) written += writeMark.run({ kept, hidden }).changes;
+    return written;
+  });
 
   /**
-   * For a set of Wikidata's items, the first mapped object (lowest id) that names each of them, of those shown: read in
-   * slices of ids with a turn between, so that no slice holds the server's thread for long. Empty for any other set.
+   * A set's duplicate check (duplicates.ts): read in a worker, a page at a time, the server's thread writing each page's
+   * marks and pacing itself as other long writes do. Should the worker fail, what is left is read here, as before.
    */
-  async function mappedObjectsNaming(collectionId: string): Promise<Map<string, number>> {
-    const linked = new Map<string, number>();
-    const items = new Set(
-      (
-        sqlite
-          .prepare(
-            "SELECT source_id AS q FROM reference_features WHERE collection_id = ? AND provider = 'wikidata' AND duplicate_of IS NULL",
-          )
-          .all(collectionId) as Array<{ q: string }>
-      ).map(({ q }) => q),
-    );
-    if (items.size === 0) return linked;
-    const { last } = sqlite.prepare("SELECT max(id) AS last FROM reference_features").get() as { last: number | null };
-    // The unary + keeps SQLite on the slice of ids, not the index of providers or of duplicates.
-    const slice = sqlite.prepare(
-      `SELECT id, json_extract(props, '$.wikidata') AS q FROM reference_features WHERE id >= ? AND id < ?
-       AND +provider IN ('osm', 'osm-extract') AND ${shownSql("+collection_id")} AND +duplicate_of IS NULL
-       AND instr(props, '"wikidata"') > 0 ORDER BY id`,
-    );
-    for (let from = 0; last !== null && from <= last; from += LINK_SLICE) {
-      for (const { id, q } of slice.all(from, from + LINK_SLICE) as Array<{ id: number; q: unknown }>)
-        if (typeof q === "string" && items.has(q) && !linked.has(q)) linked.set(q, id);
-      await yieldToEventLoop();
-    }
-    return linked;
-  }
-
   async function findDuplicates(collectionId: string): Promise<number> {
     forget();
-    const page = sqlite.prepare(
-      `SELECT id, provider, source_id AS sourceId, layer, kind, name, publisher, lat, lon, props,
-         CASE WHEN provider = 'import' THEN geometry END AS geometry FROM reference_features
-         WHERE collection_id = ? AND id > ? AND duplicate_of IS NULL ORDER BY id LIMIT 512`,
-    );
-    // A whole country's rows and JSON can exceed the heap that the PBF reader just saved.
-    // Page by id, since marking a duplicate changes which records match the next query.
-    type Candidate = {
-      id: number;
-      provider: string;
-      sourceId: string;
-      layer: string;
-      kind: string;
-      name: string;
-      publisher: string;
-      lat: number | null;
-      lon: number | null;
-      props: string;
-      geometry: string | null;
-    };
-    const sameRecordOf = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE provider = ? AND source_id = ? AND collection_id != ? AND ${shownSql("collection_id")}
-       AND duplicate_of IS NULL LIMIT 1`,
-    );
-    // One OpenStreetMap object is the same record whether it came by Overpass or in a Geofabrik extract. Asked once a
-    // provider: with "provider IN (…)" SQLite left the (provider, source_id) index for a scan of every row, each time.
-    const sameRecord = (provider: string, sourceId: string, collection: string) => {
-      for (const each of provider === "osm" || provider === "osm-extract"
-        ? [provider, provider === "osm" ? "osm-extract" : "osm"]
-        : [provider]) {
-        const found = sameRecordOf.get(each, sourceId, collection) as { id: number } | undefined;
-        if (found) return found.id;
-      }
-      return undefined;
-    };
-    // Rows of other imported files: by the id the file gave, or, where it gave none, at the same place.
-    const importedColumns =
-      "f.id AS id, f.source_id AS sourceId, f.layer AS layer, f.kind AS kind, f.name AS name, f.publisher AS publisher, f.lat AS lat, f.lon AS lon, f.geometry AS geometry";
-    const importedById = sqlite.prepare(
-      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND f.collection_id != ?
-       AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
-    );
-    const importedAt = sqlite.prepare(
-      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id != ?
-       AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
-    );
-    // And an earlier row of the same file that says the same in every way: a place listed twice in one file was drawn
-    // and found twice (outpost-x0q9). Rows of one name a little apart are not taken for one: they may be two buildings.
-    // The unary + keeps SQLite on the id index and the R-tree: on the pack's own index it read the whole pack for every
-    // row, and a set of 30,000 held the server's thread for over a second.
-    const repeatedById = sqlite.prepare(
-      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND +f.collection_id = ?
-       AND +f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
-    );
-    const repeatedAt = sqlite.prepare(
-      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND +f.collection_id = ?
-       AND +f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
-    );
-    const sameImported = (row: Candidate): number | undefined => {
-      type Other = ImportedRow & { id: number };
-      let others: Other[];
-      if (!MADE_UP_IMPORT_ID.test(row.sourceId)) {
-        others = [
-          ...(importedById.all(row.sourceId, collectionId) as Other[]),
-          ...(repeatedById.all(row.sourceId, collectionId, row.id) as Other[]),
-        ];
-      } else {
-        if (row.lat === null || row.lon === null) return undefined;
-        const d = 0.0001;
-        const box = [row.lon - d, row.lon + d, row.lat - d, row.lat + d] as const;
-        others = [
-          ...(importedAt.all(...box, row.layer, collectionId) as Other[]),
-          ...(repeatedAt.all(...box, row.layer, collectionId, row.id) as Other[]),
-        ];
-      }
-      return others.find((other) => sameImportedRecord(row, other))?.id;
-    };
-    // An OpenStreetMap object that names its Wikidata item, and the item itself.
-    const byWikidata = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE provider = 'wikidata' AND source_id = ? AND ${shownSql("collection_id")} AND duplicate_of IS NULL LIMIT 1`,
-    );
-    // And the item to the object: the first mapped object (by id) that names it. Asked of SQLite for each item, this read
-    // every mapped record's fields, as nothing indexes what they name: 0.25 s an item for a country's set on a Mac, and
-    // a page of items held the server's thread for minutes (outpost-g1h3). Read instead once for the set, before its
-    // pages, a slice of ids at a time with turns between; checked again when used, in case a turn changed the record.
-    const linksTo = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE provider IN ('osm', 'osm-extract') AND json_extract(props, '$.wikidata') = ?
-       AND ${shownSql("collection_id")} AND duplicate_of IS NULL AND id != ? LIMIT 1`,
-    );
-    const stillLinks = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE id = ? AND provider IN ('osm', 'osm-extract') AND ${shownSql("collection_id")}
-       AND duplicate_of IS NULL`,
-    );
-    const linked = await mappedObjectsNaming(collectionId);
-    const linkOf = (row: Candidate): number | undefined => {
-      const id = linked.get(row.sourceId);
-      if (id !== undefined && id !== row.id && stillLinks.get(id)) return id;
-      // Gone or changed while this set waited its turn: asked as before, for this item alone.
-      return id === undefined ? undefined : (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
-    };
-    const near = sqlite.prepare(
-      `SELECT f.id AS id, f.name AS name, f.lat AS lat, f.lon AS lon, f.provider AS provider, f.props AS props ${rtreeJoin}
-       WHERE ${rtreeWhere} AND f.layer = ? AND f.provider != ? AND f.collection_id != ? AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL`,
-    );
     let found = 0;
     let after = 0;
-    // A page's marks are written in one transaction: one commit for the page, not one for each duplicate. A page stops
-    // early once it has worked for MARK_BUDGET_MS, and the next begins after the last record looked at: in a town each
-    // shop is compared with every other source's shops near it, and a page of 512 held the server's thread 170 ms on
-    // a Mac (outpost-g1h3). Where a page ends changes nothing found, since looking at a record marks only that record
-    // or another set's, never a later one of this set.
-    const markPage = sqlite.transaction((rows: Candidate[]): number => {
-      const until = performance.now() + MARK_BUDGET_MS;
-      let looked = 0;
-      for (const row of rows) {
-        if (looked > 0 && performance.now() > until) break;
-        looked += 1;
-        let original: number | undefined;
-        original = row.provider === "import" ? sameImported(row) : sameRecord(row.provider, row.sourceId, collectionId);
-        if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
-          const wikidata = (JSON.parse(row.props) as Record<string, string>).wikidata;
-          if (wikidata && /^Q\d+$/.test(wikidata)) {
-            // The Wikidata item is the duplicate: the mapped object has the outline.
-            const item = (byWikidata.get(wikidata) as { id: number } | undefined)?.id;
-            if (item !== undefined) {
-              markDuplicate.run(row.id, item);
-              found += 1;
-            }
+    let apart: DuplicateReader | null = null;
+    try {
+      apart = await startDuplicateReader(databaseFile, collectionId, ctx.stopping);
+    } catch (error) {
+      if (ctx.stopping.aborted) throw error;
+      ctx.log.warn({ err: error }, "a set's duplicate check could not be read in a worker; it is read on the server's thread");
+    }
+    let here: DuplicateFinder | null = null;
+    try {
+      for (;;) {
+        let page: DuplicatePage;
+        if (apart) {
+          try {
+            page = await apart.page(after);
+          } catch (error) {
+            if (ctx.stopping.aborted) throw error;
+            ctx.log.warn({ err: error }, "a set's duplicate check stopped in its worker; the rest is read on the server's thread");
+            apart = null;
+            continue;
           }
-        }
-        if (original === undefined && row.provider === "wikidata") {
-          original = linkOf(row);
-        }
-        if (original === undefined && row.layer === "food" && row.lat !== null && row.lon !== null && row.name) {
-          // A shop in two sources: its own, stricter test (core/geo/food-tags.ts), as shops of one chain stand close together.
-          const dLat = SAME_SHOP_POSTCODE_METRES / 111_000;
-          const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
-          const props = JSON.parse(row.props) as Record<string, string>;
-          const match = (
-            near.all(row.lon - dLon, row.lon + dLon, row.lat - dLat, row.lat + dLat, row.layer, row.provider, collectionId) as Array<{
-              id: number;
-              name: string;
-              lat: number;
-              lon: number;
-              provider: string;
-              props: string;
-            }>
-          )
-            .map((candidate) => ({ candidate, metres: haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) }))
-            .sort((a, b) => a.metres - b.metres)
-            .find(({ candidate, metres }) =>
-              sameShop(
-                { provider: row.provider, name: row.name, props },
-                { provider: candidate.provider, name: candidate.name, props: JSON.parse(candidate.props) as Record<string, string> },
-                metres,
-              ),
-            )?.candidate;
-          if (match) {
-            // The mapped record leads, as it says what kind of shop it is and when it opens; the Agency's is listed beside it.
-            if (row.provider !== "fsa" && match.provider === "fsa") markDuplicate.run(row.id, match.id);
-            else markDuplicate.run(match.id, row.id);
-            found += 1;
+        } else {
+          if (!here) {
+            here = createDuplicateFinder(sqlite, collectionId, MARK_BUDGET_MS);
+            for (const _ of here.readLinks()) await yieldToEventLoop();
           }
-          continue;
+          page = here.page(after);
         }
-        if (original === undefined && row.lat !== null && row.lon !== null && row.name) {
-          const dLat = SAME_PLACE_METRES / 111_000;
-          const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
-          const candidates = near.all(
-            row.lon - dLon,
-            row.lon + dLon,
-            row.lat - dLat,
-            row.lat + dLat,
-            row.layer,
-            row.provider,
-            collectionId,
-          ) as Array<{
-            id: number;
-            name: string;
-            lat: number;
-            lon: number;
-          }>;
-          // The nearest of the same name: the spatial index gives them in no useful order, and two stations or two
-          // branches of one name may stand within the distance (outpost-bvpm).
-          original = candidates
-            .map((candidate) => ({ candidate, metres: haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) }))
-            .filter(({ candidate, metres }) => metres <= SAME_PLACE_METRES && sameName(candidate.name, row.name))
-            .sort((a, b) => a.metres - b.metres || a.candidate.id - b.candidate.id)[0]?.candidate.id;
-        }
-        if (original !== undefined && original !== row.id) {
-          markDuplicate.run(original, row.id);
-          found += 1;
-        }
+        if (page.rows === 0) break;
+        const written = measureWait(() => writeMarks(page.marks));
+        found += written.value;
+        after = page.lastId;
+        // What a view or a set's count showed before this page may have changed.
+        if (written.value > 0) forget();
+        await betweenWrites(sqlite, Math.max(written.waitedMs, page.waitedMs));
       }
-      return looked;
-    });
-    for (;;) {
-      const rows = page.all(collectionId, after) as Candidate[];
-      if (rows.length === 0) break;
-      const marked = measureWait(() => markPage(rows));
-      after = rows[marked.value - 1]!.id;
-      // What a view or a set's count showed before this page may have changed.
-      forget();
-      await betweenWrites(sqlite, marked.waitedMs);
+    } finally {
+      apart?.close();
     }
     return found;
   }
@@ -986,22 +762,47 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
          FROM reference_features f INDEXED BY reference_features_duplicate_idx
          WHERE f.duplicate_of IS NOT NULL AND (f.duplicate_of, f.id) > (?, ?) ORDER BY f.duplicate_of, f.id LIMIT 2000`,
       );
-      const clear = sqlite.prepare("UPDATE reference_features SET duplicate_of = NULL WHERE id = ?");
+      // Only if still hidden under the same record, and that record still gone: read apart, it may have changed since.
+      const clear = sqlite.prepare(
+        `UPDATE reference_features SET duplicate_of = NULL WHERE id = @id AND duplicate_of = @duplicateOf
+         AND NOT EXISTS (SELECT 1 FROM reference_features o WHERE o.id = @duplicateOf)`,
+      );
       const owners = new Set<string>();
       let after: [number, number] = [0, 0];
-      for (;;) {
-        const rows = page.all(...after) as Array<{ id: number; owner: string; duplicateOf: number; kept: number }>;
-        if (rows.length === 0) break;
-        const last = rows.at(-1)!;
-        after = [last.duplicateOf, last.id];
-        const gone = rows.filter((row) => row.kept === 0);
-        if (gone.length > 0) {
-          sqlite.transaction(() => {
-            for (const row of gone) clear.run(row.id);
-          })();
-          for (const row of gone) owners.add(row.owner);
+      // Read in a worker (duplicates.ts), as the duplicate check is: here, should it not start or fail.
+      let apart: DuplicateReader | null = await startDuplicateReader(databaseFile, null, ctx.stopping).catch((error) => {
+        if (ctx.stopping.aborted) throw error;
+        return null;
+      });
+      type Hidden = { id: number; owner: string; duplicateOf: number; kept: number };
+      const read = async (): Promise<Hidden[]> => {
+        if (apart) {
+          try {
+            return await apart.all<Hidden>(page.source, after);
+          } catch (error) {
+            if (ctx.stopping.aborted) throw error;
+            apart = null;
+          }
         }
-        await betweenWrites(sqlite);
+        return page.all(...after) as Hidden[];
+      };
+      try {
+        for (;;) {
+          const rows = await read();
+          if (rows.length === 0) break;
+          const last = rows.at(-1)!;
+          after = [last.duplicateOf, last.id];
+          const gone = rows.filter((row) => row.kept === 0);
+          if (gone.length > 0) {
+            const shown = sqlite.transaction(() =>
+              gone.filter((row) => clear.run({ id: row.id, duplicateOf: row.duplicateOf }).changes > 0),
+            )();
+            for (const row of shown) owners.add(row.owner);
+          }
+          await betweenWrites(sqlite);
+        }
+      } finally {
+        apart?.close();
       }
       forget();
       // Each set they are in is checked again, in the order of the sets' ids, as the one query listed them.
