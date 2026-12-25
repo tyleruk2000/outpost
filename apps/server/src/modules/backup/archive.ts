@@ -11,14 +11,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { Worker } from "node:worker_threads";
 import zlib from "node:zlib";
 import { ZipArchive } from "archiver";
 import Database from "better-sqlite3";
 import yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
 import { assertMayOpen } from "../../core/fs-safe.ts";
+import { workerUrl } from "../../core/paths.ts";
+import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 import { openStorageFile, type StorageFile } from "../../core/storage-read.ts";
 import { VERSION } from "../../core/version.ts";
+import type { BackupCheckAnswer, BackupCheckTask } from "./backup-check.worker.ts";
 import { readProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked, headerOf, openSealed, readSealedHeader, type SealedAccess, type SealedFile, seal } from "./sealed.ts";
 
@@ -386,24 +390,52 @@ export async function verifyBackupFile(
     }
     if (!manifest) throw new BackupDamaged("It has no manifest, so it is not an Outpost backup.");
     if (!hasDatabase) throw new BackupDamaged("It does not contain a database.");
-    let sound = false;
-    try {
-      const check = new Database(database, { readonly: true });
-      try {
-        sound = check.pragma("integrity_check", { simple: true }) === "ok";
-      } finally {
-        check.close();
-      }
-      migrationCount(database);
-    } catch {
-      sound = false;
-    }
+    const sound = await checkDatabaseApart(database, signal);
     if (!sound) throw new BackupDamaged("The database inside it is damaged or is not an Outpost database.");
     inspect?.(database);
     return { manifest, entries, readFrom };
   } finally {
     await removeDatabase(database);
   }
+}
+
+/**
+ * Whether a copy of a backup's database is sound: it opens, passes SQLite's integrity check and is an Outpost
+ * database. Made in a worker (`backup-check.worker.ts`): on the server's thread the check of a large database held
+ * every request for up to a minute on a Raspberry Pi (outpost-k9zp). Settles only once the worker has exited, its
+ * connection closed with it, so that the copy can be removed straight after. Throws when the worker itself fails,
+ * which says nothing about the backup.
+ */
+export function checkDatabaseApart(database: string, signal?: AbortSignal): Promise<boolean> {
+  signal?.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(workerUrl(new URL("./backup-check.worker.ts", import.meta.url), "backup-check"), {
+      workerData: { file: database } satisfies BackupCheckTask,
+    });
+    // Never while better-sqlite3 loads in it, which would abort the server (core/sqlite-worker.ts).
+    const end = endWhenLoaded(worker, database);
+    let outcome: (() => void) | undefined;
+    const settle = (finish: () => void) => {
+      if (outcome) return;
+      outcome = finish;
+      signal?.removeEventListener("abort", stop);
+      end();
+    };
+    // The check stops when SQLite next hands control back, which is when it is done; its answer is then thrown away.
+    const stop = () => settle(() => reject(signal?.reason instanceof Error ? signal.reason : new Error("Stopped")));
+    signal?.addEventListener("abort", stop, { once: true });
+    worker.on("message", (message: BackupCheckAnswer | typeof SQLITE_LOADED) => {
+      if (message === SQLITE_LOADED) return;
+      settle(() =>
+        message.ok ? resolve(message.sound) : reject(new Error(`The database inside it could not be checked: ${message.message}`)),
+      );
+    });
+    worker.once("error", (error) => settle(() => reject(error)));
+    worker.once("exit", (code) => {
+      settle(() => reject(new Error(`The worker checking the database stopped unexpectedly (${code}).`)));
+      outcome?.();
+    });
+  });
 }
 
 /**

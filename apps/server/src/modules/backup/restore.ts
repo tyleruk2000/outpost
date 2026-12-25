@@ -19,7 +19,7 @@ import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { statfs } from "../../core/free-space.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { isInstanceFile } from "../../core/instance-lock.ts";
-import { type BackupManifest, crcCheck, entryStream, migrationCount, openBackup, parseManifest } from "./archive.ts";
+import { type BackupManifest, checkDatabaseApart, crcCheck, entryStream, migrationCount, openBackup, parseManifest } from "./archive.ts";
 import { readProtection, settleStagedProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked } from "./sealed.ts";
 
@@ -366,14 +366,10 @@ export function createRestoreStager(ctx: AppContext): RestoreStager {
         const staged = path.join(pending, "outpost.db");
         if (!fs.existsSync(staged)) throw badRequest("That backup does not contain a database.");
         // A file that is not a database, or a damaged one, fails here and is never applied.
+        // The check is made in a worker: on the server's thread a large database held every request (outpost-k9zp).
         let stagedMigrations: number;
         try {
-          const check = new Database(staged, { readonly: true });
-          try {
-            if (check.pragma("integrity_check", { simple: true }) !== "ok") throw new Error("integrity check failed");
-          } finally {
-            check.close();
-          }
+          if (!(await checkDatabaseApart(staged))) throw new Error("integrity check failed");
           stagedMigrations = migrationCount(staged);
         } catch {
           throw badRequest("The database inside that backup is damaged or is not an Outpost database, so it was not restored.");
