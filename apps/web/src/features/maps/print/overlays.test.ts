@@ -1,5 +1,6 @@
 import type { Bbox, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { rememberHeard } from "@/features/heard/heard";
 import { drawnRange, setRangesShown } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
 import { graticule } from "@/lib/map/graticule";
@@ -528,6 +529,24 @@ describe("what the map on screen shows, copied onto paper", () => {
     expect(data(style, "o-reference").map((feature) => feature.properties.colour)).toEqual(["#00919f", "#d4517f"]);
     expect(notes.join(" ")).toContain("Nearby places as the map showed them: Shelters and assembly points (teal), Hospitals (pink).");
     expect(entry.unavailable!(context())).toBe("No nearby places or other layers are showing on the map here.");
+  });
+
+  it("prints each station heard on its own, named and aged, never gathered into a count that paper cannot open", () => {
+    const stations = collection(
+      { properties: { source: "aprs", id: "a", label: "QZ1AA\n5 min ago", fade: 1, pinned: false }, coordinates: [-3.1, 54.5] },
+      { properties: { source: "aprs", id: "b", label: "QZ1BB\n9 min ago", fade: 1, pinned: false }, coordinates: [-3.1001, 54.5001] },
+    );
+    rememberHeard("o-heard-aprs", stations as never);
+    try {
+      const entry = overlay("heard");
+      expect(overlayOn(entry, context(), nothing)).toBe(true);
+      const { style } = printStyle(context(), nothing, PRINT_OVERLAYS, base);
+      // On screen the source gathers marks into counts when zoomed out (HEARD_CLUSTER); on paper it never does.
+      expect((style.sources["o-heard-aprs"] as { cluster?: boolean }).cluster).not.toBe(true);
+      expect(data(style, "o-heard-aprs").map((feature) => feature.properties.id)).toEqual(["a", "b"]);
+    } finally {
+      rememberHeard("o-heard-aprs", { type: "FeatureCollection", features: [] });
+    }
   });
 
   it("prints households named at their homes", () => {

@@ -15,7 +15,9 @@ export const heardPrint = mapOverlayPrint(heardOverlay, {
       initially: () => heardSnapshot().count > 0,
       apply: (draft) => {
         const snapshot = heardSnapshot();
-        for (const [source, data] of snapshot.data) draft.data[source] = data;
+        // Each mark on its own, with its name and age: the screen gathers them into counts when zoomed out (HEARD_CLUSTER),
+        // and a "2 stations" disc on paper can never be opened to say which, or how old (outpost-x0q9).
+        for (const [source, data] of snapshot.data) draft.sources[source] = { type: "geojson", data: data as never };
         draft.notes.push(`Heard on the radio as at ${formatDateTime(snapshot.at)}; each mark gives its age at that time.`);
       },
     },

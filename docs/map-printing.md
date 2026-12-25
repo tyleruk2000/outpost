@@ -19,7 +19,8 @@ device from the installed maps; nothing is sent anywhere until you choose **Add 
    lines, UTM grid lines, Maidenhead squares, the grey line, repeaters, an estimated radio
    range, reachable areas, nearby places (shelters, hospitals and the other layers), what was
    heard on the radio, and households. What the map shows when you press it starts ticked,
-   and is printed as the map showed it then. The preview warns when the installed maps or
+   and is printed as the map showed it then, except that what was heard on the radio is
+   never gathered into counts on paper: each mark is printed with its name and age. The preview warns when the installed maps or
    terrain do not cover the page in enough detail (1:25,000 needs zoom 13), and names anything
    showing on the map that is not printed (population density, satellites overhead, celestial
    lines of position). Paper is always light: the dark theme and the night style never reach

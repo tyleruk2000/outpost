@@ -295,7 +295,9 @@ entry below says so where it applies; in short:
   notes that would leave too little map go, whole, on a second page, and the credits
   always print whole on the map's page. Repeaters, nearby places, households and the
   route from Directions print as the map shows them, each with a key in words, and the
-  dialog names what is showing but does not print. Nothing is sent to the server.
+  dialog names what is showing but does not print. Stations heard on the radio print each
+  on its own with its name and age, never gathered into a "2 stations" disc that paper
+  cannot open. Nothing is sent to the server.
 - **Find a route by name** in OpenStreetMap: the one map feature that needs the
   internet. It names the server first and asks nothing until **Search**.
 - **Maps on a phone, a tablet and a wide screen.** On a phone the map is a search bar,
