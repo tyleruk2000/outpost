@@ -220,6 +220,18 @@ export interface PointRange {
   outline: { range: SightRange; name: string; dim?: boolean } | null;
 }
 
+/**
+ * How far down the map the keys over the top of it reach (the grey line's, the ranges'), with a gap, or 0 when none
+ * shows. On a phone the camera keeps only the search bar clear, and the reach was fitted into the map with its top under
+ * the keys (outpost-6dsx).
+ */
+function keysFoot(): number {
+  const map = document.querySelector(".outpost-map")?.getBoundingClientRect();
+  const keys = document.querySelector(".outpost-furniture-notice")?.getBoundingClientRect();
+  if (!map || !keys || keys.height <= 0) return 0;
+  return Math.max(0, Math.round(keys.bottom - map.top + 8));
+}
+
 export function usePointRange({
   engine,
   where,
@@ -284,7 +296,7 @@ export function usePointRange({
     if (fitted.current === key) return;
     fitted.current = key;
     const clearBottom = (card.current?.closest(".outpost-map-card")?.getBoundingClientRect().height ?? 0) + 16;
-    engine.fitBounds(rangeFitBounds(shown), { clearBottom, maxZoom: 13 });
+    engine.fitBounds(rangeFitBounds(shown), { clearBottom, maxZoom: 13, keepClear: { top: keysFoot() } });
   }, [engine, shown, at]);
 
   const name = at?.name ?? "Estimated range";

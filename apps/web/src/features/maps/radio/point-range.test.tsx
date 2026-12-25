@@ -197,6 +197,37 @@ describe("an estimated radio range from any point", () => {
     await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
   });
 
+  it("fits the reach below the keys over the top of the map, which the camera does not keep clear (outpost-6dsx)", async () => {
+    const map = document.createElement("div");
+    map.className = "outpost-map";
+    const keys = document.createElement("div");
+    keys.className = "outpost-furniture-notice";
+    map.append(keys);
+    document.body.append(map);
+    const box = (top: number, height: number) => ({
+      top,
+      bottom: top + height,
+      height,
+      left: 0,
+      right: 390,
+      width: 390,
+      x: 0,
+      y: top,
+      toJSON() {},
+    });
+    vi.spyOn(map, "getBoundingClientRect").mockReturnValue(box(0, 700) as DOMRect);
+    vi.spyOn(keys, "getBoundingClientRect").mockReturnValue(box(72, 120) as DOMRect);
+    try {
+      asked.mockImplementation(answer("terrain"));
+      show();
+      act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
+      await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
+      expect(fitBounds.mock.calls[0]![1]).toMatchObject({ keepClear: { top: 200 } });
+    } finally {
+      map.remove();
+    }
+  });
+
   it("makes its files only when a download is pressed, says it is preparing them, and can be stopped", async () => {
     vi.mocked(rangeFiles).mockClear();
     vi.mocked(downloadText).mockClear();
