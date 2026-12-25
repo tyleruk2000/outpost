@@ -135,6 +135,24 @@ for (const size of SIZES) {
       await layers.getByRole("button", { name: "Done" }).click();
       await expect(key).toHaveCount(0);
     });
+
+    test("the search field shows the whole of what it asks for (outpost-22bx)", async ({ page }) => {
+      if (size.root !== 16) await rootFont(page, size.root);
+      await page.goto(VIEW);
+      await mapAtRest(page);
+      const search = page.getByRole("combobox", { name: /Search the map/ });
+      await expect(search).toBeVisible();
+      // The placeholder's width in the field's own font, against the room inside the field.
+      const fit = await search.evaluate((input: HTMLInputElement) => {
+        const style = getComputedStyle(input);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const room = input.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        return { text: input.placeholder, needs: Math.ceil(context.measureText(input.placeholder).width), room: Math.floor(room) };
+      });
+      await picture(page, `search-${size.width}-${size.root}`);
+      expect(fit.needs, `"${fit.text}", ${fit.needs} px, in ${fit.room} px`).toBeLessThanOrEqual(fit.room);
+    });
   });
 }
 

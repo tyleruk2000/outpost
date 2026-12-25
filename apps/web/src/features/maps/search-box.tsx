@@ -240,7 +240,9 @@ export function SearchBox({
           aria-autocomplete="list"
           aria-activedescendant={showList && active < rowCount ? `${listId}-${active}` : undefined}
           aria-label="Search the map"
-          placeholder="Place, coordinates, grid ref or locator"
+          // Short enough to be read whole in the field at every width, and at 200% text (outpost-22bx); a grid
+          // reference and a locator are coordinates too, and the list says what was read.
+          placeholder="Place or coordinates"
           value={text}
           onChange={(event) => {
             setText(event.target.value);

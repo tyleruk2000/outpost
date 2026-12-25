@@ -62,7 +62,7 @@ export function MapSearchBar({
     // On a phone the search bar ends in the Layers button, outside the field (browse/map-buttons.tsx).
     <div className={cn("flex min-w-0 gap-[8px]", isDesktop && "contents")}>
       <SearchBox
-        className={cn("pointer-events-auto w-full min-w-0 md:max-w-[24rem]", !isDesktop && "flex-1")}
+        className={cn("pointer-events-auto w-full min-w-0 md:max-w-[28rem]", !isDesktop && "flex-1")}
         markers={markers.data ?? []}
         tracks={allTracks}
         placesInstalled={(overview.data?.places.length ?? 0) > 0}
