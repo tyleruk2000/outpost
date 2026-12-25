@@ -107,6 +107,7 @@ test("the map's layers are the ones it always had, in the order it always had th
       "o-grid-coarse",
       "o-grid-label",
       "o-utm-line",
+      "o-utm-edge",
       "o-utm-figure",
       "o-utm-zone",
       "o-magnetic-casing",

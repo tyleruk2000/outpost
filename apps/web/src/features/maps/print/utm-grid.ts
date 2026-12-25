@@ -84,10 +84,12 @@ export function utmGrid(bbox: Bbox, zoom: number): UtmGrid | null {
   const features: FeatureCollection["features"] = [];
   const along = 24;
   const line = (points: Array<[number, number]>, label: string, axis: "e" | "n") => {
+    // Each point on the side of 180° the page is on, so a line across it is drawn the short way, not round the
+    // world (outpost-ocam): east of 180° a longitude is written past it, 180.2 rather than -179.8.
     const coordinates = points
       .map(([e, n]) => unproject(e, n))
       .filter((point): point is { lat: number; lon: number } => point !== null)
-      .map((point): [number, number] => [point.lon, point.lat]);
+      .map((point): [number, number] => [point.lon + 360 * Math.round((middle.lon - point.lon) / 360), point.lat]);
     if (coordinates.length < 2) return;
     features.push({ type: "Feature", properties: { label, axis }, geometry: { type: "LineString", coordinates } });
   };
@@ -129,8 +131,16 @@ export function utmGridLayers(theme: MapTheme): LayerSpecification[] {
       id: "o-utm-line",
       type: "line",
       source: UTM_SOURCE,
-      filter: ["==", ["geometry-type"], "LineString"],
+      filter: ["all", ["==", ["geometry-type"], "LineString"], ["!=", ["get", "kind"], "edge"]],
       paint: { "line-color": theme.primary, "line-width": 1, "line-opacity": 0.6 },
+    },
+    {
+      // The edge of a zone, on screen (lib/use-utm-grid.ts): dashed, and named along its length.
+      id: "o-utm-edge",
+      type: "line",
+      source: UTM_SOURCE,
+      filter: ["==", ["get", "kind"], "edge"],
+      paint: { "line-color": theme.primary, "line-width": 1.5, "line-opacity": 0.9, "line-dasharray": [3, 2] },
     },
     {
       id: "o-utm-figure",

@@ -48,6 +48,33 @@ describe("the UTM grid on the map on screen", () => {
     expect(zones.map((feature) => feature.properties.label)).toEqual(["UTM 30U"]);
   });
 
+  it("says when the view reaches past the zone, and marks the zone's edge (outpost-ocam)", () => {
+    // Northern Ireland and the west of Scotland: zone 30's grid, with zone 29 west of 6° W.
+    const data = utmGridData([-8, 52, -2, 55], 8);
+    const zone = data.features.find((feature) => feature.properties.kind === "zone");
+    expect(zone?.properties.label).toBe("UTM 30U, carried past the zone's edge");
+    const edges = data.features.filter((feature) => feature.properties.kind === "edge");
+    expect(edges.map((feature) => feature.properties.label)).toEqual(["Zone 29 | zone 30"]);
+    expect(edges[0]?.geometry).toMatchObject({ type: "LineString" });
+    expect((edges[0]!.geometry as { coordinates: number[][] }).coordinates.every(([lon]) => lon === -6)).toBe(true);
+    // None where the view is all in one zone.
+    expect(utmGridData([-3.3, 54.35, -3.1, 54.5], 13).features.filter((feature) => feature.properties.kind === "edge")).toEqual([]);
+  });
+
+  it("draws each line the short way across 180°, not round the world (outpost-ocam)", () => {
+    for (const bounds of [
+      [175, -20, 185, -15],
+      [175, -20, 180, -15],
+    ] as Array<[number, number, number, number]>) {
+      const data = utmGridData(bounds, 7);
+      for (const feature of data.features.filter((one) => one.geometry.type === "LineString")) {
+        const coordinates = (feature.geometry as { coordinates: number[][] }).coordinates;
+        for (let index = 1; index < coordinates.length; index += 1)
+          expect(Math.abs(coordinates[index]![0]! - coordinates[index - 1]![0]!), `${feature.properties.label}`).toBeLessThan(10);
+      }
+    }
+  });
+
   it("is switched off at first", () => {
     localStorage.removeItem("outpost.maps.utmGrid");
     expect(utmGridShown()).toBe(false);

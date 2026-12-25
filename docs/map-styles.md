@@ -20,8 +20,10 @@ How the map is drawn: its styles, contour lines, the layers over it, where its d
 north lines** draws blue lines pointing to magnetic north at the angle for the centre of the
 view; on a large area, zoom in where you are working. **UTM grid** draws lines of equal
 easting and northing every 10 km, 1 km or 100 m as you zoom in, each marked in kilometres,
-with the zone written above the centre ("UTM 30U"); near a zone's edge the lines carry on in
-the zone of the centre of the view. A printed page starts with its UTM grid ticked when the
+with the zone written above the centre ("UTM 30U"); past a zone's edge the lines carry on in
+the zone of the centre of the view, the name says so ("UTM 30U, carried past the zone's
+edge"), and the edge is drawn dashed and named ("Zone 29 | zone 30"), since the readout gives
+the next zone's figures there. Lines across 180° are drawn the short way. A printed page starts with its UTM grid ticked when the
 map has it on.
 
 ## Contour lines
