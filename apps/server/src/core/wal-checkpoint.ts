@@ -110,6 +110,8 @@ interface Checkpointer {
    * left, or the worker failed), and another at once would do no better.
    */
   heldOffUntil: number;
+  /** Until when a log past `hardFrames` is not copied again for being so. */
+  longRetryAt: number;
   warn: (message: string) => void;
 }
 const checkpointers = new WeakMap<Database.Database, Checkpointer>();
@@ -184,6 +186,7 @@ export function startCheckpointer(
     warnings: 0,
     truncateFrom: limit >= 0 ? Math.max(1, Math.ceil(limit / pageSize)) : 2 ** 31 - 1,
     heldOffUntil: 0,
+    longRetryAt: 0,
     warn,
   };
   checkpointer.timer.unref();
@@ -226,7 +229,10 @@ function tick(checkpointer: Checkpointer): void {
   } else if (!long) checkpointer.warnedLong = false;
   const quiet = log.pending > 0 && now - checkpointer.pendingSince >= checkpointTuning.quietMs;
   const due = log.pending >= checkpointTuning.frames && now >= checkpointer.heldOffUntil;
-  if (quiet || due || (long && !checkpointer.running)) {
+  // A long log at once, then again only after a while should it stay long (a reader in the way of every copy).
+  const longDue = long && !checkpointer.running && now >= checkpointer.longRetryAt;
+  if (longDue) checkpointer.longRetryAt = now + checkpointTuning.quietMs;
+  if (quiet || due || longDue) {
     // Not again for a quiet log until it has been quiet as long once more.
     checkpointer.pendingSince = now;
     void checkpointNow(checkpointer.sqlite);
