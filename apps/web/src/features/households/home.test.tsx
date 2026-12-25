@@ -10,6 +10,7 @@ import { suggestionsFor } from "@/features/explore/suggestions";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { HomeAsOf, NoHome, useHome } from "./home";
 import { householdFeatures, useHouseholdsOnMap } from "./map";
+import { householdsScreen } from "./map-overlay-screen";
 import { hereHome, household, households, oneHouseholdOf, placeHome } from "./test-support";
 
 const HOUR = 3_600_000;
@@ -139,9 +140,9 @@ describe("a portable household's mark, pressed", () => {
     const { result } = renderHook(() => useHouseholdsOnMap({ engine, browsing: true, directions: { to } }), {
       wrapper: wrapperWith(caravan(Date.now())),
     });
-    expect(result.current.card).toBeNull();
+    expect(result.current.open).toBeNull();
     press();
-    render(result.current.card as ReactElement, { wrapper: wrapperWith(caravan(Date.now())) });
+    render(householdsScreen.card?.(result.current) as ReactElement, { wrapper: wrapperWith(caravan(Date.now())) });
     expect(screen.getByText("Caravan")).toBeVisible();
     expect(screen.getByText("Lakes, as of 1 hour ago")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Directions" }));
@@ -153,7 +154,7 @@ describe("a portable household's mark, pressed", () => {
     const { engine, press } = fakeEngine([{ layer: "o-households-here-dot", properties: { id: "h4" } }]);
     const { result } = renderHook(() => useHouseholdsOnMap({ engine, browsing: false }), { wrapper: wrapperWith(caravan(Date.now())) });
     press();
-    expect(result.current.card).toBeNull();
+    expect(result.current.open).toBeNull();
   });
 });
 

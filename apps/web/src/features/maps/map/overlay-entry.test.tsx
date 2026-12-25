@@ -373,6 +373,8 @@ test("the card over the map is the first open at the front, then behind, and the
       heard: { card: "heard", rangeCard: "range" },
       repeaters: { card: "repeaters" },
       reference: { card: "reference" },
+      // A portable household's card, none open here (households/home.test.tsx opens one).
+      households: { open: null, close: () => {} },
     }),
   );
   const order: unknown[] = [];

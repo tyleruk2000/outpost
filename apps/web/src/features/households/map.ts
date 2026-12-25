@@ -9,12 +9,11 @@
  * always has. Worked out from the households list; nothing is fetched.
  */
 import { type HouseholdDto, homeAsOf } from "@outpost/shared";
-import { createElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
-import { HouseholdCard } from "./map-card";
 import { useHouseholds } from "./use-household";
 
 export const HOUSEHOLDS_SOURCE = "o-households";
@@ -85,6 +84,13 @@ export function householdLayers(theme: MapTheme): LayerSpecification[] {
   ];
 }
 
+/** The portable household whose card is open (map-overlay-screen.tsx draws it), and how to close it. */
+export interface HouseholdsOnMap {
+  open: { household: HouseholdDto; current: boolean; now: number } | null;
+  close: () => void;
+  onDirections?: (to: { name: string; lat: number; lon: number }) => void;
+}
+
 /** The layers of a portable household's mark: pressed, its card opens. */
 export const HOUSEHOLD_HERE_LAYERS = ["o-households-here-ring", "o-households-here-dot"];
 
@@ -101,7 +107,7 @@ export function useHouseholdsOnMap({
   engine: MapEngine | null;
   browsing: boolean;
   directions?: { to: (to: { name: string; lat: number; lon: number }) => void };
-}): { card: ReactNode } {
+}): HouseholdsOnMap {
   const households = useHouseholds();
   const [now, setNow] = useState(() => Date.now());
   const data = Array.isArray(households.data?.households) ? households.data : undefined;
@@ -132,14 +138,10 @@ export function useHouseholdsOnMap({
   }, [browsing]);
 
   const open = data?.households.find((household) => household.id === openId && household.home?.kind === "here");
-  const card = open
-    ? createElement(HouseholdCard, {
-        household: open,
-        current: open.id === data?.currentId,
-        now,
-        onDirections: directions?.to,
-        onClose: () => setOpenId(null),
-      })
-    : null;
-  return { card };
+  const close = useCallback(() => setOpenId(null), []);
+  return {
+    open: open ? { household: open, current: open.id === data?.currentId, now } : null,
+    close,
+    onDirections: directions?.to,
+  };
 }
