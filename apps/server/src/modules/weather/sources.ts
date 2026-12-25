@@ -272,7 +272,9 @@ export const sourceUrls = {
       hourly: OPEN_METEO_HOURLY.join(","),
       daily: OPEN_METEO_DAILY.join(","),
       models: OPEN_METEO_MODEL,
-      timezone: "UTC",
+      // The place's own days, so a day's high, low and rain run midnight to midnight there; times in seconds, exact across a change of the clocks.
+      timezone: "auto",
+      timeformat: "unixtime",
       forecast_days: "7",
       wind_speed_unit: "kmh",
     });

@@ -19,6 +19,7 @@ import {
   readValidity,
   SourceFormatError,
 } from "../src/modules/weather/parsers.ts";
+import { sourceUrls } from "../src/modules/weather/sources.ts";
 
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, "fixtures/weather", name), "utf8");
 
@@ -38,6 +39,30 @@ describe("Open-Meteo's forecast", () => {
       expect(typeof hour.tempC).toBe("number");
       expect(hour.pressureHpa).toBeGreaterThan(900);
     }
+  });
+
+  it("asks for the place's own days, and reads the hours and days given in seconds at that place", () => {
+    const url = new URL(sourceUrls.forecast(34.05, -118.25));
+    expect(url.searchParams.get("timezone")).toBe("auto");
+    expect(url.searchParams.get("timeformat")).toBe("unixtime");
+
+    // Los Angeles in December, eight hours behind: days begin at 08:00 UTC.
+    const body = JSON.parse(fixture("open-meteo-forecast.json"));
+    const offset = -8 * 3600;
+    body.utc_offset_seconds = offset;
+    body.timezone = "America/Los_Angeles";
+    const start = Date.UTC(2026, 11, 24, 8) / 1000;
+    body.hourly.time = body.hourly.time.map((_: string, index: number) => start + index * 3600);
+    body.daily.time = body.daily.time.map((_: string, index: number) => start + index * 86_400);
+    const { data, validFrom } = parseOpenMeteo(JSON.stringify(body));
+    expect(data.hours[0]!.t).toBe(Date.UTC(2026, 11, 24, 8));
+    expect(validFrom).toBe(Date.UTC(2026, 11, 24, 8));
+    expect(data.days.map((day) => day.date)).toEqual(["2026-12-24", "2026-12-25", "2026-12-26"]);
+    expect(data.utcOffsetSeconds).toBe(offset);
+
+    // A day that began an hour off, across a change of the clocks, is still its own date.
+    body.daily.time[2] = start + 2 * 86_400 - 3600;
+    expect(parseOpenMeteo(JSON.stringify(body)).data.days[2]!.date).toBe("2026-12-26");
   });
 
   it("keeps a missing figure as no figure, not nought", () => {

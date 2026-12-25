@@ -50,11 +50,30 @@ function json(text: string, who: string): unknown {
 
 // ── Open-Meteo ──────────────────────────────────────────────────────────────
 
-/** "2026-11-16T00:00" with `timezone=UTC` asked for, so the hour is UTC. */
-function utcHour(value: unknown): number | null {
+/** Seconds since 1970, as `timeformat=unixtime` gives them, within a century of now. */
+const isUnixSeconds = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0 && value < 5_000_000_000;
+
+/**
+ * An hour's start: seconds since 1970 (`timeformat=unixtime`, asked for now), or "2026-11-16T00:00"
+ * at the place, `offsetSeconds` from UTC (a forecast kept before, asked for in UTC, has 0).
+ */
+function hourStart(value: unknown, offsetSeconds: number): number | null {
+  if (isUnixSeconds(value)) return value * 1000;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const time = Date.parse(`${value}:00Z`);
+  const time = Date.parse(`${value}:00Z`) - offsetSeconds * 1000;
   return Number.isFinite(time) ? time : null;
+}
+
+/**
+ * A day's date at the place: "2026-11-16" as given, or from the second its midnight there falls on.
+ * The offset is today's; a day across a change of the clocks begins an hour either side, so three
+ * hours in is safely within it.
+ */
+function dayDate(value: unknown, offsetSeconds: number): string | null {
+  if (typeof value === "string") return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  if (!isUnixSeconds(value)) return null;
+  return new Date((value + offsetSeconds + 3 * 3600) * 1000).toISOString().slice(0, 10);
 }
 
 export const OPEN_METEO_HOURLY = [
@@ -96,10 +115,12 @@ export function parseOpenMeteo(text: string): Parsed<ForecastData> {
   if (!isRecord(hourly) || !Array.isArray(hourly.time)) throw new SourceFormatError("Open-Meteo's answer has no hours in it.");
   const column = (record: Record<string, unknown>, name: string): unknown[] =>
     Array.isArray(record[name]) ? (record[name] as unknown[]) : [];
+  // The place's offset from UTC, seconds; within the widest any zone has.
+  const offsetSeconds = num(body.utc_offset_seconds, -14 * 3600, 14 * 3600) ?? 0;
   const times = hourly.time.slice(0, 24 * 16);
   const hours: ForecastHour[] = [];
   times.forEach((value, index) => {
-    const t = utcHour(value);
+    const t = hourStart(value, offsetSeconds);
     if (t === null) return;
     hours.push({
       t,
@@ -118,9 +139,10 @@ export function parseOpenMeteo(text: string): Parsed<ForecastData> {
   const days: ForecastDay[] = [];
   if (isRecord(daily) && Array.isArray(daily.time)) {
     daily.time.slice(0, 16).forEach((value, index) => {
-      if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+      const date = dayDate(value, offsetSeconds);
+      if (date === null) return;
       days.push({
-        date: value,
+        date,
         code: num(column(daily, "weather_code")[index], 0, 99),
         maxC: num(column(daily, "temperature_2m_max")[index], -90, 60),
         minC: num(column(daily, "temperature_2m_min")[index], -90, 60),
@@ -138,6 +160,7 @@ export function parseOpenMeteo(text: string): Parsed<ForecastData> {
       elevation: num(body.elevation, -500, 9000),
       gridLat: num(body.latitude, -90, 90) ?? 0,
       gridLon: num(body.longitude, -180, 180) ?? 0,
+      utcOffsetSeconds: offsetSeconds,
       hours,
       days,
     },

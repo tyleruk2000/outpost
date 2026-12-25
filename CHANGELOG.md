@@ -100,7 +100,8 @@ entry below says so where it applies; in short:
   pages drawn by script are refused.
 - **Audiobooks** from a zip or audio files, played from the server with speed, skips,
   lock-screen controls and the place kept per device. **Explore → Audiobooks** links to
-  15 public-domain LibriVox recordings; Outpost never fetches them itself.
+  15 public-domain LibriVox recordings; Outpost never fetches them itself. A file or link
+  already at a new book's folder name is never written into or removed.
 - **Import from Calibre.** Copy the books or use them in place; the Calibre folder is
   only read. Search and the library's list find a book by its series. Removing a book
   used in place, from the library, a clean-up or a merge, only forgets it: the server
@@ -336,7 +337,8 @@ entry below says so where it applies; in short:
 - **Weather and hazards.** Forecasts, warnings, flood warnings and climate averages for
   saved places, kept for reading offline with their source and age, and fetched only on
   **Update now** or on opening the screen if ticked. Positions are rounded to two
-  decimals. River and sea levels are for England only. A barometer log is included.
+  decimals. River and sea levels are for England only. A barometer log is included. The
+  forecast's days are the place's own days, and "today" is today there.
 - **Emergency plans** from templates whose steps quote dated official sources where
   their terms allow it, or blank: steps, people, places, communication, supplies and
   power, a "Use now" view, and wallet cards, a fridge sheet and a grab list to print.
@@ -451,7 +453,8 @@ entry below says so where it applies; in short:
   runtimes, launchers for macOS, Windows and Linux, and the content you choose, updated
   in place. The reader for reference collections is for macOS and Linux; on Windows
   they cannot be opened. A drive pulled out while it is written is never written onto
-  the computer's own disk instead.
+  the computer's own disk instead, and every file copied is flushed to the drive before
+  the drive is marked complete.
 - **Get things for the drive only.** Catalogue items, maps, hills and heights, and place
   names not held at home are downloaded straight onto the drive, resumably, after the
   drive's free space and FAT32's 4 GB limit are checked; routes held at home travel when
@@ -494,7 +497,9 @@ entry below says so where it applies; in short:
 - **Radio decoders on a Pi.** `--decoders --no-readsb` installs Dire Wolf and the switch
   service without running readsb's install script; the help says what that step
   downloads and runs as root. On a Pi 5 the switch in Outpost reached the Pi's helper and
-  said so when no sound device was plugged in; no radio has been attached yet.
+  said so when no sound device was plugged in; no radio has been attached yet. A
+  position past a pole or the date line, from any source, is dropped and the station
+  kept.
 - **Less memory and quieter logs.** The packaged server starts sooner and holds less
   (on a Mac, warm start 499 ms to 295 ms and idle memory about 290 MB to about 205 MB;
   on a Pi 5 memory went from 241 MB to 190 MB and the start showed no clear change). Map
@@ -530,7 +535,9 @@ entry below says so where it applies; in short:
   memory, temperature, power, clock and tasks. The server's clock is checked against the
   browser's and can be set from it. `/metrics` for Prometheus is optional.
 - **HTTPS on the home network**, optional, on port 8443, with an authority Outpost makes
-  for itself or a certificate of your own, and steps to trust it on each system.
+  for itself or a certificate of your own, and steps to trust it on each system. A
+  PKCS#12 file is bounded in the work it may ask for as a whole and opened off the
+  server's thread, so other requests are answered meanwhile.
 
 ### Changed
 
@@ -609,7 +616,8 @@ For anyone who ran a build made before this release.
   `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. From another device, an address on the
   computer itself is accepted only where a model server usually listens. Questions go
   only to the configured server, sources are fenced as data, and replies are drawn as
-  words: links shown as words, pictures never fetched.
+  words: links shown as words, pictures never fetched. What an embedding server answers
+  is read only up to what the vectors asked for could take.
 - **What a person searches for does not go into the log.** A request is logged by its
   method and route, not its whole address.
 - **A portable drive written without contacts, documents or a collection holds no word

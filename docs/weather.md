@@ -76,6 +76,11 @@ Outpost's choices, not the publishers':
 Each is sent your place's position to two decimal places (about 1.1 km); the warnings feed
 is sent nothing. Terms are in [sources.md](sources.md#weather-and-hazards-read-on-2026-11-16).
 
+The forecast's days are the place's own: each day's high, low and rain run from midnight to
+midnight where the place is, and "today" is today there, wherever the computer is. A
+forecast kept before this was so has days that run midnight to midnight in UTC, and is
+shown as it was.
+
 Warnings are the publishers' words unaltered, with a link to the full warning. The
 Environment Agency says its data "should not be relied upon for safety critical
 applications". Sunshine is kWh/m² a day (the same number as peak sun hours), not counting

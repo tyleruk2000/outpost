@@ -35,12 +35,12 @@ export function daySentence(day: ForecastDay, wind: WindUnit, temp: TempUnit): s
 /** The hours from `now` to the end of the forecast. A forecast's past hours are not what is expected. */
 export const hoursAhead = (hours: ForecastHour[], now: number): ForecastHour[] => hours.filter((hour) => hour.t + 3_600_000 > now);
 
-/** Days from today (UTC) onward. */
-export const daysAhead = (days: ForecastDay[], now: number): ForecastDay[] => {
-  const today = new Date(now).toISOString().slice(0, 10);
+/** Days from today at the place onward: `offsetSeconds` from UTC, as the forecast gives it (a forecast kept before it did has UTC days). */
+export const daysAhead = (days: ForecastDay[], now: number, offsetSeconds = 0): ForecastDay[] => {
+  const today = new Date(now + offsetSeconds * 1000).toISOString().slice(0, 10);
   return days.filter((day) => day.date >= today);
 };
 
 const weekday = new Intl.DateTimeFormat(appLocale(), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-/** "Tuesday 17 November", for a UTC calendar day. */
+/** "Tuesday 17 November", for a calendar day as written ("2026-11-17"), wherever the computer is. */
 export const dayName = (date: string): string => weekday.format(Date.parse(`${date}T12:00:00Z`));

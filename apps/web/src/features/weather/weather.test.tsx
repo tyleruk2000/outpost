@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { oneHouseholdOf } from "@/features/households/test-support";
 import { positionAvailable } from "./places-view";
 import WeatherPage from "./weather-page";
-import { daySentence, windText } from "./words";
+import { dayName, daySentence, daysAhead, windText } from "./words";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -716,5 +716,21 @@ describe("the words", () => {
       "Moderate rain. 41 to 55 °F. 15.2 mm of rain or snow; the chance of some is 100%. Wind up to 14 mph, gusts to 31 mph.",
     );
     expect(windText(null, "mph")).toBe("no figure");
+  });
+
+  it("counts today as the place's today, wherever the computer is", () => {
+    const day = (date: string) => ({ date, code: 0, maxC: 1, minC: 0, precipMm: 0, precipChance: 0, windMaxKmh: 0, gustMaxKmh: 0 });
+    const days = ["2026-12-24", "2026-12-25", "2026-12-26"].map(day);
+    // 01:00 UTC on Friday 25 December is 17:00 on Thursday 24 December in Los Angeles.
+    const now = Date.UTC(2026, 11, 25, 1);
+    expect(daysAhead(days, now, -8 * 3600).map((kept) => dayName(kept.date))).toEqual([
+      "Thursday 24 December",
+      "Friday 25 December",
+      "Saturday 26 December",
+    ]);
+    // In Auckland, thirteen hours ahead, Thursday has gone.
+    expect(daysAhead(days, now, 13 * 3600).map((kept) => kept.date)).toEqual(["2026-12-25", "2026-12-26"]);
+    // A forecast kept before the offset was recorded: its days are UTC days, as they were.
+    expect(daysAhead(days, now).map((kept) => kept.date)).toEqual(["2026-12-25", "2026-12-26"]);
   });
 });

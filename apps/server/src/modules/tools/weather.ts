@@ -59,7 +59,8 @@ function header(copy: KeptCopy, what: string, now: number): string {
 
 function forecastLines(copy: KeptCopy, place: WeatherPlace, days: number, now: number): string[] {
   const data = copy.data as ForecastData;
-  const today = utcToDate(now);
+  // Today at the place: the days are its days (UTC days in a forecast kept before the offset was).
+  const today = utcToDate(now + (data.utcOffsetSeconds ?? 0) * 1000);
   const ahead = data.days.filter((day) => day.date >= today).slice(0, days);
   return [
     header(copy, `Forecast for ${place.name}`, now),

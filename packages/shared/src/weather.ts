@@ -223,7 +223,7 @@ export interface ForecastHour {
 }
 
 export interface ForecastDay {
-  /** The calendar day in UTC, "2026-11-16". */
+  /** The calendar day at the place, "2026-11-16" (in UTC for a forecast kept before `utcOffsetSeconds` was). */
   date: string;
   code: number | null;
   maxC: number | null;
@@ -243,6 +243,8 @@ export interface ForecastData {
   /** The grid point the figures are for. */
   gridLat: number;
   gridLon: number;
+  /** The place's offset from UTC when the forecast was made, seconds: the days are its days. Absent in a forecast kept before, whose days are UTC days. */
+  utcOffsetSeconds?: number;
   hours: ForecastHour[];
   days: ForecastDay[];
 }

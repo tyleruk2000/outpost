@@ -24,7 +24,7 @@ export function ForecastView({
   const data = copy.data as ForecastData;
   const state = freshness(copy, now).state;
   const hours = hoursAhead(data.hours, now);
-  const days = daysAhead(data.days, now);
+  const days = daysAhead(data.days, now, data.utcOffsetSeconds);
   return (
     <div>
       <AgeLine copy={copy} source={source} now={now} />
