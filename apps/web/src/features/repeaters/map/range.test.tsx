@@ -175,11 +175,11 @@ describe("the estimate on the map", () => {
     const data = rangeData(glen(), "QZ3RNG");
     const rings = data.features.filter((feature) => feature.properties.kind === "ring");
     expect(rings).toHaveLength(3);
-    expect(data.features.filter((feature) => feature.properties.kind === "ring-label").map((feature) => feature.properties.label)).toEqual([
-      "10 km",
-      "25 km",
-      "50 km",
-    ]);
+    expect(
+      data.features
+        .filter((feature) => feature.properties.kind === "ring" && feature.properties.label !== undefined)
+        .map((feature) => feature.properties.label),
+    ).toEqual(["10 km", "25 km", "50 km"]);
     expect(rings.every((ring) => ring.properties.name === "QZ3RNG" && ring.properties.dashed === false)).toBe(true);
     // No spiky outline joining the furthest ground on each bearing.
     expect(data.features.some((feature) => feature.properties.kind === "edge")).toBe(false);
@@ -257,7 +257,7 @@ describe("the estimate on the map", () => {
     expect(ringsFor(60_000)).toEqual([10_000, 25_000, 50_000, 100_000]);
     const kinds = (seenTo: number) =>
       rangeData(range("terrain", { seen: (_bearing, meters) => meters <= seenTo }))
-        .features.filter((feature) => feature.properties.kind === "ring-label")
+        .features.filter((feature) => feature.properties.kind === "ring" && feature.properties.label !== undefined)
         .map((feature) => feature.properties.label);
     expect(kinds(12_000)).toEqual(["10 km", "25 km"]);
     // The why view's disc reaches as far as the last ring, not always to 100 km.
@@ -320,7 +320,7 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     // The rings go out to the first beyond the furthest reach, not the furthest ground in sight.
     const labels = (one: SightRange) =>
       rangeData(one)
-        .features.filter((feature) => feature.properties.kind === "ring-label")
+        .features.filter((feature) => feature.properties.kind === "ring" && feature.properties.label !== undefined)
         .map((feature) => feature.properties.label);
     expect(labels(answer)).toEqual(["10 km"]);
     expect(labels(view)).toEqual(["10 km", "25 km", "50 km"]);
@@ -1165,15 +1165,18 @@ describe("several reaches drawn as one picture", () => {
       expect.stringMatching(/^From here: usual reach \d+(\.\d)? km$/),
     ]);
     // The rings' distances too: "10 km" twice said nothing of whose ring was whose.
-    expect(features.filter((one) => one.properties.kind === "ring-label" && one.properties.name === "QZ3EST")[0]?.properties.label).toMatch(
-      /^QZ3EST: \d+ km$/,
-    );
+    expect(
+      features.filter((one) => one.properties.kind === "ring" && one.properties.label !== undefined && one.properties.name === "QZ3EST")[0]
+        ?.properties.label,
+    ).toMatch(/^QZ3EST: \d+ km$/);
     // One range alone is named by its card: its circle says only what it is.
     expect(
       rangesData([{ range: west, name: "QZ3WST" }]).features.find((one) => one.properties.kind === "typical-label")?.properties.label,
     ).toMatch(/^Usual reach /);
     expect(
-      rangesData([{ range: west, name: "QZ3WST" }]).features.find((one) => one.properties.kind === "ring-label")?.properties.label,
+      rangesData([{ range: west, name: "QZ3WST" }]).features.find(
+        (one) => one.properties.kind === "ring" && one.properties.label !== undefined,
+      )?.properties.label,
     ).toMatch(/^\d+ km$/);
   });
 });

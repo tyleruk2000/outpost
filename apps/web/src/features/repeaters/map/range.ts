@@ -701,16 +701,12 @@ export function rangeData(range: SightRange | undefined, name = "", owner?: stri
   for (const meters of ringsFor(rangeExtent(range))) {
     features.push({
       type: "Feature",
-      properties: { kind: "ring", dashed: false, name },
-      geometry: { type: "LineString", coordinates: circle(range, meters) },
-    });
-    const top = destinationPoint(range.at, 0, meters);
-    features.push({
-      type: "Feature",
-      // Beside another range, named for whose it is, as the typical circle is: "10 km" twice, side by side, said nothing of
+      // Its distance is written along it wherever it is on screen (`o-range-label`): written once at its top, a ring's
+      // was lost under the keys or past the edge of a map fitted to the ground in sight within it (outpost-deh2). Beside
+      // another range, named for whose it is, as the typical circle is: "10 km" twice, side by side, said nothing of
       // which ring was whose (outpost-6dsx).
-      properties: { kind: "ring-label", name, label: `${owner ? `${owner}: ` : ""}${formatNumber(meters / 1000)} km` },
-      geometry: { type: "Point", coordinates: [top.lon, top.lat] },
+      properties: { kind: "ring", dashed: false, name, label: `${owner ? `${owner}: ` : ""}${formatNumber(meters / 1000)} km` },
+      geometry: { type: "LineString", coordinates: circle(range, meters) },
     });
   }
   const typical = typicalOf(range);
@@ -1372,14 +1368,17 @@ export function rangeLayers(theme: MapTheme): LayerSpecification[] {
       id: "o-range-label",
       type: "symbol",
       source: RANGE_SOURCE,
-      filter: ["==", ["get", "kind"], "ring-label"],
+      filter: ["all", ["==", ["get", "kind"], "ring"], ["has", "label"]],
       layout: {
+        // Along the ring, every so often, as the rings of a blast's effects are (nuclear/layers.ts): wherever part of it is
+        // on screen, its distance is there with it.
+        "symbol-placement": "line",
+        "symbol-spacing": 320,
         "text-font": [MAP_FONTS.medium] as string[],
         "text-field": ["get", "label"],
         "text-size": 11.5,
-        "text-anchor": "bottom",
-        "text-offset": [0, -0.2],
-        "text-optional": true,
+        "text-keep-upright": true,
+        "text-max-angle": 40,
       },
       paint: { "text-color": theme.ink, "text-halo-color": theme.page, "text-halo-width": 1.6 },
     },
