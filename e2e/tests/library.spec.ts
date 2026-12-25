@@ -99,7 +99,7 @@ test.describe("the catalogue", () => {
     await page.goto("/explore");
     await expect(page.getByRole("heading", { name: "Explore", level: 1 })).toBeVisible();
     // Under All collections each category shows its first few; the rest are a press away.
-    await expect(page.getByText("Best of Wikipedia")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Best of Wikipedia", exact: true })).toBeVisible();
     await expect(page.getByText("Knots by Wikipedia")).toBeHidden();
     await page.getByRole("button", { name: /^Show all \d+ in Survival and wilderness skills$/ }).click();
     await expect(page.getByText("Knots by Wikipedia")).toBeVisible();
