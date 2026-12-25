@@ -200,7 +200,9 @@ describe("the scale and north under a map's picture", () => {
     return { height: drawn.height, items: drawn.draw(0, 0, A4_INNER) as SheetItem[] };
   };
   const ratioOf = (items: SheetItem[]) =>
-    items.find((item): item is Extract<SheetItem, { kind: "text" }> => item.kind === "text" && /along the middle of the map$/.test(item.text));
+    items.find(
+      (item): item is Extract<SheetItem, { kind: "text" }> => item.kind === "text" && /along the middle of the map$/.test(item.text),
+    );
 
   it("puts the ratio beside the bars where there is room, clear of north", () => {
     const { items } = block(A4_INNER);
@@ -216,6 +218,7 @@ describe("the scale and north under a map's picture", () => {
     expect(ratio.x).toBe(0);
     expect(ratio.y).toBeGreaterThan(300 + 30);
     expect(height).toBeGreaterThan(wide.height);
-    for (const item of items) if (item.kind === "text" && item.text === "0") expect(item.x - textWidth("0", item.size) / 2).toBeGreaterThan(0);
+    for (const item of items)
+      if (item.kind === "text" && item.text === "0") expect(item.x - textWidth("0", item.size) / 2).toBeGreaterThan(0);
   });
 });
