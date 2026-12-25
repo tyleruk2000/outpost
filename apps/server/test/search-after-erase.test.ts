@@ -23,9 +23,9 @@ async function erase() {
 }
 
 const found = async (q: string) =>
-  ((await app.api("GET", `/api/search?q=${encodeURIComponent(q)}&mode=keyword`)).body.results as Array<{ kind: string; title: string }>).map(
-    (result) => result.title,
-  );
+  (
+    (await app.api("GET", `/api/search?q=${encodeURIComponent(q)}&mode=keyword`)).body.results as Array<{ kind: string; title: string }>
+  ).map((result) => result.title);
 
 describe("search after Erase everything", () => {
   it("indexes a supply again that comes back as it was, by the same id", async () => {
