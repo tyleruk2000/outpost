@@ -165,7 +165,10 @@ location, service workers and cryptography) without a public domain. How to use 
 - **Uploading a key** is accepted from the computer itself or over HTTPS. From another
   device over plain http it is accepted only after the person ticks that anyone listening
   could copy it (`acceptKeyOverPlainHttp=yes`). PKCS#12 files are read by a bounded reader
-  (256 KB; implausible key-derivation counts refused); the password is used once.
+  (256 KB; implausible key-derivation counts refused, and so is a file asking for more
+  than one key, more than eight sealed parts or more rounds in all than two real keys
+  take, before any is derived); keys are derived off the server's thread, so other
+  requests are answered meanwhile; the password is used once.
 - **From the computer itself only**: replacing or deleting the authority, deleting your
   own certificate, or replacing one in `tls/own` (as for
   [erasing everything](#erasing-everything)). Turning HTTPS on or off and adding names are

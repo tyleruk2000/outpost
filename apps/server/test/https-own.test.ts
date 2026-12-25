@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import yauzl from "yauzl";
 import { contextual, integer, octetString, oid, sequence } from "../src/modules/https/der.ts";
 import { type ReachableName, reachableNames } from "../src/modules/https/names.ts";
-import { expiryOf, inspectOwn, REMOVE_PASSPHRASE, Refused, type Surroundings } from "../src/modules/https/own.ts";
+import { expiryOf, inspectOwn, openPkcs12Files, REMOVE_PASSPHRASE, Refused, type Surroundings } from "../src/modules/https/own.ts";
 import { looksLikePkcs12, Pkcs12Error, readPkcs12 } from "../src/modules/https/pkcs12.ts";
 import { programGate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -356,7 +356,7 @@ describe("reading a certificate of your own", () => {
 describe("PKCS#12 files", () => {
   const fixture = (name: string) => fs.readFileSync(path.join(FIXTURES, name));
 
-  it("reads a file encrypted the current way (AES) and the older way (triple DES), and one with no password", () => {
+  it("reads a file encrypted the current way (AES) and the older way (triple DES), and one with no password", async () => {
     for (const [name, password] of [
       ["aes.p12", FIXTURE_PASSWORD],
       ["tripledes.p12", FIXTURE_PASSWORD],
@@ -364,13 +364,13 @@ describe("PKCS#12 files", () => {
     ] as const) {
       const file = fixture(name);
       expect(looksLikePkcs12(file), name).toBe(true);
-      const contents = readPkcs12(file, password);
+      const contents = await readPkcs12(file, password);
       expect(contents.certificates, name).toHaveLength(1);
       const certificate = new X509Certificate(contents.certificates[0] as Buffer);
       expect(certificate.fingerprint256, name).toBe(FIXTURE_FINGERPRINT);
       expect(contents.key && certificate.checkPrivateKey(contents.key), name).toBe(true);
 
-      const read = inspectOwn({ files: [file], password }, around({ answersTo: () => true }));
+      const read = inspectOwn(await openPkcs12Files({ files: [file], password }), around({ answersTo: () => true }));
       expect(read.refusals, name).toEqual([]);
       expect(read.report, name).toMatchObject({ name: "fixture.outpost.test", key: "ECDSA P-256", trust: "self-signed" });
       // What is kept is the key without a password, which is why none has to be stored.
@@ -378,10 +378,10 @@ describe("PKCS#12 files", () => {
     }
   });
 
-  it("says so when the password is wrong or missing, and when the file is too old to read", () => {
-    const wrong = (run: () => unknown) => {
+  it("says so when the password is wrong or missing, and when the file is too old to read", async () => {
+    const wrong = async (run: () => Promise<unknown>) => {
       try {
-        run();
+        await run();
       } catch (error) {
         expect(error).toBeInstanceOf(Pkcs12Error);
         return (error as Error).message;
@@ -389,28 +389,24 @@ describe("PKCS#12 files", () => {
       throw new Error("it was read");
     };
     for (const name of ["aes.p12", "tripledes.p12"]) {
-      expect(
-        wrong(() => readPkcs12(fixture(name), "not-it")),
-        name,
-      ).toMatch(/not the password this file was exported with/);
-      expect(
-        wrong(() => readPkcs12(fixture(name), "")),
-        name,
-      ).toMatch(/protected by a password\. Type the password/);
+      expect(await wrong(() => readPkcs12(fixture(name), "not-it")), name).toMatch(/not the password this file was exported with/);
+      expect(await wrong(() => readPkcs12(fixture(name), "")), name).toMatch(/protected by a password\. Type the password/);
     }
-    const old = wrong(() => readPkcs12(fixture("rc2.p12"), FIXTURE_PASSWORD));
+    const old = await wrong(() => readPkcs12(fixture("rc2.p12"), FIXTURE_PASSWORD));
     expect(old).toMatch(/old method this server cannot read/);
     expect(old).toMatch(/openssl pkcs12 -in file\.pfx -nodes -out pair\.pem \(add -legacy/);
-    expect(refusal(() => inspectOwn({ files: [fixture("aes.p12")], password: "not-it" }, around()))).toMatch(/not the password/);
+    await expect(openPkcs12Files({ files: [fixture("aes.p12")], password: "not-it" })).rejects.toThrow(/not the password/);
+    // One that was not opened first is refused, never read on the server's thread.
+    expect(refusal(() => inspectOwn({ files: [fixture("aes.p12")], password: FIXTURE_PASSWORD }, around()))).toMatch(/was not opened/);
     // Something else that merely starts like one.
     expect(looksLikePkcs12(leaf.der)).toBe(false);
     expect(looksLikePkcs12(Buffer.from("hello"))).toBe(false);
-    expect(wrong(() => readPkcs12(Buffer.concat([fixture("aes.p12").subarray(0, 200), Buffer.alloc(40)]), FIXTURE_PASSWORD))).toMatch(
+    expect(await wrong(() => readPkcs12(Buffer.concat([fixture("aes.p12").subarray(0, 200), Buffer.alloc(40)]), FIXTURE_PASSWORD))).toMatch(
       /could not be read as PKCS#12/,
     );
   });
 
-  it("refuses a file that asks for an absurd amount of work to open, without doing the work", () => {
+  it("refuses a file that asks for an absurd amount of work to open, without doing the work", async () => {
     // A container whose one sealed part names a billion rounds of key derivation.
     const sealed = (method: Buffer) =>
       sequence(
@@ -449,12 +445,80 @@ describe("PKCS#12 files", () => {
       expect(looksLikePkcs12(file)).toBe(true);
       // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
       const started = threadMs();
-      expect(() => readPkcs12(file, "x")).toThrow(/asks for more work to open than any real one does/);
+      await expect(readPkcs12(file, "x")).rejects.toThrow(/asks for more work to open than any real one does/);
       expect(threadMs() - started).toBeLessThan(500);
     }
   });
 
-  openssl.it("reads what openssl exports today, with a chain inside and an RSA key", () => {
+  describe("bounding the work of the whole file", () => {
+    const salt = octetString(Buffer.alloc(8, 1));
+    const pbes2 = (rounds: number) =>
+      sequence(
+        oid("1.2.840.113549.1.5.13"),
+        sequence(
+          sequence(oid("1.2.840.113549.1.5.12"), sequence(salt, integer(rounds))),
+          sequence(oid("2.16.840.1.101.3.4.1.42"), octetString(Buffer.alloc(16))),
+        ),
+      );
+    const file = (parts: Buffer[]) =>
+      sequence(integer(3), sequence(oid("1.2.840.113549.1.7.1"), contextual(0, true, octetString(sequence(...parts)))));
+    /** A part in the open holding these bags. */
+    const openPart = (bags: Buffer[]) => sequence(oid("1.2.840.113549.1.7.1"), contextual(0, true, octetString(sequence(...bags))));
+    /** An encrypted key: the most rounds one may ask for, and 32 bytes that are not a key. */
+    const keyBag = (rounds: number) =>
+      sequence(oid("1.2.840.113549.1.12.10.1.2"), contextual(0, true, sequence(pbes2(rounds), octetString(Buffer.alloc(32)))));
+    const sealedPart = (rounds: number) =>
+      sequence(
+        oid("1.2.840.113549.1.7.6"),
+        contextual(
+          0,
+          true,
+          sequence(integer(0), sequence(oid("1.2.840.113549.1.7.1"), pbes2(rounds), contextual(0, false, Buffer.alloc(32)))),
+        ),
+      );
+
+    it("refuses many keys, or many sealed parts, before deriving any of them", async () => {
+      for (const crafted of [
+        file([openPart(Array.from({ length: 954 }, () => keyBag(5_000_000)))]),
+        file(Array.from({ length: 40 }, () => sealedPart(5_000_000))),
+        // Each within the limit for one, three of them past the limit for a file.
+        file([sealedPart(5_000_000), sealedPart(5_000_000), openPart([keyBag(5_000_000)])]),
+      ]) {
+        expect(looksLikePkcs12(crafted)).toBe(true);
+        const started = Date.now();
+        await expect(readPkcs12(crafted, "x")).rejects.toThrow(
+          /more than one private key|asks for more work to open than any real one does/,
+        );
+        expect(Date.now() - started).toBeLessThan(500);
+      }
+    });
+
+    it("derives a key off the server's thread: other requests are answered meanwhile", async () => {
+      const crafted = file([openPart([keyBag(5_000_000)])]);
+      const longest = { gap: 0, ticks: 0 };
+      let last = performance.now();
+      const ticking = setInterval(() => {
+        const now = performance.now();
+        longest.gap = Math.max(longest.gap, now - last);
+        longest.ticks += 1;
+        last = now;
+      }, 5);
+      const started = performance.now();
+      try {
+        // A key of 32 zero bytes is not a key: the password is "wrong", after the whole derivation.
+        await expect(readPkcs12(crafted, "x")).rejects.toThrow(Pkcs12Error);
+      } finally {
+        clearInterval(ticking);
+      }
+      const took = performance.now() - started;
+      // The derivation took its time (5,000,000 rounds), and the thread answered throughout.
+      expect(took).toBeGreaterThan(100);
+      expect(longest.ticks).toBeGreaterThan(5);
+      expect(longest.gap).toBeLessThan(100);
+    });
+  });
+
+  openssl.it("reads what openssl exports today, with a chain inside and an RSA key", async () => {
     const dir = scratch();
     const rsa = make({ name: "nas.lan", issuer: house.intermediate, names: ["nas.lan"], key: "rsa2048" });
     fs.writeFileSync(path.join(dir, "cert.pem"), rsa.pem);
@@ -463,7 +527,10 @@ describe("PKCS#12 files", () => {
     const args = ["pkcs12", "-export", "-in", "cert.pem", "-inkey", "key.pem", "-certfile", "chain.pem", "-out", "pair.pfx"];
     const run = spawnSync("openssl", [...args, "-passout", "pass:pässword ✓"], { cwd: dir, encoding: "utf8" });
     expect(run.status, run.stderr).toBe(0);
-    const read = inspectOwn({ files: [fs.readFileSync(path.join(dir, "pair.pfx"))], password: "pässword ✓" }, around());
+    const read = inspectOwn(
+      await openPkcs12Files({ files: [fs.readFileSync(path.join(dir, "pair.pfx"))], password: "pässword ✓" }),
+      around(),
+    );
     expect(read.refusals).toEqual([]);
     expect(read.report).toMatchObject({ name: "nas.lan", key: "RSA 2048", chain: ["Hill House Root Issuing 1"], anchor: { held: true } });
     expect(read.bundle.certPem).toBe(rsa.pem + house.intermediate.pem);

@@ -19,13 +19,22 @@
  * file names. A wrong password shows instead as contents that do not decrypt, and the
  * key is checked against the certificate afterwards in any case.
  *
+ * The work is bounded for the whole file as well as for each part: a file asking for
+ * more key bags, sealed parts or rounds in all than a real one does is refused, before
+ * any derivation where the file shows it. PBKDF2 runs off the server's thread (Node's
+ * thread pool), and the older derivation, which is JavaScript, stops every few thousand
+ * rounds to let other requests be answered.
+ *
  * What it does not read: files whose certificates are encrypted with RC2 (the default
  * of old tools; OpenSSL 3 as Node ships it has no RC2), and files written with
  * indefinite lengths (BER) rather than DER. Both are refused with the command that
  * converts them.
  */
-import { createDecipheriv, createHash, createPrivateKey, type KeyObject, pbkdf2Sync } from "node:crypto";
+import { createDecipheriv, createHash, createPrivateKey, type KeyObject, pbkdf2 } from "node:crypto";
+import { promisify } from "node:util";
 import { type DerValue, readChildren, readOid, readValue } from "./der.ts";
+
+const pbkdf2Async = promisify(pbkdf2);
 
 const OID = {
   data: "1.2.840.113549.1.7.1",
@@ -64,6 +73,12 @@ const CIPHER: Record<string, { name: string; keyLength: number }> = {
  */
 const MOST_ROUNDS = 5_000_000;
 const MOST_OLD_ROUNDS = 250_000;
+/** All the rounds one file may ask for: a key and the part around it at the most each may have. */
+const MOST_FILE_ROUNDS = 2 * MOST_ROUNDS;
+/** Parts and key bags one file may ask to have opened. A real one has one or two. */
+const MOST_SEALED = 8;
+/** The older derivation stops this often to let the server answer other requests. */
+const ROUNDS_BETWEEN_PAUSES = 4096;
 const TOO_MUCH_WORK = "This file asks for more work to open than any real one does, so it was not read.";
 
 const CONVERT =
@@ -111,7 +126,7 @@ const asBmp = (password: string): Buffer => Buffer.concat([Buffer.from(password,
  * The key derivation of RFC 7292, appendix B.2, with SHA-1. `purpose` is 1 for a key
  * and 2 for an initialisation vector.
  */
-function pkcs12Derive(password: Buffer, salt: Buffer, purpose: 1 | 2, rounds: number, length: number): Buffer {
+async function pkcs12Derive(password: Buffer, salt: Buffer, purpose: 1 | 2, rounds: number, length: number): Promise<Buffer> {
   const block = 64;
   const fill = (source: Buffer): Buffer => {
     if (source.length === 0) return Buffer.alloc(0);
@@ -124,7 +139,10 @@ function pkcs12Derive(password: Buffer, salt: Buffer, purpose: 1 | 2, rounds: nu
   const parts: Buffer[] = [];
   for (let made = 0; ; ) {
     let digest = createHash("sha1").update(diversifier).update(input).digest();
-    for (let round = 1; round < rounds; round += 1) digest = createHash("sha1").update(digest).digest();
+    for (let round = 1; round < rounds; round += 1) {
+      digest = createHash("sha1").update(digest).digest();
+      if (round % ROUNDS_BETWEEN_PAUSES === 0) await new Promise<void>((resolve) => setImmediate(resolve));
+    }
     parts.push(digest);
     made += digest.length;
     if (made >= length) break;
@@ -149,31 +167,67 @@ function decipher(name: string, key: Buffer, iv: Buffer, data: Buffer): Buffer {
 
 const UNREADABLE = `This file is encrypted in a way Outpost does not read. ${CONVERT}`;
 
-/**
- * Works out, from how a sealed part says it is encrypted, the function that opens it
- * with this password. Throws here for a method that is not read or a file that is not
- * laid out as it should be; the function it returns throws when the password is wrong.
- */
-function opener(method: { id: string; parameters: DerValue | undefined }, password: string): (data: Buffer) => Buffer {
+/** What opening one file has asked for so far. */
+interface Work {
+  rounds: number;
+  sealed: number;
+}
+
+/** Counts one more sealed thing of `rounds` against the file's allowance, and refuses past it. */
+function spend(work: Work, rounds: number): void {
+  work.sealed += 1;
+  work.rounds += rounds;
+  if (work.sealed > MOST_SEALED || work.rounds > MOST_FILE_ROUNDS) throw new Pkcs12Error(TOO_MUCH_WORK);
+}
+
+/** The rounds of derivation a sealed part says it needs, in the newer kind's terms, read without doing any. */
+function roundsOf(method: { id: string; parameters: DerValue | undefined }): number {
   if (method.id === OID.pbeSha1Rc2With40 || method.id === OID.pbeSha1Rc2With128) {
     throw new Pkcs12Error(`This file's certificates are encrypted with RC2, an old method this server cannot read. ${CONVERT}`);
   }
   if (!method.parameters) throw new Error("no parameters");
   if (method.id === OID.pbeSha1TripleDes) {
+    const [, rounds] = readChildren(method.parameters.content);
+    const count = wholeNumber(rounds);
+    if (count > MOST_OLD_ROUNDS) throw new Pkcs12Error(TOO_MUCH_WORK);
+    // A key of two digests and an initialisation vector of one, for each way of writing no password.
+    return count * 3 * 2;
+  }
+  if (method.id === OID.pbes2) {
+    const [derivation] = readChildren(method.parameters.content);
+    if (!derivation) throw new Error("no parameters");
+    const kdf = algorithm(derivation);
+    if (kdf.id !== OID.pbkdf2 || !kdf.parameters) throw new Pkcs12Error(UNREADABLE);
+    const count = wholeNumber(readChildren(kdf.parameters.content)[1]);
+    if (count > MOST_ROUNDS) throw new Pkcs12Error(TOO_MUCH_WORK);
+    return count;
+  }
+  throw new Pkcs12Error(UNREADABLE);
+}
+
+/**
+ * Works out, from how a sealed part says it is encrypted, the function that opens it
+ * with this password. Throws here for a method that is not read or a file that is not
+ * laid out as it should be; the function it returns throws when the password is wrong.
+ * The work is counted against the file's allowance before any is done.
+ */
+function opener(method: { id: string; parameters: DerValue | undefined }, password: string, work: Work): (data: Buffer) => Promise<Buffer> {
+  spend(work, roundsOf(method));
+  if (!method.parameters) throw new Error("no parameters");
+  if (method.id === OID.pbeSha1TripleDes) {
     const [salt, rounds] = readChildren(method.parameters.content);
     if (salt?.tag !== 0x04) throw new Error("no salt");
     const count = wholeNumber(rounds);
-    if (count > MOST_OLD_ROUNDS) throw new Pkcs12Error(TOO_MUCH_WORK);
     // No password at all is written two ways by different tools: as an empty string, and as nothing.
     const forms = password === "" ? [asBmp(""), Buffer.alloc(0)] : [asBmp(password)];
-    return (data) => {
+    return async (data) => {
       let failure: unknown;
       for (const form of forms) {
         try {
           return decipher(
             "des-ede3-cbc",
-            pkcs12Derive(form, salt.content, 1, count, 24),
-            pkcs12Derive(form, salt.content, 2, count, 8),
+            await pkcs12Derive(form, salt.content, 1, count, 24),
+            await pkcs12Derive(form, salt.content, 2, count, 8),
             data,
           );
         } catch (error) {
@@ -183,26 +237,22 @@ function opener(method: { id: string; parameters: DerValue | undefined }, passwo
       throw failure;
     };
   }
-  if (method.id === OID.pbes2) {
-    const [derivation, scheme] = readChildren(method.parameters.content);
-    if (!derivation || !scheme) throw new Error("no parameters");
-    const kdf = algorithm(derivation);
-    const cipher = algorithm(scheme);
-    const known = CIPHER[cipher.id];
-    const iv = cipher.parameters;
-    if (kdf.id !== OID.pbkdf2 || !kdf.parameters || !known || iv?.tag !== 0x04) throw new Pkcs12Error(UNREADABLE);
-    const fields = readChildren(kdf.parameters.content);
-    const salt = fields[0];
-    if (salt?.tag !== 0x04) throw new Error("no salt");
-    const count = wholeNumber(fields[1]);
-    if (count > MOST_ROUNDS) throw new Pkcs12Error(TOO_MUCH_WORK);
-    const named = fields.find((field, index) => index > 1 && field.tag === 0x30);
-    const digest = named ? PRF[algorithm(named).id] : "sha1";
-    if (!digest) throw new Pkcs12Error(UNREADABLE);
-    return (data) =>
-      decipher(known.name, pbkdf2Sync(Buffer.from(password, "utf8"), salt.content, count, known.keyLength, digest), iv.content, data);
-  }
-  throw new Pkcs12Error(UNREADABLE);
+  const [derivation, scheme] = readChildren(method.parameters.content);
+  if (!derivation || !scheme) throw new Error("no parameters");
+  const kdf = algorithm(derivation);
+  const cipher = algorithm(scheme);
+  const known = CIPHER[cipher.id];
+  const iv = cipher.parameters;
+  if (!kdf.parameters || !known || iv?.tag !== 0x04) throw new Pkcs12Error(UNREADABLE);
+  const fields = readChildren(kdf.parameters.content);
+  const salt = fields[0];
+  if (salt?.tag !== 0x04) throw new Error("no salt");
+  const count = wholeNumber(fields[1]);
+  const named = fields.find((field, index) => index > 1 && field.tag === 0x30);
+  const digest = named ? PRF[algorithm(named).id] : "sha1";
+  if (!digest) throw new Pkcs12Error(UNREADABLE);
+  return async (data) =>
+    decipher(known.name, await pbkdf2Async(Buffer.from(password, "utf8"), salt.content, count, known.keyLength, digest), iv.content, data);
 }
 
 /**
@@ -210,10 +260,16 @@ function opener(method: { id: string; parameters: DerValue | undefined }, passwo
  * consulted (see the top of this file), so a wrong password is known by its effect:
  * the part does not decrypt, or decrypts to something that is not what was sealed.
  */
-function unseal<T>(method: DerValue, data: Buffer, password: string, read: (plain: Buffer) => T): T {
-  const open = opener(algorithm(method), password);
+async function unseal<T>(
+  method: DerValue,
+  data: Buffer,
+  password: string,
+  work: Work,
+  read: (plain: Buffer) => T | Promise<T>,
+): Promise<T> {
+  const open = opener(algorithm(method), password, work);
   try {
-    return read(open(data));
+    return await read(await open(data));
   } catch (error) {
     if (error instanceof Pkcs12Error) throw error;
     throw new Pkcs12Error(
@@ -225,8 +281,16 @@ function unseal<T>(method: DerValue, data: Buffer, password: string, read: (plai
 }
 
 /** Takes the certificates and the key out of the bags of one part of the file. */
-function readBags(contents: Buffer, password: string, into: { certificates: Buffer[]; keys: KeyObject[] }): void {
-  for (const bag of readChildren(readValue(contents).content)) {
+async function readBags(
+  contents: Buffer,
+  password: string,
+  into: { certificates: Buffer[]; keys: KeyObject[] },
+  work: Work,
+): Promise<void> {
+  const bags = readChildren(readValue(contents).content);
+  // More than one key is refused in any case: said before the work of opening any of them.
+  if (into.keys.length + bags.filter((bag) => isKeyBag(bag)).length > 1) throw new Pkcs12Error(MORE_THAN_ONE_KEY);
+  for (const bag of bags) {
     const [id, holder] = readChildren(bag.content);
     if (id?.tag !== 0x06 || holder?.tag !== 0xa0) continue;
     const kind = readOid(id.content);
@@ -242,9 +306,21 @@ function readBags(contents: Buffer, password: string, into: { certificates: Buff
       // An encrypted PKCS#8 structure: how it is encrypted, then the encrypted key.
       const [method, sealed] = readChildren(value.content);
       if (!method || sealed?.tag !== 0x04) throw new Error("no key");
-      into.keys.push(unseal(method, sealed.content, password, (plain) => createPrivateKey({ key: plain, format: "der", type: "pkcs8" })));
+      into.keys.push(
+        await unseal(method, sealed.content, password, work, (plain) => createPrivateKey({ key: plain, format: "der", type: "pkcs8" })),
+      );
     }
   }
+}
+
+const MORE_THAN_ONE_KEY = "This file holds more than one private key. Export the server's certificate and its key by themselves.";
+
+/** Whether a bag holds a private key, encrypted or not. */
+function isKeyBag(bag: DerValue): boolean {
+  const [id] = readChildren(bag.content);
+  if (id?.tag !== 0x06) return false;
+  const kind = readOid(id.content);
+  return kind === OID.keyBag || kind === OID.shroudedKeyBag;
 }
 
 /** The contents of an octet string that may be written whole or in pieces. */
@@ -258,7 +334,7 @@ function octets(value: DerValue): Buffer {
  * Opens a PKCS#12 file with its password and returns what is inside. Throws a
  * `Pkcs12Error`, worded for a person, for a wrong password or a file it cannot read.
  */
-export function readPkcs12(file: Buffer, password: string): Pkcs12Contents {
+export async function readPkcs12(file: Buffer, password: string): Promise<Pkcs12Contents> {
   const found = { certificates: [] as Buffer[], keys: [] as KeyObject[] };
   try {
     const [, authSafe] = readChildren(readValue(file).content);
@@ -267,27 +343,46 @@ export function readPkcs12(file: Buffer, password: string): Pkcs12Contents {
     if (type?.tag !== 0x06 || readOid(type.content) !== OID.data || holder?.tag !== 0xa0) {
       throw new Pkcs12Error(`This file is protected with a certificate rather than a password, which Outpost does not read. ${CONVERT}`);
     }
-    for (const part of readChildren(readValue(octets(readValue(holder.content))).content)) {
+    const parts = readChildren(readValue(octets(readValue(holder.content))).content).flatMap((part) => {
       const [partType, partHolder] = readChildren(part.content);
-      if (partType?.tag !== 0x06 || partHolder?.tag !== 0xa0) continue;
-      const kind = readOid(partType.content);
-      if (kind === OID.data) {
-        readBags(octets(readValue(partHolder.content)), password, found);
-      } else if (kind === OID.encryptedData) {
-        // version, then: content type, how it is encrypted, and the encrypted bytes in [0].
-        const [, info] = readChildren(readValue(partHolder.content).content);
-        const [, method, sealed] = info ? readChildren(info.content) : [];
-        if (!method || !sealed) throw new Error("no content");
-        const bytes = sealed.tag === 0x80 ? sealed.content : Buffer.concat(readChildren(sealed.content).map(octets));
-        unseal(method, bytes, password, (plain) => readBags(plain, password, found));
+      return partType?.tag === 0x06 && partHolder?.tag === 0xa0 ? [{ kind: readOid(partType.content), holder: partHolder }] : [];
+    });
+    const sealedParts = parts.map((part) => {
+      if (part.kind !== OID.encryptedData) return null;
+      // version, then: content type, how it is encrypted, and the encrypted bytes in [0].
+      const [, info] = readChildren(readValue(part.holder.content).content);
+      const [, method, sealed] = info ? readChildren(info.content) : [];
+      if (!method || !sealed) throw new Error("no content");
+      return { method, bytes: sealed.tag === 0x80 ? sealed.content : Buffer.concat(readChildren(sealed.content).map(octets)) };
+    });
+    // What the file shows of its work before anything is opened: every sealed part, and the keys in the open ones.
+    const shown: Work = { rounds: 0, sealed: 0 };
+    let openKeys = 0;
+    for (const [index, part] of parts.entries()) {
+      const sealed = sealedParts[index];
+      if (sealed) spend(shown, roundsOf(algorithm(sealed.method)));
+      else if (part.kind === OID.data) {
+        for (const bag of readChildren(readValue(octets(readValue(part.holder.content))).content)) {
+          if (!isKeyBag(bag)) continue;
+          openKeys += 1;
+          const [, keyHolder] = readChildren(bag.content);
+          const [method] = keyHolder ? readChildren(readValue(keyHolder.content).content) : [];
+          if (readOid(readChildren(bag.content)[0]!.content) === OID.shroudedKeyBag && method) spend(shown, roundsOf(algorithm(method)));
+        }
       }
+    }
+    if (openKeys > 1) throw new Pkcs12Error(MORE_THAN_ONE_KEY);
+
+    const work: Work = { rounds: 0, sealed: 0 };
+    for (const [index, part] of parts.entries()) {
+      const sealed = sealedParts[index];
+      if (sealed) await unseal(sealed.method, sealed.bytes, password, work, (plain) => readBags(plain, password, found, work));
+      else if (part.kind === OID.data) await readBags(octets(readValue(part.holder.content)), password, found, work);
     }
   } catch (error) {
     if (error instanceof Pkcs12Error) throw error;
     throw new Pkcs12Error(`This file could not be read as PKCS#12 (.pfx, .p12). ${CONVERT}`);
   }
-  if (found.keys.length > 1) {
-    throw new Pkcs12Error("This file holds more than one private key. Export the server's certificate and its key by themselves.");
-  }
+  if (found.keys.length > 1) throw new Pkcs12Error(MORE_THAN_ONE_KEY);
   return { certificates: found.certificates, key: found.keys[0] ?? null };
 }

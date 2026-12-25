@@ -180,13 +180,8 @@ function gather(supplied: Supplied): { certificates: X509Certificate[]; key: Key
         // Anything else (EC PARAMETERS, a comment block) is passed over.
       }
     } else if (looksLikePkcs12(file)) {
-      try {
-        const contents = readPkcs12(file, supplied.password ?? "");
-        for (const der of contents.certificates) add(der);
-        if (contents.key) keys.push(contents.key);
-      } catch (error) {
-        throw new Refused(error instanceof Pkcs12Error ? error.message : "This file could not be read as PKCS#12 (.pfx, .p12).");
-      }
+      // Opened beforehand by `openPkcs12Files`, which takes the work off the server's thread.
+      throw new Refused("This PKCS#12 file (.pfx, .p12) was not opened. Give it again.");
     } else {
       // Not text: a certificate or a key in DER.
       let certificate: X509Certificate | null = null;
@@ -365,6 +360,30 @@ export interface Inspection {
  * be made out of it at all; otherwise returns what it found, including the reasons it
  * cannot work (`refusals`, `outOfDate`), which the caller acts on.
  */
+/**
+ * Opens every PKCS#12 file among those given, with the password, into the certificates (DER)
+ * and the key (PKCS#8 DER) inside it, for `inspectOwn` to read like any others. Deriving its
+ * keys is real work, which runs off the server's thread and is bounded for the whole file
+ * (pkcs12.ts), so it is done here, before anything is judged.
+ */
+export async function openPkcs12Files(supplied: Supplied): Promise<Supplied> {
+  const files: Buffer[] = [];
+  for (const file of supplied.files) {
+    if (file.length === 0 || !looksLikePkcs12(file)) {
+      files.push(file);
+      continue;
+    }
+    try {
+      const contents = await readPkcs12(file, supplied.password ?? "");
+      files.push(...contents.certificates);
+      if (contents.key) files.push(contents.key.export({ type: "pkcs8", format: "der" }) as Buffer);
+    } catch (error) {
+      throw new Refused(error instanceof Pkcs12Error ? error.message : "This file could not be read as PKCS#12 (.pfx, .p12).");
+    }
+  }
+  return { ...supplied, files };
+}
+
 export function inspectOwn(supplied: Supplied, around: Surroundings): Inspection {
   const { certificates, key } = gather(supplied);
   const { leaf, chain, root, leftOver, reordered } = arrange(certificates, key);

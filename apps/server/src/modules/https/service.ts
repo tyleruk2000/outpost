@@ -49,7 +49,7 @@ import {
   type ServerName,
   splitNames,
 } from "./names.ts";
-import { expiryOf, type Inspection, inspectOwn, type OwnBundle, type OwnReport, Refused, type Supplied } from "./own.ts";
+import { expiryOf, type Inspection, inspectOwn, type OwnBundle, type OwnReport, openPkcs12Files, Refused, type Supplied } from "./own.ts";
 import { createTlsStore, OWN_FILES } from "./store.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -662,8 +662,12 @@ export function createHttpsService(app: FastifyInstance, ctx: AppContext): Https
       });
     },
 
-    importOwn(supplied) {
+    async importOwn(given) {
       assertOffered();
+      // A PKCS#12 file is opened first, off the server's thread and outside the queue the listener waits on.
+      const supplied = await openPkcs12Files(given).catch((error: unknown) => {
+        throw error instanceof Refused ? badRequest(error.message) : error;
+      });
       return enqueue(async () => {
         assertClock();
         const inspection = strictly(supplied);
