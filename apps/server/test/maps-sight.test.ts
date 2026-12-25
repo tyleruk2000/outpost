@@ -494,18 +494,17 @@ describe("the ground between two points", () => {
     expect(body.coverage).toBe("partial");
     expect(body.heights[0]).toBeCloseTo(100, 0);
     expect(body.heights.at(-1)).toBeCloseTo(100, 0);
-    // The hole is the one tile neither archive holds: from 4.0430° W to 3.9551° W.
+    // The hole is the ground between the two archives' boxes, from 4.05° W to 3.95° W: not the ground on their edge
+    // tiles beyond their boxes, which neither says it holds (outpost-cpo8), as with one archive alone.
     expect(body.gaps).toHaveLength(1);
-    expect(Math.abs(body.gaps[0]!.startMeters - haversineMeters(53, -4.1, 53, -180 + (2002 * 360) / 4096))).toBeLessThan(
-      body.stepMeters * 2,
-    );
-    expect(Math.abs(body.gaps[0]!.endMeters - haversineMeters(53, -4.1, 53, -180 + (2003 * 360) / 4096))).toBeLessThan(body.stepMeters * 2);
+    expect(Math.abs(body.gaps[0]!.startMeters - haversineMeters(53, -4.1, 53, -4.05))).toBeLessThan(body.stepMeters * 2);
+    expect(Math.abs(body.gaps[0]!.endMeters - haversineMeters(53, -4.1, 53, -3.95))).toBeLessThan(body.stepMeters * 2);
     // What can be seen of the ground is below the ray, and the ridge is in the part that cannot.
     const result = analyseSight({ ...body, ...masts(10, 10, 145) });
     expect(result.verdict).toBe("incomplete");
     expect(result.obstruction).toBeNull();
-    expect(result.knownShare).toBeGreaterThan(0.5);
-    expect(result.knownShare).toBeLessThan(0.6);
+    expect(result.knownShare).toBeGreaterThan(0.45);
+    expect(result.knownShare).toBeLessThan(0.55);
   });
 
   it("answers without any terrain installed, and refuses what is not a path", async () => {
