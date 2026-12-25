@@ -25,11 +25,17 @@ export interface ExportRoute {
   waypoints: GpxWaypoint[];
 }
 
+/**
+ * What a file is written from. The routes are named up front and their lines and waypoints asked for one route at a
+ * time, as the file is written, so that the whole export (`export-all`) never holds more than one route (outpost-spx9).
+ */
 export interface ExportBundle {
   name: string;
   /** A sentence for the whole file: whose data it holds, when any of it is another party's. */
   description?: string;
-  routes: ExportRoute[];
+  routes: Array<Pick<ExportRoute, "name" | "description" | "color">>;
+  /** Route `index`'s lines and waypoints. */
+  content(index: number): Pick<ExportRoute, "lines" | "waypoints">;
   /** The saved places, when they were asked for. */
   places: GpxWaypoint[];
 }
@@ -134,7 +140,8 @@ function kmlLine(line: GpxDocument["lines"][number], style: string, indent: stri
   return `${indent}<Placemark>\n${kmlText("name", line.properties.name, `${indent}  `)}${kmlText("description", describe(line.properties.desc, line.properties.src), `${indent}  `)}${indent}  <styleUrl>#${style}</styleUrl>\n${data}${indent}  ${shape}\n${indent}</Placemark>\n`;
 }
 
-export function buildKml(bundle: ExportBundle): string {
+/** A KML file in pieces, a route at a time: joined, the file. */
+export function* writeKml(bundle: ExportBundle): Generator<string> {
   let xml =
     '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">\n<Document>\n';
   xml += kmlText("name", bundle.name, "  ") + kmlText("description", bundle.description, "  ");
@@ -145,18 +152,20 @@ export function buildKml(bundle: ExportBundle): string {
   }
   // After the styles, as KML orders a feature's parts, and before the folders, so a reader knows whose file it is.
   xml += kmlData({ file: 1 }, "  ");
+  yield xml;
   for (const [index, route] of bundle.routes.entries()) {
-    xml += `  <Folder>\n${kmlText("name", route.name, "    ")}${kmlText("description", route.description, "    ")}${kmlData({ route: index, color: route.color }, "    ")}`;
-    for (const line of route.lines) xml += kmlLine(line, `route-${route.color}`, "    ");
-    for (const waypoint of route.waypoints) xml += kmlPoint(waypoint, "    ");
-    xml += "  </Folder>\n";
+    const { lines, waypoints } = bundle.content(index);
+    let folder = `  <Folder>\n${kmlText("name", route.name, "    ")}${kmlText("description", route.description, "    ")}${kmlData({ route: index, color: route.color }, "    ")}`;
+    for (const line of lines) folder += kmlLine(line, `route-${route.color}`, "    ");
+    for (const waypoint of waypoints) folder += kmlPoint(waypoint, "    ");
+    yield `${folder}  </Folder>\n`;
   }
   if (bundle.places.length > 0) {
-    xml += `  <Folder>\n    <name>Saved places</name>\n${kmlData({ places: 1 }, "    ")}`;
-    for (const place of bundle.places) xml += kmlPoint(place, "    ");
-    xml += "  </Folder>\n";
+    let folder = `  <Folder>\n    <name>Saved places</name>\n${kmlData({ places: 1 }, "    ")}`;
+    for (const place of bundle.places) folder += kmlPoint(place, "    ");
+    yield `${folder}  </Folder>\n`;
   }
-  return `${xml}</Document>\n</kml>\n`;
+  yield "</Document>\n</kml>\n";
 }
 
 // ── GeoJSON ──
@@ -192,11 +201,28 @@ const lineExtras = (line: GpxDocument["lines"][number], index: number) => {
   };
 };
 
-export function buildGeoJson(bundle: ExportBundle): string {
-  const features: unknown[] = [];
+/**
+ * A GeoJSON file in pieces, a route at a time: joined, the same text as `JSON.stringify` gives the whole collection.
+ * Outpost's routes are named in the `outpost` member before the features, so a reader knows them as it reaches them.
+ */
+export function* writeGeoJson(bundle: ExportBundle): Generator<string> {
+  // Outpost's routes, by number: what each feature's `outpost.route` says it is part of.
+  const outpost = { routes: bundle.routes.map((route) => ({ name: route.name, description: route.description, color: route.color })) };
+  yield `{"type":"FeatureCollection","name":${JSON.stringify(bundle.name)}${bundle.description ? `,"description":${JSON.stringify(bundle.description)}` : ""},"outpost":${JSON.stringify(outpost)},"features":[`;
+  let separator = "";
+  const each = (features: unknown[]) => {
+    let text = "";
+    for (const feature of features) {
+      text += separator + JSON.stringify(feature);
+      separator = ",";
+    }
+    return text;
+  };
   for (const [index, route] of bundle.routes.entries()) {
+    const features: unknown[] = [];
+    const { lines, waypoints } = bundle.content(index);
     const about = { route: route.name, color: MARKER_COLOR_HEX[route.color] };
-    for (const line of route.lines) {
+    for (const line of lines) {
       const segments = segmentsOf(line);
       const properties = {
         ...about,
@@ -225,21 +251,25 @@ export function buildGeoJson(bundle: ExportBundle): string {
         properties: { kind: "route", ...properties },
       });
     }
-    for (const waypoint of route.waypoints)
+    for (const waypoint of waypoints)
       features.push(pointFeature(waypoint, { kind: "waypoint", ...about }, { route: index }, gpxTime(waypoint.time)));
+    const text = each(features);
+    if (text) yield text;
   }
+  const features: unknown[] = [];
   for (const place of bundle.places) {
     const mark = place.place ?? {};
     features.push(
       pointFeature(place, { kind: "place" }, { place: { color: mark.color, icon: mark.icon, favourite: mark.favorite === true } }),
     );
   }
-  // Outpost's routes, by number: what each feature's `outpost.route` says it is part of.
-  const outpost = { routes: bundle.routes.map((route) => ({ name: route.name, description: route.description, color: route.color })) };
-  return `${JSON.stringify({ type: "FeatureCollection", name: bundle.name, ...(bundle.description ? { description: bundle.description } : {}), outpost, features })}\n`;
+  yield `${each(features)}]}\n`;
 }
 
-export const EXPORT_TYPES: Record<ExportFormat, { extension: string; contentType: string; build: (bundle: ExportBundle) => string }> = {
-  kml: { extension: "kml", contentType: "application/vnd.google-earth.kml+xml; charset=utf-8", build: buildKml },
-  geojson: { extension: "geojson", contentType: "application/geo+json; charset=utf-8", build: buildGeoJson },
+export const EXPORT_TYPES: Record<
+  ExportFormat,
+  { extension: string; contentType: string; write: (bundle: ExportBundle) => Generator<string> }
+> = {
+  kml: { extension: "kml", contentType: "application/vnd.google-earth.kml+xml; charset=utf-8", write: writeKml },
+  geojson: { extension: "geojson", contentType: "application/geo+json; charset=utf-8", write: writeGeoJson },
 };

@@ -7,14 +7,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { type ExportSection, type ExportSectionEstimate, FIRST_HOUSEHOLD_ID, readTrackSource } from "@outpost/shared";
+import { type ExportSection, type ExportSectionEstimate, FIRST_HOUSEHOLD_ID } from "@outpost/shared";
 import type { ZipArchive } from "archiver";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { openRegularFile, safeFileName } from "../../core/fs-safe.ts";
 import { VERSION } from "../../core/version.ts";
-import { buildGpx, type GpxDocument } from "../maps/gpx.ts";
 import { addEntry } from "../notes/export.ts";
 import { toCsv as suppliesCsv } from "../supplies/csv.ts";
 import { writeReadingsCsv } from "../weather/csv.ts";
@@ -169,133 +168,56 @@ const contacts = textSection(
 
 // ── Places and routes ──
 
-interface Feature {
-  type: "Feature";
-  geometry: unknown;
-  properties: Record<string, unknown>;
-}
-
-/** A GPX file's text between its metadata and its end: the points, routes and tracks in it. */
-function gpxBody(gpx: string): { waypoints: string; routes: string; tracks: string } {
-  const metadataEnd = gpx.indexOf("  </metadata>\n");
-  const body = gpx.slice(metadataEnd < 0 ? 0 : metadataEnd + "  </metadata>\n".length, gpx.lastIndexOf("</gpx>"));
-  // Text inside elements is escaped, so a line that opens a route or a track is one.
-  const routeAt = body.indexOf("  <rte>\n");
-  const trackAt = body.indexOf("  <trk>\n");
-  const routesStart = routeAt >= 0 ? routeAt : trackAt >= 0 ? trackAt : body.length;
-  const tracksStart = trackAt >= 0 ? trackAt : body.length;
-  return { waypoints: body.slice(0, routesStart), routes: body.slice(routesStart, tracksStart), tracks: body.slice(tracksStart) };
-}
-
 /** Of every stored text of a route, how much its GPX and GeoJSON come to (measured on recordings at the cap). */
 const PLACES_PER_STORED_BYTE = 3.4;
 
 /**
- * Markers and routes, as `places.gpx` (the map's own export of everything) and
- * `places.geojson`. A recording at the cap is a 9 MB GPX, and there can be many of them:
- * so the size is worked out from what is stored, and each file is written one route at a
- * time as the zip takes it, never as one string of every route.
+ * Markers and routes, as `places.gpx` and `places.geojson`: the map's own export of everything, in each format, so
+ * that either reads back into Outpost as the same places and routes (outpost-b77z). A recording at the cap is a 9 MB
+ * GPX, and there can be many of them: so the size is worked out from what is stored, and each file is written one
+ * route at a time as the zip takes it, never as one string of every route (outpost-spx9).
  */
 const places: Section = {
   id: "places",
   label: "Places and routes",
   format: "GPX and GeoJSON",
   readme:
-    "Your map markers and saved routes and tracks: `places.gpx` for GPS devices and mapping apps, and `places.geojson` (GeoJSON, WGS 84 longitude and latitude) for GIS programs.",
+    "Your map markers and saved routes and tracks: `places.gpx` for GPS devices and mapping apps, and `places.geojson` (GeoJSON, WGS 84 longitude and latitude) for GIS programs. Either imports back into Maps as the same places and routes.",
   async estimate(ctx) {
-    const markers = ctx.services.maps.annotations.listMarkers();
+    const { annotations } = ctx.services.maps;
+    const markers = annotations.counts().markers;
     const stored = ctx.sqlite.prepare("SELECT count(*) AS n, coalesce(sum(length(geojson)), 0) AS bytes FROM tracks").get() as {
       n: number;
       bytes: number;
     };
-    const count = markers.length + stored.n;
+    const count = markers + stored.n;
     if (count === 0) return { count, bytes: 0, leftOut: [] };
+    const placesOnly = { markers: true, trackIds: [] };
     const markerBytes =
-      markers.length > 0
-        ? bytesOf(ctx.services.maps.annotations.exportSelection({ markers: true, trackIds: [] }).gpx) +
-          markers.reduce((sum, marker) => sum + bytesOf(JSON.stringify(markerFeature(marker))) + 2, 0)
-        : 0;
+      markers > 0 ? bytesOf(annotations.exportSelection(placesOnly).gpx) + bytesOf(annotations.exportAs("geojson", placesOnly).body) : 0;
     return { count, bytes: Math.round(markerBytes + stored.bytes * PLACES_PER_STORED_BYTE), leftOut: [] };
   },
   async write(ctx, archive, folder, now, signal) {
     const { annotations } = ctx.services.maps;
-    const markers = annotations.listMarkers();
+    const markers = annotations.counts().markers;
     const trackIds = (ctx.sqlite.prepare("SELECT id FROM tracks ORDER BY rowid").pluck().all() as string[]).filter(Boolean);
-    const count = markers.length + trackIds.length;
+    const count = markers + trackIds.length;
     if (count === 0) return { count, leftOut: [] };
     const date = new Date(now);
-
-    // The file's own credit, as the map's export gives it: one party's only when all of it is.
-    const sources = (
-      ctx.sqlite.prepare("SELECT json_extract(geojson, '$.source') FROM tracks ORDER BY rowid").pluck().all() as Array<string | null>
-    ).map((raw) => {
-      try {
-        return raw ? readTrackSource({ source: JSON.parse(raw) }) : null;
-      } catch {
-        return null;
-      }
-    });
-    let opening: string;
-    const first = trackIds[0];
-    if (first && markers.length === 0 && sources.every((source) => source !== null)) {
-      // All of it is OpenStreetMap's: the credit the map gives its first route alone is the file's.
-      const alone = annotations.exportSelection({ markers: false, trackIds: [first] }).gpx;
-      opening = alone.slice(0, alone.indexOf("  </metadata>\n") + "  </metadata>\n".length);
-    } else {
-      const header: GpxDocument = { name: "Outpost export", lines: [], waypoints: [] };
-      const any = sources.find((source) => source !== null);
-      if (any) {
-        header.description = `Some of the routes in this file contain information from OpenStreetMap, which is made available under the ${any.license}: ${any.creditUrl}. Each says so in its own source.`;
-      }
-      const built = buildGpx(header);
-      opening = built.slice(0, built.lastIndexOf("</gpx>"));
-    }
-
-    // GPX keeps every point before any route, and every route before any track: three passes, one route at a time.
-    async function* gpx(): AsyncGenerator<string> {
-      yield opening;
-      if (markers.length > 0) yield gpxBody(annotations.exportSelection({ markers: true, trackIds: [] }).gpx).waypoints;
-      for (const part of ["waypoints", "routes", "tracks"] as const) {
-        for (const id of trackIds) {
-          signal.throwIfAborted();
-          const text = gpxBody(annotations.exportSelection({ markers: false, trackIds: [id] }).gpx)[part];
-          if (text) yield text;
-          await yieldToEventLoop();
-        }
-      }
-      yield "</gpx>\n";
-    }
-    async function* geojson(): AsyncGenerator<string> {
-      yield '{\n  "type": "FeatureCollection",\n  "features": [\n';
-      let separator = "";
-      for (const marker of markers) {
-        yield `${separator}    ${JSON.stringify(markerFeature(marker))}`;
-        separator = ",\n";
-      }
-      for (const id of trackIds) {
+    // What the map exports when everything is chosen: its places only when there are any, as the map asks.
+    const selection = { markers: markers > 0, trackIds };
+    async function* written(pieces: Iterable<string>): AsyncGenerator<string> {
+      for (const piece of pieces) {
         signal.throwIfAborted();
-        const track = annotations.getTrack(id);
-        for (const feature of (track.geojson as { features?: Feature[] }).features ?? []) {
-          yield `${separator}    ${JSON.stringify({ ...feature, properties: { ...feature.properties, kind: "route", route: track.name } })}`;
-          separator = ",\n";
-        }
+        yield piece;
         await yieldToEventLoop();
       }
-      yield "\n  ]\n}\n";
     }
-    await addEntry(archive, Readable.from(gpx()), `${folder}/places.gpx`, date);
-    await addEntry(archive, Readable.from(geojson()), `${folder}/places.geojson`, date);
+    await addEntry(archive, Readable.from(written(annotations.exportPieces("gpx", selection))), `${folder}/places.gpx`, date);
+    await addEntry(archive, Readable.from(written(annotations.exportPieces("geojson", selection))), `${folder}/places.geojson`, date);
     return { count, leftOut: [] };
   },
 };
-
-function markerFeature(marker: { lon: number; lat: number; name: string; note: string; isFavorite: boolean; createdAt: number }): Feature {
-  return {
-    type: "Feature",
-    geometry: { type: "Point", coordinates: [marker.lon, marker.lat] },
-    properties: { kind: "marker", name: marker.name, note: marker.note, favourite: marker.isFavorite, created: iso(marker.createdAt) },
-  };
-}
 
 // ── Supplies ──
 

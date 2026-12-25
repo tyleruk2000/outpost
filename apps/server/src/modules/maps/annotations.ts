@@ -21,9 +21,10 @@ import {
   readTrackSource,
   type TrackDto,
   type TrackImportResponse,
+  type TrackSource,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { desc, eq, inArray, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
@@ -204,6 +205,11 @@ export interface AnnotationsService {
     format: ExportFormat,
     selection: { markers: boolean; trackIds: string[] },
   ): { filename: string; contentType: string; body: string };
+  /**
+   * What `exportSelection` (`"gpx"`) or `exportAs` writes, in pieces that each hold at most one route's lines, read
+   * from the store as it is reached: joined, the same file. The whole export (`export-all`) writes these.
+   */
+  exportPieces(format: "gpx" | ExportFormat, selection: { markers: boolean; trackIds: string[] }): Iterable<string>;
   counts(): { markers: number; tracks: number };
 }
 
@@ -401,6 +407,94 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
     };
   };
   const routeMark = (row: TrackRow): RouteMark => ({ name: row.name, description: row.description, color: asColor(row.color) });
+
+  /**
+   * The routes an export asks for, in the order asked, named and with where each came from, but without their lines:
+   * those are read one route at a time as the file is written (`trackRow`).
+   */
+  function routeHeads(
+    trackIds: string[],
+    what: string,
+  ): Array<{
+    id: string;
+    mark: { name: string; description: string; color: MarkerColor };
+    source: TrackSource | null;
+  }> {
+    const read = sqlite.prepare("SELECT name, description, color, json_extract(geojson, '$.source') AS source FROM tracks WHERE id = ?");
+    return [...new Set(trackIds)].map((id) => {
+      const row = read.get(id) as { name: string; description: string; color: string; source: string | null } | undefined;
+      if (!row) throw notFound(what);
+      let source: TrackSource | null = null;
+      try {
+        source = row.source ? readTrackSource({ source: JSON.parse(row.source) }) : null;
+      } catch {
+        source = null;
+      }
+      return { id, mark: { name: row.name, description: row.description, color: asColor(row.color) }, source };
+    });
+  }
+
+  /** A GPX file's text between its metadata and its end. */
+  const gpxBody = (gpx: string) => gpx.slice(gpx.indexOf("  </metadata>\n") + "  </metadata>\n".length, gpx.lastIndexOf("</gpx>"));
+
+  /**
+   * The GPX of the places and the routes asked for, a route at a time. GPX keeps every point before any route and every
+   * route before any track, so the routes are read three times: their waypoints, their planned routes, their tracks.
+   */
+  function* gpxPieces(selection: { markers: boolean }, heads: ReturnType<typeof routeHeads>): Generator<string> {
+    const document: GpxDocument = {
+      name: "Outpost export",
+      lines: [],
+      waypoints: selection.markers ? markerWaypoints() : [],
+      routes: heads.map((head) => head.mark),
+    };
+    // Each found route says where it came from on its own track. The file as a whole is
+    // marked as one party's only when all of it is; otherwise a sentence says some of it is.
+    const sources = heads.map((head) => head.source);
+    const first = sources[0];
+    if (first && !selection.markers && sources.every((source) => source !== null)) {
+      const credit = gpxCredit(first);
+      document.copyright = credit.copyright;
+      document.link = credit.link;
+    } else if (sources.some((source) => source !== null)) {
+      const any = sources.find((source) => source !== null)!;
+      document.description = `Some of the routes in this file contain information from OpenStreetMap, which is made available under the ${any.license}: ${any.creditUrl}. Each says so in its own source.`;
+    }
+    const opening = buildGpx(document);
+    const end = opening.lastIndexOf("</gpx>");
+    yield opening.slice(0, end);
+    for (const part of ["waypoints", "rte", "trk"] as const) {
+      for (const [index, head] of heads.entries()) {
+        const { lines, waypoints } = onRoute(trackRow(head.id), index);
+        const piece: GpxDocument = { name: "", lines: [], waypoints: part === "waypoints" ? waypoints : [], routes: [] };
+        if (part !== "waypoints") {
+          piece.lines = lines
+            .filter((line) => (line.properties._gpxType === "rte") === (part === "rte"))
+            .map((line) => (line.properties.name ? line : { ...line, properties: { ...line.properties, name: head.mark.name } }));
+        }
+        const text = piece.lines.length > 0 || piece.waypoints.length > 0 ? gpxBody(buildGpx(piece)) : "";
+        if (text) yield text;
+      }
+    }
+    yield opening.slice(end);
+  }
+
+  /** What a KML or GeoJSON export is written from, its routes' lines read one route at a time. */
+  function exportBundle(selection: { markers: boolean; trackIds: string[] }): ExportBundle {
+    const heads = routeHeads(selection.trackIds, "One of those routes");
+    const sources = heads.map((head) => head.source);
+    const found = sources.find((source) => source !== null);
+    const single = heads.length === 1 && !selection.markers ? heads[0]!.mark : null;
+    return {
+      name: single?.name ?? "Outpost export",
+      description: found
+        ? `${sources.every((source) => source !== null) && !selection.markers ? "This file contains" : "Some of the routes in this file contain"} information from OpenStreetMap, which is made available under the ${found.license}: ${found.creditUrl}. Each says so in its own description.`
+        : single?.description || undefined,
+      routes: heads.map((head) => head.mark),
+      content: (index) => credited(trackRow(heads[index]!.id)),
+      places: selection.markers ? markerWaypoints() : [],
+    };
+  }
 
   /**
    * Stores what was read from a file: its lines as one new track, and its points as new
@@ -798,37 +892,10 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
       if (!selection.markers && selection.trackIds.length === 0) {
         throw badRequest("Choose what to export: markers, tracks or both.");
       }
-      const rows = selection.trackIds.length > 0 ? db.select().from(tracks).where(inArray(tracks.id, selection.trackIds)).all() : [];
-      const missing = selection.trackIds.find((id) => !rows.some((row) => row.id === id));
-      if (missing) throw notFound("One of those tracks");
-      const document: GpxDocument = {
-        name: "Outpost export",
-        lines: [],
-        waypoints: selection.markers ? markerWaypoints() : [],
-        routes: rows.map(routeMark),
-      };
-      // Each found route says where it came from on its own track. The file as a whole is
-      // marked as one party's only when all of it is; otherwise a sentence says some of it is.
-      const sources = rows.map((row) => readTrackSource(row.geojson));
-      const first = sources[0];
-      if (first && !selection.markers && sources.every((source) => source !== null)) {
-        const credit = gpxCredit(first);
-        document.copyright = credit.copyright;
-        document.link = credit.link;
-      } else if (sources.some((source) => source !== null)) {
-        const any = sources.find((source) => source !== null)!;
-        document.description = `Some of the routes in this file contain information from OpenStreetMap, which is made available under the ${any.license}: ${any.creditUrl}. Each says so in its own source.`;
-      }
-      for (const [index, row] of rows.entries()) {
-        const { lines, waypoints } = onRoute(row, index);
-        document.lines.push(
-          ...lines.map((line) => (line.properties.name ? line : { ...line, properties: { ...line.properties, name: row.name } })),
-        );
-        document.waypoints.push(...waypoints);
-      }
+      const heads = routeHeads(selection.trackIds, "One of those tracks");
       return {
-        filename: fileNameOf(rows.length === 1 && !selection.markers ? rows[0]!.name : "outpost-map-export"),
-        gpx: buildGpx(document),
+        filename: fileNameOf(heads.length === 1 && !selection.markers ? heads[0]!.mark.name : "outpost-map-export"),
+        gpx: [...gpxPieces(selection, heads)].join(""),
       };
     },
 
@@ -836,27 +903,22 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
       if (!selection.markers && selection.trackIds.length === 0) {
         throw badRequest("Choose what to export: places, routes or both.");
       }
-      const rows = selection.trackIds.length > 0 ? db.select().from(tracks).where(inArray(tracks.id, selection.trackIds)).all() : [];
-      if (selection.trackIds.some((id) => !rows.some((row) => row.id === id))) throw notFound("One of those routes");
-      // In the order asked for, which is the order of the list.
-      rows.sort((a, b) => selection.trackIds.indexOf(a.id) - selection.trackIds.indexOf(b.id));
-      const sources = rows.map((row) => readTrackSource(row.geojson));
-      const found = sources.find((source) => source !== null);
-      const single = rows.length === 1 && !selection.markers ? rows[0]! : null;
-      const bundle: ExportBundle = {
-        name: single?.name ?? "Outpost export",
-        description: found
-          ? `${sources.every((source) => source !== null) && !selection.markers ? "This file contains" : "Some of the routes in this file contain"} information from OpenStreetMap, which is made available under the ${found.license}: ${found.creditUrl}. Each says so in its own description.`
-          : single?.description || undefined,
-        routes: rows.map((row) => ({ name: row.name, description: row.description, color: asColor(row.color), ...credited(row) })),
-        places: selection.markers ? markerWaypoints() : [],
-      };
+      const bundle = exportBundle(selection);
       const type = EXPORT_TYPES[format];
+      const single = bundle.routes.length === 1 && !selection.markers ? bundle.routes[0]! : null;
       return {
         filename: fileNameOf(single?.name ?? "outpost-map-export").replace(/\.gpx$/, `.${type.extension}`),
         contentType: type.contentType,
-        body: type.build(bundle),
+        body: [...type.write(bundle)].join(""),
       };
+    },
+
+    exportPieces(format, selection) {
+      if (!selection.markers && selection.trackIds.length === 0) {
+        throw badRequest("Choose what to export: places, routes or both.");
+      }
+      if (format === "gpx") return gpxPieces(selection, routeHeads(selection.trackIds, "One of those tracks"));
+      return EXPORT_TYPES[format].write(exportBundle(selection));
     },
 
     counts() {

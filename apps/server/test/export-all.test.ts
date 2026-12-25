@@ -269,11 +269,20 @@ describe("taking everything out", () => {
       );
       const entries = await readZip((await app.app.inject({ method: "GET", url: `/api/export-all/${job.id}/download` })).rawPayload);
       expect(entries.get("places/places.gpx")).toBe(annotations.exportSelection({ markers: true, trackIds: [track.id] }).gpx);
+      expect(entries.get("places/places.geojson")).toBe(annotations.exportAs("geojson", { markers: true, trackIds: [track.id] }).body);
       const features = JSON.parse(entries.get("places/places.geojson")!).features as Array<{ properties: Record<string, unknown> }>;
       expect(features.map((feature) => [feature.properties.kind, feature.properties.route ?? feature.properties.name])).toEqual([
-        ["marker", "Village hall"],
-        ...annotations.getTrack(track.id).geojson.features.map(() => ["route", track.name]),
+        // The route's two lines and its stile, then the saved place.
+        ["route", track.name],
+        ["route", track.name],
+        ["waypoint", track.name],
+        ["place", "Village hall"],
       ]);
+      // Both read back into the map as what was exported: the place and the route, again (outpost-b77z).
+      for (const name of ["places.gpx", "places.geojson"]) {
+        const preview = await annotations.previewMapFile({ bytes: Buffer.from(entries.get(`places/${name}`)!), filename: name });
+        expect(preview, name).toMatchObject({ places: 1, points: 2, lines: 2 });
+      }
     } finally {
       annotations.removeTrack(track.id);
     }
