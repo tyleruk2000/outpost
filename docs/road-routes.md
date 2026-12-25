@@ -137,12 +137,15 @@ place you found and in the menu a long press opens, and in **Routes**.
   - **Steps** opens the directions as a page; **Map** goes back. Press a line to see that
     step on the map, then **Next** and **Previous** walk the route one step at a time;
     **All steps** goes back to the list.
-  - **Save** keeps the route under its own name ("Home to Reims") with one press, and says
+  - **Save** keeps the route under its own name ("Home to Reims", or "Home to Reims, via
+    Troyes" with a stop, whether it is a drive, a walk or a ride) with one press, and says
     so under the buttons; **Rename** beside that line gives it another name (one field and
     **Save**; **Cancel** keeps it as it is). Saved routes are listed in **Routes**; one opened there has
     **Plan it again**, which brings it back to Directions.
-  - **Print** has the printable route card, **Save GPX** (the route as a file for a GPS or
-    another app) and the plain text.
+  - **Print** has the printable route card (under its title every point of the way, stops
+    included, which are marked on its map), **Save GPX** (the route as a file for a GPS or
+    another app) and the plain text. To put the route on a printed map instead, take up
+    **Print or save as PDF** while it shows: **Route from Directions** is ticked.
   - **Options** has the stops (**Add a stop**, up to ten, each removed with ✕), the way of
     travelling, kilometres or miles, the sea crossing when there is one, and **Save GPX**.
 

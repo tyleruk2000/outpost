@@ -16,7 +16,7 @@ import {
   wrapRoadText,
 } from "@outpost/shared";
 import { formatShortDate, plural } from "@/lib/utils";
-import { type RoutePointChoice, routeBounds, routeTitle, startLine } from "./words";
+import { type RoutePointChoice, routeBounds, routeTitle, startLine, suggestedName } from "./words";
 
 /** The four ways of planning a route: "drive" is Outpost's own main-roads route, the rest need streets. */
 export type RouteMode = "drive" | "drive-door" | "walk" | "cycle";
@@ -119,6 +119,28 @@ export function streetsTitle(result: StreetsRouteResult): string {
   const last = result.request.points.at(-1)?.name;
   if (first && last) return `${first} to ${last}`;
   return named[0] ?? (result.mode === "walk" ? "A walk" : result.mode === "cycle" ? "A ride" : "Door to door");
+}
+
+/** The names of every point of the way, start, stops and end; a drive's are its route's own. */
+function pointNames(result: StreetsRouteResult): Array<string | undefined> {
+  return result.road
+    ? result.road.snapped.map((point) => point.input.name ?? undefined)
+    : result.request.points.map((point) => point.name ?? undefined);
+}
+
+/** "Leatherhead to Box Hill, via Mickleham": the name it is saved under until given another, with its stops as a drive's has. */
+export function streetsName(result: StreetsRouteResult): string {
+  if (result.road) return suggestedName(result.road);
+  const vias = pointNames(result).slice(1, -1).filter(Boolean);
+  const title = streetsTitle(result);
+  return vias.length > 0 ? `${title}, via ${vias.join(", ")}` : title;
+}
+
+/** "Leatherhead, via Mickleham, to Box Hill": every point of the way, for the line under a card's title. */
+export function streetsPointsLine(result: StreetsRouteResult): string {
+  const names = pointNames(result).map((name, index) => name ?? `Point ${index + 1}`);
+  if (names.length <= 2) return names.join(" to ");
+  return `${names[0]}, via ${names.slice(1, -1).join(", ")}, to ${names.at(-1)}`;
 }
 
 /** "6.3 km, about 1 h 20 min walking". */

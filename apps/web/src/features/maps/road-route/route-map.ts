@@ -137,10 +137,14 @@ export function routeOverlay(card: CardRoute, place: (at: [number, number]) => [
   // The points: start and end solid, via points open with their number.
   // A walk or a ride has no road route: its ends are where its streets start and stop.
   const line = "mode" in card && !card.road ? card.streets?.geometry.coordinates : undefined;
+  // Its stops are where the request put them, marked as a drive's via points are.
   const ends =
     line && line.length > 0 && "mode" in card
       ? [
           { input: { lon: line[0]![0], lat: line[0]![1], name: card.request.points[0]?.name ?? null } },
+          ...card.request.points
+            .slice(1, -1)
+            .flatMap((point) => ("lat" in point ? [{ input: { lon: point.lon, lat: point.lat, name: point.name ?? null } }] : [])),
           { input: { lon: line.at(-1)![0], lat: line.at(-1)![1], name: card.request.points.at(-1)?.name ?? null } },
         ]
       : route.snapped;

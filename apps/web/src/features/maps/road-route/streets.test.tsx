@@ -22,8 +22,9 @@ import { reachData, reachSentence, setReachShown } from "../reach/reach-map";
 import { useReach } from "../reach/reach-tool";
 import { streetsRouteData } from "./layers";
 import { routeCardDocument } from "./route-card";
+import { routeOverlay } from "./route-map";
 import { SavedRoadRoutePage } from "./saved-route-page";
-import { endTurnsTitle, reachTimeText, streetsAsPlainText, streetsTitle, turnsSummary } from "./street-words";
+import { endTurnsTitle, reachTimeText, streetsAsPlainText, streetsName, streetsTitle, turnsSummary } from "./street-words";
 import { DOOR_TRIP, HILLY_WALK, NO_STREETS, NOT_INSTALLED, REACH_MAIN_ROADS, READY, WALK } from "./test-streets";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
@@ -333,6 +334,42 @@ describe("a walk", () => {
     expect(within(screen.getByRole("list", { name: "Directions" })).getByText("Take the steps")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save GPX" })).toBeInTheDocument();
     expect(sent.filter((each) => each.path === "/api/streets/route")).toHaveLength(asked);
+  });
+});
+
+describe("a walk or a ride with a stop", () => {
+  const WALK_VIA = {
+    ...WALK,
+    request: {
+      ...WALK.request,
+      points: [WALK.request.points[0]!, { lat: 51.27, lon: -0.32, name: "Mickleham" }, WALK.request.points[1]!],
+    },
+  };
+  const RIDE_VIA = { ...WALK_VIA, mode: "cycle" as const, request: { ...WALK_VIA.request, mode: "cycle" as const } };
+
+  it("keeps the stop in its name, as a drive's does", () => {
+    // A drive with a stop is saved as "Fetcham to Dover door, via Box Hill" (words.ts, suggestedName).
+    expect(streetsName(WALK_VIA)).toBe("Leatherhead to Box Hill, via Mickleham");
+    expect(streetsName(RIDE_VIA)).toBe("Leatherhead to Box Hill, via Mickleham");
+    expect(streetsName(WALK)).toBe("Leatherhead to Box Hill");
+  });
+
+  it("says the stop under the card's title and marks it on the card's map", () => {
+    for (const route of [WALK_VIA, RIDE_VIA]) {
+      const card = contentText(routeCardDocument({ route, name: streetsTitle(route), paper: "a4", map: null, made: new Date(0) }).content);
+      expect(card).toContain("Leatherhead, via Mickleham, to Box Hill");
+      const marks = routeOverlay(route, ([lon, lat]) => [lon * 100, -lat * 100]);
+      expect(marks).toContain("Start: Leatherhead");
+      expect(marks).toContain("Via 1: Mickleham");
+      expect(marks).toContain("End: Box Hill");
+    }
+  });
+
+  it("says the way only once when it is the card's name already", () => {
+    const card = contentText(
+      routeCardDocument({ route: WALK, name: "Leatherhead to Box Hill", paper: "a4", map: null, made: new Date(0) }).content,
+    );
+    expect(card.split("Leatherhead to Box Hill").length - 1).toBe(1);
   });
 });
 

@@ -13,7 +13,7 @@ import type { Content, TableCell } from "pdfmake/interfaces";
 import { PRINT_COLOURS as C, callout, chart, measureOf, type PrintPaper, para, printable, printDocument } from "@/lib/print-kit";
 import { formatLongDate } from "@/lib/utils";
 import type { CardRoute, RouteMap } from "./route-map";
-import { climbText, endTurnsTitle, steepestText, streetsTitle, streetsTotals, turnsSummary } from "./street-words";
+import { climbText, endTurnsTitle, steepestText, streetsPointsLine, streetsTitle, streetsTotals, turnsSummary } from "./street-words";
 import { countriesText, endLine, routeTitle, startLine } from "./words";
 
 export interface RouteCardInput {
@@ -256,7 +256,8 @@ function streetsCardDocument(input: RouteCardInput & { route: StreetsRouteResult
   const first: Content[] = [
     { text: KIND_WORDS[route.mode], fontSize: 8, bold: true, color: C.accent, characterSpacing: 0.4 },
     { text: printable(input.name), fontSize: 22, bold: true, margin: [0, 2, 0, 2] },
-    { text: printable(streetsTitle(route)), fontSize: 11 },
+    // Every point of the way, stops and all, as a drive's card says them; not said twice when it is the name already.
+    ...(streetsPointsLine(route) === input.name ? [] : [{ text: printable(streetsPointsLine(route)), fontSize: 11 } as Content]),
     { text: printable(`${streetsTotals(route)}; planned ${planned}.`), color: C.muted, margin: [0, 2, 0, 0] },
     ...(hills ? [{ text: printable(hillsFacts(route)!), margin: [0, 2, 0, 0] } as Content] : []),
     { canvas: [{ type: "line", x1: 0, y1: 0, x2: measure, y2: 0, lineWidth: 1.6, lineColor: C.accent }], margin: [0, 8, 0, 10] },
@@ -335,7 +336,7 @@ export function routeCardDocument(input: RouteCardInput) {
   const first: Content[] = [
     { text: door ? "Door to door" : "Road route", fontSize: 8, bold: true, color: C.accent, characterSpacing: 0.4 },
     { text: printable(input.name), fontSize: 22, bold: true, margin: [0, 2, 0, 2] },
-    { text: printable(pointsLine(route)), fontSize: 11 },
+    ...(pointsLine(route) === input.name ? [] : [{ text: printable(pointsLine(route)), fontSize: 11 } as Content]),
     { text: printable(`${facts.join("; ")}.`), color: C.muted, margin: [0, 2, 0, 0] },
     { canvas: [{ type: "line", x1: 0, y1: 0, x2: measure, y2: 0, lineWidth: 1.6, lineColor: C.accent }], margin: [0, 8, 0, 10] },
     input.map

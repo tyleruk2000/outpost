@@ -46,6 +46,7 @@ import {
   ROUTE_MODES,
   type RouteMode,
   steepestText,
+  streetsName,
   streetsTitle,
   unavailableLine,
 } from "../road-route/street-words";
@@ -305,7 +306,8 @@ function Summary({
           aria-pressed={savedNow !== null}
           onClick={() => {
             if (savedNow) return;
-            const name = "mode" in route ? streetsTitle(route) : suggestedName(route);
+            // With its stops, whichever way it goes: "Leatherhead to Box Hill, via Mickleham".
+            const name = "mode" in route ? streetsName(route) : suggestedName(route);
             save.mutate(
               { name, route },
               {
