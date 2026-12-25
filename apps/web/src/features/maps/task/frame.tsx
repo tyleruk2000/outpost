@@ -89,13 +89,21 @@ export function TaskSheet({
     const element = sheet.current;
     if (!element || typeof ResizeObserver === "undefined") return;
     const area = element.parentElement;
-    const report = () => {
+    /** What floats over the map (its buttons, the readout, the credits) stands above the sheet, and messages above that. */
+    let placed = -1;
+    const place = () => {
       const height = Math.round(element.getBoundingClientRect().height);
+      if (height !== placed) {
+        placed = height;
+        area?.style.setProperty("--sheet-height", `${height}px`);
+        document.documentElement.style.setProperty("--sheet-toast-lift", `${height}px`);
+      }
+      return height;
+    };
+    const report = () => {
+      const height = place();
       latest.current.frame?.onHeight(height, latest.current.full);
       latest.current.onHeight?.(height);
-      // What floats over the map (its buttons, the readout) stands above the sheet, and messages above that.
-      area?.style.setProperty("--sheet-height", `${height}px`);
-      document.documentElement.style.setProperty("--sheet-toast-lift", `${height}px`);
     };
     report();
     // Told on the next frame: what it moves (the map's buttons, the readout) is watched by observers of its own.
@@ -105,8 +113,15 @@ export function TaskSheet({
       frameId = requestAnimationFrame(report);
     });
     observer.observe(element);
+    // What the sheet holds changing (a route's name field opening under Rename) moves the furniture before the change is
+    // drawn, not on the frame after: until then the credits and the readout lay over the sheet's first lines. Changes
+    // are told before the page is laid out and drawn, so what this moves is measured with the rest, as it would be had
+    // the sheet been that height all along.
+    const changes = new MutationObserver(place);
+    changes.observe(element, { childList: true, subtree: true, characterData: true, attributes: true });
     return () => {
       cancelAnimationFrame(frameId);
+      changes.disconnect();
       observer.disconnect();
       latest.current.frame?.onHeight(0, false);
       area?.style.removeProperty("--sheet-height");

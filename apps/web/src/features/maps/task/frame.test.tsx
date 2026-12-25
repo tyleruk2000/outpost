@@ -41,6 +41,19 @@ function Renaming() {
   );
 }
 
+/** A sheet whose Rename opens a field in it, as Directions' does once a route is saved. */
+function Renamed() {
+  const [open, setOpen] = useState(false);
+  return (
+    <TaskSheet label="Directions">
+      <button type="button" onClick={() => setOpen(true)}>
+        Rename
+      </button>
+      {open ? <input aria-label="Name" /> : null}
+    </TaskSheet>
+  );
+}
+
 describe("a task's sheet that can be raised", () => {
   it("has a handle that is a 44 px target, not the 24 px of the bar drawn on it", () => {
     render(
@@ -181,6 +194,38 @@ describe("the frame of a task", () => {
     onHeight.mockClear();
     unmount();
     expect(onHeight).toHaveBeenCalledWith(0, false);
+  });
+
+  it("moves what floats over the map as soon as what the sheet holds grows, not a frame later", async () => {
+    // No resize is ever told, and no frame comes: only what the sheet holds changes.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    let tall = 120;
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.dataset.taskSheet === undefined ? 0 : tall;
+      return { top: 0, bottom: height, left: 0, right: 0, width: 0, height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      render(
+        <Frame>
+          <Renamed />
+        </Frame>,
+      );
+      const map = screen.getByTestId("map");
+      expect(map.style.getPropertyValue("--sheet-height")).toBe("120px");
+      tall = 200;
+      await userEvent.click(screen.getByRole("button", { name: "Rename" }));
+      expect(screen.getByRole("textbox", { name: "Name" })).toBeInTheDocument();
+      expect(map.style.getPropertyValue("--sheet-height")).toBe("200px");
+      expect(document.documentElement.style.getPropertyValue("--sheet-toast-lift")).toBe("200px");
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it("renames by pressing the name: one plain field with the name in it, and Save", async () => {
