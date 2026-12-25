@@ -623,10 +623,13 @@ entry below says so where it applies; in short:
   the Pi, waits over 1.5 s fell from 163 to 18 and no health check failed during the
   install, but each copy took seconds and a job's progress written meanwhile still kept
   the log from its start; when removal began, SQLite's own checkpoint, let back on as a
-  safety net, held the server 50 s. Now a copy that cannot catch up has the server hold
-  back its own long writing and progress for a moment while the worker finishes it, a
-  long log is cut back to nothing there, and SQLite's own checkpoint is never turned back
-  on. The duplicate check's reads moved to a worker as well; the server only writes what
+  safety net, held the server 50 s. Now each copy has the server hold back its own long
+  writing and progress for a moment while the worker finishes it, a long log is cut back
+  to nothing there, and SQLite's own checkpoint is never turned back on. The worker also
+  makes the first write after it, which starts the log again and is the one that syncs it:
+  left to the server, while stored backups were checked on the Pi, that sync held its
+  thread up to 7.4 s, as the log was copied whenever it went quiet. Less than 4 MiB is now
+  left in the log until there is more. The duplicate check's reads moved to a worker as well; the server only writes what
   each page found. Neither has been timed on the Pi yet. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost

@@ -109,14 +109,17 @@ worker threads. So do the count of what each map layer holds and of an installed
 nearby places, and every copy of the database's log into the database once the server is
 up (`core/wal-checkpoint.ts`: SQLite's own checkpoint is off on the server's connection and
 is never turned back on; a timer has a worker copy the log when it holds 16 MiB not yet
-copied or has been quiet for 10 s. When two copies do not catch up, because more was
-written during each, the worker asks the server's thread to hold back its own writes:
-taken between two turns of the event loop, so no write of its own is under way, long work
-then waits at its next turn and a job's progress and a download's figures are kept to be
-written after, while the worker copies the rest and lets them go on. That takes no lock a
-writer needs, so a write made all the same is never kept waiting; a log over
-`journal_size_limit` is cut back to nothing in that moment. A log past 32,768 pages is
-warned of and copied the same way). A set of nearby places is written under its own id and held back by a row in
+copied, or 4 MiB that has been quiet for 10 s; less stays in the log until then. After
+its first copies the worker asks the server's thread to hold back its own writes: taken
+between two turns of the event loop, so no write of its own is under way, long work then
+waits at its next turn and a job's progress and a download's figures are kept to be
+written after (from the moment it asks), while the worker copies the rest and lets them go
+on. Copying takes no lock a writer needs; a log over `journal_size_limit` is cut back to
+nothing in that moment. The first write after a copy of all the log starts it again and,
+with `synchronous = NORMAL`, is the one commit that syncs it, so the worker makes that
+write too, in the same moment (`user_version` set to what it is): the server's thread
+never pays that sync, but a write made all the same just then waits for it, and fails
+after the 5 s `busy_timeout`. A log past 32,768 pages is warned of and copied the same way). A set of nearby places is written under its own id and held back by a row in
 `reference_unpublished`; making it visible takes that row out (and puts one in for a set
 it replaces, whose records then go in turns of about 20 ms), so it costs the same for ten
 records as for half a million. Its duplicate check is read in a worker on a read-only
