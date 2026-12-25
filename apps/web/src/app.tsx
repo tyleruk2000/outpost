@@ -2,11 +2,11 @@ import { lazy } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppShell } from "./components/app-shell";
 import { Page } from "./components/page";
-import { ServerGate } from "./components/server-down";
 import { Button } from "./components/ui/button";
 import { ReachGate } from "./features/kept/reach";
 import { NotesTree } from "./features/notes/notes-tree";
 import { EventsProvider } from "./lib/events";
+import { ServerGate } from "./server-gate";
 
 const HomePage = lazy(() => import("./features/home/home-page"));
 const LibraryPage = lazy(() => import("./features/library/library-page"));
