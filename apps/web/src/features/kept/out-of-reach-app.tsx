@@ -5,8 +5,8 @@
  */
 import { ownValue } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Map as MapIcon, PenLine, RefreshCw, Wifi, WifiOff } from "lucide-react";
-import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Map as MapIcon, PenLine, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { LogoMark } from "@/components/logo";
@@ -84,6 +84,46 @@ function NeedsServer() {
 type Back = "asking" | "carrying-on" | null;
 
 function OutOfReachLine({ checking, onCheck }: { checking: boolean; onCheck: () => void }) {
+  // On the kept map the line is one row, with what it means behind a button: in full it took a third of a small phone's map.
+  const brief = useLocation().pathname === "/maps";
+  const [open, setOpen] = useState(false);
+  const meaningId = useId();
+  const meaning = (
+    <>
+      Showing what is kept on this {DEVICE}. What is written or changed here is sent when it is back in reach.
+      {ON_THE_SERVER_ITSELF
+        ? " This is the computer Outpost runs on, so the server is stopped or still starting: give it a few seconds, or check that the Outpost service or container is running."
+        : null}
+    </>
+  );
+  if (brief) {
+    return (
+      <div role="status" className="border-b border-border bg-surface px-4 py-1.5 text-small text-ink md:px-6">
+        <div className="flex items-center gap-x-3">
+          <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
+          <p className="min-w-0 flex-1 truncate font-medium">The server is out of reach.</p>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-label="What this means"
+            aria-expanded={open}
+            aria-controls={open ? meaningId : undefined}
+            onClick={() => setOpen((shown) => !shown)}
+          >
+            <ChevronDown className={cn("transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+          </Button>
+          <Button size="sm" loading={checking} onClick={onCheck}>
+            <RefreshCw /> Try again
+          </Button>
+        </div>
+        {open ? (
+          <p id={meaningId} className="pb-1 pl-7">
+            {meaning}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
   return (
     <div
       role="status"
@@ -91,11 +131,7 @@ function OutOfReachLine({ checking, onCheck }: { checking: boolean; onCheck: () 
     >
       <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
       <p className="min-w-0 flex-1 basis-56">
-        <span className="font-medium">The server is out of reach.</span> Showing what is kept on this {DEVICE}. What is written or changed
-        here is sent when it is back in reach.
-        {ON_THE_SERVER_ITSELF
-          ? " This is the computer Outpost runs on, so the server is stopped or still starting: give it a few seconds, or check that the Outpost service or container is running."
-          : null}
+        <span className="font-medium">The server is out of reach.</span> {meaning}
       </p>
       <Button size="sm" loading={checking} onClick={onCheck}>
         <RefreshCw /> Try again

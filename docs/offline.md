@@ -157,7 +157,9 @@ stays whole until every new tile has arrived.
 ### What out of reach looks like
 
 - A line across the top says the server is out of reach, with **Try again**. The app
-  asks again every ten seconds while on screen, and returns to normal by itself.
+  asks again every ten seconds while on screen, and returns to normal by itself. On
+  Maps the line is shorter, to leave room for the map: the arrow beside it says what it
+  means.
 - The navigation holds only **On this phone**, **Maps**, **Write** and the kept pages.
   Other screens say they need the server.
 - A screen already open when the server went is left as it is, so nothing half-written
