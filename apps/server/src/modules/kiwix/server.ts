@@ -15,13 +15,19 @@ import { type ChildProcess, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import type { FastifyBaseLogger } from "fastify";
+import { connectionTimings } from "./tuning.ts";
 
 export interface KiwixConnection {
   readonly mode: "external" | "managed" | "none";
   /** Base address when a server is expected to be there. */
   baseUrl(): string | undefined;
-  /** True when kiwix-serve answered recently. */
+  /**
+   * True when kiwix-serve answered recently. A probe that only runs out of time while kiwix-serve has lately answered
+   * something else says it is busy, not gone (`connectionTimings.busyForMs`).
+   */
   isUp(): Promise<boolean>;
+  /** kiwix-serve answered a request of Outpost's, whatever it said: it is there. */
+  heard(): void;
   /** Why reference collections cannot be read, in plain words; undefined when they can. */
   problem(): string | undefined;
   /** Asks a kiwix-serve Outpost runs itself to load its library again (SIGHUP). One in another container cannot be asked this way. */
@@ -62,6 +68,7 @@ export function createKiwixConnection(options: {
   let restarts = 0;
   let lastProblem: string | undefined;
   let lastCheck = { at: 0, up: false };
+  let heardAt = 0;
 
   const mode: KiwixConnection["mode"] = options.url ? "external" : options.bin ? "managed" : "none";
 
@@ -90,6 +97,7 @@ export function createKiwixConnection(options: {
     spawned.on("exit", (code) => {
       if (child === spawned) child = undefined;
       lastCheck = { at: 0, up: false };
+      heardAt = 0;
       if (stopping || restarting) return;
       restarts += 1;
       lastProblem = `kiwix-serve stopped (code ${code}). ${stderr.trim().split("\n").at(-1) ?? ""}`.trim();
@@ -118,18 +126,29 @@ export function createKiwixConnection(options: {
     baseUrl: () => base,
     async isUp() {
       if (!base) return false;
-      if (Date.now() - lastCheck.at < 5_000) return lastCheck.up;
+      if (Date.now() - lastCheck.at < connectionTimings.probeFreshMs) return lastCheck.up;
       let up = false;
       try {
-        const response = await fetch(`${base}/catalog/v2/root.xml`, { signal: AbortSignal.timeout(2500) });
+        const response = await fetch(`${base}/catalog/v2/root.xml`, { signal: AbortSignal.timeout(connectionTimings.probeTimeoutMs) });
         await response.body?.cancel();
         up = response.ok;
-      } catch {
-        up = false;
+        heardAt = Date.now();
+      } catch (error) {
+        // kiwix-serve makes every request wait for one of its few places, this one too, and goes on with a search to
+        // its end even once Outpost has stopped waiting: after a burst of searches the probe can wait behind them and
+        // run out of time, and the reference collections were then left out of every search for a while (outpost-9wf1).
+        // Busy is not gone: a probe that only ran out of time while kiwix-serve is still answering other requests
+        // leaves it up, and the searches wait their turn and say which collections were not searched in time. One
+        // that cannot connect, or a kiwix-serve that has answered nothing for a while, is down.
+        const timedOut = error instanceof Error && error.name === "TimeoutError";
+        up = timedOut && Date.now() - heardAt < connectionTimings.busyForMs;
       }
       lastCheck = { at: Date.now(), up };
       if (up) restarts = 0;
       return up;
+    },
+    heard() {
+      heardAt = Date.now();
     },
     problem() {
       if (mode === "none") {

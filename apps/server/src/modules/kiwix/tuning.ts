@@ -51,6 +51,22 @@ export const servingTimings = {
   reloadEveryMs: 60_000,
 };
 
+/** How Outpost tells whether kiwix-serve is there (server.ts `isUp`). Tests shorten them; nothing else changes them. */
+export const connectionTimings = {
+  /** How long the small request that asks whether kiwix-serve is there is waited for. */
+  probeTimeoutMs: 2_500,
+  /** How long its answer is believed before kiwix-serve is asked again. */
+  probeFreshMs: 5_000,
+  /**
+   * How long after Outpost last asked kiwix-serve for something, or heard from it, a probe that only ran out of time
+   * says it is busy rather than gone. kiwix-serve works on four requests at once and makes the rest wait, the probe
+   * among them, and goes on with a search to its end even when Outpost has stopped waiting for it (up to
+   * `referenceTimings.archiveCeilingMs`, and longer inside kiwix-serve): a burst of searches on a Raspberry Pi
+   * kept all four busy.
+   */
+  busyForMs: 30_000,
+};
+
 /** How a search of reference collections is shaped (routing.ts chooses which archives come first). */
 export const referenceShape = {
   /** Results asked of each archive searched first: enough for one ranked list across them. */

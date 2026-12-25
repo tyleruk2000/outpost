@@ -116,7 +116,9 @@ export async function createKiwix(ctx: AppContext, secret: string): Promise<Kiwi
     const base = connection.baseUrl();
     if (!base) throw new AppError("upstream", connection.problem() ?? "Reference collections are not available.");
     try {
-      return await fetch(`${base}/${pathAndQuery}`, { redirect: "manual", signal: AbortSignal.timeout(20_000), ...init });
+      const response = await fetch(`${base}/${pathAndQuery}`, { redirect: "manual", signal: AbortSignal.timeout(20_000), ...init });
+      connection.heard();
+      return response;
     } catch {
       throw new AppError("upstream", connection.problem() ?? "The Kiwix server is not answering.");
     }

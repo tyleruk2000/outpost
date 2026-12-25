@@ -75,6 +75,8 @@ export interface SlowKiwix {
   peak(): number;
   /** Searches finished after whoever asked had gone. */
   wasted(): number;
+  /** Requests for the catalogue whose caller stopped waiting before they were answered (`catalogueWaits`). */
+  catalogueGivenUp(): number;
   /** Resolves when nothing is being worked on and nothing is waiting. */
   idle(): Promise<void>;
   close(): Promise<void>;
@@ -112,12 +114,18 @@ export async function startSlowKiwix(options: {
   port?: number;
   /** False: title search finds nothing, as with an older kiwix-serve. */
   titles?: boolean;
+  /**
+   * True: a request for the catalogue waits for one of the program's places, as every request to the real program
+   * does, so that while its places are all taken by searches it is not answered either. Left out, it answers at once.
+   */
+  catalogueWaits?: boolean;
 }): Promise<SlowKiwix> {
   const threads = options.threads ?? 4;
   const queue: Array<() => void> = [];
   let running = 0;
   let peak = 0;
   let wasted = 0;
+  let catalogueGivenUp = 0;
   let titlesRunning = 0;
   let titlesPeak = 0;
   // The longest run that ends with a title search already ended, and the longest of all.
@@ -158,6 +166,7 @@ export async function startSlowKiwix(options: {
     waiting: () => queue.length,
     peak: () => peak,
     wasted: () => wasted,
+    catalogueGivenUp: () => catalogueGivenUp,
     idle: () =>
       new Promise<void>((resolve) => {
         if (running === 0 && queue.length === 0) resolve();
@@ -173,7 +182,19 @@ export async function startSlowKiwix(options: {
   const server = http.createServer(async (request, response) => {
     const url = new URL(request.url ?? "", "http://kiwix");
     if (url.pathname === "/health") return response.end("ok");
-    if (url.pathname === "/catalog/v2/root.xml") return response.end("<feed/>");
+    if (url.pathname === "/catalog/v2/root.xml") {
+      if (options.catalogueWaits) {
+        let gone = false;
+        response.on("close", () => {
+          gone = !response.writableFinished;
+          if (gone) catalogueGivenUp += 1;
+        });
+        await place();
+        leave();
+        if (gone) return;
+      }
+      return response.end("<feed/>");
+    }
     if (url.pathname === "/search") {
       const book = options.books.find((candidate) => candidate.uuid === url.searchParams.get("books.id"));
       if (!book) {

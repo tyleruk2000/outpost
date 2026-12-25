@@ -8,6 +8,7 @@ import type { CollectionRow } from "../collections/service.ts";
 import { titleWords } from "../search/query.ts";
 import { gatherParts, referenceBudgets, referenceClock } from "../search/reference-parts.ts";
 import type { SearchResult, SearchSource } from "../search/service.ts";
+import { NOT_ANSWERING } from "../storage/service.ts";
 import { type BookSearch, type Hit, mergeHits, Refused, readerUrl } from "./book-search.ts";
 import { isJunkHit } from "./junk.ts";
 import { type ArchiveProfile, createRouteMemory, routeArchives, routeWords, TITLE_ANSWER_PRIOR } from "./routing.ts";
@@ -152,6 +153,26 @@ export function createReferenceSearch(ctx: AppContext, options: ReferenceSearchO
     },
   });
 
+  // An archive kiwix-serve is given to serve, whether or not its storage location is there just now (`servable`).
+  const installed = (row: CollectionRow) => row.status === "installed" && Boolean(zimOf(row)?.uuid);
+  /** Why no reference collection could be searched: the storage locations holding them are away. */
+  const awayMessage = (away: CollectionRow[]) => {
+    const locations = [...new Set(away.map((row) => row.locationId))].map((id) => {
+      try {
+        return ctx.services.storage.get(id);
+      } catch {
+        return undefined;
+      }
+    });
+    const named = locations.filter((row) => row !== undefined);
+    if (named.length === 0) return "Reference collections could not be read just now, so their articles are missing from these results.";
+    const names = named.map((row) => `“${row.name}”`).join(" and ");
+    const notAnswering = named.every((row) => row.statusDetail === NOT_ANSWERING);
+    return `${names}, where your reference collections are kept, ${named.length === 1 ? "is" : "are"} ${
+      notAnswering ? "not answering just now" : "not connected"
+    }, so their articles are missing from these results.`;
+  };
+
   const profileOf = (row: CollectionRow): ArchiveProfile => ({
     id: row.id,
     title: row.title,
@@ -165,7 +186,9 @@ export function createReferenceSearch(ctx: AppContext, options: ReferenceSearchO
   const source: SearchSource = {
     id: "reference",
     layer: "reference",
-    isAvailable: () => Boolean(connection.baseUrl()) && zimCollections().some(servable),
+    // Available while any archive is installed, even one whose storage location is away just now: a search then says
+    // that reference collections were not searched (`searchInParts`), rather than leaving them out without a word.
+    isAvailable: () => Boolean(connection.baseUrl()) && zimCollections().some(installed),
     weight: () => settings.get("search.hybrid.keywordWeight"),
     async search({ q, signal }) {
       const { results, outcome } = await gatherParts(source, { q, signal, budgetMs: referenceBudgets.onePartMs });
@@ -183,7 +206,17 @@ export function createReferenceSearch(ctx: AppContext, options: ReferenceSearchO
           more: 0,
         };
       }
-      const books = zimCollections().filter(servable);
+      // Archives whose storage location is away (a network share that did not answer its check in time, a drive
+      // unplugged) cannot be read by kiwix-serve. They used to be left out without a word, and with every archive
+      // away the reference collections went from every answer until the location's next check (outpost-9wf1): now
+      // they are named as missing, or, when none is left, the answer says why reference collections were not searched.
+      const every = zimCollections().filter(installed);
+      const books = every.filter(servable);
+      const away = every.filter((row) => !servable(row));
+      if (books.length === 0) {
+        onStart?.(0, 0);
+        return { collections: 0, searched: 0, missing: [], message: awayMessage(away), more: 0 };
+      }
       const learned = memoryHere();
       const words = parsed ?? { required: q.split(/\s+/).filter(Boolean), excluded: [], prefixLast: false };
       const route = routeWords(words);
@@ -203,7 +236,11 @@ export function createReferenceSearch(ctx: AppContext, options: ReferenceSearchO
 
       const budget = referenceClock.budget(budgetMs);
       const waiting = signal ? AbortSignal.any([signal, budget]) : budget;
-      const missing: Array<{ collectionId: string; title: string; reason: "slow" | "failed" }> = [];
+      const missing: Array<{ collectionId: string; title: string; reason: "slow" | "failed" }> = away.map((row) => ({
+        collectionId: row.id,
+        title: row.title,
+        reason: "failed",
+      }));
       let searched = 0;
       let good = 0;
       // A title that is the answer counts as one only where the collection fits the question (routing.ts).
