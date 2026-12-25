@@ -28,6 +28,13 @@ export async function motionOver(page: Page): Promise<void> {
  * move set off by what was just pressed (a fit run from an effect) has had its turn to begin.
  */
 export async function mapAtRest(page: Page, timeout = 20_000): Promise<void> {
+  // The map's first drawing on a page is the longest wait of all: its shaders compiled (in software, in a test's
+  // browser), every tile of the view decoded in its workers, the labels' glyphs fetched and placed. It is work for the
+  // processor and grows with the machine's load: 10 to 15 s with forty busy processes, past 20 s at a hundred, against
+  // well under 5 s for any settle after it. So until the map has once been at rest (the bounds it writes then), it has
+  // three times as long, and only for that.
+  const first = await page.evaluate(() => !document.querySelector<HTMLElement>(".outpost-map")?.dataset.mapBounds);
+  if (first) await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ state: "attached", timeout: timeout * 3 });
   await expect
     .poll(
       () =>
