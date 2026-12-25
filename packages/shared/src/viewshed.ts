@@ -236,6 +236,14 @@ export function rangeWorkDone(done: number): number {
 }
 
 /**
+ * A height read for a range, no lower than the sea's surface. Terrain tiles that carry the sea floor (Terrarium tiles
+ * from some sources do) would otherwise put an aerial on a boat under water and the sea's horizon far below it, and the
+ * reach over the sea would be far too long (outpost-io5n). Land below sea level (a polder, the Dead Sea's shore) is
+ * read as at sea level too, a few metres out in most places it occurs. NaN (unknown) stays unknown.
+ */
+const seaLevelAtLeast = (meters: number) => Math.max(meters, 0);
+
+/**
  * Reads the ground out to the maximum distance on every bearing, band by band, near first: null where no terrain is
  * held under the aerial. `onBand` is told as each band is read, so that the near ground can be drawn while the far is
  * still being read. Stops with the signal's reason once it is aborted, between one tile and the next.
@@ -249,8 +257,9 @@ export async function readRangeGround(
   const { signal, onBand } = options;
   signal?.throwIfAborted();
   if (!terrain) return null;
-  const [groundMeters] = await sampler.sample([[at.lon, at.lat]], RANGE_BANDS[0]!.stepMeters * 2);
-  if (groundMeters == null) return null;
+  const [under] = await sampler.sample([[at.lon, at.lat]], RANGE_BANDS[0]!.stepMeters * 2);
+  if (under == null) return null;
+  const groundMeters = seaLevelAtLeast(under);
 
   const distances = Float64Array.from(rangeDistances());
   const samples = distances.length;
@@ -287,7 +296,10 @@ export async function readRangeGround(
     // the far band is read from tiles no coarser than the band before it, where they are installed.
     const read = await sampler.sampleGrid(lons, lats, Math.min(band.stepMeters, RANGE_FAR_READ_METERS) * 2, signal);
     const width = to - from;
-    for (let b = 0; b < RANGE_BEARINGS; b += 1) heights.set(read.heights.subarray(b * width, (b + 1) * width), b * samples + from);
+    for (let b = 0; b < RANGE_BEARINGS; b += 1) {
+      heights.set(read.heights.subarray(b * width, (b + 1) * width), b * samples + from);
+      for (let i = b * samples + from; i < b * samples + to; i += 1) heights[i] = seaLevelAtLeast(heights[i]!);
+    }
     if (clutter && options.clutter) {
       const kinds = await options.clutter.sampleGrid(lons, lats, band.stepMeters, signal);
       if (kinds)

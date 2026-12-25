@@ -10,6 +10,7 @@ import {
   decodeReachLevels,
   decodeReachMargins,
   EARTH_RADIUS_METERS,
+  type ElevationSampler,
   encodeReachLevels,
   encodeReachMargins,
   freeSpaceLossDb,
@@ -35,6 +36,7 @@ import {
   reachLevelOf,
   reachMarginDb,
   reachMarginStep,
+  readRangeGround,
   repeaterReachRadio,
   smoothEarthLossDb,
   typicalRangeMeters,
@@ -274,6 +276,28 @@ describe("the losses, worked by hand", () => {
     // The first term of the spherical-Earth loss: 65 dB at 20 km over a smooth Earth, about 154 + 13 dB in all.
     expect(smoothEarthLossDb(20_000, 1.5, 1.5, 145)).toBeCloseTo(65, 0);
     expect(loss[distances.indexOf(20_000)]!).toBeCloseTo(166.7, 0);
+  });
+
+  it("reads ground below sea level as the sea, so terrain that carries the sea floor does not lift the reach (outpost-io5n)", async () => {
+    // Terrain that holds depths, as Terrarium tiles from some sources do: an aerial on a boat over 200 m of water, the
+    // sea floor everywhere round it. Read as the sea at 0 m, both the sight and the radio's reach are the sea's.
+    const at = { lat: 50.5, lon: -4.5 };
+    const sampler = (depth: number): ElevationSampler => ({
+      sample: async (positions) => positions.map(() => depth),
+      sampleWithCells: async (positions) => ({ heights: positions.map(() => depth), cells: positions.map(() => 30) }),
+      sampleGrid: async (lons) => ({ heights: new Float32Array(lons.length).fill(depth), finestCellMeters: 30, coarsestCellMeters: 30 }),
+    });
+    const ground = (depth: number) => readRangeGround(sampler(depth), { maxzoom: 12 }, at);
+    const deep = (await ground(-200))!;
+    expect(deep.groundMeters).toBe(0);
+    expect(deep.heights.every((h) => h === 0)).toBe(true);
+    const range = (read: RangeGround) => rangeFromGround(read, at, 1.5, 1.5, "vhf");
+    const sea = range((await ground(0))!);
+    const floor = range(deep);
+    expect(floor.range.seen).toBe(sea.range.seen);
+    expect(floor.range.reach).toEqual(sea.range.reach);
+    // Unknown ground stays unknown.
+    expect((await readRangeGround(sampler(Number.NaN), { maxzoom: 12 }, at))?.heights.every(Number.isNaN)).toBe(true);
   });
 
   it("guards the smooth-Earth part's edge cases: an aerial at the ground, a station one sample out, a high aerial", () => {

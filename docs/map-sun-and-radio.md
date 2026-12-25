@@ -117,6 +117,10 @@ clear; **Show the details** opens it out. Under **Heights and details** choose t
 and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
 look along one direction** shows the ground along any bearing.
 
+The sea is taken at sea level: where the terrain gives a height below 0 m (some terrain
+holds the sea floor), the range and the reach read it as 0 m. Land below sea level, such
+as a polder or the shore of the Dead Sea, is read as at sea level too.
+
 Where repeaters are held, the opened card counts those inside the range, "4 repeaters inside
 this range", and lists them when pressed: callsign (a link to its page), the frequency to
 listen on, distance and bearing from the point and, with a radio chosen, how strong the reach

@@ -1212,6 +1212,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   nothing; it runs once by itself after the update for backups on a network share. A backup
   found damaged is listed so, not counted, never removed to keep fewer, and restoring it
   warns first. Run the check once after updating.
+- **Maps: a radio range over the sea is worked out at sea level** (outpost-io5n). Terrain
+  that holds the sea floor (Terrarium tiles from some sources do) was taken as the ground,
+  so a boat's aerial stood under water and the reach over the sea came out far too long
+  (139.6 dB at 10 km over the sea's surface, 110.6 dB over a floor 200 m down). Heights
+  read for a range are now never below 0 m. The terrain Outpost installs already gives
+  0 m at sea; this guards other terrain.
+
 - **Layers: a place told by two sources is joined to the nearest of its name**
   (outpost-bvpm). Among records of the same name within 1 km, the first the spatial index
   gave was taken: a Wikidata item standing on one of two stations named alike, 778 m
