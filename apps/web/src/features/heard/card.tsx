@@ -96,7 +96,8 @@ export function HeardCard({ item, home, tools, onClose }: { item: HeardItem; hom
   const distance = item.position ? fromHome(home, item.position) : null;
   const position = item.position;
   return (
-    <MapCard title={<span className="font-title">{item.name}</span>} onClose={onClose} closeLabel="Close this card">
+    // A callsign, a flight or a ship's name, in the sans as a repeater's callsign is: the serif is for things read.
+    <MapCard title={item.name} onClose={onClose} closeLabel="Close this card">
       <div className="grid gap-1 text-small">
         <p className="text-ink-muted">
           <Joined parts={[item.kindWords, sourceName(item.source), item.heardAs ? `heard as ${item.heardAs}` : null].filter(Boolean)} />
