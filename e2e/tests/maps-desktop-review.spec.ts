@@ -79,7 +79,9 @@ async function checkButtons(page: Page, when: string) {
       .filter((button) => names.some((name) => button.textContent?.trim() === name))
       .filter((button) => {
         const box = button.getBoundingClientRect();
-        return box.height > 0 && box.left < readout.right && box.right > readout.left && box.top < readout.bottom && box.bottom > readout.top;
+        return (
+          box.height > 0 && box.left < readout.right && box.right > readout.left && box.top < readout.bottom && box.bottom > readout.top
+        );
       })
       .map((button) => button.textContent?.trim());
   });
@@ -209,8 +211,39 @@ test.describe("Saving a place from the keyboard at 1440 by 900", () => {
     await expect(page.getByText("“Keyboard cairn” is saved to your places.")).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     await expect(page.locator(":focus")).toContainText("Keyboard cairn");
-    const made = await page.evaluate(async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[]);
+    const made = await page.evaluate(
+      async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[],
+    );
     for (const marker of made.filter((one) => one.name === "Keyboard cairn")) {
+      await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
+    }
+  });
+});
+
+test.describe("A message on Maps at 1440 by 900", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("stands above the readout and the credits, not over them (outpost-22bx)", async ({ page }) => {
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    await page.locator(".maplibregl-canvas").focus();
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Save a place here" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "Name" });
+    await name.fill("Toast cairn");
+    await name.press("Enter");
+    const toast = page.locator("[data-sonner-toast]").filter({ hasText: "“Toast cairn” is saved to your places." });
+    await expect(toast).toBeVisible();
+    // Settled where it stands (it slides in).
+    await page.waitForTimeout(600);
+    await picture(page, "toast-over-foot");
+    const box = (await toast.boundingBox())!;
+    const foot = (await page.locator("[data-map-footer]").boundingBox())!;
+    expect(box.y + box.height, "the message's foot against the top of the readout and credits").toBeLessThanOrEqual(foot.y);
+    const made = await page.evaluate(
+      async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[],
+    );
+    for (const marker of made.filter((one) => one.name === "Toast cairn")) {
       await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
     }
   });
@@ -220,7 +253,7 @@ test.describe("Measure and Print at 1440 by 900", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   /** Whether a card lies anywhere over the map rather than in the panel beside it. */
-  const overMap = (page: Page, card: Locator) =>
+  const overMap = (card: Locator) =>
     card.evaluate((element) => {
       const map = document.querySelector(".outpost-touch")!.getBoundingClientRect();
       const box = element.getBoundingClientRect();
@@ -235,7 +268,7 @@ test.describe("Measure and Print at 1440 by 900", () => {
     await takeUpTool(page, "Measure a distance");
     const measure = panel.locator(".outpost-map-card");
     await expect(measure).toBeVisible();
-    expect(await overMap(page, measure)).toBe(false);
+    expect(await overMap(measure)).toBe(false);
     // Three points round the centre of the map, each a press on the map, none on a card.
     const map = (await page.locator(".outpost-touch").boundingBox())!;
     const centre = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
@@ -254,7 +287,7 @@ test.describe("Measure and Print at 1440 by 900", () => {
     await takeUpTool(page, "Print or save as PDF");
     const print = panel.getByRole("region", { name: "Print or save as PDF" }).or(panel.locator(".outpost-map-card"));
     await expect(print.first()).toBeVisible();
-    expect(await overMap(page, print.first())).toBe(false);
+    expect(await overMap(print.first())).toBe(false);
     await picture(page, "print-in-panel");
   });
 });

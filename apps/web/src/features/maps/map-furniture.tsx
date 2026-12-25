@@ -120,6 +120,7 @@ export function MapFurniture({
   const column = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+  const lanes = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const latest = useRef(onClear);
   latest.current = onClear;
@@ -212,13 +213,29 @@ export function MapFurniture({
     };
   }, [phone, covered, docked]);
 
+  // On a wide screen messages stand above the readout and the credits too, not over them (outpost-22bx): maps.css
+  // lifts them by the height of the foot under the two lanes.
+  useLayoutEffect(() => {
+    const box = lanes.current?.querySelector<HTMLElement>("[data-map-footer]");
+    if (phone || !box || typeof ResizeObserver === "undefined") return;
+    const report = () =>
+      document.documentElement.style.setProperty("--map-foot-lift", `${Math.round(box.getBoundingClientRect().height)}px`);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--map-foot-lift");
+    };
+  }, [phone]);
+
   if (!phone) {
     return (
       // Two lanes over the map and the foot under both. The column of buttons has the right-hand lane to itself, from
       // the top of the map to the foot; the search box, what is said under it (a notice, the grey line's key) and the
       // cards have the rest. Laid over the map each at a place of its own, a key or a card on a narrow map lay over the
       // buttons, and Layers could not be pressed to put it away (outpost-oqir).
-      <div className="pointer-events-none absolute inset-x-3 top-3 bottom-2.5 z-10 flex flex-col gap-2">
+      <div ref={lanes} className="pointer-events-none absolute inset-x-3 top-3 bottom-2.5 z-10 flex flex-col gap-2">
         <div className="flex min-h-0 flex-1 items-start gap-2">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 self-stretch">
             {/* Over what is under it, so that the search box's list of results is never under a key or a card. */}
