@@ -111,6 +111,17 @@ function RouteCardOpen({ route, name, from }: { route: CardRoute; name: string; 
           {made.status === "made" ? `: ${plural(made.pages, "page")} of ${PAPERS[paper].label}` : ""}. Made on this device.
         </p>
       </div>
+      {/* The paper first: it changes what Save as PDF and Add to library give. */}
+      <Segmented<AidPaper>
+        label="Paper for the PDF"
+        value={paper}
+        onChange={(next) => {
+          setPaper(next);
+          writeStored(AID_PAPER_KEY, next);
+        }}
+        options={(["a4", "letter"] as const).map((id) => ({ value: id, label: PAPERS[id].label }))}
+        className="justify-self-start"
+      />
       {map.status === "drawing" ? (
         <p className="flex items-center gap-2.5 text-small text-ink-muted" role="status">
           <Spinner label="Drawing" /> Drawing the overview map from the maps installed here
@@ -125,16 +136,6 @@ function RouteCardOpen({ route, name, from }: { route: CardRoute; name: string; 
       ) : (
         <PdfActions pdf={kitPdfOf(made)} />
       )}
-      <Segmented<AidPaper>
-        label="Paper for the PDF"
-        value={paper}
-        onChange={(next) => {
-          setPaper(next);
-          writeStored(AID_PAPER_KEY, next);
-        }}
-        options={(["a4", "letter"] as const).map((id) => ({ value: id, label: PAPERS[id].label }))}
-        className="justify-self-start"
-      />
     </section>
   );
 }

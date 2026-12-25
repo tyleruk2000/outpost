@@ -117,13 +117,6 @@ function SunPdfOpen({
         options={(["fortnight", "month", "year"] as const).map((id) => ({ value: id, label: SPAN_LABEL[id] }))}
         className="justify-self-start"
       />
-      {made.status === "failed" ? (
-        <Notice tone="danger" title="The PDF could not be made">
-          {made.error}
-        </Notice>
-      ) : (
-        <PdfActions pdf={kitPdfOf(made)} />
-      )}
       <Segmented<AidPaper>
         label="Paper for the PDF"
         value={paper}
@@ -134,6 +127,13 @@ function SunPdfOpen({
         options={(["a4", "letter"] as const).map((id) => ({ value: id, label: PAPERS[id].label }))}
         className="justify-self-start"
       />
+      {made.status === "failed" ? (
+        <Notice tone="danger" title="The PDF could not be made">
+          {made.error}
+        </Notice>
+      ) : (
+        <PdfActions pdf={kitPdfOf(made)} />
+      )}
     </section>
   );
 }

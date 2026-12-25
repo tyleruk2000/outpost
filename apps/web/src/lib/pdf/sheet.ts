@@ -226,10 +226,14 @@ export function sheetNotes(bbox: Bbox, scale: number, metric: ScaleBar, magnetic
   const variation = scaleVariation(bbox, scale);
   const exact = (value: number) => `1:${formatNumber(Math.round(value))}`;
   const latitude = `${Math.abs(variation.latitude).toFixed(2)}°${variation.latitude < 0 ? "S" : "N"}`;
+  // Two figures that read the same ("1:3,840 along the top edge and 1:3,840 along the bottom") say nothing: the sheet is
+  // then the same to within the difference.
   const changes =
     variation.percent < 0.005
       ? "Across this sheet it is the same to within 0.01%."
-      : `It changes with latitude: ${exact(variation.top)} along the top edge and ${exact(variation.bottom)} along the bottom, ${formatPercent(variation.percent)} at most.`;
+      : exact(variation.top) === exact(variation.bottom)
+        ? `Across this sheet it is the same to within ${formatPercent(variation.percent)}.`
+        : `It changes with latitude: ${exact(variation.top)} along the top edge and ${exact(variation.bottom)} along the bottom, ${formatPercent(variation.percent)} at most.`;
   const length = metric.meters >= 1000 ? `${formatNumber(metric.meters / 1000)} km` : `${formatNumber(metric.meters)} m`;
   return [
     `Web Mercator projection. Scale ${formatScale(scale)} along the middle of the sheet (${latitude}). ${changes}`,

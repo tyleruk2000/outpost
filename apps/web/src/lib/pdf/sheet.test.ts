@@ -9,7 +9,7 @@ import { boxAtScale, frameOfBox, scaleOfBox } from "@/lib/map/scale";
 import { monoWidth } from "./courier";
 import { textWidth } from "./helvetica";
 import { MARGIN, type Orientation, type PaperId, PT_PER_MM, pageGeometry } from "./paper";
-import { fitPage, layoutPages, layoutSheet, type Sheet, type SheetItem, sheetWords } from "./sheet";
+import { fitPage, layoutPages, layoutSheet, type Sheet, type SheetItem, sheetNotes, sheetWords } from "./sheet";
 
 const CREDITS =
   "Protomaps © OpenStreetMap, openstreetmap.org/copyright · © Mapterhorn, mapterhorn.com/attribution · Outlines: Natural Earth, naturalearthdata.com";
@@ -243,5 +243,22 @@ describe("the printed map's page, with whatever is ticked", () => {
       pictures: [{ id: "map", x: 0, y: 0, ...fit.geometry.mapPixels }],
     });
     expect(sheetWords(sheet)).toEqual(sheetWords(sheets[0]!));
+  });
+});
+
+describe("what the page says about its own scale", () => {
+  const metric = { meters: 100, length: 70, ticks: [], unit: "m" };
+
+  it("gives the scale along the top and the bottom edge where they differ", () => {
+    const tall = boxAtScale({ lat: 54.5, lon: -3.1 }, 250_000, pageGeometry("a4", "portrait").mapPixels);
+    expect(sheetNotes(tall, 250_000, metric)[0]).toMatch(/It changes with latitude: 1:[\d,]+ along the top edge and 1:[\d,]+ along the bottom, [\d.]+% at most\./);
+  });
+
+  it("does not give two figures that read the same: it says the scale is the same to within the difference", () => {
+    // A small box: the top and bottom edges both round to the middle's 1:3,840, 0.01% apart.
+    const small = boxAtScale({ lat: 54.5, lon: -3.1 }, 3_840, pageGeometry("a4", "portrait").mapPixels);
+    const [first] = sheetNotes(small, 3_840, metric);
+    expect(first).not.toMatch(/along the top edge/);
+    expect(first).toMatch(/Across this sheet it is the same to within 0\.0\d%\./);
   });
 });
