@@ -57,7 +57,7 @@ export function createRemoteArchive(client: HttpClient, url: string, options: Re
   let etag: string | null = options.expectedEtag ?? null;
   let pinned = options.expectedEtag != null;
 
-  const read: RangeReader = async (offset, length, signal) => {
+  const read: RangeReader = async (offset, length, signal, onBytes) => {
     const { response } = await client.fetch(url, {
       // Asking for the bytes as they are: a compressed answer could not be addressed by range.
       headers: { range: `bytes=${offset}-${offset + length - 1}`, "accept-encoding": "identity" },
@@ -98,6 +98,7 @@ export function createRemoteArchive(client: HttpClient, url: string, options: Re
     // Read only as far as was asked: a source (or a proxy) that ignores the range and sends on is stopped there.
     const bytes = await readBounded(response, length, () => new Error("The map source sent more data than was asked for."), {
       declared: true,
+      ...(onBytes ? { onChunk: (_chunk: Uint8Array, received: number) => onBytes(Math.min(received, length)) } : {}),
     });
     return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   };

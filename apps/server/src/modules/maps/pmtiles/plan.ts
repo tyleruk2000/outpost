@@ -28,9 +28,15 @@ import { bboxToTileRanges, MAX_LATITUDE, type TileRange, zoomBase } from "./tile
 
 /**
  * Reads `length` bytes at `offset` of the remote archive. May return fewer only when
- * the archive ends first.
+ * the archive ends first. `onBytes`, where given, is told the bytes of this answer received so far as they come, so
+ * that progress moves within a request of several megabytes.
  */
-export type RangeReader = (offset: number, length: number, signal?: AbortSignal) => Promise<Uint8Array>;
+export type RangeReader = (
+  offset: number,
+  length: number,
+  signal?: AbortSignal,
+  onBytes?: (received: number) => void,
+) => Promise<Uint8Array>;
 
 export interface ExtractRequest {
   bbox: Bbox;

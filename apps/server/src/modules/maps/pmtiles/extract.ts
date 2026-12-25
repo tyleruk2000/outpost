@@ -260,10 +260,25 @@ export async function extractArchive(options: ExtractOptions): Promise<ExtractRe
     return checkpointing;
   };
 
+  /**
+   * What the requests in flight have brought so far, in the bytes of the output they will be: progress moves as the bytes
+   * come, not only when a request of up to 8 MB has finished (at 5 kB/s that was half an hour at "0.0 of 1.7 MB").
+   */
+  const arriving = new Map<number, number>();
+  const arrived = () => {
+    let sum = 0;
+    for (const bytes of arriving.values()) sum += bytes;
+    return sum;
+  };
   const fetchOne = async (index: number): Promise<void> => {
     const request = requests[index]!;
     await options.throttle?.(request.length);
-    const bytes = await archive.read(request.offset, request.length, stopper.signal);
+    // Gaps between tiles are fetched too but not written: what has come is counted at the share of the request written.
+    const share = request.length > 0 ? payloadOf(request, copies) / request.length : 0;
+    const bytes = await archive.read(request.offset, request.length, stopper.signal, (received) => {
+      arriving.set(index, Math.floor(received * share));
+      report(written + arrived(), saved.outputSize);
+    });
     if (bytes.length !== request.length) {
       // A shorter archive than the plan describes is a different archive.
       throw new SourceChangedError("The map source is shorter than it was when this download was planned.");
@@ -283,8 +298,10 @@ export async function extractArchive(options: ExtractOptions): Promise<ExtractRe
     }
     recorded?.close();
     done[index] = 1;
+    // Counted as written in the same step as it stops being counted as arriving, so the figure never steps back.
+    arriving.delete(index);
     written += payload;
-    report(written, saved.outputSize);
+    report(written + arrived(), saved.outputSize);
     if (Date.now() - lastCheckpoint >= (options.checkpointMs ?? 2_000)) {
       lastCheckpoint = Date.now();
       await checkpoint();

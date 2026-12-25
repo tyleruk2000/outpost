@@ -19,7 +19,7 @@ import { type JobRun, PermanentJobError } from "../../core/jobs.ts";
 import type { RateLimiter } from "../../core/throttle.ts";
 import type { WrittenRecord } from "../../core/written.ts";
 import type { downloads } from "../../db/schema.ts";
-import { type DownloadRows, type DownloadState, keptByChoice, type Live, text } from "./rows.ts";
+import { type DownloadRows, type DownloadState, keptByChoice, type Live, QUIET_MS, text } from "./rows.ts";
 import type { DownloadKind, DownloadRow, Fetcher, InstallContext, Installer, InstallMeta } from "./types.ts";
 
 export const PART_SUFFIX = ".part";
@@ -201,9 +201,15 @@ export function createDownloadRun(ctx: AppContext, deps: DownloadRunDeps) {
       samples: [],
       history: [{ at: Date.now(), bytes: found.receivedBytes }],
       lastFlush: 0,
+      movedAt: Date.now(),
     };
     running.set(id, active);
     live.set(id, state);
+    // A source gone quiet sends no progress to say so by: told to the browser every few seconds while it stays quiet.
+    const quietWatch = setInterval(() => {
+      if (Date.now() - (state.movedAt ?? Date.now()) >= QUIET_MS) flush(id);
+    }, QUIET_MS / 3);
+    quietWatch.unref?.();
 
     // When the size is first learned from the server, make sure there is room for it.
     // Checked again whenever the server says the file is larger than was known: a size stated beforehand is no
@@ -211,6 +217,13 @@ export function createDownloadRun(ctx: AppContext, deps: DownloadRunDeps) {
     let spaceCheckedFor = found.totalBytes;
     const progress = (receivedBytes: number, totalBytes?: number | null, message?: string) => {
       const now = Date.now();
+      // Moving: more bytes, or the next step begun (the size learned once a map's index is read, a new message).
+      if (
+        receivedBytes !== state.receivedBytes ||
+        (totalBytes !== undefined && totalBytes !== state.totalBytes) ||
+        (message !== undefined && message !== state.message)
+      )
+        state.movedAt = now;
       state.receivedBytes = receivedBytes;
       if (totalBytes !== undefined) state.totalBytes = totalBytes;
       if (message !== undefined) state.message = message;
@@ -469,6 +482,7 @@ export function createDownloadRun(ctx: AppContext, deps: DownloadRunDeps) {
       if (run.signal.aborted) throw error;
       throw await explain(error, row, active);
     } finally {
+      clearInterval(quietWatch);
       ended(id);
     }
   }

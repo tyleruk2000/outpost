@@ -166,6 +166,40 @@ describe("downloading a file", () => {
   });
 });
 
+describe("a source that stops sending", () => {
+  it("says how long nothing has arrived, and drops the speed and time left of the bytes before", async () => {
+    app = await createTestApp();
+    const server = await fileServer();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 150 kB, then nothing: the connection is held open, as a source gone quiet mid-file holds it.
+    server.routes.set("/quiet", {
+      body: testBytes(400_000, 3),
+      chunkBytes: 50_000,
+      delayMs: 30,
+      dropAfterBytes: 150_000,
+      beforeDrop: () => held,
+    });
+    const started = await downloads(app).start(request(server, "/quiet", "quiet.bin"));
+    const dto = () => downloads(app!).toDto(downloads(app!).get(started.id)!);
+    await waitFor(() => dto().receivedBytes >= 150_000, "the first bytes");
+    expect(dto().quietSeconds).toBeUndefined();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 20_000);
+      expect(dto()).toMatchObject({ state: "running", quietSeconds: expect.any(Number), bytesPerSecond: null, etaSeconds: null });
+      expect(dto().quietSeconds).toBeGreaterThanOrEqual(20);
+    } finally {
+      vi.useRealTimers();
+    }
+    downloads(app).cancel(started.id);
+    release();
+    await waitFor(() => downloads(app!).get(started.id)?.state === "cancelled", "the download to stop");
+  });
+});
+
 describe("resuming", () => {
   it("continues with a Range request after the server drops the connection mid-file", async () => {
     app = await createTestApp();

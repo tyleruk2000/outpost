@@ -26,7 +26,12 @@ export interface Live {
   /** One reading a second for the last quarter of an hour, for the speed chart. */
   history: Array<{ at: number; bytes: number }>;
   lastFlush: number;
+  /** When the bytes received last moved (or the run began): how long the source has been quiet. */
+  movedAt?: number;
 }
+
+/** Nothing arriving for this long is said ("Nothing has arrived for 20 seconds"), and the speed and time left dropped. */
+export const QUIET_MS = 15_000;
 
 const EVENT_LIMIT = 80;
 
@@ -69,7 +74,11 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
     const state = live.get(row.id);
     const receivedBytes = state?.receivedBytes ?? row.receivedBytes;
     const totalBytes = state ? state.totalBytes : row.totalBytes;
-    const bytesPerSecond = state && row.state === "running" ? speedOf(state) : null;
+    // Once the size is known: before, a map's index is still being read, and its answers are not counted as bytes.
+    const quietMs = state?.movedAt !== undefined && state.totalBytes !== null && row.state === "running" ? Date.now() - state.movedAt : 0;
+    const quietSeconds = quietMs >= QUIET_MS ? Math.floor(quietMs / 1000) : null;
+    // The speed of the last bytes is not the speed now when nothing has come since.
+    const bytesPerSecond = state && row.state === "running" && quietSeconds === null ? speedOf(state) : null;
     let message = state?.message ?? null;
     if (!state && row.jobId && (row.state === "queued" || row.state === "paused")) {
       // "Waiting for a connection", "Waiting to retry", "Resuming after restart".
@@ -101,6 +110,7 @@ export function createDownloadRows(ctx: AppContext, live: Map<string, Live>) {
         bytesPerSecond && totalBytes !== null && totalBytes >= receivedBytes
           ? Math.ceil((totalBytes - receivedBytes) / bytesPerSecond)
           : null,
+      ...(quietSeconds !== null ? { quietSeconds } : {}),
       message,
       error: row.error,
       errorKind: row.errorKind,

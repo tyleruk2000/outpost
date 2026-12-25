@@ -1,6 +1,7 @@
+import { mapBundleOf } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { item } from "./test-data";
-import { layersText, notKeptLine, overAYearOld, readyFacts, stateLine } from "./words";
+import { bundleStateText, layersText, notKeptLine, overAYearOld, readyFacts, stateLine } from "./words";
 
 describe("the words of Map data", () => {
   it("says what is here: what it holds, its size, where and the day its data is from", () => {
@@ -63,5 +64,16 @@ describe("the words of Map data", () => {
     expect(overAYearOld("2026-01-01", now)).toBe(false);
     expect(overAYearOld(null, now)).toBe(false);
     expect(layersText([])).toBe("");
+  });
+});
+
+describe("a download whose source has gone quiet", () => {
+  it("says the source is waited for, not the time left from the bytes before", () => {
+    const bundle = mapBundleOf("map", [item({ kind: "map", state: "downloading" })]);
+    const figures = { receivedBytes: 400_000, totalBytes: 1_700_000, etaSeconds: 120 };
+    expect(bundleStateText(bundle, figures)).toBe("Downloading 0.4 of 1.7 MB, 2 min left");
+    expect(bundleStateText(bundle, { ...figures, etaSeconds: null, quietSeconds: 40 })).toBe(
+      "Downloading 0.4 of 1.7 MB, waiting for the source (nothing for 40 seconds)",
+    );
   });
 });

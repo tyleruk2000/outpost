@@ -43,7 +43,9 @@ Its **…** menu has the same actions in the same order: **Update**, **Move…**
 **Details**.
 
 Above the rows, a line follows anything downloading, by its own name ("United Kingdom routes:
-1.0 of 2.3 GB, 19 min", "Llyn valley hills and heights: 0.4 of 1.7 MB"), and leads to it; another says how many places are over a year old, with **Check for
+1.0 of 2.3 GB, 19 min", "Llyn valley hills and heights: 0.4 of 1.7 MB"), and leads to it. A
+map's figure moves as its bytes arrive, not only as each request of several megabytes ends;
+a source that has sent nothing for a while is said to be waited for. Another line says how many places are over a year old, with **Check for
 updates**. Below them: whether walking and cycling is set up, what is kept on this phone, and
 **Sources and licences**.
 

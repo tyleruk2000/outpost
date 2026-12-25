@@ -24,7 +24,7 @@ import {
 } from "../src/modules/maps/pmtiles/header.ts";
 import { type ExtractRequest, planExtract, planRequests, type RangeReader } from "../src/modules/maps/pmtiles/plan.ts";
 import { LocalArchive } from "../src/modules/maps/pmtiles/reader.ts";
-import { createRemoteArchive } from "../src/modules/maps/pmtiles/remote.ts";
+import { createRemoteArchive, type RemoteArchive } from "../src/modules/maps/pmtiles/remote.ts";
 import {
   bboxToTileRanges,
   bboxToTileRect,
@@ -451,6 +451,40 @@ describe("extracting a region", () => {
     await verifyOutput(part, request);
     expect(progress.at(-1)).toBe(result.sizeBytes);
     for (let i = 1; i < progress.length; i += 1) expect(progress[i]!).toBeGreaterThanOrEqual(progress[i - 1]!);
+  });
+
+  it("counts a request's bytes as they come, not only once the whole request has arrived", async () => {
+    const real = createRemoteArchive(client, server.url);
+    const progress: number[] = [];
+    const halfway: Array<[number, number]> = [];
+    // Each tile-data answer arrives in two halves; what was said before the second half is noted.
+    const archive: RemoteArchive = {
+      url: real.url,
+      etag: real.etag,
+      read: async (offset, length, signal, onBytes) => {
+        const bytes = await real.read(offset, length, signal);
+        if (onBytes) {
+          const before = progress.at(-1) ?? 0;
+          onBytes(Math.floor(length / 2));
+          halfway.push([before, progress.at(-1) ?? 0]);
+          onBytes(length);
+        }
+        return bytes;
+      },
+    };
+    const result = await extractArchive({
+      archive,
+      request: REQUEST,
+      partPath: part,
+      planOptions: PLAN_OPTIONS,
+      concurrency: 3,
+      onProgress: (update) => progress.push(update.writtenBytes),
+    });
+    expect(halfway.length).toBe(result.totalRequests);
+    expect(halfway.every(([before, after]) => after > before)).toBe(true);
+    expect(progress.at(-1)).toBe(result.sizeBytes);
+    for (let i = 1; i < progress.length; i += 1) expect(progress[i]!).toBeGreaterThanOrEqual(progress[i - 1]!);
+    await verifyOutput(part, REQUEST);
   });
 
   it("never looks like a finished archive while it is incomplete, and resumes where it stopped", async () => {

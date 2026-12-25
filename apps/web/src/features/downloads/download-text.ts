@@ -40,6 +40,11 @@ export function paceOf(download: Pick<DownloadDto, "bytesPerSecond" | "etaSecond
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
+/** "Nothing has arrived for 20 seconds: waiting for the source". */
+export function quietWords(seconds: number): string {
+  return `Nothing has arrived for ${formatDuration(seconds)}: waiting for the source`;
+}
+
 export function describeDownload(download: DownloadDto, options: { stateShown?: boolean } = {}): DownloadView {
   const fraction = fractionOf(download);
   const some = download.receivedBytes > 0;
@@ -48,7 +53,10 @@ export function describeDownload(download: DownloadDto, options: { stateShown?: 
     case "running":
       return {
         status: download.totalBytes === null ? `${formatBytes(download.receivedBytes)} so far` : bytesOf(download),
-        detail: paceOf(download) ?? download.message ?? (some ? null : "Starting"),
+        // A source gone quiet is said, rather than "Starting" or the speed of the last bytes, for as long as it lasts.
+        detail: download.quietSeconds
+          ? quietWords(download.quietSeconds)
+          : (paceOf(download) ?? download.message ?? (some ? null : "Starting")),
         fraction,
         alive: true,
         bar: true,

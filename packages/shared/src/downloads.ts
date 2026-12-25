@@ -43,6 +43,11 @@ export interface DownloadDto {
   /** Average over the last few seconds; null unless bytes are arriving. */
   bytesPerSecond: number | null;
   etaSeconds: number | null;
+  /**
+   * While running, how long nothing has arrived, in seconds, once that is long enough to say (15 s): a source that has
+   * stopped sending is said to have, rather than the last speed and time left kept as if it were still coming.
+   */
+  quietSeconds?: number | null;
   /** Short note on what is happening now, e.g. "Checking the file". */
   message: string | null;
   error: string | null;

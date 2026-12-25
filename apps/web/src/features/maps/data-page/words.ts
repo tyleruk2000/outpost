@@ -6,6 +6,7 @@
 import {
   type CountryFileRead,
   formatBytes,
+  formatDuration,
   type MapDataBundle,
   type MapDataBundleKind,
   type MapDataItem,
@@ -230,6 +231,8 @@ export interface DownloadFigures {
   receivedBytes: number;
   totalBytes: number | null;
   etaSeconds: number | null;
+  /** Running, with nothing arriving for this long (the server says so from 15 s). */
+  quietSeconds?: number | null;
 }
 
 /**
@@ -247,7 +250,8 @@ export function bundleStateText(bundle: MapDataBundle, download?: DownloadFigure
     case "downloading": {
       if (download?.totalBytes) {
         const left = timeLeftText(download.etaSeconds);
-        return `Downloading ${ofText(download.receivedBytes, download.totalBytes)}${left ? `, ${left} left` : ""}`;
+        const quiet = download.quietSeconds ? `, waiting for the source (nothing for ${formatDuration(download.quietSeconds)})` : "";
+        return `Downloading ${ofText(download.receivedBytes, download.totalBytes)}${quiet || (left ? `, ${left} left` : "")}`;
       }
       return `Downloading${percent}`;
     }

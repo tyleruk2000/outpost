@@ -11,6 +11,12 @@ describe("describing a download", () => {
     expect(view.alive).toBe(true);
   });
 
+  it("says a source gone quiet, not the speed of the bytes before it", () => {
+    const view = describeDownload(download({ bytesPerSecond: null, etaSeconds: null, quietSeconds: 75 }));
+    expect(view.status).toBe("412 MB of 1.90 GB");
+    expect(view.detail).toBe("Nothing has arrived for 1 minute: waiting for the source");
+  });
+
   it("shows no fraction while the total is unknown", () => {
     const view = describeDownload(download({ totalBytes: null, bytesPerSecond: null, etaSeconds: null }));
     expect(view.status).toBe("412 MB so far");

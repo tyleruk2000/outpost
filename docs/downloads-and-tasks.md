@@ -21,7 +21,9 @@ allows, a preset, or **Other…** to type one), **At once** sets how many transf
 together (one to eight), and **Pause all** and **Resume all** act on every download.
 Under the schedule, **Tasks alongside** has the tasks under way while it downloads, each
 with when it should finish from its own progress, or why it has no time yet (it has only
-just started, or does not say how much there is). **In progress** has each download with its bar, speed and time left;
+just started, or does not say how much there is). **In progress** has each download with its bar, speed and time left (a source that has
+sent nothing for 15 seconds is said to have: "Nothing has arrived for 40 seconds: waiting
+for the source");
 **Needs attention** holds those that stopped and will not continue by themselves, with
 the reason and **Retry**; **History** lists what finished.
 
