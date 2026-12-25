@@ -360,17 +360,6 @@ browser, with routes and places, for when it cannot reach the server. See
 
 ## What is not included
 
-- **Live navigation** of any kind. Planned road directions (main roads, junctions and
-  signs) are in [road-routes.md](road-routes.md); walking and cycling routes need the
-  optional add-on, above.
-- **Surveyed contours**, crags, scree and spot heights.
-- **Recording in the background**: only while the screen is on and Outpost is in front.
-- **Measured radio coverage**: the estimated radio range is a signal-strength estimate from
-  the terrain, the installed map and the radio's usual figures, not a measurement and not
-  yet checked against real contacts
-  ([map-sun-and-radio.md](map-sun-and-radio.md#estimated-radio-range-from-a-point)); line of
-  sight between two points is geometry alone.
-- **A place's time zone, moonrise and moonset.**
 - **Live navigation** of any kind: no turn-by-turn spoken or followed as you go. Directions
   are planned before setting off: by road, and on foot or by bicycle where the Walking and
   cycling add-on is installed ([road-routes.md](road-routes.md#door-to-door-walking-and-cycling)).
@@ -379,7 +368,7 @@ browser, with routes and places, for when it cannot reach the server. See
 - **Recording in the background**: only while the screen is on and Outpost is in front.
 - **Measured radio coverage**: the estimated range is a prediction of signal strength over the
   ground (ITU-R P.1812, [map-sun-and-radio.md](map-sun-and-radio.md#estimated-radio-range-from-a-point)),
-  not a survey; line of sight is geometry.
+  not a survey, and not yet checked against real contacts; line of sight is geometry.
 - **A place's time zone**: times are on this device's clock. Moonrise and moonset are on the
   [Night sky](night-sky.md) page, not on the map.
 
