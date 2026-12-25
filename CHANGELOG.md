@@ -327,7 +327,8 @@ entry below says so where it applies; in short:
   WorldPop, Switzerland's emergency meeting points), and CSV and GeoJSON can be imported.
   Two imported files never hide each other's places as duplicates; the same file brought
   twice is still recognised, and places an earlier version hid that way come back. A place
-  listed twice in one file, the same in every way, is drawn and found once.
+  listed twice in one file, the same in every way, is drawn and found once. The layers'
+  colours follow a switch between the light and dark themes without leaving Maps.
 - **Food, water and fuel nearby**: shops, markets, food banks, water, fuel and pharmacies
   from OpenStreetMap, with the nearest of each kind offline, plus the Food Standards
   Agency's registered shops in the UK. Flood zones are for England only (Environment

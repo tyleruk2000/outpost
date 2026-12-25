@@ -10,6 +10,7 @@
  */
 import type { FeatureProvenance, PopulationGridResponse, ReferenceLayerId, ReferenceOverlayResponse } from "@outpost/shared";
 import type { ExpressionSpecification } from "maplibre-gl";
+import { useEffect, useState } from "react";
 import { tokenToHex } from "@/features/maps/lib/color";
 import type { FeatureCollection } from "@/lib/map/feature-collection";
 import { pageKey } from "@/lib/map/place-icons";
@@ -66,6 +67,27 @@ export function layerColours(): Record<ReferenceLayerId, string> {
     out[layer] = tokenToHex(styles?.getPropertyValue(token) ?? "", FALLBACK[token] ?? "#5b6a72");
   }
   return out;
+}
+
+/**
+ * What `read` gives (`layerColours`, `populationShades`), read again when the app's theme changes. The theme provider
+ * writes `data-theme` on the root, which is watched here as the map's shading colours are (`useShadeColour`), so no
+ * provider is needed. `read` must be the same function from one render to the next.
+ */
+export function useReadOnTheme<T>(read: () => T): T {
+  const [value, setValue] = useState(read);
+  useEffect(() => {
+    const update = () =>
+      setValue((current) => {
+        const next = read();
+        return JSON.stringify(next) === JSON.stringify(current) ? current : next;
+      });
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, [read]);
+  return value;
 }
 
 const SEQ_FALLBACK = ["#dceff2", "#b1dce3", "#6fb9c6", "#3a8e9e", "#1f5f6b"];

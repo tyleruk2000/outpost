@@ -34,6 +34,7 @@ import {
   populationShades,
   REFERENCE_SOURCE,
   referenceData,
+  useReadOnTheme,
 } from "./symbols";
 
 const KEY = "outpost.maps.reference-layers";
@@ -161,8 +162,10 @@ export function useReferenceLayers({
   const overlay = useOverlay(view?.box ?? null, view?.zoom ?? 0, filter);
   const population = usePopulationGrid(view?.box ?? null, view?.zoom ?? 0, populationOn);
   const detail = useFeature(selectedId);
-  const colours = useMemo(() => layerColours(), []);
-  const shades = useMemo(() => populationShades(), []);
+  // Read again when the app's theme changes: its chart colours are its own in each. (The night style makes them red
+  // itself, map-styles.ts.)
+  const colours = useReadOnTheme(layerColours);
+  const shades = useReadOnTheme(populationShades);
 
   useEffect(() => {
     if (!engine || (drawn.length === 0 && !populationOn)) return;
