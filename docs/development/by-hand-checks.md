@@ -9,12 +9,6 @@ waits for a person.
 
 ## First, at the Raspberry Pi
 
-- [ ] **Restart it once** (`sudo reboot`). The memory limits written to
-  `/boot/firmware/cmdline.txt` on 19 December take effect only then. Afterwards
-  `cat /proc/cmdline` should no longer say `cgroup_disable=memory`, and `docker stats`
-  should show a limit for each of Outpost's three containers (1 GB, 512 MB, 3 GB). The
-  earlier file is beside it as `cmdline.txt.before-cgroup-20261219`. Five measurements and
-  the rebuild of Great Britain's streets with hills wait for this.
 - [ ] **Plug in a radio.** With a sound device or an SDR attached: **Settings → Receivers**,
   switch Dire Wolf on, add a receiver with the address `host.docker.internal`, and see
   whether stations appear under **Heard on the radio**. With nothing attached the switch
@@ -35,10 +29,29 @@ waits for a person.
   and the same with `test/streets-valhalla-hills.test.ts`, with the `outpost-valhalla` image
   built. Neither has been run against the real service; the hills test checks the five
   assumptions listed in [street-routes-measurements.md](street-routes-measurements.md).
-- [ ] **Great Britain's streets rebuilt with hills**, once the restart above is done,
+- [ ] **Great Britain's streets rebuilt with hills**,
   working on the Pi's own card or a USB disk (not the NAS, where the build failed). Record
   the times, memory and size as the measurements page asks, and walk Leatherhead to Box Hill
   with it.
+- [ ] **France, and countries joined**, built as streets on the Pi: note the most disk
+  used during the build and whether it finishes; the same on a 4 GB board or a Pi 4 if one
+  is to hand. None has been run ([street-routes-measurements.md](street-routes-measurements.md)).
+- [ ] **A streets build working on a USB SSD**: how much does it still write to the SD
+  card? The screen already warns that a Great Britain build writes about 53 GB.
+- [ ] **Health while the streets are packed.** During a full build, time
+  `curl localhost:8080/api/health` while the task says "Packing the streets", and read
+  `/sys/block/mmcblk0/queue/scheduler`: the build's low disk priority only works under BFQ.
+- [ ] **A real power cut during a streets build**: is the three-minute wait for the
+  service enough afterwards, and does the task say what happened? And a full disk on
+  Docker's volume: does the build stop with a plain message?
+- [ ] **A freshly written card**: the first image build from nothing, timed
+  ([pi-only-review.md](pi-only-review.md), M1). Also M2 (search by meaning's memory over ten
+  minutes), M5, M6 and M13 (a 4 GB board), M8 with ten large PDFs at four at once, and M14
+  (what M4 and M8 write to the card).
+- [ ] **Removing a reference archive**: after `docker compose restart kiwix`, is the
+  archive's space on the share free (`df`)? Outpost now says the space is freed then.
+- [ ] **A radio range, timed again.** The 100 km range took 2.3 s on 18 December, before
+  the change of 25 December to how terrain sets are read.
 
 ## iPhone (Safari)
 
@@ -58,6 +71,20 @@ waits for a person.
 - [ ] **The country list by finger.** On the map's Layers sheet, open the type-to-find
   country field and scroll its list with a finger: it should scroll, not move the sheet or
   the map. Tried only in Chromium.
+- [ ] **Directions on the phone.** Plan a route: is the whole line fitted into view, with
+  nothing off the right edge? Passed in a desktop browser against the Pi on 7 December.
+- [ ] **Maps with the keyboard open.** Open a place's card, start typing in a field: does
+  the docked card stay in view above the keyboard?
+- [ ] **VoiceOver** over the map, the notes editor and the reader (and in Safari on a Mac):
+  can each control be reached and is it named? Automated checks run on every screen; a
+  screen reader has not.
+- [ ] **A PDF inside a reference archive, and saving a link**, in Safari on the phone and in
+  Firefox on a computer.
+- [ ] **Outdoors leftovers**: messages no longer cover the map's readout, the route result's
+  text box is readable, the route bar holds at the largest text, and saving a route twice
+  says it is already saved. All four are tested; none has been seen on a real phone.
+- [ ] **The Layers country field and Fishing** after a reload, in the background and in a
+  second tab.
 
 ## A phone and a computer
 
@@ -123,6 +150,9 @@ waits for a person.
   Letter with real map tiles installed, and looked at in light, dark and on a phone first:
   the places should be on the map and named, and nothing cut off at either size. Tested only
   with a stand-in for the map.
+- [ ] **A road route card** for a route across Great Britain and France, printed.
+- [ ] **The household book's repeater maps**: is the hatching clear on paper and in other
+  PDF readers?
 
 ## Radios
 
@@ -158,6 +188,8 @@ waits for a person.
   file rather than start again ([portable.md](../portable.md),
   [storage.md](../storage.md#what-happens-when-a-drive-is-unplugged)). Only a removed folder
   has stood in for a pulled drive so far.
+- [ ] **Copying to a real USB stick, timed**, on the Pi and on a Mac: each file is flushed
+  as it is written; if that adds minutes, say so in the ticket.
 
 ## A Quansheng UV-K5
 
@@ -224,3 +256,14 @@ or left out.
   against. Keep them, labelled as judgement, or leave them out?
 - [ ] **Removing the built streets on the Pi** would test removal for real but deletes the
   2.9 GB build, about an hour and a half to make again. Do it, and when?
+- [ ] **A portable drive's maps**: street names and nearby places not held at home, satellite
+  pictures and walking and cycling cannot be put on a drive today. Each is a feature of its
+  own (the last needs Valhalla packaged for the drive). Build any of them, or leave them?
+- [ ] **Kept medical sheets locked to a key**, opened on the phone without the server, and
+  **tags, icon and cover changed on a kept page out of reach**: both are worth building only
+  if HTTPS is turned on (above). Build them then, or drop them?
+- [ ] **Five damaged backups** on the network share (18, 19 and 20 December and 25 December
+  03:00 among them) fail their check. Outpost never deletes a backup it cannot verify
+  without being asked. Delete them by hand, or keep them?
+- [ ] **Power devices without a datasheet** (AnyTone current draw, PMR446, Samsung 25R and
+  40T, LG HG2, iPhone 15, Anker): find the datasheets on the web, or leave them out?
