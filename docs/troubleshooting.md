@@ -70,7 +70,11 @@ A script called the API without `-H "X-Outpost-Request: 1"`
 
 ### "The server is not responding" or "Can't reach Outpost"
 
-Wait a few seconds after a start: the screen comes back by itself once the server answers. Otherwise check the container or service is running
+Wait a few seconds after a start: the screen asks again every ten seconds and comes back by itself once the
+server answers. While it waits for its first answer the app says "Connecting to Outpost…", and gives a busy
+server (a Raspberry Pi in the middle of a long task) up to a minute before it says the server is not responding.
+From a phone or another computer, the screen names the address it is trying; check that the computer Outpost
+runs on is switched on and on the same network. Otherwise check the container or service is running
 (`docker compose ps`) and read the log. Behind a reverse proxy, make sure `/api/events`
 is not buffered.
 

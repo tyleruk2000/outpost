@@ -1,15 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
 import { lazy } from "react";
 import { Link, Navigate, Route, Routes, useNavigate } from "react-router";
 import { AppShell } from "./components/app-shell";
 import { Page } from "./components/page";
-import { ServerDown } from "./components/server-down";
+import { ServerGate } from "./components/server-down";
 import { Button } from "./components/ui/button";
-import { Skeleton } from "./components/ui/misc";
-import { giveUpAfter, OutOfReach, PROBE_TIMEOUT_MS, ReachGate } from "./features/kept/reach";
-import { canOpenOutOfReach } from "./features/kept/register";
+import { ReachGate } from "./features/kept/reach";
 import { NotesTree } from "./features/notes/notes-tree";
-import { ApiError, api } from "./lib/api";
 import { EventsProvider } from "./lib/events";
 
 const HomePage = lazy(() => import("./features/home/home-page"));
@@ -129,29 +125,15 @@ function NotFound() {
 }
 
 export function App() {
-  // There are no accounts: the only thing to find out before drawing the app is whether its server is there.
-  // Where the app itself is kept on this device, it can open without the server: the question is then asked once,
-  // with a limit on the wait, because a phone away from home may get no answer at all rather than a refusal.
-  const keptHere = canOpenOutOfReach();
-  const server = useQuery({
-    queryKey: ["health"],
-    queryFn: () => api.get<{ status: string }>("/api/health", undefined, keptHere ? giveUpAfter(PROBE_TIMEOUT_MS) : undefined),
-    staleTime: Number.POSITIVE_INFINITY,
-    ...(keptHere ? { retry: false } : {}),
-  });
-  const navigate = useNavigate();
+  return (
+    <ServerGate>
+      <Shell />
+    </ServerGate>
+  );
+}
 
-  if (server.isPending) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-spine" aria-busy>
-        <Skeleton className="h-2 w-40 opacity-30" />
-      </div>
-    );
-  }
-  if (server.isError) {
-    const outOfReach = keptHere && server.error instanceof ApiError && server.error.isUnreachable;
-    return outOfReach ? <OutOfReach onReachable={() => void server.refetch()} /> : <ServerDown onRetry={() => server.refetch()} />;
-  }
+function Shell() {
+  const navigate = useNavigate();
 
   return (
     <EventsProvider enabled>
