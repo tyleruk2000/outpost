@@ -357,7 +357,9 @@ export function useRepeatersOnMap({
         >
           <p className="mt-1 text-small text-ink-muted">
             {overview.data.total === 0
-              ? "Repeaters come from a file you import or are entered by hand. Outpost does not download a list itself."
+              ? // It said Outpost does not download a list itself, but the Repeaters screen gets a published list when asked
+                // ("Get the list", sources-section.tsx) (outpost-6dsx).
+                "Repeaters come from a list got or imported on the Repeaters screen, or are entered by hand."
               : "They are in the list, but with no position there is nothing to draw. A position or a locator can be added to an entry."}
           </p>
           <div className="mt-3">
