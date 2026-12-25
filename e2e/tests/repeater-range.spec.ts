@@ -17,9 +17,10 @@ test("a repeater's estimated range on a wide screen: fitted beside the card, whi
   try {
     await page.goto(`/maps?repeater=${repeaterId}&range=1`);
     // Drawn, the card folds to one line at the top right of the map.
+    // The fixture's terrain stops short of the radio, so the usual reach is said as the least it could be.
     const folded = page.getByRole("region", { name: "QZ3RNG: estimated range" });
     await expect(folded).toContainText(
-      /QZ3RNG\s*2 m handheld: .* in reach within 10 km, usually .* km, furthest .* km .*, terrain partial/,
+      /QZ3RNG\s*2 m handheld: .* in reach within 10 km, usually at least .* km \(terrain runs out\), furthest .* km .*, terrain partial/,
     );
     await idle(page);
 
