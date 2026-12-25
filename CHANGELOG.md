@@ -198,7 +198,10 @@ entry below says so where it applies; in short:
   as each collection answers: three archives at a time, 8 seconds each and 30 in all,
   with a note naming any left out. Title searches, a tenth of a second each on a Pi, no
   longer go one at a time (never more than four at once); thirty archives had waited
-  three to six seconds for their titles alone.
+  three to six seconds for their titles alone. They are no longer left out without a word:
+  on a Pi, straight after 165 searches, the next 14 had none. A kiwix-serve busy with
+  searches is waited for instead of taken for gone, and collections whose drive or share is
+  not answering are named as missing, and searched again as soon as it answers.
 - **Search by meaning**, optional, as one switch. The built-in model (all-MiniLM-L6-v2,
   23.7 MB) is small and English-only, runs in WebAssembly and downloads nothing at run
   time. Reference articles cannot be read by meaning at all.

@@ -299,7 +299,18 @@ Reference archives (`modules/kiwix`):
   seconds after a search teaches it something and when the server stops, read back at start,
   and deleted by **Erase everything** (`forgetSearches`), since its words are what was searched.
 - `search-health.ts` marks an archive refused (400s) or failing (three in a row) in
-  `meta.kiwix.search`, so it is searched by titles only and not warned about.
+  `meta.kiwix.search`, so it is searched by titles only and not warned about. Only failures a
+  waiting search hears count: a search that is merely slow is "not searched in time", never a
+  failure, so a burst of slow searches marks nothing.
+- No search leaves the reference collections out without saying so (outpost-9wf1). An
+  archive whose storage location is away (a share that did not answer its check in time, a
+  drive unplugged) is named among the missing; with none left to search, the answer says where
+  they are kept and that it is not answering or not connected. Nothing is remembered of it: the
+  first search once the location is back asks them again. kiwix-serve's probe (`isUp`, a
+  catalogue request, 2.5 s, believed for 5 s; `connectionTimings`) waits behind searches like
+  any other request, so a probe that only ran out of time while kiwix-serve has answered
+  something in the last 30 s (`busyForMs`) leaves it up; one that cannot connect says it is
+  down at once. `test/search-reference-burst.test.ts` holds both.
 
 `GET /api/search` without `reference=later` merges archives by score (each at
 `OWN_FIRST`, 0.95, of its score beside the library's own) and waits at most 10 seconds. The
