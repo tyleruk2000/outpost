@@ -73,12 +73,20 @@ entry below says so where it applies; in short:
   A failing screen offers **Reload** and **Home**. Plans, devices and scenario sets
   refuse a save from an older copy and offer a choice, so a change saved elsewhere is
   not overwritten.
+- **Saying what is going on.** While a slow server is awaited at start-up the screen says
+  it is connecting, then still waiting; one that does not answer is named by its address,
+  not said to be on this device, and the app carries on by itself once it answers. Quick
+  search names the library when only the library has nothing, with no "Did you mean"
+  under screens that matched. A document or plan that is not there says so as the page's
+  heading, with a way on rather than **Try again**. Cancel or Remove on a download hands
+  focus to the next row, not the top of the page.
 
 **Library**
 
 - **Documents.** Upload PDF, EPUB, Word (.docx), Markdown, text, CSV, JSON, HTML and
   images. The type is checked by content, duplicates are found by checksum, and
   originals are kept unchanged, with titles, authors, categories, descriptions and tags.
+  A new document has one name in the upload summary, its reading task and the list.
 - **Reading PDFs.** A PDF viewer that loads by byte range; a book found by its words says
   which chapter matched, from the PDF's bookmarks. PDFs are read for text in pieces, not
   loaded whole; those being read at once hold at most 512 MB between them, and one that
@@ -160,7 +168,8 @@ entry below says so where it applies; in short:
   a ZIP, including Notion's "Markdown & CSV" export. A plan is shown before anything is
   written, and hand-written pages are never overwritten. Each file is converted in a
   process of its own with a minute and 1 GB; an import can be stopped and continued
-  without duplicates.
+  without duplicates. With no pages yet, Import, Trash and the templates are offered
+  once each.
 
 **Search, answers and chat**
 
@@ -191,7 +200,8 @@ entry below says so where it applies; in short:
   LM Studio) writes a short answer from passages of your documents, notes and chapters,
   with citations, the passages listed and a warning on medical, first-aid and
   food-preserving sources. Outpost includes and downloads no model; this is off until
-  set up, and answers do not read reference collections.
+  set up, and answers do not read reference collections. When Ollama is not found, the
+  message says where another address is entered from the screen it is read on.
 - **Chat** with a model you run yourself. Conversations are kept on the server for every
   device; with no accounts, anyone who can open Outpost can read them, and the screen
   says so. **Use my library**, off by default, answers from your passages with
@@ -228,6 +238,8 @@ entry below says so where it applies; in short:
   part"). Each download is named for what it fetches and shown once, its figure moving as
   the bytes come; a source gone quiet, or one answering with an error, is said to be, with
   what to do. Check size says where there is not room, with the figures, before Download.
+  A repair, a walking and cycling build's **Try again** or **Cancel**, or reading the list
+  of a country's parts that fails says so as an alert, so a screen reader reads it out.
 - **Finding places** offline from GeoNames; for Great Britain from OS Open Names, with
   postcodes however typed; and by street name from OpenStreetMap, read from a country's
   source file. Street names only: no list holds house numbers, and a whole address finds
@@ -393,13 +405,15 @@ entry below says so where it applies; in short:
   saved places, kept for reading offline with their source and age, and fetched only on
   **Update now** or on opening the screen if ticked. Positions are rounded to two
   decimals. River and sea levels are for England only. A barometer log is included. The
-  forecast's days are the place's own days, and "today" is today there.
+  forecast's days are the place's own days, and "today" is today there. **Update now**,
+  greyed out before a place is chosen, says why beside it.
 - **Emergency plans** from templates whose steps quote dated official sources where
   their terms allow it, or blank: steps, people, places, communication, supplies and
   power, a "Use now" view, and wallet cards, a fridge sheet and a grab list to print.
   The Queensland and Dutch steps that apply only there are left out of a plan started
   for a home in another country and listed to put back. There is no template from
-  Canada's Get Prepared, whose terms allow non-commercial copies only.
+  Canada's Get Prepared, whose terms allow non-commercial copies only. A new plan reads
+  "Not opened before" rather than "Last opened never before".
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
   screen and on paper; it replaces none of the household's own words.
 - **The household book.** A printed book for a household. Each place you would go to has
