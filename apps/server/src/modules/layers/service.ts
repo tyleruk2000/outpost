@@ -122,6 +122,11 @@ export interface LayersService {
    * that the copy kept from before a restart, which the map is answered from meanwhile, is brought up to date.
    */
   countLayers(): Promise<void>;
+  /**
+   * Shows again rows of imported files that an earlier Outpost hid as duplicates of another file's rows by their line
+   * number (outpost-loks). Run once, in the background, when the server is ready; asked again, the same run is given.
+   */
+  repairImportDuplicates(): Promise<number>;
   installer: Installer;
   packTitles(): Map<string, { title: string }>;
   /** Geofabrik's regions as kept, with those to offer first for a point (the home place); asks nothing. */
@@ -213,6 +218,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
   let counting: Promise<void> | null = null;
   let generation = 0;
   let recountTimer: NodeJS.Timeout | undefined;
+  let repairing: Promise<number> | null = null;
   const stopCounting = new AbortController();
   const countHere = (): CountedLayer[] =>
     store.summary(new Map()).map(({ providers, kinds, ...layer }) => ({
@@ -864,6 +870,23 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
 
     countLayers() {
       return recount();
+    },
+
+    repairImportDuplicates() {
+      repairing ??= store
+        .repairImportDuplicates(stopCounting.signal)
+        .then((released) => {
+          if (released > 0) {
+            ctx.log.info({ released }, "rows of imported files hidden as another file's duplicates are shown again");
+            changed();
+          }
+          return released;
+        })
+        .catch((error) => {
+          if (!stopCounting.signal.aborted) ctx.log.warn({ err: error }, "imported rows hidden as duplicates could not be looked at again");
+          return 0;
+        });
+      return repairing;
     },
 
     async layers() {

@@ -154,6 +154,10 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
   app.addHook("onListen", async () => {
     void service.countLayers();
   });
+  // Rows an earlier Outpost hid wrongly are put right in the background, a page at a time, not before the first answer.
+  app.addHook("onReady", async () => {
+    void service.repairImportDuplicates();
+  });
 
   ctx.services.downloads.registerFetcher(QUERY_FETCHER, createQueryFetcher(client));
   ctx.services.downloads.registerInstaller("dataset", service.installer, isReferenceDownload);

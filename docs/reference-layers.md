@@ -85,6 +85,17 @@ about 5 m) or the Swiss grids (about 1 m); others are refused. A WorldPop grid d
 by hand imports if it is the 2020, 1 km, UN-adjusted product. Over 1,500 records in a view
 are counted into patches: move closer.
 
+**The same record in two files.** A row of an imported file is shown once even when another
+file holds it too, and only then:
+- where both files give it an id (`source_id` in a CSV, `id` in GeoJSON): the same
+  publisher's same id, in the same layer;
+- where a file gives none: the same layer, kind, name, publisher, place (within a metre)
+  and shape. Its line or its place in the file is not what it is, so two different files
+  never hide each other, and the same file brought twice is still recognised.
+
+A database where an earlier Outpost hid a second file's rows as "the same" as the first
+file's, line for line, is put right in the background when the server starts.
+
 ## Providers
 
 Each publisher's terms, quoted with the day read, are in

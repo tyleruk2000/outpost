@@ -116,6 +116,46 @@ const COLUMNS = `f.id AS id, f.collection_id AS collectionId, f.provider AS prov
   f.provenance AS provenance, f.accuracy AS accuracy, f.accuracy_m AS accuracyMeters, f.publisher AS publisher, f.license AS license,
   f.source_url AS sourceUrl, f.published_at AS publishedAt, f.retrieved_at AS retrievedAt, f.duplicate_of AS duplicateOf`;
 
+/**
+ * The ids an import gives a row whose file has none (adapters/imports.ts): its line or its place in the file. They say
+ * where the row was, not what it is, so they are never matched between files.
+ */
+export const MADE_UP_IMPORT_ID = /^(line|feature)-\d+$/;
+/** How close two rows of imported files must be placed to be one record told twice (rounding in the files aside). */
+const SAME_IMPORTED_METRES = 1;
+
+/** What a row of an imported file is, for telling whether a row of another file is the same record. */
+export interface ImportedRow {
+  sourceId: string;
+  layer: string;
+  kind: string;
+  name: string;
+  publisher: string;
+  lat: number | null;
+  lon: number | null;
+  geometry: string | null;
+}
+
+/**
+ * Whether two rows of imported files are one record (outpost-loks), always of one layer:
+ * - where both files gave the row an id: the same publisher's same id (a newer copy of a council's list may correct a
+ *   name or a position, and is still the council's record);
+ * - where either has only the id Outpost made up for it: what they say is the same, its kind, name, publisher, place
+ *   and shape. A line number says where a row was in its file, not what it is.
+ * So the same file brought twice is recognised, and two different files do not hide each other.
+ */
+export function sameImportedRecord(a: ImportedRow, b: ImportedRow): boolean {
+  if (a.layer !== b.layer || a.publisher !== b.publisher) return false;
+  if (!MADE_UP_IMPORT_ID.test(a.sourceId) && !MADE_UP_IMPORT_ID.test(b.sourceId)) return a.sourceId === b.sourceId;
+  if (a.lat === null || a.lon === null || b.lat === null || b.lon === null) return false;
+  return (
+    a.kind === b.kind &&
+    foldName(a.name) === foldName(b.name) &&
+    a.geometry === b.geometry &&
+    haversineMeters(a.lat, a.lon, b.lat, b.lon) <= SAME_IMPORTED_METRES
+  );
+}
+
 /** Whether two names plausibly name the same thing: equal once folded, or one wholly inside the other. */
 export function sameName(a: string, b: string): boolean {
   const x = foldName(a);
@@ -277,6 +317,11 @@ export interface ReferenceStore {
   findDuplicates(collectionId: string): Promise<number>;
   /** After a pack has gone: records that were hidden as its duplicates are looked at again. */
   releaseDuplicates(): Promise<void>;
+  /**
+   * Rows of imported files hidden as duplicates of another file's rows that are not the same record (as an earlier
+   * Outpost marked them by line number) are shown again, and their packs checked afresh; returns how many came back.
+   */
+  repairImportDuplicates(signal?: AbortSignal): Promise<number>;
   overlay(query: FilterQuery): ReferenceOverlayResponse;
   /** Areas that contain a point, for a press on the map where no mark is. */
   at(query: ReferenceFilter & { lat: number; lon: number }): LayerSearchHit[];
@@ -561,7 +606,8 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
   async function findDuplicates(collectionId: string): Promise<number> {
     forget();
     const page = sqlite.prepare(
-      `SELECT id, provider, source_id AS sourceId, layer, name, lat, lon, props FROM reference_features
+      `SELECT id, provider, source_id AS sourceId, layer, kind, name, publisher, lat, lon, props,
+         CASE WHEN provider = 'import' THEN geometry END AS geometry FROM reference_features
          WHERE collection_id = ? AND id > ? AND duplicate_of IS NULL ORDER BY id LIMIT 512`,
     );
     // A whole country's rows and JSON can exceed the heap that the PBF reader just saved.
@@ -571,10 +617,13 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       provider: string;
       sourceId: string;
       layer: string;
+      kind: string;
       name: string;
+      publisher: string;
       lat: number | null;
       lon: number | null;
       props: string;
+      geometry: string | null;
     };
     const sameRecordOf = sqlite.prepare(
       `SELECT id FROM reference_features WHERE provider = ? AND source_id = ? AND collection_id != ? AND collection_id NOT LIKE 'pending:%'
@@ -590,6 +639,30 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         if (found) return found.id;
       }
       return undefined;
+    };
+    // Rows of other imported files: by the id the file gave, or, where it gave none, at the same place.
+    const importedColumns =
+      "f.id AS id, f.source_id AS sourceId, f.layer AS layer, f.kind AS kind, f.name AS name, f.publisher AS publisher, f.lat AS lat, f.lon AS lon, f.geometry AS geometry";
+    const importedById = sqlite.prepare(
+      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND f.collection_id != ?
+       AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+    );
+    const importedAt = sqlite.prepare(
+      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id != ?
+       AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+    );
+    const sameImported = (row: Candidate): number | undefined => {
+      let others: Array<ImportedRow & { id: number }>;
+      if (!MADE_UP_IMPORT_ID.test(row.sourceId)) {
+        others = importedById.all(row.sourceId, collectionId) as Array<ImportedRow & { id: number }>;
+      } else {
+        if (row.lat === null || row.lon === null) return undefined;
+        const d = 0.0001;
+        others = importedAt.all(row.lon - d, row.lon + d, row.lat - d, row.lat + d, row.layer, collectionId) as Array<
+          ImportedRow & { id: number }
+        >;
+      }
+      return others.find((other) => sameImportedRecord(row, other))?.id;
     };
     // An OpenStreetMap object that names its Wikidata item, and the item itself.
     const byWikidata = sqlite.prepare(
@@ -609,7 +682,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     const markPage = sqlite.transaction((rows: Candidate[]) => {
       for (const row of rows) {
         let original: number | undefined;
-        original = sameRecord(row.provider, row.sourceId, collectionId);
+        original = row.provider === "import" ? sameImported(row) : sameRecord(row.provider, row.sourceId, collectionId);
         if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
           const wikidata = (JSON.parse(row.props) as Record<string, string>).wikidata;
           if (wikidata && /^Q\d+$/.test(wikidata)) {
@@ -782,6 +855,52 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         .run();
       forget();
       for (const { owner } of orphans) if (!owner.startsWith("pending:")) await findDuplicates(owner);
+    },
+
+    async repairImportDuplicates(signal) {
+      // Every imported row, a page at a time in the order of the index of providers' ids, so that no page reads more
+      // than its share of the database (the rows of downloaded packs are never visited) and the server answers between.
+      const page = sqlite.prepare(
+        `SELECT id, source_id AS sourceId, duplicate_of AS duplicateOf FROM reference_features INDEXED BY reference_features_source_idx
+         WHERE provider = 'import' AND (source_id, id) > (?, ?) ORDER BY source_id, id LIMIT 2000`,
+      );
+      const rowOf = sqlite.prepare(
+        `SELECT id, collection_id AS packId, provider, source_id AS sourceId, layer, kind, name, publisher, lat, lon, geometry
+         FROM reference_features WHERE id = ?`,
+      );
+      const clear = sqlite.prepare("UPDATE reference_features SET duplicate_of = NULL WHERE id = ?");
+      const touched = new Set<string>();
+      let released = 0;
+      let after: [string, number] = ["", 0];
+      for (;;) {
+        if (signal?.aborted) return released;
+        const rows = page.all(...after) as Array<{ id: number; sourceId: string; duplicateOf: number | null }>;
+        if (rows.length === 0) break;
+        const last = rows.at(-1)!;
+        after = [last.sourceId, last.id];
+        sqlite.transaction(() => {
+          for (const { id, duplicateOf } of rows) {
+            if (duplicateOf === null) continue;
+            const row = rowOf.get(id) as (ImportedRow & { packId: string }) | undefined;
+            const original = rowOf.get(duplicateOf) as (ImportedRow & { provider: string }) | undefined;
+            // Only one imported row hidden under another: a match with a downloaded record is by name and distance.
+            if (!row || !original || original.provider !== "import" || sameImportedRecord(row, original)) continue;
+            clear.run(id);
+            touched.add(row.packId);
+            released += 1;
+          }
+        })();
+        await yieldToEventLoop();
+      }
+      if (released === 0) return 0;
+      forget();
+      // What came back may still be the same as a record of another source, by the test of today.
+      for (const pack of touched) {
+        if (signal?.aborted) break;
+        if (!pack.startsWith("pending:")) released -= await findDuplicates(pack);
+      }
+      forget();
+      return released;
     },
 
     overlay({ bbox, zoom, ...filter }) {

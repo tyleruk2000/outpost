@@ -1212,6 +1212,15 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   nothing; it runs once by itself after the update for backups on a network share. A backup
   found damaged is listed so, not counted, never removed to keep fewer, and restoring it
   warns first. Run the check once after updating.
+- **Layers: a second imported file of places is no longer hidden as duplicates of the
+  first** (outpost-loks). A row with no id was given its line (`line-N`) or its place in
+  the file (`feature-N`), and those were matched across every import whatever the layer, so
+  line 2 of a file of police stations was "the same" as line 2 of a file of hospitals. Rows
+  with ids of their own are now the same record only as the same publisher's id in the same
+  layer; rows without are the same only where layer, kind, name, publisher, place (within
+  a metre) and shape agree. The same file brought twice is still recognised. Places hidden
+  wrongly before are shown again when the server starts, in pages of 2,000 imported rows
+  between the server's other work, with no change to the database's tables.
 
 - **Maps: a map source that sends more than the part asked for is stopped there.** A
   reply was read whole before its length was checked, so a source or proxy that ignored

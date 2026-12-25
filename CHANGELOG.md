@@ -294,6 +294,8 @@ entry below says so where it applies; in short:
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
   WorldPop, Switzerland's emergency meeting points), and CSV and GeoJSON can be imported.
+  Two imported files never hide each other's places as duplicates; the same file brought
+  twice is still recognised, and places an earlier version hid that way come back.
 - **Food, water and fuel nearby**: shops, markets, food banks, water, fuel and pharmacies
   from OpenStreetMap, with the nearest of each kind offline, plus the Food Standards
   Agency's registered shops in the UK. Flood zones are for England only (Environment
