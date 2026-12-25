@@ -19,9 +19,10 @@
  * Two Outposts may keep their backups in one folder (a shared NAS). Each record says which
  * library made the backup (`libraryId`, `core/library-id.ts`), and only this library's own
  * are counted and removed to keep fewer, or set aside as failed. A backup whose records
- * say nothing of it (made before they did) is this library's while no other library's are
- * in the folder, the one writer there has ever been; once another's are there, it cannot
- * be told whose it is, and is listed but never removed except by hand.
+ * say nothing of it (made before they did) is this library's only if this library was
+ * already making backups when it began to note itself, and only while no other library's
+ * are in the folder (`Owner`); otherwise it cannot be told whose it is, and is listed but
+ * never removed except by hand.
  *
  * A backup made while a passphrase is set is named `….zip.enc`. What it is is decided
  * by how the file starts, not by its name; the name only tells a person, and the
