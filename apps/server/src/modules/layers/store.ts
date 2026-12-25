@@ -39,6 +39,7 @@ import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { foldName } from "../../core/geo/fold-name.ts";
 import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
+import { checkpointWhileApart, withCheckpointApart } from "../../core/wal-checkpoint.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
 import { kindLabel } from "./kinds.ts";
 import {
@@ -58,11 +59,19 @@ const INSERT_BATCH = 2_000;
 /** Records written at a time by a set's reader, between turns for the server's other requests. */
 const FEATURE_BATCH = 256;
 /**
- * Records removed in one go, between turns for the server's other requests. 5,000 held the
- * server's thread about 190 ms at a time on a Mac, removing a set of 523,614 (each record's
- * indexes, its place in the map's spatial index and in the search index go with it).
+ * Records removed in one go when the server is not answering anything else (at start). Each
+ * record's indexes, its place in the map's spatial index and in the search index go with it.
  */
 const DELETE_BATCH = 1_000;
+/**
+ * About how long one turn of removing a set may take, its commit included, before the server's other requests are let
+ * through; the records removed in a turn follow what the last turn took. Batches of 5,000 held the server's thread
+ * about 190 ms at a time on a Mac, removing a set of 523,614; of 1,000, 50 ms as a rule and up to 234 ms, most of it
+ * the commit (outpost-g1h3); a Raspberry Pi's card is slower again. A turn sized by the clock is as short on either.
+ */
+const REMOVE_TURN_MS = 20;
+/** Turns of a removal, or flushes of a set's reader, between two copies of the log into the database by a worker. */
+const TURNS_TO_CHECKPOINT = 64;
 /** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
 const LINK_SLICE = 5_000;
 /** How long one page of a set's duplicate check works before it commits and lets the server's other requests through. */
@@ -380,6 +389,7 @@ export interface ReferenceStore {
 
 export function createReferenceStore(ctx: AppContext, providerName: (id: string) => string): ReferenceStore {
   const { sqlite } = ctx;
+  const databaseFile = path.join(ctx.config.dataDir, "outpost.db");
   /**
    * Answers to recent views, cleared whenever a record is written or removed. Counting a
    * few hundred thousand features into patches for a view of the world takes about a
@@ -551,11 +561,27 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     },
   );
 
-  /** One batch of a pack's records and their historical details, in one transaction. */
-  const removeBatch = sqlite.transaction((owner: string) => {
-    deleteHistorical.run(owner, DELETE_BATCH);
-    return deleteFeatures.run(owner, DELETE_BATCH);
-  });
+  /** One turn of removing a pack's records (or those of one layer), with their historical details, in one transaction. */
+  const removeTurn = sqlite.transaction((step: (limit: number) => number, limit: number) => step(limit));
+  /**
+   * Removes in turns of about `REMOVE_TURN_MS` each, with the server's other requests let through between them, and the
+   * log copied into the database by a worker every `TURNS_TO_CHECKPOINT` turns rather than by a commit on this thread.
+   */
+  const removeInTurns = (step: (limit: number) => number): Promise<number> =>
+    withCheckpointApart(sqlite, databaseFile, async () => {
+      let removed = 0;
+      let limit = 200;
+      for (let turn = 1; ; turn += 1) {
+        const started = performance.now();
+        const changes = removeTurn(step, limit);
+        removed += changes;
+        if (changes < limit) return removed;
+        const ms = Math.max(1, performance.now() - started);
+        limit = Math.max(20, Math.min(2_000, Math.round(limit * Math.min(2, Math.max(0.5, REMOVE_TURN_MS / ms)))));
+        if (turn % TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
+        else await yieldToEventLoop();
+      }
+    });
 
   function removeRowsNow(owner: string): number {
     forget();
@@ -879,6 +905,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       const problems: string[] = [];
       let skipped = 0;
       let count = 0;
+      let flushes = 0;
       const flush = async () => {
         if (features.length === 0 && figures.length === 0) return;
         writeBatch(owner, provider, retrievedAt, features, figures);
@@ -886,7 +913,10 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         count += features.length + figures.length;
         features = [];
         figures = [];
-        await yieldToEventLoop();
+        flushes += 1;
+        // Read in with SQLite's own checkpoint off (layers/service.ts `ingest`): the log is copied now and then by a worker.
+        if (flushes % TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
+        else await yieldToEventLoop();
       };
       return {
         get count() {
@@ -916,13 +946,10 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
     async removeRows(owner) {
       forget();
-      let removed = 0;
-      for (;;) {
-        const { changes } = removeBatch(owner);
-        removed += changes;
-        if (changes < DELETE_BATCH) break;
-        await yieldToEventLoop();
-      }
+      const removed = await removeInTurns((limit) => {
+        deleteHistorical.run(owner, limit);
+        return deleteFeatures.run(owner, limit).changes;
+      });
       deleteFigures.run(owner);
       unhold.run(owner);
       return removed;
@@ -1279,7 +1306,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     },
 
     async readFiguresApart(collectionId, signal) {
-      const found = await packFiguresInWorker(path.join(ctx.config.dataDir, "outpost.db"), collectionId, signal);
+      const found = await packFiguresInWorker(databaseFile, collectionId, signal);
       // Kept only if nothing was written while the worker read: a write clears what is kept, and the count says which.
       const now = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
       if (now !== found.records) return;
@@ -1293,16 +1320,10 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
     async removeLayer(collectionId, layer) {
       forget();
-      let removed = 0;
-      for (;;) {
-        const { changes } = sqlite.transaction(() => {
-          deleteHistoricalOfLayer.run(collectionId, layer, DELETE_BATCH);
-          return deleteFeaturesOfLayer.run(collectionId, layer, DELETE_BATCH);
-        })();
-        removed += changes;
-        if (changes < DELETE_BATCH) break;
-        await yieldToEventLoop();
-      }
+      const removed = await removeInTurns((limit) => {
+        deleteHistoricalOfLayer.run(collectionId, layer, limit);
+        return deleteFeaturesOfLayer.run(collectionId, layer, limit).changes;
+      });
       forget();
       return removed;
     },

@@ -12,7 +12,10 @@
  * (PASSIVE, so that it waits for nobody), and only then turns the automatic one back on.
  * What is committed is committed either way: a checkpoint only moves it from one file to
  * the other, and a crash before it is made leaves the log for SQLite to read next time.
- * Calls that overlap share one: the last to end starts the worker.
+ * Calls that overlap share one: the last to end starts the worker. Long work that writes
+ * as it goes calls `checkpointWhileApart` now and then, and the commits of its turns copy
+ * nothing on the server's thread: on a Mac a commit that also copied the log took up to
+ * 0.5 s while a country's set was removed, against 0.17 s without (outpost-g1h3).
  */
 import { Worker } from "node:worker_threads";
 import type Database from "better-sqlite3";
@@ -62,6 +65,21 @@ export async function withCheckpointApart<T>(sqlite: Database.Database, file: st
         if (sqlite.open) sqlite.pragma(`wal_autocheckpoint = ${state.pages}`);
       }
     }
+  }
+}
+
+/**
+ * Within `withCheckpointApart`, during long work that goes on writing (a country's set read in, or removed, a turn at a
+ * time): has a worker copy what the log holds so far into the database now, and waits for it, so that the log does not
+ * grow without end while SQLite's own checkpoint is off. The server's thread goes on answering meanwhile; outside
+ * `withCheckpointApart` it does nothing, as SQLite's own checkpoint is on.
+ */
+export async function checkpointWhileApart(sqlite: Database.Database, file: string): Promise<void> {
+  if (!held.has(sqlite)) return;
+  try {
+    last = await checkpointInWorker(file);
+  } catch (error) {
+    last = { error: error instanceof Error ? error.message : String(error) };
   }
 }
 

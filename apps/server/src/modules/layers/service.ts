@@ -488,12 +488,18 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     };
     let result: ReadResult;
     try {
-      if (input.adapter === "import") {
-        result = input.meta.format === "osm-pbf" ? await adapters.get("osm-extract")!.read(context) : await readImport(context, ctx, sink);
-      } else {
-        result = await input.adapter.read(context);
-      }
-      await sink.flush();
+      // Written with SQLite's own checkpoint off: the log is copied into the database by a worker every so many batches
+      // (store.sink), not by this thread as a batch commits, which on a Raspberry Pi's card waits for the card.
+      result = await withCheckpointApart(ctx.sqlite, databaseFile, async () => {
+        const read =
+          input.adapter === "import"
+            ? input.meta.format === "osm-pbf"
+              ? await adapters.get("osm-extract")!.read(context)
+              : await readImport(context, ctx, sink)
+            : await input.adapter.read(context);
+        await sink.flush();
+        return read;
+      });
       if (sink.count === 0 && providerId !== "worldpop") {
         throw new PermanentJobError(
           `Nothing in the file could be used.${sink.problems.length > 0 ? ` The first reasons: ${sink.problems.slice(0, 3).join(" ")}` : ""}`,
