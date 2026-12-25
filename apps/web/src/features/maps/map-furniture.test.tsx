@@ -235,6 +235,29 @@ describe("where things sit over the map", () => {
     }
   });
 
+  it("fades the foot of the keys under the search box while more of them is a scroll away, on a phone and a wide screen (outpost-tsev)", () => {
+    // The keys 600 px tall in a place 300 px tall, as the browser would measure them.
+    const tall = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(600);
+    const shown = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    const notice = <section aria-label="Estimated ranges shown">The key</section>;
+    try {
+      for (const phone of [true, false]) {
+        const { unmount } = render(<MapFurniture phone={phone} covered={false} {...parts} notice={notice} />);
+        const keys = screen.getByRole("region", { name: "Estimated ranges shown" }).parentElement!;
+        expect(keys, phone ? "on a phone" : "on a wide screen").toHaveAttribute("data-more-below");
+        expect(keys).toHaveClass("outpost-more-below");
+        unmount();
+      }
+      // All of them in sight: no fade.
+      tall.mockReturnValue(300);
+      render(<MapFurniture phone covered={false} {...parts} notice={notice} />);
+      expect(screen.getByRole("region", { name: "Estimated ranges shown" }).parentElement).not.toHaveAttribute("data-more-below");
+    } finally {
+      tall.mockRestore();
+      shown.mockRestore();
+    }
+  });
+
   it("keeps enough clear map for the cross, which grows with the text, before anything of the readout is shown", () => {
     // The centre is kept 48 px under the top of what is clear, the cross is 1.25rem across, and 8 px lie between the
     // clear map and the readout: the foot of the cross must not reach past them.

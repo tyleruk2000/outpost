@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { MapEngine } from "../map/engine";
 import { type MapTool, ToolButton } from "../map-chrome";
 import { ControlGroup, mapSurface, namedMapButton } from "../ui";
+import { useMoreBelow } from "../use-more-below";
 
 /**
  * Layers, at the trailing edge of the search bar and outside its field, as tall as the field: its icon and its name.
@@ -249,10 +250,16 @@ export function WideMapButtons({
 }) {
   const locate = view.find((tool) => tool.id === "locate");
   const north = view.find((tool) => tool.id === "north");
+  // Pushed down by the keys over a short or compact map, the last buttons are a scroll of the column away: its foot fades
+  // while they are (outpost-tsev).
+  const column = useRef<HTMLDivElement>(null);
+  const more = useMoreBelow(column, Boolean(north));
   return (
     <div
+      ref={column}
+      data-more-below={more ? "" : undefined}
       className={cn(
-        "scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-2 pb-1",
+        "outpost-more-below scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-2 pb-1",
         className,
       )}
     >

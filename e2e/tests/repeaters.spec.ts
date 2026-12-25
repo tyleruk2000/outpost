@@ -154,9 +154,7 @@ test.describe("repeaters", () => {
     const panel = page.getByRole("region", { name: "Line of sight" });
     await expect(panel.getByText(/Click or tap the map where the first antenna is/)).toBeVisible();
     await expect(panel.getByText("QZ3AB: listed position")).toBeVisible();
-    // The message about repeaters stands above the task's card on a wide screen, over this part of the map.
-    await page.getByRole("button", { name: "Hide this message" }).click();
-    await expect(page.getByText("Repeaters are on the map.")).toBeHidden();
+    // The message about repeaters may still stand over this part of the map: the press goes through it (outpost-tsev).
     await press(page, view, { lat: 54.45, lon: -2.95 });
     await expect(panel.getByText("IO84KM")).toBeVisible();
     await expect(panel.getByText(/^13\.\d km \(\d\.\d+ mi\)$/)).toBeVisible();

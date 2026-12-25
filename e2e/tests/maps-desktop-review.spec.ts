@@ -329,3 +329,57 @@ for (const size of [
     });
   });
 }
+
+for (const size of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 768 },
+]) {
+  test.describe(`A message over a task's card at ${size.width} by ${size.height}`, () => {
+    test.use({ viewport: size });
+
+    test("stands clear of the map's buttons and the card, and leaves a press to the map (outpost-tsev)", async ({ page }) => {
+      await page.goto(VIEW);
+      await mapAtRest(page);
+      await page.locator(".maplibregl-canvas").focus();
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "Save a place here" }).press("Enter");
+      const name = page.getByRole("textbox", { name: "Name" });
+      await name.fill("Toast cairn");
+      await name.press("Enter");
+      const toast = page.locator("[data-sonner-toast]").filter({ hasText: "“Toast cairn” is saved to your places." });
+      await expect(toast).toBeVisible();
+      // A task that asks for a press on the map, with its card at the foot of it while point A is chosen.
+      await takeUpTool(page, "Line of sight");
+      const card = page.locator(".outpost-touch .outpost-map-card").filter({ hasText: /point A|first antenna/i });
+      await expect(card.first()).toBeVisible();
+      await page.waitForTimeout(600);
+      await picture(page, `toast-over-sight-${size.width}`);
+      await expect(toast).toBeVisible();
+
+      const crossings = await toast.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const crosses = (other: Element) => {
+          const its = other.getBoundingClientRect();
+          return its.width > 0 && box.left < its.right && box.right > its.left && box.top < its.bottom && box.bottom > its.top;
+        };
+        const named = [...document.querySelectorAll(".outpost-touch button")].filter((button) =>
+          ["Layers", "Zoom in", "Zoom out", "Where I am"].includes(button.textContent?.trim() ?? ""),
+        );
+        const cards = [...document.querySelectorAll(".outpost-touch .outpost-map-card")];
+        return [...named, ...cards].filter(crosses).map((one) => one.textContent?.trim().slice(0, 40));
+      });
+      expect(crossings, "what the message lies over").toEqual([]);
+
+      // A press on its words is the map's: the element there is the map, and its close button is still its own.
+      const hit = await toast.evaluate((element) => {
+        const words = element.querySelector("[data-title]")!.getBoundingClientRect();
+        const there = document.elementFromPoint(words.left + 8, words.top + words.height / 2);
+        return there?.closest("[data-sonner-toast]") ? "the message" : (there?.className.toString() ?? "nothing");
+      });
+      expect(hit).toContain("maplibregl-canvas");
+      expect(
+        await toast.getByRole("button", { name: "Hide this message" }).evaluate((button) => getComputedStyle(button).pointerEvents),
+      ).toBe("auto");
+    });
+  });
+}

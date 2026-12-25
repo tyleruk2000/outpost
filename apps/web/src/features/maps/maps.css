@@ -242,12 +242,19 @@
 .outpost-furniture-cards {
   max-height: max(calc(60cqh - 1rem), min(100cqh, 6rem));
 }
-/* On a compact wide screen the column of named buttons is under what is said under the search box (a notice, the grey
-   line's key): that may take two fifths of the column and scrolls beyond it, so that Layers and Tools stay in sight
-   with the key at its tallest (outpost-oqir). */
-[data-compact] .outpost-furniture-notice {
-  max-height: 40cqh;
+/* On a phone and a compact wide screen the column of buttons is under what is said under the search box (a notice, the
+   grey line's key, the ranges' key): that may take three tenths of the column and scrolls beyond it, so that Layers and
+   Tools stay in sight with the keys at their tallest (outpost-oqir), and the map keeps most of its height. Two fifths at
+   1024 px, and no cap on a phone, left the keys the top half of the map, while a point was chosen too (outpost-tsev). */
+.outpost-furniture-notice {
+  max-height: 30cqh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* A part over the map that scrolls inside itself fades at its foot while there is more below (use-more-below.ts): the last
+   of a key or of the column of buttons is seen going on, not cut off as if that were all. */
+.outpost-more-below[data-more-below] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
 }
 /* Giving way, first to last. How much there is room for is measured (map-furniture.tsx) and said in `data-room`:
    the coordinates of the centre and the scale go first, then the line of sun times under them. The coordinates
@@ -460,18 +467,25 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
 }
 
 /*
- * On a wide screen the column of named buttons runs down the right of the map, where messages (sonner's toasts) come up: they lay
- * over its last buttons, and stayed there while the pointer rested on them. On the Maps screen they come up to its left, and
- * above the readout and the credits at the foot of the map (--map-foot-lift, map-furniture.tsx), which they covered for as long
- * as they stood (outpost-22bx); above a card at the foot as well, where it reaches under them (outpost-x0q9). Never so high that
- * the message leaves the screen.
+ * On a wide screen the column of named buttons runs down the right of the map, where messages come up: they lay over its last
+ * buttons. On the Maps screen they come up to its left, and above the readout and the credits at the foot of the map
+ * (--map-foot-lift, map-furniture.tsx), which they covered for as long as they stood (outpost-22bx); above a card at the foot
+ * as well, where it reaches under them (outpost-x0q9). Never so high that the message leaves the screen.
+ *
+ * On a compact map (the panel open at 1024 px) the same: left of the column, above the card in the sheet's place and the
+ * credits, and no wider than the map leaves there (--map-lane-width, map-furniture.tsx). Left at the window's corner, a
+ * message lay over Zoom in, Zoom out and the card's close button (outpost-tsev).
  */
 @media (min-width: 48rem) {
-  body:has(.outpost-touch:not([data-compact])) [data-sonner-toaster][data-x-position="right"] {
+  body:has(.outpost-touch) [data-sonner-toaster][data-x-position="right"] {
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
     --offset-right: calc(24px + 5.5rem) !important;
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
     --offset-bottom: min(calc(20px + var(--map-foot-lift, 0px)), calc(100dvh - var(--front-toast-height, 0px) - 0.5rem)) !important;
+  }
+  body:has(.outpost-touch[data-compact]) [data-sonner-toaster][data-x-position="right"] {
+    /* biome-ignore lint/complexity/noImportantStyles: sonner sets the width in the element's own style */
+    --width: min(356px, calc(var(--map-lane-width, 368px) - 12px - 5.5rem)) !important;
   }
 }
 
@@ -533,4 +547,19 @@ body:has([data-sheet-side]) .outpost-map-sheet {
   right: auto;
   width: min(24rem, 100vw);
   border-inline-end: 1px solid var(--border);
+}
+
+/*
+ * Messages (sonner's toasts) on the Maps screen, by one rule (outpost-tsev): a message stands in a lane of its own, clear of the
+ * map's buttons and of any card, and takes no press meant for the map. Only its own buttons (close, and an action such as
+ * Offline maps) take a press; a press anywhere else on it goes through to what is under it. Standing above a card it lay over
+ * the open map, and took the press that chose point A for line of sight (repeaters.spec.ts hid it first). Held while pointed at,
+ * it also stayed over the map while the pointer rested there for the next press; on Maps it is not held, and goes after its six
+ * seconds or with its close button.
+ */
+body:has(.outpost-touch) [data-sonner-toaster][data-sonner-theme][dir] [data-sonner-toast][data-visible="true"] {
+  pointer-events: none;
+}
+body:has(.outpost-touch) [data-sonner-toaster][data-sonner-theme][dir] [data-sonner-toast][data-visible="true"] :is(button, a) {
+  pointer-events: auto;
 }

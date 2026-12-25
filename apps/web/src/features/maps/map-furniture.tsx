@@ -37,6 +37,7 @@
  */
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useMoreBelow } from "./use-more-below";
 
 /**
  * How much of the readout there is room for: all of it; the line of sun times without the coordinates
@@ -135,6 +136,8 @@ export function MapFurniture({
   const notices = useRef<HTMLDivElement>(null);
   /** Whether anything is said under the search box: its height is measured from when it is there. */
   const saying = Boolean(notice);
+  /** The keys under the search box scroll inside their share of the map; their foot fades while there is more below. */
+  const keysMore = useMoreBelow(notices, `${saying} ${phone} ${covered}`);
   const latest = useRef(onClear);
   latest.current = onClear;
   const [room, setRoom] = useState<Room>("all");
@@ -209,6 +212,21 @@ export function MapFurniture({
     };
   }, [phone, covered, docked]);
 
+  // On a compact wide map messages are no wider than the map leaves beside its column of buttons (maps.css), whatever is
+  // at the foot.
+  useLayoutEffect(() => {
+    const all = column.current;
+    if (!phone || !all || typeof ResizeObserver === "undefined") return;
+    const report = () => document.documentElement.style.setProperty("--map-lane-width", `${all.clientWidth}px`);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(all);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--map-lane-width");
+    };
+  }, [phone]);
+
   // A card in the sheet's place lifts messages as the sheet does. The Maps list is out of sight then and lifts nothing
   // (side-panel.tsx), and the readout's lift above is let go, so a message stood on the bar of screens, over the card's
   // title and its close button (outpost-8q97). It stands on the whole block at the foot: the credits and the card.
@@ -279,7 +297,11 @@ export function MapFurniture({
               {search}
             </div>
             {notice ? (
-              <div ref={notices} className="scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto">
+              <div
+                ref={notices}
+                data-more-below={keysMore ? "" : undefined}
+                className="outpost-more-below scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto"
+              >
                 {notice}
               </div>
             ) : null}
@@ -326,7 +348,15 @@ export function MapFurniture({
           />
         )}
         {search}
-        {covered || !notice ? null : <div className="outpost-furniture-notice grid gap-[8px]">{notice}</div>}
+        {covered || !notice ? null : (
+          <div
+            ref={notices}
+            data-more-below={keysMore ? "" : undefined}
+            className="outpost-furniture-notice outpost-more-below grid gap-[8px]"
+          >
+            {notice}
+          </div>
+        )}
       </div>
       {covered ? null : docked ? (
         <>
