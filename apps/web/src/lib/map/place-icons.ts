@@ -155,6 +155,11 @@ export const placeImageId = (icon: DrawnIcon, color: MarkerColor, page: string):
  */
 export const PLACE_NIGHT_IMAGE_PREFIX = "placenight-";
 
+/** The start of the name of a food, water or fuel kind's picture ("food-baker-…", features/layers/food-symbols.tsx). */
+export const FOOD_IMAGE_PREFIX = "food-";
+/** The same picture as the Night style draws it, in red ("foodnight-baker-…"), as for a place's. */
+export const FOOD_NIGHT_IMAGE_PREFIX = "foodnight-";
+
 export function parsePlaceImageId(id: string): { icon: DrawnIcon; color: MarkerColor; page: string; night?: true } | null {
   const match = /^place(night)?-([a-z-]+)-([a-z]+)-([0-9a-f]{6})$/.exec(id);
   if (!match) return null;

@@ -11,7 +11,8 @@
  * fetched.
  */
 import { FOOD_KINDS, type FoodKind } from "@outpost/shared";
-import { PLACE_GLYPHS, type PlaceGlyph } from "@/lib/map/place-icons";
+import { nightRed } from "@/lib/map/map-styles";
+import { FOOD_IMAGE_PREFIX, PLACE_GLYPHS, type PlaceGlyph } from "@/lib/map/place-icons";
 
 const circle = (cx: number, cy: number, r: number) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
 
@@ -63,14 +64,15 @@ const slug = (kind: string) => kind.replace(/^food:/, "");
 const KIND_BY_SLUG = new Map<string, FoodKind>(FOOD_KINDS.map((entry) => [slug(entry.kind), entry.kind]));
 
 /** The name of a kind's picture on the map: "food-baker-1f9aa8-ffffff" (kind, the tile's colour, the page's). */
-export const FOOD_IMAGE_PREFIX = "food-";
+export { FOOD_IMAGE_PREFIX };
 export const foodImageId = (kind: string, colour: string, page: string) =>
   `${FOOD_IMAGE_PREFIX}${slug(kind)}-${colour.replace("#", "").toLowerCase()}-${page.replace("#", "").toLowerCase()}`;
 
-export function parseFoodImageId(id: string): { kind: FoodKind; colour: string; page: string } | null {
-  const match = /^food-([a-z-]+)-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(id);
-  const kind = match ? KIND_BY_SLUG.get(match[1]!) : undefined;
-  return match && kind ? { kind, colour: `#${match[2]}`, page: `#${match[3]}` } : null;
+/** A picture's name read back; `night` for the Night style's (`FOOD_NIGHT_IMAGE_PREFIX`), drawn in red. */
+export function parseFoodImageId(id: string): { kind: FoodKind; colour: string; page: string; night?: true } | null {
+  const match = /^food(night)?-([a-z-]+)-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(id);
+  const kind = match ? KIND_BY_SLUG.get(match[2]!) : undefined;
+  return match && kind ? { kind, colour: `#${match[3]}`, page: `#${match[4]}`, ...(match[1] ? { night: true as const } : {}) } : null;
 }
 
 /** The side of a picture in the map's own pixels: the tile, its ring and a pixel to spare. */
@@ -97,20 +99,22 @@ export function drawFoodImage(id: string, ratio: number): ImageData | null {
   const context = canvas.getContext("2d") as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
   if (!context) return null;
   context.scale(ratio, ratio);
+  // The Night style's picture is the same one in red.
+  const paint = (colour: string) => (spec.night ? nightRed(colour) : colour);
   const outer = FOOD_TILE.side + FOOD_TILE.ring * 2;
   const start = (FOOD_IMAGE_SIZE - outer) / 2;
   roundedSquare(context, start, outer, FOOD_TILE.corner + FOOD_TILE.ring);
-  context.fillStyle = spec.page;
+  context.fillStyle = paint(spec.page);
   context.fill();
   roundedSquare(context, start + FOOD_TILE.ring, FOOD_TILE.side, FOOD_TILE.corner);
-  context.fillStyle = spec.colour;
+  context.fillStyle = paint(spec.colour);
   context.fill();
   const middle = FOOD_IMAGE_SIZE / 2;
   context.translate(middle - FOOD_TILE.glyph / 2, middle - FOOD_TILE.glyph / 2);
   context.scale(FOOD_TILE.glyph / 24, FOOD_TILE.glyph / 24);
   const glyph = FOOD_GLYPHS[spec.kind];
-  context.strokeStyle = "#ffffff";
-  context.fillStyle = "#ffffff";
+  context.strokeStyle = paint("#ffffff");
+  context.fillStyle = paint("#ffffff");
   context.lineWidth = FOOD_TILE.strokeWidth;
   context.lineCap = "round";
   context.lineJoin = "round";

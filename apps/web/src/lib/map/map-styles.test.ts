@@ -1,7 +1,10 @@
 import type { MapSources } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { parseFoodImageId } from "@/features/layers/food-symbols";
+import { floodZoneLayers, populationLayers, referenceLayers } from "@/features/layers/symbols";
 import { OVERLAY_LAYERS, overlayLayers } from "@/features/maps/map/overlays";
 import { walkLayers } from "@/features/maps/walk/walk-map";
+import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { rangeLayers } from "@/features/repeaters/map/range";
 import {
   contrastRatio,
@@ -299,6 +302,75 @@ describe("the night map", () => {
       expect(evaluate(paint("night")["circle-stroke-color"], { color: chosen, first: true }), chosen).toBe(nightRed(chosen));
     }
     expect(evaluate(paint("night")["circle-stroke-color"], { color: "#1e88e5", first: false })).toBe(nightRed("#ffffff"));
+  });
+
+  it("draws nearby places, flood zones and the population grid in red too: their colours are in the data, as `colour`", () => {
+    const theme = FALLBACK_THEME.light;
+    const drawn = [...floodZoneLayers(), ...referenceLayers(theme), ...populationLayers()];
+    const overlays = {
+      sources: Object.fromEntries(
+        [...new Set(drawn.map((one) => (one as { source: string }).source))].map((id) => [
+          id,
+          { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        ]),
+      ) as never,
+      layers: drawn as never,
+    };
+    /** Every `["get", "colour"]` in a colour of the paint that is not made red: the day's colour drawn as it is. */
+    const bare = (value: unknown, inRed = false): number => {
+      if (!Array.isArray(value))
+        return value && typeof value === "object" ? Object.values(value).reduce<number>((n, v) => n + bare(v, inRed), 0) : 0;
+      if (value[0] === "get" && value[1] === "colour") return inRed ? 0 : 1;
+      const red = inRed || value[0] === "to-color";
+      return value.reduce<number>((n, item) => n + bare(item, red), 0);
+    };
+    const colours = (mapStyle: StyleInput["mapStyle"]) =>
+      buildStyle(input({ mapStyle, overlays }))
+        .layers.filter((one) => drawn.some((each) => each.id === one.id))
+        .map((one) => {
+          const paint = ("paint" in one ? one.paint : {}) as Record<string, unknown>;
+          return bare(Object.fromEntries(Object.entries(paint).filter(([key]) => key.endsWith("-color"))));
+        })
+        .reduce((sum, count) => sum + count, 0);
+    expect(colours("standard")).toBeGreaterThan(10);
+    expect(colours("night")).toBe(0);
+    // As light as its own colour, so that the layers stay told apart.
+    const population = buildStyle(input({ mapStyle: "night", overlays })).layers.find((one) => one.id === "o-population-fill") as {
+      paint: Record<string, unknown>;
+    };
+    for (const chosen of ["#00919f", "#d4517f", "#c8731a"])
+      expect(evaluate(population.paint["fill-color"], { colour: chosen }), chosen).toBe(nightRed(chosen));
+  });
+
+  it("asks for the red pictures of food, water and fuel, and of repeaters, which are drawn in the page and cannot be painted", () => {
+    const theme = FALLBACK_THEME.dark;
+    const drawn = [...referenceLayers(theme), ...repeaterLayers(theme)];
+    const overlays = {
+      sources: {
+        "o-reference": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+        "o-repeaters": { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      } as never,
+      layers: drawn as never,
+    };
+    const picture = (mapStyle: StyleInput["mapStyle"], id: string) =>
+      JSON.stringify(
+        (buildStyle(input({ mapStyle, overlays })).layers.find((one) => one.id === id) as { layout: Record<string, unknown> }).layout[
+          "icon-image"
+        ],
+      );
+    expect(picture("standard", "o-reference-food")).toContain('"food-"');
+    expect(picture("night", "o-reference-food")).toContain('"foodnight-"');
+    expect(parseFoodImageId("foodnight-baker-00919f-141a1c")).toEqual({
+      kind: "food:baker",
+      colour: "#00919f",
+      page: "#141a1c",
+      night: true,
+    });
+    // A repeater's picture names its colours: on the night map, its reds.
+    expect(picture("standard", "o-repeaters-point")).toContain(theme.ink);
+    const night = picture("night", "o-repeaters-point");
+    expect(night).not.toContain(theme.ink);
+    expect(night).toContain(nightRed(theme.ink));
   });
 
   it("asks for the red picture of a pin with an icon, which is drawn in the page and cannot be painted", () => {

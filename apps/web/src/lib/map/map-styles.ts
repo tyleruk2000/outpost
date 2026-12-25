@@ -20,7 +20,7 @@
 import type { Flavor } from "@protomaps/basemaps";
 import { IMAGERY_SOURCE_PREFIX } from "./imagery-style";
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./palette";
-import { PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX } from "./place-icons";
+import { FOOD_IMAGE_PREFIX, FOOD_NIGHT_IMAGE_PREFIX, PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX } from "./place-icons";
 import type { MapFlavour, MapTheme } from "./style";
 import type { LayerSpecification } from "./style-types";
 
@@ -242,7 +242,7 @@ export function nightRed(colour: string): string {
 
 /**
  * `nightRed` as a style expression, for a colour that is not in the style but in the data: the colour a person chose
- * for a place or a route (`["get", "color"]`). Without it the night map was red and its pins and tracks in their day
+ * for a place or a route (`["get", "color"]`), or a reference layer's (`["get", "colour"]`). Without it the night map was red and its pins and tracks in their day
  * colours. Its lightness is kept, so pins of different colours stay told apart.
  */
 export function nightRedExpression(colour: unknown): unknown[] {
@@ -260,7 +260,13 @@ export function nightRedExpression(colour: unknown): unknown[] {
   ];
 }
 
-const isColourFromData = (value: unknown) => Array.isArray(value) && value.length === 2 && value[0] === "get" && value[1] === "color";
+/**
+ * A colour read from the data: a place's or a route's (`color`, as the saved places' own API spells it), or a reference
+ * layer's, a flood zone's or a population cell's (`colour`). Only `color` was made red once, so nearby places stayed
+ * teal and pink on the night map.
+ */
+const isColourFromData = (value: unknown) =>
+  Array.isArray(value) && value.length === 2 && value[0] === "get" && (value[1] === "color" || value[1] === "colour");
 
 /** Every colour taken from the data in a paint property made red as the night style draws (`nightRedExpression`). */
 function nightData(value: unknown): unknown {
@@ -565,7 +571,16 @@ function nightVariant(flavour: MapFlavour, theme: MapTheme, tuned: (flavour: Map
         // A place's picture (a pin with an icon) is drawn in the page, not painted: its red one is asked for by name.
         const picture = painted.type === "symbol" ? painted.layout?.["icon-image"] : undefined;
         if (!picture) return painted;
-        const named = mapStrings(picture, (text) => (text === PLACE_IMAGE_PREFIX ? PLACE_NIGHT_IMAGE_PREFIX : text));
+        // So are food, water and fuel's; a repeater's names its own colours ("|#fill|#line|#halo"), which are made red.
+        const named = mapStrings(picture, (text) =>
+          text === PLACE_IMAGE_PREFIX
+            ? PLACE_NIGHT_IMAGE_PREFIX
+            : text === FOOD_IMAGE_PREFIX
+              ? FOOD_NIGHT_IMAGE_PREFIX
+              : /^(\|#[0-9a-f]{6})+$/i.test(text)
+                ? text.replace(/#[0-9a-f]{6}/gi, red)
+                : text,
+        );
         return { ...painted, layout: { ...painted.layout, "icon-image": named } } as LayerSpecification;
       }),
     shields: false,
