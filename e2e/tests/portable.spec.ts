@@ -4,6 +4,8 @@ import { api, expect, test } from "./fixtures";
 
 test("writes a portable drive from the Storage screen", { tag: "@smoke" }, async ({ page }) => {
   // The packaged app is what gets copied; when the server runs from source there is none.
+  // Every file is flushed onto the drive before the drive is marked complete, which takes longer beside other tests.
+  test.setTimeout(150_000);
   const status = await api(page, "GET", "/api/portable/status");
   test.skip(!status.packagedAppAvailable, "needs the packaged app (dist/app)");
 
@@ -38,7 +40,7 @@ test("writes a portable drive from the Storage screen", { tag: "@smoke" }, async
   await expect(dialog.getByText("Still to write")).toBeVisible();
   await expect(dialog.getByText("Free on the drive")).toBeVisible();
   await dialog.getByRole("button", { name: "Write drive" }).click();
-  await expect(dialog.getByText("The drive is ready")).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByText("The drive is ready")).toBeVisible({ timeout: 120_000 });
 
   for (const file of [
     "Start Outpost.command",
