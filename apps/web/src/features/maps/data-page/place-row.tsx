@@ -327,7 +327,11 @@ function StreetsBuildControls({ item }: { item: MapDataItem }) {
           Cancel
         </Button>
       )}
-      {act.isError ? <span className="text-small text-danger">{errorMessage(act.error)}</span> : null}
+      {act.isError ? (
+        <span role="alert" className="text-small text-danger">
+          {errorMessage(act.error)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -340,13 +344,18 @@ function RepairSourceFile({ collectionId, hosts }: { collectionId: string; hosts
       <Button size="sm" className={touchSize} disabled={repair.isPending || repair.isSuccess} onClick={() => repair.mutate(collectionId)}>
         Repair the damaged part
       </Button>
-      <span className={cn("text-small", repair.isError ? "text-danger" : "text-ink-muted")}>
-        {repair.isSuccess
-          ? "Repairing: follow it in Downloads and tasks."
-          : repair.isError
-            ? errorMessage(repair.error)
+      {/* A failure is an alert, so a screen reader says it as it appears; the hint before it is plain text. */}
+      {repair.isError ? (
+        <span role="alert" className="text-small text-danger">
+          {errorMessage(repair.error)}
+        </span>
+      ) : (
+        <span className="text-small text-ink-muted">
+          {repair.isSuccess
+            ? "Repairing: follow it in Downloads and tasks."
             : `Fetches only the damaged part again${hosts.length > 0 ? `, from ${hosts.join(" and ")}` : ""}, not the whole file.`}
-      </span>
+        </span>
+      )}
     </div>
   );
 }

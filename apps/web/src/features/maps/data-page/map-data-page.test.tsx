@@ -1394,6 +1394,19 @@ describe("Keep a map", () => {
     expect(within(dialog).queryByRole("button", { name: "Read the list of parts" })).not.toBeInTheDocument();
   });
 
+  it("says as an alert when Geofabrik's list of parts could not be read", async () => {
+    const user = userEvent.setup();
+    serve(mapData({ regionsListed: false }), {
+      "GET /api/maps/data/where": { results: [], regionsListed: false },
+      "POST /api/reference/regions": { status: 502, error: { code: "upstream", message: "download.geofabrik.de could not be reached." } },
+    });
+    renderScreen(<MapDataPage />, "/maps/data?add=1");
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
+    await user.type(within(dialog).getByRole("searchbox", { name: "Country, region or town" }), "Rhône");
+    await user.click(await within(dialog).findByRole("button", { name: "Read the list of parts" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("download.geofabrik.de could not be reached.");
+  });
+
   it("builds routes from the person's own .osm.pbf already in storage, downloading nothing and leaving the file", async () => {
     const user = userEvent.setup();
     const server = serve(mapData(), { "POST /api/roads/networks": { downloadId: null, jobId: "j1" } });
@@ -1658,6 +1671,27 @@ describe("Keep a map", () => {
     await waitFor(() => expect(postedTimes("/api/jobs/j3/resume")).toBe(1));
     await user.click(screen.getByRole("button", { name: "Dismiss: walking and cycling for Kent" }));
     await waitFor(() => expect(postedTimes("/api/streets/builds/j3/dismiss")).toBe(1));
+  });
+
+  it("says as an alert when trying a failed walking and cycling build again could not be started", async () => {
+    const user = userEvent.setup();
+    const failed = item({
+      key: "task:j3:streets",
+      kind: "streets",
+      title: "Streets for routes: Kent",
+      state: "failed",
+      collectionId: null,
+      sizeBytes: null,
+      taskId: "j3",
+      reason: "Kent's source file is no longer kept on a connected storage location.",
+    });
+    serve(mapData({ streetsInstalled: true, countries: [country("FR", "France", { map: [item({ key: "f" })], streets: [failed] })] }), {
+      "POST /api/jobs/j3/resume": { status: 409, error: { code: "conflict", message: "That task has already finished." } },
+    });
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: "France" }));
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That task has already finished.");
   });
 
   it("says the remembered source-file choice in one line on the main view, with Change, and in the total", async () => {
@@ -2131,7 +2165,7 @@ describe("removing and updating by place", () => {
     expect(await screen.findByText("Repairing: follow it in Downloads and tasks.")).toBeInTheDocument();
   });
 
-  it("says in the danger colour when a repair could not be started", async () => {
+  it("says as an alert, in the danger colour, when a repair could not be started", async () => {
     const user = userEvent.setup();
     serve(
       mapData({
@@ -2146,7 +2180,9 @@ describe("removing and updating by place", () => {
     renderScreen(<MapDataPage />, "/maps/data");
     await user.click(await screen.findByRole("button", { name: /^Monaco/ }));
     await user.click(await screen.findByRole("button", { name: "Repair the damaged part" }));
-    expect(await screen.findByText("Check it under Storage first.")).toHaveClass("text-danger");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Check it under Storage first.");
+    expect(alert).toHaveClass("text-danger");
   });
 
   it("lists updates by place, each said with what is old, and never a set made once", async () => {

@@ -390,7 +390,11 @@ function Where({
           <Button size="sm" className={touchSize} onClick={() => readList.mutate()} loading={readList.isPending}>
             Read the list of parts
           </Button>
-          {readList.isError ? <p className="text-small text-danger">{errorMessage(readList.error)}</p> : null}
+          {readList.isError ? (
+            <p role="alert" className="text-small text-danger">
+              {errorMessage(readList.error)}
+            </p>
+          ) : null}
         </div>
       ) : null}
 
