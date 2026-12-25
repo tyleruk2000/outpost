@@ -364,4 +364,9 @@ under the profile `routes` on an internal network with no published port,
 `.env.example` lines and `deploy/pi/install.sh --street-routes`. Tried on the Mac: a build
 joining Kent and East Sussex, an import, a stopped build (the tiles in use kept serving),
 a missing file, a build replacing the tiles in use, and a stop of the container in 2 s.
-Not yet run on the Pi in Compose.
+On the owner's Raspberry Pi 5 the sidecar has run in Compose (profile `routes`) since
+23 November 2026: it built the United Kingdom's streets on the Pi itself (2.9 GB) and was
+rebuilt with the deploys of 7 December. Checked end to end through Outpost's API there on
+18 December: status ready (Valhalla 3.9.3, data of 22 November), a walk from Trafalgar
+Square to Westminster in 0.58 s, cycling 0.23 s, door to door 0.36 s, a 30-minute walking
+reach 0.26 s (outpost-gkar.5).

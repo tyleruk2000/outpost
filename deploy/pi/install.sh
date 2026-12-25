@@ -2,9 +2,11 @@
 # Sets Outpost up on a Raspberry Pi 4 or 5 with Docker, from this checkout.
 #
 # First run on a real Raspberry Pi on 17 November 2026: a Pi 5 with 8 GB, Raspberry Pi OS
-# (Debian 12), with Docker already installed, with --lan --https --sudo. The
-# --install-docker part has still not been run on a Pi. Read it before running it, and
-# run it with --dry-run first to see what it would do.
+# (Debian 12), with Docker already installed, with --lan --https --sudo. Run again on the
+# same Pi on 20 December 2026 with --lan --metrics --decoders --no-readsb (see "Computers"
+# in docs/testing-status.md). The --install-docker part has still not been run on a Pi, nor
+# a decoder with a radio attached. Read it before running it, and run it with --dry-run
+# first to see what it would do.
 #
 #   ./deploy/pi/install.sh --dry-run
 #   ./deploy/pi/install.sh --install-docker --lan
@@ -570,7 +572,9 @@ fi
 # run by a path unit as the clock's helper is, starts and stops them when Outpost leaves a
 # request in the "decoders" folder of its data volume, and does nothing else. Every one
 # only listens: Dire Wolf is given no PTT, no beacon and a null audio output.
-# NOT TESTED ON A RASPBERRY PI.
+# Run on a Raspberry Pi 5 on 20 December 2026 with --no-readsb: Dire Wolf was installed and
+# Outpost's switch reached decoders.sh, with no radio attached. readsb's install, and any
+# decoder with a radio or SDR plugged in, have not been tried on a Pi.
 if ! $DECODERS && ! $READSB; then
   say "--no-readsb does nothing without --decoders: no decoder is installed."
 fi

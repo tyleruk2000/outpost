@@ -86,8 +86,9 @@ whose boxes hold it, most detailed first, each at the zoom it holds nearest the 
 for (`zoomOrder` in `terrain-sampler.ts`); a set holding only finer zooms is read at those.
 Before outpost-cpo8 the zooms tried came from all the sets together, so a set of zoom 12
 alone was never read once another set brought coarser zooms, and the range ended at 2 km. The check below was made before this change
-and has not been made again; how long the finer far band takes on a Raspberry Pi has not
-been timed.
+and has not been made again. On a Raspberry Pi 5, a new point took 2.3 s to the full range
+on 18 December 2026, finer far band included (M11 in [pi-only-review.md](pi-only-review.md));
+that was before outpost-cpo8, which has not been timed there.
 
 *How it was checked* (21 November 2026). The same terrain tiles were read at four places:
 a hillside near the A9 (56.8866, −4.1454, 750 m), Ben Nevis summit (56.7969, −5.0036,

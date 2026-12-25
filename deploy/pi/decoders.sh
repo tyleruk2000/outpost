@@ -1,8 +1,11 @@
 #!/bin/sh
 # Starts and stops the radio decoders when Outpost asks: the one thing it does.
 #
-# NOT TESTED ON A RASPBERRY PI. Written for Raspberry Pi OS (Debian, systemd); checked only
-# with sh -n, and its status output with a stand-in folder, on another computer.
+# Written for Raspberry Pi OS (Debian, systemd). Run on a Raspberry Pi 5 on 20 December 2026,
+# installed by install.sh --decoders --no-readsb: Outpost's switch for Dire Wolf reached it,
+# with no radio attached. Not tried there with a sound device or SDR plugged in, nor with
+# readsb or AIS-catcher installed; elsewhere checked with sh -n, and its status output with
+# a stand-in folder (deploy/pi/test).
 #
 # Installed by deploy/pi/install.sh --decoders as /usr/local/lib/outpost/decoders.sh and run
 # as root by outpost-decoders.service whenever the file "request" appears in the folder

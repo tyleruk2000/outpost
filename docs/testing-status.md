@@ -270,7 +270,9 @@ of what each feature does are in its own guide.
   tiles hold over the sea, decode time); speed measured with made-up terrain; whether each terrain
   source is bare ground or surface is not checked.
 - **Radio range beyond 50 km**: now read from finer tiles where they are installed; not compared again
-  with `gdal_viewshed` or a 5 m walk, and its time on a Raspberry Pi not measured.
+  with `gdal_viewshed` or a 5 m walk. On a Raspberry Pi 5 a new point took 2.3 s to the full range on
+  18 December 2026 (M11 in [pi-only-review.md](development/pi-only-review.md)), before the change of
+  25 December in how several terrain sets are read (outpost-cpo8), which has not been timed there.
 - **Irish Grid and ITM**: checked against OSi's worked examples, OSi's published GPS station coordinates (ITM), one NISRA reference and PROJ; not
   against a printed OSi or OSNI map or a GPS on the ground.
 - **Night style**: its reds for a range and a walk, and the dimmed satellite imagery, are worked out from
