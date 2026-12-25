@@ -39,6 +39,7 @@ import { creditsFor } from "./map-footer";
 import { MapsBody } from "./maps-body";
 import { useMeasure } from "./measure/use-measure";
 import type { OfflineIntent } from "./panels/offline";
+import { focusSavedPlace } from "./panels/places";
 import { usePlaceTask } from "./place/use-place-task";
 import { useLocatorGrid } from "./radio/use-locator-grid";
 import { useSight } from "./radio/use-sight";
@@ -314,6 +315,7 @@ export default function MapsPage() {
         onSuccess: ({ marker }) => {
           toast.success(draft.id ? `Saved “${marker.name}”.` : `“${marker.name}” is saved to your places.`);
           setDraft(null);
+          if (isDesktop) focusSavedPlace(marker.id);
           // On a phone a place changed through Edit on its card has its card back, as it now is.
           if (draft.id && !isDesktop) {
             browse.pick({ kind: "place", id: marker.id });

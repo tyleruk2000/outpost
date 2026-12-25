@@ -47,6 +47,25 @@ export const draftOf = (marker: MarkerDto): PlaceDraft => ({
   lon: marker.lon,
 });
 
+/**
+ * After a place is saved on a wide screen, the keyboard on its row in Places, once the list has it, or failing that on
+ * the map: the form that had the keyboard has gone, and it fell to the start of the page (outpost-6og7). Nothing is
+ * moved if something else has taken the keyboard meanwhile.
+ */
+export function focusSavedPlace(id: string, frames = 30): void {
+  let left = frames;
+  const step = () => {
+    const held = document.activeElement;
+    if (held && held !== document.body && held.isConnected) return;
+    const row = document.querySelector<HTMLElement>(`[data-place-row="${CSS.escape(id)}"]`);
+    if (row) return row.focus();
+    left -= 1;
+    if (left > 0) requestAnimationFrame(step);
+    else document.querySelector<HTMLElement>(".outpost-map .maplibregl-canvas")?.focus();
+  };
+  requestAnimationFrame(step);
+}
+
 export function isDraftChanged(draft: PlaceDraft, saved: MarkerDto | undefined): boolean {
   if (!saved) return true;
   return (
@@ -422,6 +441,7 @@ export function PlacesList({
             <li key={marker.id} className="flex items-stretch">
               <button
                 type="button"
+                data-place-row={marker.id}
                 onClick={() => onOpen(marker)}
                 className="flex min-w-0 flex-1 items-start gap-3 py-2.5 pr-1 pl-4 text-left hover:bg-surface focus-visible:-outline-offset-2 max-md:py-3 md:pointer-coarse:py-3"
               >

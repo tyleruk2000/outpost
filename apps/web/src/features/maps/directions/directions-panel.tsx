@@ -81,6 +81,18 @@ export function DirectionsPanel({
     return () => window.clearTimeout(timer);
   }, [pickerOpen, inputRef]);
 
+  // Ended with End directions: the keyboard on To, where a route begins again. The button that had it has gone, and
+  // the keyboard fell to the start of the page (outpost-6og7).
+  const ended = useRef(false);
+  useEffect(() => {
+    if (active || !ended.current) return;
+    ended.current = false;
+    const held = document.activeElement;
+    if (held && held !== document.body && held.isConnected) return;
+    const buttons = rows.current?.querySelectorAll<HTMLButtonElement>("button[data-point]");
+    buttons?.[buttons.length - 1]?.focus();
+  }, [active]);
+
   const stops = count - 2;
   const selectedLeg = directions.step !== null ? (directions.steps[directions.step]?.leg ?? null) : null;
 
@@ -93,7 +105,14 @@ export function DirectionsPanel({
         {active ? (
           <span className="flex flex-wrap justify-end gap-1">
             <ClearRoute directions={directions} />
-            <Button variant="ghost" size="sm" onClick={directions.close}>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                ended.current = true;
+                directions.close();
+              }}
+            >
               <X aria-hidden /> End directions
             </Button>
           </span>

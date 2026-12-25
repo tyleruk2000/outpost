@@ -189,6 +189,8 @@ describe("Directions at the head of the wide panel", () => {
     await userEvent.click(within(head()).getByRole("button", { name: "End directions" }));
     expect(within(head()).getByRole("button", { name: "To: not chosen. Change" })).toBeInTheDocument();
     expect(within(head()).queryByRole("heading", { name: /\d km/ })).toBeNull();
+    // The keyboard on To, where a route begins again, not dropped on the page with the button it was on (outpost-6og7).
+    await waitFor(() => expect(within(head()).getByRole("button", { name: "To: not chosen. Change" })).toHaveFocus());
   });
 
   it("shows a step on the map from the list, and the whole route again with Whole route", async () => {

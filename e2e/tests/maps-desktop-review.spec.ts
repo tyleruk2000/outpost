@@ -174,3 +174,26 @@ test.describe("Maps from the keyboard at 1440 by 900", () => {
     await expect(search).toBeFocused();
   });
 });
+
+test.describe("Saving a place from the keyboard at 1440 by 900", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("leaves the keyboard on the new place, not the page's start (outpost-6og7)", async ({ page }) => {
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    await page.locator(".maplibregl-canvas").focus();
+    await page.keyboard.press("Shift+F10");
+    await page.getByRole("menuitem", { name: "Save a place here" }).press("Enter");
+    const name = page.getByRole("textbox", { name: "Name" });
+    await expect(name).toBeFocused();
+    await name.fill("Keyboard cairn");
+    await name.press("Enter");
+    await expect(page.getByText("“Keyboard cairn” is saved to your places.")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+    await expect(page.locator(":focus")).toContainText("Keyboard cairn");
+    const made = await page.evaluate(async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[]);
+    for (const marker of made.filter((one) => one.name === "Keyboard cairn")) {
+      await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
+    }
+  });
+});

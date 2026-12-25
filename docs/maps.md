@@ -116,7 +116,8 @@ point there. The measuring and drawing cards have a button that does the same. A
 reference or locator typed in the search box opens a card for it, which takes the keyboard.
 On a wider screen **Escape** closes what is on top, one thing at a time (a menu, a popover,
 a tool, then a card), and the keyboard goes back to where it was: the search box for a place
-found there, the map for one pressed on it.
+found there, the map for one pressed on it. A place saved leaves the keyboard on its row in
+**Places** (or on the map, with the panel hidden), and **End directions** leaves it on **To**.
 
 The readout at the bottom gives the position of the cross at the centre of the map (with a
 mouse, of the pointer, marked "Pointer"). Choose its format: decimal degrees,

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { PLACE_ICON_NAMES } from "@/lib/map/place-icons";
-import { draftOf, isDraftChanged, type PlaceDraft, PlaceEditor, PlacesList } from "./places";
+import { draftOf, focusSavedPlace, isDraftChanged, type PlaceDraft, PlaceEditor, PlacesList } from "./places";
 
 const marker = (id: string, name: string, extra: Partial<MarkerDto> = {}): MarkerDto => ({
   id,
@@ -392,5 +392,36 @@ describe("a new place on a phone with the keyboard up", () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(onNeedRoom).not.toHaveBeenCalled();
+  });
+});
+
+describe("the keyboard after a place is saved on a wide screen (outpost-6og7)", () => {
+  it("goes to the new place's row once the list has it", async () => {
+    const { rerender } = render(<div />);
+    focusSavedPlace("p1");
+    rerender(
+      <button type="button" data-place-row="p1">
+        Keyboard cairn
+      </button>,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Keyboard cairn" })).toHaveFocus());
+  });
+
+  it("goes to the map when the list is not on screen", async () => {
+    render(
+      <div className="outpost-map">
+        <canvas className="maplibregl-canvas" tabIndex={0} aria-label="Map" />
+      </div>,
+    );
+    focusSavedPlace("p2", 2);
+    await waitFor(() => expect(screen.getByLabelText("Map")).toHaveFocus());
+  });
+
+  it("leaves the keyboard where something else has put it", async () => {
+    render(<input aria-label="Elsewhere" />);
+    screen.getByLabelText("Elsewhere").focus();
+    focusSavedPlace("p3", 2);
+    await new Promise((done) => setTimeout(done, 50));
+    expect(screen.getByLabelText("Elsewhere")).toHaveFocus();
   });
 });
