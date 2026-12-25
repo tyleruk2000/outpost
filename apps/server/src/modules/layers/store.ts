@@ -952,20 +952,35 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
     async releaseDuplicates() {
       forget();
-      const orphans = sqlite
-        .prepare(
-          `SELECT DISTINCT f.collection_id AS owner FROM reference_features f
-           WHERE f.duplicate_of IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reference_features o WHERE o.id = f.duplicate_of)`,
-        )
-        .all() as Array<{ owner: string }>;
-      sqlite
-        .prepare(
-          `UPDATE reference_features SET duplicate_of = NULL
-           WHERE duplicate_of IS NOT NULL AND NOT EXISTS (SELECT 1 FROM reference_features o WHERE o.id = reference_features.duplicate_of)`,
-        )
-        .run();
+      // Every hidden record, a page at a time in the order of the index of what each is hidden under, so that the server
+      // answers between pages: asked at once, SQLite read every record of every set to list the sets (0.45 s on a Mac
+      // beside England's set, outpost-g1h3). Those hidden under a record that is gone are shown again, page by page.
+      const page = sqlite.prepare(
+        `SELECT f.id AS id, f.collection_id AS owner, f.duplicate_of AS duplicateOf,
+           EXISTS (SELECT 1 FROM reference_features o WHERE o.id = f.duplicate_of) AS kept
+         FROM reference_features f INDEXED BY reference_features_duplicate_idx
+         WHERE f.duplicate_of IS NOT NULL AND (f.duplicate_of, f.id) > (?, ?) ORDER BY f.duplicate_of, f.id LIMIT 2000`,
+      );
+      const clear = sqlite.prepare("UPDATE reference_features SET duplicate_of = NULL WHERE id = ?");
+      const owners = new Set<string>();
+      let after: [number, number] = [0, 0];
+      for (;;) {
+        const rows = page.all(...after) as Array<{ id: number; owner: string; duplicateOf: number; kept: number }>;
+        if (rows.length === 0) break;
+        const last = rows.at(-1)!;
+        after = [last.duplicateOf, last.id];
+        const gone = rows.filter((row) => row.kept === 0);
+        if (gone.length > 0) {
+          sqlite.transaction(() => {
+            for (const row of gone) clear.run(row.id);
+          })();
+          for (const row of gone) owners.add(row.owner);
+        }
+        await yieldToEventLoop();
+      }
       forget();
-      for (const { owner } of orphans) if (!store.isHeld(owner)) await findDuplicates(owner);
+      // Each set they are in is checked again, in the order of the sets' ids, as the one query listed them.
+      for (const owner of [...owners].sort()) if (!store.isHeld(owner)) await findDuplicates(owner);
     },
 
     async repairImportDuplicates(signal) {
