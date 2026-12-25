@@ -638,8 +638,9 @@ const circle = (range: SightRange, meters: number, steps = 180): Array<[number, 
  */
 /**
  * `name` (a repeater's callsign) goes with each range's features, so that what is drawn can be told apart. With more
- * than one range drawn, each typical-range circle is labelled with whose it is ("GB3XX: usual reach 8 km", "From
- * here: …" for a point's), so that the circles can be told apart; one alone is named by its card.
+ * than one range drawn, each typical-range circle and each ring's distance is labelled with whose it is ("GB3XX: usual
+ * reach 8 km", "GB3XX: 10 km", "From here: …" for a point's), so that they can be told apart; one alone is named by its
+ * card.
  */
 export function rangesData(ranges: ReadonlyArray<ShownRange>): FeatureCollection {
   const named = ranges.length > 1;
@@ -706,7 +707,9 @@ export function rangeData(range: SightRange | undefined, name = "", owner?: stri
     const top = destinationPoint(range.at, 0, meters);
     features.push({
       type: "Feature",
-      properties: { kind: "ring-label", name, label: `${formatNumber(meters / 1000)} km` },
+      // Beside another range, named for whose it is, as the typical circle is: "10 km" twice, side by side, said nothing of
+      // which ring was whose (outpost-6dsx).
+      properties: { kind: "ring-label", name, label: `${owner ? `${owner}: ` : ""}${formatNumber(meters / 1000)} km` },
       geometry: { type: "Point", coordinates: [top.lon, top.lat] },
     });
   }

@@ -480,7 +480,7 @@ function ShownRangesNotice({
       </div>
       {open ? (
         <div id={keyId} className="grid gap-1 pb-1">
-          <RangeKey typical={typical} reach={reach} />
+          <RangeKey typical={typical} reach={reach} outlined={outlined} />
           <p className="text-micro text-ink-muted">
             {reach ? "Where a handheld should get into each repeater." : "The ground in sight of each repeater."}
             {outlined

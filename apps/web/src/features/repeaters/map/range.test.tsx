@@ -603,6 +603,13 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     ]);
   });
 
+  it("beside a point's range, keys the repeaters' ranges as the edges they are then drawn as, not by colours that are the point's (outpost-6dsx)", () => {
+    render(<RangeKey typical reach outlined />);
+    expect(screen.queryByTestId("reach-bar")).toBeNull();
+    const key = screen.getByRole("list", { name: "What the map shows" });
+    expect(Array.from(key.children).map((item) => item.textContent)).toEqual(["Edge of the reach", "Usual reach", "Distance rings"]);
+  });
+
   it("without a reach, keys the ground in sight as before", () => {
     render(<RangeKey typical={false} />);
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["In sight", "Distance rings"]);
@@ -1157,10 +1164,17 @@ describe("several reaches drawn as one picture", () => {
       expect.stringMatching(/^QZ3EST: usual reach \d+(\.\d)? km$/),
       expect.stringMatching(/^From here: usual reach \d+(\.\d)? km$/),
     ]);
+    // The rings' distances too: "10 km" twice said nothing of whose ring was whose.
+    expect(features.filter((one) => one.properties.kind === "ring-label" && one.properties.name === "QZ3EST")[0]?.properties.label).toMatch(
+      /^QZ3EST: \d+ km$/,
+    );
     // One range alone is named by its card: its circle says only what it is.
     expect(
       rangesData([{ range: west, name: "QZ3WST" }]).features.find((one) => one.properties.kind === "typical-label")?.properties.label,
     ).toMatch(/^Usual reach /);
+    expect(
+      rangesData([{ range: west, name: "QZ3WST" }]).features.find((one) => one.properties.kind === "ring-label")?.properties.label,
+    ).toMatch(/^\d+ km$/);
   });
 });
 
