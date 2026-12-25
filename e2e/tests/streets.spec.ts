@@ -91,7 +91,9 @@ test.describe("street routes", () => {
       const dialog = page.getByRole("dialog", { name: "Keep a map" });
       await expect(dialog.getByRole("heading", { name: "What for United Kingdom?" })).toBeVisible();
       await expect(dialog.getByRole("checkbox", { name: /Walking and cycling/ })).toBeChecked();
-      await expect(dialog.getByText(/source file.*Raspberry Pi 5/).first()).toBeVisible();
+      // Ticked, the build's own time is said once the size is checked, not a rough hour beside it.
+      await expect(dialog.getByText(/source file: downloaded and kept first, then built on this device/).first()).toBeVisible();
+      await expect(dialog.getByText("What building it takes is said once Check size has found the source file's size.")).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();
 
