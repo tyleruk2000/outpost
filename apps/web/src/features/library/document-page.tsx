@@ -330,6 +330,7 @@ export default function DocumentPage() {
         </div>
         {missing ? (
           <ViewerMessage
+            level={1}
             title="This document is not in your library"
             className="bg-page"
             actions={
