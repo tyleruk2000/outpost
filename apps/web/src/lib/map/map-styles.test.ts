@@ -13,6 +13,7 @@ import {
   NIGHT_IMAGERY_PAINT,
   NIGHT_STYLE_NOTE,
   nightRed,
+  overlayTheme,
   parseColour,
   readableAgainst,
   roadClassColour,
@@ -231,6 +232,22 @@ describe("the night map", () => {
     const redness = (colour: string) => parseColour(colour)![0];
     expect(redness(colourOf("o-range-typical"))).toBeGreaterThan(redness(colourOf("o-range-edge")));
     expect(redness(colourOf("o-range-typical"))).toBeGreaterThan(redness(colourOf("o-range-ring")));
+  });
+
+  it("names saved places light on a dark halo, as the dark map under them, in the app's light theme too (outpost-6dsx)", () => {
+    for (const flavour of ["light", "dark"] as const) {
+      const theme = FALLBACK_THEME[flavour];
+      const overlays = {
+        sources: { "o-markers": { type: "geojson", data: { type: "FeatureCollection", features: [] } } as never },
+        layers: overlayLayers(overlayTheme("night", flavour, theme)),
+      };
+      const style = buildStyle(input({ mapStyle: "night", flavour, theme, overlays }));
+      const paint = (style.layers.find((layer) => layer.id === "o-markers-label") as unknown as { paint: Record<string, string> }).paint;
+      // Lighter red words than their halo: in the light theme the names were dark red on bright red over a dark red map.
+      expect(parseColour(paint["text-color"]!)![0], flavour).toBeGreaterThan(parseColour(paint["text-halo-color"]!)![0]);
+    }
+    // Every other style draws them in the theme's own colours.
+    expect(overlayTheme("standard", "light", FALLBACK_THEME.light)).toBe(FALLBACK_THEME.light);
   });
 
   it("draws the range and the walk in the night reds their shading is painted in, the same in either theme", () => {

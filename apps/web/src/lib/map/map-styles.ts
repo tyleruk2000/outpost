@@ -533,9 +533,23 @@ function highContrastVariant(theme: MapTheme, tuned: (flavour: MapFlavour, theme
 /** Satellite imagery in the night style: grey and dim, so that a bright picture does not light the screen. */
 export const NIGHT_IMAGERY_PAINT = { "raster-saturation": -1, "raster-brightness-max": 0.3, "raster-contrast": -0.2 } as const;
 
+/** The night style's map is the dark map made red: the app's own dark colours in its dark theme, else the dark fallback. */
+function nightDark(flavour: MapFlavour, theme: MapTheme): MapTheme {
+  return flavour === "dark" ? theme : { ...theme, ...FALLBACK_THEME.dark, effects: theme.effects };
+}
+
+/**
+ * The colours the overlays (saved places, routes, tools) are drawn in for a style: the theme's, but in the night style the
+ * dark map's, as the map under them is, before `finish` makes them red. In the app's light theme they were the light
+ * colours made red, dark names on a bright red halo over the dark red map: red on red, hard to read (outpost-6dsx).
+ */
+export function overlayTheme(id: MapStyleId | undefined, flavour: MapFlavour, theme: MapTheme): MapTheme {
+  return id === "night" ? nightDark(flavour, theme) : theme;
+}
+
 function nightVariant(flavour: MapFlavour, theme: MapTheme, tuned: (flavour: MapFlavour, theme: MapTheme) => Flavor): StyleVariant {
-  // The dark map, made red. The app's own dark colours when it is in its dark theme, else the dark fallback.
-  const dark: MapTheme = flavour === "dark" ? theme : { ...theme, ...FALLBACK_THEME.dark, effects: theme.effects };
+  // The dark map, made red.
+  const dark = nightDark(flavour, theme);
   // Every other colour keeps only its lightness. The range, its typical-range circle and the walk have reds of their own
   // (tokens `--map-*-night`), the same as the pictures of their shading are painted in (hooks.ts `useShadeColour`), so
   // that the wash and its edge agree: the range's edge 3.2:1 on the land, the typical-range circle the lightest of the

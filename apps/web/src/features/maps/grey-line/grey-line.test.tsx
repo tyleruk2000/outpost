@@ -13,6 +13,7 @@ import { pageGeometry } from "@/lib/pdf/paper";
 import { layoutSheet, sheetBottom, sheetWords } from "@/lib/pdf/sheet";
 import { ThemeProvider } from "@/lib/theme";
 import { LayerSwitches } from "../browse/layers-sheet";
+import { setNightShading } from "../hooks";
 import type { MapEngine } from "../map/engine";
 import { overlayLayers, overlaySources } from "../map/overlays";
 import { mapTools } from "../map-chrome";
@@ -106,6 +107,25 @@ describe("the grey line on the Maps screen", () => {
     fireEvent.click(toggle());
     expect(shadeCount(overlays)).toBe(0);
     expect(screen.queryByRole("region", { name: "Grey line" })).not.toBeInTheDocument();
+  });
+
+  it("keys its shading in the night style's reds while the map is drawn in it (outpost-6dsx)", () => {
+    const { engine } = fakeEngine();
+    localStorage.setItem("outpost.maps.greyLine", "true");
+    render(<Screen engine={engine} />);
+    const day = () => screen.getByText("Day").querySelector<HTMLElement>("[aria-hidden]")!.style.background;
+    // The day's land in the theme's own colour, not red.
+    expect(day()).not.toMatch(/rgb\(\d+, \d+, 0\)$/);
+    act(() => setNightShading(true));
+    try {
+      // The land as the night style draws it: its lightness kept, red (nightRed: green at most 22, no blue).
+      const land = /rgb\((\d+), (\d+), (\d+)\)\s*$/.exec(day());
+      expect(land, day()).not.toBeNull();
+      expect(Number(land![2])).toBeLessThanOrEqual(22);
+      expect(Number(land![3])).toBe(0);
+    } finally {
+      act(() => setNightShading(false));
+    }
   });
 
   it("is reached from the keyboard", async () => {

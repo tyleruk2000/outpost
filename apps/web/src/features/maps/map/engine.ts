@@ -34,6 +34,7 @@ import {
 import { CONTOUR_PROTOCOL } from "@/lib/map/contours";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import { type BoxResult, boxFromCorners, type LatLon, viewBoxes, wrapLongitude } from "@/lib/map/geo";
+import { overlayTheme } from "@/lib/map/map-styles";
 import { arrowNudge } from "@/lib/map/nudge";
 import { buildStyle, countryLabelPoints, SOURCE_IDS, type StyleInput } from "@/lib/map/style";
 import { createTileLoader, TILE_PROTOCOL } from "@/lib/map/tiles";
@@ -507,7 +508,10 @@ export class MapEngine {
       ...this.styleInput,
       overlays: {
         sources: { ...overlaySources(this.overlayData), ...shades.sources },
-        layers: [...shades.layers, ...overlayLayers(this.styleInput.theme)],
+        layers: [
+          ...shades.layers,
+          ...overlayLayers(overlayTheme(this.styleInput.mapStyle, this.styleInput.flavour, this.styleInput.theme)),
+        ],
       },
     });
   }

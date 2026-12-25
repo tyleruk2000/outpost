@@ -14,11 +14,12 @@ import { Input } from "@/components/ui/input";
 import { useClockStyle } from "@/lib/clock";
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import { EMPTY } from "@/lib/map/feature-collection";
-import type { MapTheme } from "@/lib/map/style";
+import { nightRed, overlayTheme } from "@/lib/map/map-styles";
+import type { MapFlavour, MapTheme } from "@/lib/map/style";
 import { readStored } from "@/lib/map/view";
 import { appLocale } from "@/lib/region";
 import { cn } from "@/lib/utils";
-import { useMapTheme } from "../hooks";
+import { useMapTheme, useNightShading } from "../hooks";
 import { clockParts, deviceZone } from "../lib/sun-text";
 import type { MapEngine } from "../map/engine";
 import { mapSurface } from "../ui";
@@ -78,6 +79,16 @@ function Swatch({ theme, steps, className }: { theme: MapTheme; steps: number; c
   );
 }
 
+/**
+ * The colours the shading is drawn in on the map on screen: the theme's, or in the night style the dark map's made red, as
+ * the style draws them. The key's swatches stayed white and grey-blue beside a red map (outpost-6dsx).
+ */
+function shownTheme(theme: MapTheme, flavour: MapFlavour, night: boolean): MapTheme {
+  if (!night) return theme;
+  const dark = overlayTheme("night", flavour, theme);
+  return { ...dark, land: nightRed(dark.land), ink: nightRed(dark.ink), page: nightRed(dark.page) };
+}
+
 /** What the shading and the lines mean. */
 function Key({ theme }: { theme: MapTheme }) {
   return (
@@ -128,7 +139,9 @@ export function GreyLineLegend({
   zone?: string;
   className?: string;
 }) {
-  const { theme } = useMapTheme();
+  const { theme: appTheme, flavour } = useMapTheme();
+  const night = useNightShading();
+  const theme = useMemo(() => shownTheme(appTheme, flavour, night), [appTheme, flavour, night]);
   const style = useClockStyle();
   const [clock, setClock] = useSunClock();
   const device = useMemo(() => zone ?? deviceZone(), [zone]);

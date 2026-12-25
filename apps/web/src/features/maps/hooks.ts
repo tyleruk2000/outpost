@@ -157,6 +157,11 @@ const subscribeNight = (listener: () => void) => {
 };
 const isNightShading = () => nightShading;
 
+/** Whether the map on screen is drawn in the night style, for what draws beside it in the map's colours (a key). */
+export function useNightShading(): boolean {
+  return useSyncExternalStore(subscribeNight, isNightShading, isNightShading);
+}
+
 /** A shading colour as the map on screen draws it: the theme's, or the night style's red for it. */
 function shadeColourOf(which: "range" | "walk", night: boolean): string {
   const { theme } = readMapTheme();
