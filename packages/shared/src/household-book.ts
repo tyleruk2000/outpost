@@ -18,6 +18,7 @@
 
 import type { HouseholdWrite } from "./households.ts";
 import type { ReachAmong, ReachSurroundings } from "./radio-reach.ts";
+import type { StreetsRouteMode } from "./streets.ts";
 import { toblerKmh, WALK_PACES, type WalkPaceId } from "./walk-reach.ts";
 import type { ClimateMonth } from "./weather.ts";
 
@@ -302,6 +303,8 @@ export const BOOK_SOURCES = [
   { id: "radio", label: "radio plans" },
   { id: "repeaters", label: "repeaters" },
   { id: "supplies", label: "supplies and the household" },
+  { id: "maps", label: "offline maps and terrain" },
+  { id: "routes", label: "saved routes" },
 ] as const;
 export type BookSource = (typeof BOOK_SOURCES)[number]["id"];
 export const BOOK_SOURCE_IDS = BOOK_SOURCES.map((source) => source.id) as [BookSource, ...BookSource[]];
@@ -453,7 +456,31 @@ export interface BookJourney {
   walks: BookWalk[];
   /** Towns from the reference layers near the line, to draw on the route page. */
   towns: Array<{ name: string; lat: number; lon: number }>;
+  /**
+   * A route saved under Maps › Routes that sets out from home and ends at the place (each end within
+   * `BOOK_ROUTE_END_METERS`), the most recently changed where there are several: drawn on the journey's page
+   * beside the straight line. Absent or null where none is saved.
+   */
+  route?: BookJourneyRoute | null;
 }
+
+/** How near home and the place a saved route's ends must be for it to be the journey's route. */
+export const BOOK_ROUTE_END_METERS = 1_000;
+
+/** A saved route as the book draws it: its name, how it was planned, and its line, thinned for paper. */
+export interface BookJourneyRoute {
+  id: string;
+  name: string;
+  /** "drive" for a road route; otherwise the way it was planned on streets. */
+  mode: "drive" | StreetsRouteMode;
+  distanceM: number;
+  durationS: number;
+  /** [lon, lat] lines, at most `BOOK_ROUTE_POINTS` points in all. */
+  lines: Array<Array<[number, number]>>;
+}
+
+/** The most points a saved route is drawn with in the book. */
+export const BOOK_ROUTE_POINTS = 600;
 
 /** `GET /api/household-book/facts`: what Outpost holds that the book is made from, read for home now. */
 export interface BookFacts {

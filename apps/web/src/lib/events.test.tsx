@@ -442,6 +442,19 @@ describe("live events", () => {
     expect(FakeEventSource.all).toHaveLength(1);
   });
 
+  it("asks again whether the household book is out of date when a route is saved or a map is removed", async () => {
+    const book = vi.fn(async () => "book");
+    mountReads([[["household-book", "answers"], book]]);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(book).toHaveBeenCalledTimes(1);
+    act(() => FakeEventSource.all[0]!.emit("roads.changed"));
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(book).toHaveBeenCalledTimes(2);
+    act(() => FakeEventSource.all[0]!.emit("collections.changed"));
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(book).toHaveBeenCalledTimes(3);
+  });
+
   it("fetches everything again, from nothing, when the current household changes, and only household lists otherwise", async () => {
     const supplies = vi.fn(async () => "supplies");
     const weather = vi.fn(async () => "weather");

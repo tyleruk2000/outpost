@@ -54,16 +54,27 @@ const invalidations: Record<ServerEventType, string[][]> = {
   "notes.changed": [["notes"], ["search"]],
   // A passage was marked in a document, or its note changed (features/library/highlights).
   "highlights.changed": [["highlights"], ["search"]],
-  // A reference collection held or let go changes what the Learning tab lists as not started.
-  "collections.changed": [["collections"], ["catalog"], ["storage"], ["kiwix"], ["maps"], ["manage"], ["learning", "progress"]],
+  // A reference collection held or let go changes what the Learning tab lists as not started; an offline map or terrain
+  // removed is one the household book may have been made with.
+  "collections.changed": [
+    ["collections"],
+    ["catalog"],
+    ["storage"],
+    ["kiwix"],
+    ["maps"],
+    ["manage"],
+    ["learning", "progress"],
+    ["household-book", "answers"],
+  ],
   "catalog.changed": [["catalog"]],
   "maps.changed": [["maps"], ["collections"], ["household-book", "answers"], ["households"]],
   // A reference pack was installed, updated or removed (features/layers).
   "layers.changed": [["layers"], ["collections"], ["manage"], ["search"]],
   "contacts.changed": [["contacts"], ["search"], ["manage"], ["household-book", "answers"]],
   "repeaters.changed": [["repeaters"], ["search"], ["household-book", "answers"]],
-  // A road network was added, updated or removed, or a road route saved, renamed or deleted (maps/road-route).
-  "roads.changed": [["roads"]],
+  // A road network was added, updated or removed, or a road route saved, renamed or deleted (maps/road-route): a
+  // household book's journey may draw the route.
+  "roads.changed": [["roads"], ["household-book", "answers"]],
   // Streets for routes were built, brought in or removed, or a build moved on (the optional streets service).
   "streets.changed": [["streets"], ["maps"]],
   "imports.changed": [["imports"]],

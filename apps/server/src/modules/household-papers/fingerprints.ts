@@ -23,7 +23,9 @@ export type SourceId =
   | "people"
   | "supplies"
   | "radioPlans"
-  | "repeaters";
+  | "repeaters"
+  | "maps"
+  | "savedRoutes";
 
 /** Which household a fingerprint is for: its id, and the first household's (which keeps the sheets of nobody's household). */
 interface Scope {
@@ -66,6 +68,18 @@ const SOURCES: Record<SourceId, Query[]> = {
     () => ["SELECT count(*) AS n, max(updated_at) AS latest, sum(updated_at) AS total FROM repeaters"],
     () => ["SELECT id, updated_at, data_date FROM repeater_lists ORDER BY id"],
   ],
+  // The offline maps and terrain installed (everyone's): each region's collection, its kind and when it was installed
+  // and built. Whether its drive is connected now is not content: a drive taken out and put back does not call a book old.
+  maps: [
+    (_scope, ctx) => ({
+      rows: ctx.services.maps.tiles
+        .regions()
+        .map((region) => ({ id: region.id, type: region.tileType, installed_at: region.installedAt, build: region.sourceBuild }))
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.type < b.type ? -1 : a.type > b.type ? 1 : 0)),
+    }),
+  ],
+  // Routes saved under Maps › Routes are everyone's; a journey's page draws one that runs from home to the place.
+  savedRoutes: [() => ["SELECT id, updated_at FROM road_routes ORDER BY id"]],
   people: [
     ({ household }) => [
       "SELECT id, updated_at FROM supply_members WHERE id IN (SELECT person_id FROM household_people WHERE household_id = ?) ORDER BY id",

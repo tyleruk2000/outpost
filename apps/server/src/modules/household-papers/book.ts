@@ -44,13 +44,21 @@ const BOOK_READS: Record<Exclude<BookSource, "answers">, SourceId[]> = {
   radio: ["radioPlans"],
   repeaters: ["repeaters"],
   supplies: ["supplies", "people"],
+  maps: ["maps"],
+  routes: ["savedRoutes"],
 };
 
 /**
- * Sources only one section reads: a book made without that section is not old when they change. Repeaters are
+ * Sources only some sections read: a book made without any of them is not old when they change. Repeaters are
  * everyone's and change with every list brought in, so a book with no radio frequencies is not called old by them.
+ * The offline maps and terrain are under the map of home and the meeting points, each journey's map and its ground,
+ * and the repeaters' maps and ranges; a saved route is drawn only on a journey's page.
  */
-const ONLY_IN_SECTION: Partial<Record<BookSource, BookSectionId>> = { repeaters: "frequencies" };
+const ONLY_IN_SECTIONS: Partial<Record<BookSource, BookSectionId[]>> = {
+  repeaters: ["frequencies"],
+  maps: ["places", "journeys", "frequencies"],
+  routes: ["journeys"],
+};
 
 const L = BOOK_LIMITS;
 const itemId = z.string().min(1).max(64);
@@ -210,8 +218,12 @@ export function createBookService(
   const staleOf = (made: BookMade | null, at: Record<BookSource, string>): BookSource[] =>
     made?.fingerprints
       ? BOOK_SOURCE_IDS.filter((id) => {
-          const only = ONLY_IN_SECTION[id];
-          return made.fingerprints![id] !== undefined && made.fingerprints![id] !== at[id] && (!only || made.sections.includes(only));
+          const only = ONLY_IN_SECTIONS[id];
+          return (
+            made.fingerprints![id] !== undefined &&
+            made.fingerprints![id] !== at[id] &&
+            (!only || only.some((section) => made.sections.includes(section)))
+          );
         })
       : [];
 

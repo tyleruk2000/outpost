@@ -20,6 +20,8 @@ import {
 } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { householdBook, weatherCache, weatherPlaces } from "../src/db/schema.ts";
+import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
+import { buildArchive } from "./fixtures/maps/archive.ts";
 import { createTestApp, storeBinderRecord, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
@@ -79,11 +81,13 @@ describe("the book's answers", () => {
       "answers",
       "comms",
       "contacts",
+      "maps",
       "medical",
       "places",
       "plans",
       "radio",
       "repeaters",
+      "routes",
       "supplies",
     ]);
     const saved = await ok<BookResponse>("PUT", "/api/household-book", {
@@ -414,6 +418,110 @@ describe("what the book reads round home", () => {
     expect(slow.hours).toBeCloseTo(fit.hours * 2, 6);
     expect(journey.towns.map((town) => town.name)).toContain("Midway");
     expect(facts.notMeasured).toEqual([{ destinationId: "d2", name: "Nowhere", why: expect.stringMatching(/No saved place/) }]);
+    // No route is saved: the journey has the straight line alone.
+    expect(journey.route).toBeNull();
+  });
+
+  it("gives a journey the route saved from home to its place, and calls a book with journeys older when one changes", async () => {
+    const madeNow = async (sections: string[]) => {
+      const now = await ok<BookResponse>("GET", "/api/household-book");
+      await ok("POST", "/api/household-book/made", { pages: 41, sections, summary: {}, fingerprints: now.fingerprints });
+      expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
+    };
+    const homeId = app.ctx.services.maps.annotations.listMarkers().find((marker) => marker.name === "Home")!.id;
+    const drive = (name: string, from: unknown, to: unknown, line: Array<[number, number]>) => ({
+      name,
+      route: {
+        legs: [],
+        summary: { distanceM: 47_000, durationS: 2_700, countries: ["GB"], crossings: [] },
+        geometry: { type: "MultiLineString", coordinates: [line] },
+        snapped: [],
+        warnings: [],
+        credit: { line: "Test roads" },
+        request: { points: [from, to] },
+        plannedAt: Date.now(),
+        networks: [],
+      },
+    });
+    await madeNow(["journeys"]);
+    // One from somewhere else to the same place, and one from home: only the second is the journey's.
+    await ok(
+      "POST",
+      "/api/roads/routes",
+      drive("From the coast", { lat: 50.8, lon: -1.1 }, { lat: 51.5, lon: -1.6 }, [
+        [-1.1, 50.8],
+        [-1.6, 51.5],
+      ]),
+    );
+    const saved = await ok<{ id: string }>(
+      "POST",
+      "/api/roads/routes",
+      // From the home marker, to a point 300 m from Gran's.
+      drive("To Gran's by the A420", { placeId: homeId, name: "Home" }, { lat: 51.5027, lon: -1.6 }, [
+        [-1, 51.5],
+        [-1.3, 51.56],
+        [-1.6, 51.5027],
+      ]),
+    );
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["routes"]);
+    const journey = (await ok<BookFacts>("GET", "/api/household-book/facts")).journeys[0]!;
+    expect(journey.route).toEqual({
+      id: saved.id,
+      name: "To Gran's by the A420",
+      mode: "drive",
+      distanceM: 47_000,
+      durationS: 2_700,
+      lines: [
+        [
+          [-1, 51.5],
+          [-1.3, 51.56],
+          [-1.6, 51.5027],
+        ],
+      ],
+    });
+    // A book with no journeys in it is not older for a route.
+    await madeNow(["situations"]);
+    await ok("DELETE", `/api/roads/routes/${saved.id}`);
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
+    expect((await ok<BookFacts>("GET", "/api/household-book/facts")).journeys[0]!.route).toBeNull();
+  });
+
+  it("calls a book with maps in it older when an offline map or terrain is installed or removed", async () => {
+    const madeNow = async (sections: string[]) => {
+      const now = await ok<BookResponse>("GET", "/api/household-book");
+      await ok("POST", "/api/household-book/made", { pages: 41, sections, summary: {}, fingerprints: now.fingerprints });
+      expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
+    };
+    const location = app.ctx.services.storage.getDefault();
+    const install = async (name: string, tileType: "vector" | "terrain") => {
+      const archive = buildArchive({
+        tiles: [{ z: 0, x: 0, y: 0, data: Buffer.from(name) }],
+        bounds: [-2, 51, 0, 52],
+        tileType: tileType === "vector" ? TileType.Mvt : TileType.Png,
+        tileCompression: Compression.None,
+      });
+      const relPath = `imports/${name}.pmtiles`;
+      fs.mkdirSync(path.join(location.path, "imports"), { recursive: true });
+      fs.writeFileSync(path.join(location.path, relPath), archive.bytes);
+      const imported = await app.api("POST", "/api/maps/import", { locationId: location.id, relPath, name, tileType });
+      expect(imported.status).toBe(200);
+      return app.ctx.services.maps.tiles.regions().find((region) => region.name === name)!;
+    };
+    for (const sections of [["journeys"], ["places"], ["frequencies"]]) {
+      await madeNow(sections);
+      const region = await install(`map-for-${sections[0]}`, "vector");
+      expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["maps"]);
+      await madeNow(sections);
+      await ok("DELETE", `/api/collections/${region.id}`, { deleteFiles: true });
+      expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["maps"]);
+    }
+    await madeNow(["journeys"]);
+    await install("hills", "terrain");
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["maps"]);
+    // A book with no map in it is not older for one.
+    await madeNow(["situations", "water"]);
+    await install("more-hills", "terrain");
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
   });
 });
 

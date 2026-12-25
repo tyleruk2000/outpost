@@ -1,7 +1,8 @@
 /**
  * A journey drawn for the book: the straight line from home to the place the household
  * would go to, each night's stop numbered along it, and the towns of the reference layers
- * near it, with north and a scale. Not a map: a drawing to hold beside a map, which says
+ * near it, with north and a scale, and the route saved from home to the place where there
+ * is one, bold in ink under the line. Not a map: a drawing to hold beside a map, which says
  * what it is. Laid out on a plane round the middle of the line (east and north in
  * kilometres), which is near enough true for the few hundred kilometres a walk can be.
  */
@@ -29,7 +30,8 @@ export function routeDrawing(
   });
   const points = [toKm(home.lat, home.lon), toKm(journey.lat, journey.lon), ...stops.map((stop) => toKm(stop.lat, stop.lon))];
   const towns = journey.towns.map((town) => ({ ...town, at: toKm(town.lat, town.lon) }));
-  const all = [...points, ...towns.map((town) => town.at)];
+  const saved = (journey.route?.lines ?? []).filter((line) => line.length >= 2).map((line) => line.map(([lon, lat]) => toKm(lat, lon)));
+  const all = [...points, ...towns.map((town) => town.at), ...saved.flat()];
   const minX = Math.min(...all.map((point) => point.x));
   const maxX = Math.max(...all.map((point) => point.x));
   const minY = Math.min(...all.map((point) => point.y));
@@ -55,6 +57,13 @@ export function routeDrawing(
       { kind: "text", x: p.x + 4, y: p.y - 4, text: town.name, size: 7, color: MUTED },
     );
   }
+  // The saved route under the line, as the route card draws a route: bold, in ink.
+  for (const line of saved)
+    for (let index = 1; index < line.length; index += 1) {
+      const from = at(line[index - 1]!);
+      const to = at(line[index]!);
+      items.push({ kind: "line", x1: from.x, y1: from.y, x2: to.x, y2: to.y, color: INK, width: 2.4 });
+    }
   const start = at(points[0]!);
   const end = at(points[1]!);
   items.push({ kind: "line", x1: start.x, y1: start.y, x2: end.x, y2: end.y, color: LINE, width: 1.6 });
@@ -118,7 +127,10 @@ export function routeDrawing(
       kind: "text",
       x: frame.x + frame.width - 10,
       y: sy + 3,
-      text: "A straight line, not a road: a drawing to use with a map",
+      text:
+        saved.length > 0
+          ? "Thin, the straight line; bold, the saved route: a drawing to use with a map"
+          : "A straight line, not a road: a drawing to use with a map",
       size: 7,
       color: MUTED,
       anchor: "end",

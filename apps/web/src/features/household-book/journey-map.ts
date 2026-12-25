@@ -1,7 +1,9 @@
 /**
  * The map of a journey in the household book: the offline map installed on this device,
  * the full width of the text, with the straight line from home to the place the household
- * would go to drawn over it, both ends named and each night's stop numbered. The frame,
+ * would go to drawn over it, both ends named and each night's stop numbered, and under the
+ * line the route saved from home to the place where there is one, drawn as the route card
+ * draws a route (bold ink on a white casing). The frame,
  * the scale bar and north are the nuclear, binder and repeater maps' own
  * (`mapFigureBlock`), and the picture under it is drawn by the same off-screen map
  * (journey-gather.ts).
@@ -39,6 +41,8 @@ export interface JourneyRoute {
 export const JOURNEY_MAPS_MOST = 12;
 /** The least a journey's map is high, in points, however full its page. */
 export const JOURNEY_MAP_LEAST_HEIGHT = 200;
+/** How much lower the least is for a journey with a saved route drawn: its key row and words take the room. */
+const ROUTED_LESS = 40;
 /** The least it is high where the page has the room: lower than this, a map of a journey running east or west shows too little ground beside it. */
 export const JOURNEY_MAP_USUAL_HEIGHT = 290;
 /** The least ground a map shows across: about 3 km, so that a walk to the next street still has a map round it. */
@@ -70,17 +74,37 @@ export function shortName(name: string, letters = LABEL_LETTERS): string {
  * each night, the vehicles, the key and caption), and less the section's title and its
  * note on the first journey's page.
  */
-export function journeyMapMostHeight(input: { paper: "a4" | "letter"; first: boolean; nights: number; vehicles: number }): number {
+export function journeyMapMostHeight(input: {
+  paper: "a4" | "letter";
+  first: boolean;
+  nights: number;
+  vehicles: number;
+  /** A saved route is drawn: a row more in the key, and a longer caption. */
+  routed?: boolean;
+}): number {
   const page = input.paper === "letter" ? 684 : 734;
   const rest =
-    342 + Math.max(0, input.nights - 2) * 15 + input.nights * 1.5 + Math.max(0, input.vehicles - 1) * 14 + (input.first ? 148 : 0);
-  return Math.max(JOURNEY_MAP_LEAST_HEIGHT, Math.min(360, Math.floor(page - rest)));
+    342 +
+    Math.max(0, input.nights - 2) * 15 +
+    input.nights * 1.5 +
+    Math.max(0, input.vehicles - 1) * 14 +
+    (input.first ? 148 : 0) +
+    (input.routed ? ROUTED_LESS : 0);
+  // A saved route's key row and words come out of the map on the fullest page: lower, but never less than a map can be read.
+  return Math.max(JOURNEY_MAP_LEAST_HEIGHT - (input.routed ? ROUTED_LESS : 0), Math.min(360, Math.floor(page - rest)));
 }
 
-/** The ground a journey's map shows: home, the place and the night stops, with a margin, in the shape of the picture. */
+/** The points of the saved route drawn on a journey, where it has one. */
+export const savedRoutePoints = (journey: BookJourney): Array<{ lat: number; lon: number }> =>
+  (journey.route?.lines ?? []).flat().map(([lon, lat]) => ({ lat, lon }));
+
+/** The ground a journey's map shows: home, the place, the night stops and any saved route, with a margin, in the shape of the picture. */
 export function journeyMapBbox(route: JourneyRoute, aspect?: number): Bbox {
   const { home, journey } = route;
-  const points = [home, journey, ...route.stops].map((point) => ({ lat: point.lat, lon: near(point.lon, home.lon) }));
+  const points = [home, journey, ...route.stops, ...savedRoutePoints(journey)].map((point) => ({
+    lat: point.lat,
+    lon: near(point.lon, home.lon),
+  }));
   const lats = points.map((point) => point.lat);
   const lons = points.map((point) => point.lon);
   const [south, north, west, east] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
@@ -174,6 +198,18 @@ export function journeyMapSvg(input: JourneyFigureInput): {
   const clip = `jc-${journey.destinationId.replace(/[^A-Za-z0-9_-]/g, "")}`;
   out.push(`<g clip-path="url(#${clip})">`);
 
+  // The saved route, under the line: as the route card draws a route, bold ink on a white casing, so the two read
+  // apart in grey (outpost-61zt).
+  const saved = (journey.route?.lines ?? [])
+    .filter((each) => each.length >= 2)
+    .map((each) => `M${each.map(([lon, lat]) => at(lat, lon).map(round).join(",")).join(" L")}`)
+    .join(" ");
+  if (saved)
+    out.push(
+      `<path d="${saved}" fill="none" stroke="${C.paper}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`,
+      `<path data-route="${escapeSvg(journey.route!.id)}" d="${saved}" fill="none" stroke="${C.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+    );
+
   // The line: the great circle the stops were placed along, which on a long journey is not straight on the map.
   const samples = 48;
   const line = Array.from({ length: samples + 1 }, (_, index) => {
@@ -215,7 +251,10 @@ export function journeyMapSvg(input: JourneyFigureInput): {
   ];
   // The line counts as marks to keep clear of, a little square at a time.
   const lineBoxes = line.filter((_, index) => index % 2 === 0).map(([x, y]) => markBox(x, y, 3));
-  const labels = placeLabels(wanted, box, [...markBoxes, ...lineBoxes]);
+  const routeBoxes = savedRoutePoints(journey)
+    .filter((_, index, all) => index % Math.max(1, Math.ceil(all.length / 48)) === 0)
+    .map((point) => markBox(...at(point.lat, point.lon), 3));
+  const labels = placeLabels(wanted, box, [...markBoxes, ...lineBoxes, ...routeBoxes]);
   out.push(...labels.map(labelSvg));
   out.push("</g>");
 
@@ -230,6 +269,14 @@ export function journeyMapSvg(input: JourneyFigureInput): {
       mark: `<line x1="0" y1="-3" x2="16" y2="-3" stroke="${C.act}" stroke-width="2"/>`,
       words: "The straight line, not the way on the ground",
     },
+    ...(saved
+      ? [
+          {
+            mark: `<line x1="0" y1="-3" x2="16" y2="-3" stroke="${C.ink}" stroke-width="3"/>`,
+            words: "The saved route",
+          },
+        ]
+      : []),
     ...(route.stops.length > 0
       ? [
           {

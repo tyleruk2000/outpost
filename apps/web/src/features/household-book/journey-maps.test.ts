@@ -7,6 +7,7 @@
 import {
   type BookFacts,
   type BookJourney,
+  type BookJourneyRoute,
   type BookStop,
   DEFAULT_BOOK_ANSWERS,
   greatCirclePoint,
@@ -23,12 +24,14 @@ import {
   JOURNEY_MAP_LEAST_HEIGHT,
   JOURNEY_MAP_USUAL_HEIGHT,
   JOURNEY_MAPS_MOST,
+  journeyMapBbox,
   journeyMapFrame,
   journeyMapMostHeight,
   journeyMapSvg,
   shortName,
 } from "./journey-map";
 import { fixtureDraw } from "./journey-map-fixture";
+import { routeDrawing } from "./route-drawing";
 
 /** A made-up home on the made-up island the tests use, and places `east` and `north` kilometres from it. */
 const HOME = { name: "Home", lat: 52.4, lon: -1.9, country: "GB" };
@@ -101,6 +104,28 @@ const EAST = journey("d-east", "Aunt Vesna's", off(42, 2), 1);
 const NORTH = journey("d-north", "The bothy", off(4, 310), 6);
 const FAR = journey("d-far", "Cousin Tam's", off(-520, 640), 9);
 
+/** A journey with a route saved from home to its place: by road unless said, bowing `bow` km north of the line at its middle. */
+function withRoute(each: BookJourney, bow = 6, mode: BookJourneyRoute["mode"] = "drive", name = "By the A420"): BookJourney {
+  const middle = greatCirclePoint(HOME, each, 0.5);
+  return {
+    ...each,
+    route: {
+      id: `route-${each.destinationId}`,
+      name,
+      mode,
+      distanceM: Math.round(each.distanceMeters * 1.3),
+      durationS: 3_000,
+      lines: [
+        [
+          [HOME.lon, HOME.lat],
+          [middle.lon, middle.lat + bow / 111.32],
+          [each.lon, each.lat],
+        ],
+      ],
+    },
+  };
+}
+
 describe("a journey's frame", () => {
   const FIJI = { name: "Home", lat: -17.8, lon: 178.4, country: "FJ" };
   const across = journey("d-across", "The other island", { lat: -16.9, lon: -179.6 }, 1, FIJI);
@@ -170,6 +195,23 @@ describe("a journey's frame", () => {
     }
   });
 
+  it("draws a saved route under the line, bold in ink, in the key, and takes in all of it", () => {
+    const most = journeyMapMostHeight({ paper: "a4", first: false, nights: 1, vehicles: 1, routed: true });
+    const plain = journeyMapSvg({ route: routeOf(EAST), map: null, measure: MEASURE, mostHeight: most });
+    expect(plain.svg).not.toContain("data-route");
+    expect(plain.svg).not.toContain("The saved route");
+    // Bowed 30 km north of a line about 42 km long: the map is deeper to hold it.
+    const routed = withRoute(EAST, 30);
+    const drawn = journeyMapSvg({ route: routeOf(routed), map: null, measure: MEASURE, mostHeight: most });
+    expect(drawn.svg).toContain('data-route="route-d-east"');
+    expect(drawn.svg).toContain("The saved route");
+    // Under the straight line, so the line stays on top.
+    expect(drawn.svg.indexOf("data-route")).toBeLessThan(drawn.svg.indexOf("data-line"));
+    const top = journeyMapBbox(routeOf(routed))[3];
+    expect(top).toBeGreaterThan(greatCirclePoint(HOME, EAST, 0.5).lat + 30 / 111.32);
+    expect(top).toBeGreaterThan(journeyMapBbox(routeOf(EAST))[3]);
+  });
+
   it("leaves less height for the map on the first journey's page, for more nights and more vehicles, and on US Letter", () => {
     const base = { paper: "a4" as const, first: false, nights: 6, vehicles: 1 };
     const height = journeyMapMostHeight(base);
@@ -177,6 +219,11 @@ describe("a journey's frame", () => {
     expect(journeyMapMostHeight({ ...base, nights: 9 })).toBeLessThan(height);
     expect(journeyMapMostHeight({ ...base, vehicles: 4 })).toBeLessThan(height);
     expect(journeyMapMostHeight({ ...base, paper: "letter" })).toBeLessThan(height);
+    expect(journeyMapMostHeight({ ...base, routed: true })).toBeLessThan(height);
+    // A saved route's key and words come out of the map on the fullest page, to a little lower than the least.
+    expect(journeyMapMostHeight({ paper: "letter", first: true, nights: 30, vehicles: 9, routed: true })).toBe(
+      JOURNEY_MAP_LEAST_HEIGHT - 40,
+    );
     expect(journeyMapMostHeight({ paper: "letter", first: true, nights: 30, vehicles: 9 })).toBe(JOURNEY_MAP_LEAST_HEIGHT);
   });
 });
@@ -448,6 +495,37 @@ describe("a journey's page in the book", () => {
     expect(words).not.toContain("Map: Home to");
   });
 
+  it("keys the saved route on the map, and gives it with how long it is and takes as the route by road", async () => {
+    const book = await bookWithMaps([withRoute(EAST)], "a4", [region(WORLD)]);
+    const words = contentText(book.document.content);
+    expect(words).toContain("It is not a route: the way on the ground is longer. Night stops: 1, ");
+    expect(words).toContain(
+      "Your route by road is the one saved as “By the A420”: 55 km, about 50 min of driving with no stops. Keep a paper road map with this book, and agree a second route.",
+    );
+    expect(words).not.toContain("The roads are not known to Outpost.");
+    // The summary the next book compares itself with is as it was.
+    expect(book.summary.journeys).toEqual(["Aunt Vesna's: 42 km"]);
+  });
+
+  it("draws a saved walk on the drawing where there is no map, and keeps the roads' words for one not driven", () => {
+    const book = makeBook(
+      bookInputs([withRoute(EAST, 6, "walk", "Over the hill")], { journeyMaps: {}, journeyMapsMissing: { "d-east": NO_MAP_INSTALLED } }),
+    );
+    const words = contentText(book.document.content);
+    expect(words).toContain(
+      "with the night stops and towns near it. The bold line is the route saved as “Over the hill”: 55 km, about 50 min of walking with no stops.",
+    );
+    expect(words).toContain("The roads are not known to Outpost.");
+    expect(words).not.toContain("Your route by road");
+    const items = routeDrawing(routeOf(withRoute(EAST)), { x: 0, y: 0, width: 400, height: 260 });
+    expect(items.filter((item) => item.kind === "line" && item.width === 2.4)).toHaveLength(2);
+    expect(items.some((item) => item.kind === "text" && item.text.startsWith("Thin, the straight line; bold, the saved route"))).toBe(true);
+    const plain = routeDrawing(routeOf(EAST), { x: 0, y: 0, width: 400, height: 260 });
+    expect(plain.some((item) => item.kind === "text" && item.text === "A straight line, not a road: a drawing to use with a map")).toBe(
+      true,
+    );
+  });
+
   it("is as it was, with the drawing and no words about a map, when no map was asked for", () => {
     const words = contentText(makeBook(bookInputs([EAST])).document.content);
     expect(words).toContain("A drawing of the straight line from home to Aunt Vesna's");
@@ -525,6 +603,25 @@ describe("a journey's page in the book", () => {
     },
     120_000,
   );
+
+  it("keeps every journey with a saved route on a page of its own on US Letter, the route's key and words with it", async () => {
+    const routed = SEVEN.map((each) =>
+      withRoute(each, Math.max(1, each.distanceMeters / 8000), "drive", "The long way round by the coast road"),
+    );
+    const book = await bookWithMaps(routed, "letter", [region([-11, 49, 3, 61])]);
+    const printed = await renderPdf(book.document);
+    writeSample("journey-maps-routes-letter", printed.bytes);
+    const pages = await pagesOf(printed.bytes);
+    const first = pages.findIndex((page) => page.includes("How these are worked out"));
+    for (const [index, each] of routed.entries()) {
+      const page = pages[first + index]!;
+      expect(page, each.name).toContain(each.destinationId === "d-rtl" ? "To " : `To ${each.name}`);
+      expect(page, each.name).toContain("The saved route");
+      expect(page, each.name).toContain("Your route by road is the one saved as");
+      expect(page, each.name).toContain("The small car: about 250 km");
+    }
+    expect(pages.filter((page) => page.includes("Your route by road is the one saved as"))).toHaveLength(routed.length);
+  }, 120_000);
 
   it.runIf(process.env.OUTPOST_PRINT_SAMPLES)(
     "writes a sample to look at: a region that covers only some of the journeys",

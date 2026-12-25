@@ -3,18 +3,22 @@
  * the nearest help and the places to keep away from in the installed reference layers,
  * the flood and planning zones that hold the current household's home, the climate kept for home (with the wind's
  * average direction), and, for each place the household would go to, the straight line
- * there with the ground along it from installed terrain and where each day's walking ends.
+ * there with the ground along it from installed terrain and where each day's walking ends,
+ * and the route saved under Maps › Routes from home to the place, where one is.
  *
  * Read from what is held and nothing else: no source is asked anything. Where something
  * is not held the answer says so (`held: false`, a null), and the book says how to get it.
  */
 import {
+  BOOK_ROUTE_END_METERS,
+  BOOK_ROUTE_POINTS,
   BOOK_WALK_PACES,
   type BookAnswers,
   type BookArea,
   type BookClimate,
   type BookFacts,
   type BookJourney,
+  type BookJourneyRoute,
   type BookPlace,
   type BookPlaceGroup,
   type BookWalk,
@@ -25,6 +29,7 @@ import {
   MAX_SIGHT_PATH_METERS,
   type NearestHit,
   type ReferenceLayerId,
+  type SavedRouteResult,
   walkLine,
   walkPaceOf,
 } from "@outpost/shared";
@@ -86,6 +91,36 @@ const KEEP_AWAY: GroupSpec[] = [
 
 /** How far apart the samples of a line are when no terrain is read: only for placing the stops. */
 const FLAT_STEP_METERS = 500;
+
+/** A saved route's two ends, as asked when it was planned: a point, or a saved place where it still is. */
+function routeEnds(
+  route: SavedRouteResult,
+  markers: ReadonlyArray<{ id: string; lat: number; lon: number }>,
+): [{ lat: number; lon: number }, { lat: number; lon: number }] | null {
+  const points = route.request?.points ?? [];
+  const where = (point: (typeof points)[number] | undefined) => {
+    if (!point) return null;
+    if ("placeId" in point) return markers.find((marker) => marker.id === point.placeId) ?? null;
+    return Number.isFinite(point.lat) && Number.isFinite(point.lon) ? { lat: point.lat, lon: point.lon } : null;
+  };
+  const first = where(points[0]);
+  const last = where(points.at(-1));
+  return first && last ? [first, last] : null;
+}
+
+/** A route's lines with no more than `most` points in all, each line keeping its two ends. */
+export function thinLines(lines: Array<Array<[number, number]>>, most: number): Array<Array<[number, number]>> {
+  const all = lines.reduce((sum, line) => sum + line.length, 0);
+  if (all <= most) return lines.map((line) => line.map(([lon, lat]) => [lon, lat] as [number, number]));
+  const every = all / Math.max(2, most - 2 * lines.length);
+  return lines.map((line) => {
+    const kept: Array<[number, number]> = [];
+    for (let index = 0; index < line.length; index += 1)
+      if (index === 0 || index === line.length - 1 || Math.floor(index / every) !== Math.floor((index - 1) / every))
+        kept.push(line[index]!);
+    return kept;
+  });
+}
 
 const toPlace = (hit: NearestHit): BookPlace => ({
   name: hit.name,
@@ -181,12 +216,60 @@ export function createBookFacts(ctx: AppContext) {
     return best ? { name: best.name, meters: best.distanceMeters, lat: best.lat, lon: best.lon } : null;
   }
 
+  /** The routes saved under Maps › Routes, newest change first, each with its ends; none where they cannot be read. */
+  function savedRoutes(markers: ReadonlyArray<{ id: string; lat: number; lon: number }>) {
+    const out: Array<{ ends: [{ lat: number; lon: number }, { lat: number; lon: number }]; route: BookJourneyRoute }> = [];
+    let summaries: ReturnType<typeof ctx.services.roads.savedRoutes> = [];
+    try {
+      summaries = ctx.services.roads.savedRoutes();
+    } catch {
+      return out;
+    }
+    for (const summary of summaries) {
+      try {
+        const saved = ctx.services.roads.savedRoute(summary.id).route;
+        const ends = routeEnds(saved, markers);
+        const lines = saved.geometry?.coordinates ?? [];
+        if (!ends || lines.every((line) => line.length < 2)) continue;
+        out.push({
+          ends,
+          route: {
+            id: summary.id,
+            name: summary.name,
+            mode: summary.mode,
+            distanceM: summary.distanceM,
+            durationS: summary.durationS,
+            lines: thinLines(
+              lines.filter((line) => line.length >= 2),
+              BOOK_ROUTE_POINTS,
+            ),
+          },
+        });
+      } catch {
+        // A saved route that cannot be read (kept by an older Outpost, or edited by hand) is passed over.
+      }
+    }
+    return out;
+  }
+
+  /** The saved route from home to a place: the first (the most recently changed) with each end near enough. */
+  function routeTo(
+    routes: ReturnType<typeof savedRoutes>,
+    home: { lat: number; lon: number },
+    to: { lat: number; lon: number },
+  ): BookJourneyRoute | null {
+    const near = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
+      haversineMeters(a.lat, a.lon, b.lat, b.lon) <= BOOK_ROUTE_END_METERS;
+    return routes.find((each) => near(each.ends[0], home) && near(each.ends[1], to))?.route ?? null;
+  }
+
   async function journey(
     destination: { id: string; name: string },
     home: { lat: number; lon: number },
     to: { lat: number; lon: number },
     hoursPerDay: number,
     held: Set<string>,
+    route: BookJourneyRoute | null,
   ): Promise<BookJourney> {
     const distance = haversineMeters(home.lat, home.lon, to.lat, to.lon);
     let heights: Array<number | null> = [];
@@ -268,6 +351,7 @@ export function createBookFacts(ctx: AppContext) {
       ground,
       walks,
       towns,
+      route,
     };
   }
 
@@ -293,6 +377,7 @@ export function createBookFacts(ctx: AppContext) {
     const held = heldLayers();
     const journeys: BookJourney[] = [];
     const notMeasured: BookFacts["notMeasured"] = [];
+    const routes = answers.destinations.length > 0 ? savedRoutes(markers) : [];
     for (const destination of answers.destinations) {
       let to: { lat: number; lon: number } | null = null;
       const marker = destination.markerId ? markers.find((each) => each.id === destination.markerId) : undefined;
@@ -314,7 +399,7 @@ export function createBookFacts(ctx: AppContext) {
         });
         continue;
       }
-      journeys.push(await journey(destination, home, to, answers.walkHoursPerDay, held));
+      journeys.push(await journey(destination, home, to, answers.walkHoursPerDay, held, routeTo(routes, home, to)));
     }
     return {
       home,

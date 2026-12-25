@@ -1,5 +1,5 @@
 /** The household book's section “Journeys”. */
-import { type BookJourney, metresWords, WALK_PACES } from "@outpost/shared";
+import { type BookJourney, type BookJourneyRoute, metresWords, roadDistanceText, roadDurationText, WALK_PACES } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { bullets, callout, dataTable, figure, heading, label, note, para, sheetItemsToSvg, twoColumns } from "@/lib/print-kit";
 import { journeyFigure, journeyMapMostHeight } from "../journey-map";
@@ -31,6 +31,26 @@ export function journeys(c: Context): Section {
   return { subtitle, content };
 }
 
+/** How a saved route was planned, for the words beside it. */
+const ROUTE_WAY: Record<BookJourneyRoute["mode"], string> = {
+  drive: "driving",
+  "drive-door": "driving",
+  walk: "walking",
+  cycle: "cycling",
+};
+
+/** How long a saved route is and takes, as words: "55 km, about 50 min of driving with no stops". */
+function routeLength(route: BookJourneyRoute): string {
+  return `${roadDistanceText(route.distanceM)}, about ${roadDurationText(route.durationS)} of ${ROUTE_WAY[route.mode]} with no stops`;
+}
+
+const driven = (route: BookJourneyRoute) => route.mode === "drive" || route.mode === "drive-door";
+
+/** A walk or a ride saved from home to the place, in the words under the map or drawing (a drive is under "By car"). */
+export function savedRouteWords(route: BookJourneyRoute): string {
+  return driven(route) ? "" : `The bold line is the route saved as “${route.name}”: ${routeLength(route)}.`;
+}
+
 function journeyContent(c: Context, journey: BookJourney, summary: string[], index: number): Content[] {
   const home = c.facts.home!;
   const homeName = home.name || "Home";
@@ -52,12 +72,15 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], ind
   const stops = fit?.stops ?? [];
   const nights = stops.length > 0 ? ` Night stops: ${stops.map((stop) => `${stop.day}, ${at4(stop.lat, stop.lon)}`).join("; ")}.` : "";
   const map = c.journeyMaps?.[journey.destinationId] ?? null;
+  const saved = journey.route ?? null;
+  const routeWords = saved && savedRouteWords(saved) ? ` ${savedRouteWords(saved)}` : "";
   // What the page has room for, so that the whole journey stays on it.
   const mostHeight = journeyMapMostHeight({
     paper: c.answers.paper,
     first: index === 0,
     nights: stops.length,
     vehicles: c.answers.vehicles.length,
+    routed: saved !== null,
   });
   if (map) {
     // The offline map installed on this device, with the line over it.
@@ -69,7 +92,7 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], ind
           measure: c.measure,
           mostHeight,
         },
-        `The straight line from ${homeName} to ${journey.name} on the offline map installed on this Outpost. It is not a route: the way on the ground is longer.${nights}${map.uncovered ? ` ${map.uncovered}` : ""}${map.credits ? ` Map: ${map.credits}.` : ""}`,
+        `The straight line from ${homeName} to ${journey.name} on the offline map installed on this Outpost. It is not a route: the way on the ground is longer.${routeWords}${nights}${map.uncovered ? ` ${map.uncovered}` : ""}${map.credits ? ` Map: ${map.credits}.` : ""}`,
       ),
     );
   } else {
@@ -83,7 +106,7 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], ind
     content.push(
       figure(sheetItemsToSvg(items, { x: 0, y: 0, width: c.measure, height }), {
         width: c.measure,
-        caption: `A drawing of the straight line from home to ${journey.name}, with the night stops and towns near it.${nights}`,
+        caption: `A drawing of the straight line from home to ${journey.name}, with the night stops and towns near it.${routeWords}${nights}`,
       }),
     );
   }
@@ -126,7 +149,11 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], ind
   });
   content.push(
     label("By car"),
-    para("The roads are not known to Outpost. Keep a paper road map with this book, and agree a route and a second one."),
+    para(
+      saved && driven(saved)
+        ? `Your route by road is the one saved as “${saved.name}”: ${routeLength(saved)}. Keep a paper road map with this book, and agree a second route.`
+        : "The roads are not known to Outpost. Keep a paper road map with this book, and agree a route and a second one.",
+    ),
     ...(cars.length > 0 ? [bullets(cars)] : []),
   );
   return content;

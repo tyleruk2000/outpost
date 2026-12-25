@@ -427,9 +427,11 @@ entry below says so where it applies; in short:
   screen and on paper; it replaces none of the household's own words.
 - **The household book.** A printed book for a household. Each place you would go to has
   a page with the straight line from home drawn on the offline map, on A4 and US Letter;
-  where no offline map covers the journey the page says so. Its repeater maps show where
-  a handheld should get in, with the same **Surroundings** choice as the map, and Home
-  says when the book is older than the repeaters.
+  where no offline map covers the journey the page says so. A route saved under
+  **Maps › Routes** from home to the place is drawn bold beside the line, and a drive's
+  length and time are given under **By car**. Its repeater maps show where a handheld
+  should get in, with the same **Surroundings** choice as the map, and Home says when the
+  book is older than the repeaters, the offline maps and terrain, or the saved routes.
 - **Nuclear preparedness.** An educational effects simulator over the offline map, from
   Glasstone and Dolan (1977), each figure cited and rounded to two significant figures.
   People inside each ring come from WorldPop, rounded, and are not a prediction of harm.

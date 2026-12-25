@@ -37,6 +37,7 @@ export function journeyRoutes(
         first: index === 0,
         nights: stops.length,
         vehicles: answers.vehicles.length,
+        routed: (journey.route ?? null) !== null,
       }),
     };
   });
