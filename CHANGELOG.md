@@ -443,6 +443,10 @@ entry below says so where it applies; in short:
   own, and list the other's as such.
 - **Protected backups**, encrypted to a public key with a passphrase. Outpost keeps
   nothing that opens them.
+- **Take everything out**: one zip of your things in open formats, sized from what is
+  stored before it starts and checked for room, the data folder's too when it is made
+  for downloading. Routes are written one at a time, so long recordings take no more
+  memory than one of them.
 - **Portable drives.** A standalone Outpost written to a removable drive: the app, Node
   runtimes, launchers for macOS, Windows and Linux, and the content you choose, updated
   in place. The reader for reference collections is for macOS and Linux; on Windows

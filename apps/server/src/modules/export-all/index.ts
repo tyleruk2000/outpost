@@ -13,14 +13,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import type { ExportStartRequest } from "@outpost/shared";
 import {
   EXPORT_FOLDER,
   EXPORT_SECTIONS,
   type ExportEstimate,
   type ExportResult,
   type ExportSection,
+  type ExportStartRequest,
   type ExportStatus,
+  formatBytes,
 } from "@outpost/shared";
 import { ZipArchive } from "archiver";
 import type { FastifyInstance } from "fastify";
@@ -29,8 +30,10 @@ import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
+import { statfs } from "../../core/free-space.ts";
 import { entryExists, placeWithoutReplacing, resolveInside } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { storageWriteStream, type WritePlace } from "../../core/synced-write.ts";
 import { VERSION } from "../../core/version.ts";
 import { addEntry } from "../notes/export.ts";
@@ -121,6 +124,21 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
     }
   }
 
+  /**
+   * The data folder holds the live database: an export kept there for downloading must leave
+   * it room. The export before it is kept until this one is whole, so it does not count as free.
+   */
+  async function assertRoomForDownload(bytes: number): Promise<void> {
+    const space = await statfs(downloads).catch(() => undefined);
+    if (!space) return;
+    const free = space.bavail * space.bsize;
+    if (free >= bytes + SPACE_RESERVE_BYTES) return;
+    throw new PermanentJobError(
+      `There is not room for this export in Outpost's data folder: it needs about ${formatBytes(bytes)}, and ${formatBytes(Math.max(0, free))} is free once room is kept for the database. Export to a storage location instead, choose fewer things, or free some space.`,
+      "insufficient_space",
+    );
+  }
+
   ctx.jobs.register<RunPayload>(EXPORT_JOB, {
     queue: QUEUE,
     access: "anyone",
@@ -150,6 +168,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         target = resolveInside(folder, name);
       } else {
         await fs.promises.mkdir(downloads, { recursive: true });
+        await assertRoomForDownload(sized.totalBytes);
         target = downloadFile(run.job.id);
       }
       const part = `${target}.part`;
@@ -189,6 +208,11 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         archive.abort();
         await fs.promises.rm(part, { force: true }).catch(() => undefined);
         if (run.signal.aborted || error instanceof PermanentJobError) throw error;
+        if ((error as NodeJS.ErrnoException | null)?.code === "ENOSPC") {
+          throw new PermanentJobError(
+            `The disk filled up while the export was being written, so it was stopped and the part written was removed. ${destination.kind === "download" ? "Export to a storage location instead, or free some space." : "Free some space there, or choose another place."}`,
+          );
+        }
         throw new PermanentJobError(
           error instanceof AppError ? error.message : `The export could not be written: ${error instanceof Error ? error.message : error}`,
         );

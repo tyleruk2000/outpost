@@ -365,7 +365,11 @@ JSON, the household board as plain text, and documents as the original files. Wi
 several households, each has a folder of its own for its supplies, plans and papers. Its `README.md` says what was
 left out (documents on disconnected locations, the bin, collections, maps, settings).
 **Download to this device**, or write it to a storage location's `outpost-exports`,
-which Outpost never deletes from. The zip is not encrypted.
+which Outpost never deletes from. The zip is not encrypted. Either way it starts only when
+there is room for its estimated size and the usual margin; one for downloading is kept in
+the data folder beside the database, so a disk too full for it is told so before anything
+is written. Long routes are written into it one at a time, so many recordings at the
+most points a recording holds export on a Raspberry Pi as well.
 
 Weather places, communication plans and power plans go back in from their own screens;
 to put a whole Outpost back, use a backup.

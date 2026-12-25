@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -15,6 +16,7 @@ import { adifLocation, writeAdif } from "../src/modules/export-all/adif.ts";
 import { parseAdif } from "../src/modules/propagation/adif.ts";
 import { multipart } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 let app: TestApp;
 
@@ -252,6 +254,83 @@ describe("taking everything out", () => {
     expect(fs.readFileSync(secret, "utf8")).toBe("Quartermaster passwords for the boathouse.");
     expect(fs.lstatSync(file).isSymbolicLink()).toBe(true);
   });
+
+  it("writes places and routes as the map's own export does, one route at a time", async () => {
+    const { annotations } = app.ctx.services.maps;
+    const gpx =
+      '<?xml version="1.0"?><gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">' +
+      '<wpt lat="54.51" lon="-3.12"><name>Stile</name></wpt>' +
+      '<rte><name>Planned</name><rtept lat="54.5" lon="-3.1"/><rtept lat="54.52" lon="-3.13"/></rte>' +
+      '<trk><name>Walked</name><trkseg><trkpt lat="54.5" lon="-3.1"><ele>100</ele></trkpt><trkpt lat="54.51" lon="-3.11"><ele>150</ele></trkpt></trkseg></trk></gpx>';
+    const track = (await annotations.importTrack({ source: gpx, filename: "ridge.gpx" })).track!;
+    try {
+      const job = await finished(
+        (await app.api("POST", "/api/export-all", { destination: { kind: "download" }, include: ["places"] })).body.job,
+      );
+      const entries = await readZip((await app.app.inject({ method: "GET", url: `/api/export-all/${job.id}/download` })).rawPayload);
+      expect(entries.get("places/places.gpx")).toBe(annotations.exportSelection({ markers: true, trackIds: [track.id] }).gpx);
+      const features = JSON.parse(entries.get("places/places.geojson")!).features as Array<{ properties: Record<string, unknown> }>;
+      expect(features.map((feature) => [feature.properties.kind, feature.properties.route ?? feature.properties.name])).toEqual([
+        ["marker", "Village hall"],
+        ...annotations.getTrack(track.id).geojson.features.map(() => ["route", track.name]),
+      ]);
+    } finally {
+      annotations.removeTrack(track.id);
+    }
+  });
+
+  it("checks there is room in the data folder for an export made for downloading, and keeps the one before it", async () => {
+    const kept = await finished(
+      (await app.api("POST", "/api/export-all", { destination: { kind: "download" }, include: ["contacts"] })).body.job,
+    );
+    const keptFile = path.join(app.ctx.config.dataDir, "exports", `${kept.id}.zip`);
+    expect(fs.existsSync(keptFile)).toBe(true);
+    app.setFreeBytes(1_000_000);
+    try {
+      const started = await app.api("POST", "/api/export-all", { destination: { kind: "download" }, include: ["contacts"] });
+      await app.ctx.jobs.whenIdle();
+      const failed = app.ctx.jobs.get(started.body.job.id)!;
+      expect(failed.state).toBe("failed");
+      expect(failed.error).toMatch(/^There is not room for this export in Outpost's data folder/);
+      // Nothing half-written, and the export before it is still there to download.
+      expect(fs.readdirSync(path.join(app.ctx.config.dataDir, "exports")).filter((name) => name.endsWith(".part"))).toEqual([]);
+      expect(fs.existsSync(keptFile)).toBe(true);
+    } finally {
+      app.setFreeBytes(1e12);
+    }
+  });
+
+  it("estimates and writes routes at the most points a recording holds in a small heap", () => {
+    const dir = tempDir("outpost-export-heap-");
+    try {
+      // NODE_OPTIONS may hold a larger limit of its own; the one given here is the one that holds.
+      const nodeOptions = (process.env.NODE_OPTIONS ?? "")
+        .split(/\s+/)
+        .filter((flag) => flag && !/^--max[-_]old[-_]space[-_]size/.test(flag))
+        .join(" ");
+      const output = execFileSync(
+        process.execPath,
+        ["--max-old-space-size=256", path.join(import.meta.dirname, "fixtures/export-all/long-tracks.ts"), dir, "4"],
+        { env: { ...process.env, NODE_OPTIONS: nodeOptions }, encoding: "utf8", timeout: 240_000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      const outcome = JSON.parse(output.trim().split("\n").at(-1)!) as {
+        estimate: { count: number; bytes: number };
+        state: string;
+        error: string | null;
+        sizes: Record<string, number>;
+      };
+      expect(outcome.error).toBeNull();
+      expect(outcome.state).toBe("succeeded");
+      expect(outcome.estimate.count).toBe(5);
+      // The estimate is worked out from what is stored, and lands near what is written.
+      const written = (outcome.sizes["places/places.gpx"] ?? 0) + (outcome.sizes["places/places.geojson"] ?? 0);
+      expect(written).toBeGreaterThan(0);
+      expect(outcome.estimate.bytes / written).toBeGreaterThan(0.7);
+      expect(outcome.estimate.bytes / written).toBeLessThan(1.5);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300_000);
 
   it("refuses a second export while one is under way, and a location that is not there", async () => {
     expect((await app.api("POST", "/api/export-all", { destination: { kind: "location", locationId: "nope" } })).status).toBe(404);
