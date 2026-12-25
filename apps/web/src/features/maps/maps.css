@@ -296,6 +296,24 @@
 }
 
 /*
+ * On a tablet and a wide screen the same: a notice above the screen (a clock that is wrong, which a Raspberry Pi with
+ * no clock of its own often has) takes its room from the map. Set as the window's height, the screen was pushed 53 px
+ * down by one, and the readout, the scale and the credits went below the window (outpost-22bx).
+ */
+@media (min-width: 48rem) {
+  main:has(> .outpost-fill) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+  main > .outpost-fill {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+}
+
+/*
  * On a phone, while something is in hand, its card takes the sheet's place at the foot of the map (map-furniture.tsx,
  * `data-docked`): edge to edge, with the sheet's rounded top, and the readout out of the way. It comes up the way the
  * sheet does. What the card has to say scrolls inside it, under its title and close button and over its row of buttons.
@@ -453,18 +471,6 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
   width: var(--side-sheet);
   border-inline-end: 1px solid var(--border);
   border-start-start-radius: 0;
-}
-/* A notice the app shows above every screen (a clock that is wrong) takes its room from the map, as on a phone, rather
-   than pushing the foot of the sheet below the screen. */
-main:has(> .outpost-fill[data-sheet-side]) {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-}
-main > .outpost-fill[data-sheet-side] {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
 }
 /* A button in a card over the map may take a second line rather than be wider than the card, as on a phone. */
 [data-sheet-side] .outpost-map-card :is(button, a) {

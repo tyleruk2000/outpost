@@ -122,3 +122,23 @@ for (const size of SIZES) {
     });
   });
 }
+
+test.describe("Maps under a notice at 1440 by 900", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("fits the window, so the readout, the scale and the credits stay in sight (outpost-22bx)", async ({ page }) => {
+    // The browser's clock three hours ahead of the server's: the notice that says so takes the top of the screen.
+    await page.clock.setFixedTime(new Date(Date.now() + 3 * 3600_000));
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    await expect(page.getByText(/The server's clock is 3 hours behind/)).toBeVisible();
+    const sizes = await page.evaluate(() => {
+      const map = document.querySelector(".outpost-touch")!.getBoundingClientRect();
+      const credits = document.querySelector("[data-credits]")!.getBoundingClientRect();
+      return { scroll: document.documentElement.scrollHeight, window: innerHeight, map: map.bottom, credits: credits.bottom };
+    });
+    expect(sizes.scroll, "the page is no taller than the window").toBeLessThanOrEqual(sizes.window);
+    expect(sizes.map, "the foot of the map").toBeLessThanOrEqual(sizes.window);
+    expect(sizes.credits, "the foot of the credits").toBeLessThanOrEqual(sizes.window);
+  });
+});
