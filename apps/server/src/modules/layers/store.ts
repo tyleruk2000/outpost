@@ -70,12 +70,15 @@ const DELETE_BATCH = 1_000;
  * the commit (outpost-g1h3); a Raspberry Pi's card is slower again. A turn sized by the clock is as short on either.
  */
 const REMOVE_TURN_MS = 20;
-/** Batches written by a set's reader between two copies of the log into the database by a worker. */
-const FLUSHES_TO_CHECKPOINT = 64;
 /**
- * Turns of a removal between two copies of the log by a worker. After 64, the log had grown past `journal_size_limit`
- * (db/client.ts), and the next commit, cutting it back, spent 100 to 150 ms in the system on a Mac; after 16, none did.
+ * How much a set's reader may add to the log between two copies of it into the database by a worker, by an estimate:
+ * `LOG_BYTES_PER_RECORD` for each record and its indexes, and twice the characters of its line and fields. When the log
+ * grew past `journal_size_limit` (64 MB, db/client.ts), the next commit, cutting it back, spent 70 to 170 ms in the
+ * system on a Mac (outpost-g1h3): 64 batches of 256 paths did that, 16 did not.
  */
+const LOG_BYTES_TO_CHECKPOINT = 16 * 2 ** 20;
+const LOG_BYTES_PER_RECORD = 4_096;
+/** Turns of a removal between two copies of the log by a worker: after 64 the log had grown past that limit, after 16 not. */
 const REMOVAL_TURNS_TO_CHECKPOINT = 16;
 /** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
 const LINK_SLICE = 5_000;
@@ -493,9 +496,14 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
   const isHeldOwner = sqlite.prepare("SELECT 1 FROM reference_unpublished WHERE id = ?");
 
   const writeBatch = sqlite.transaction(
-    (owner: string, provider: string, retrievedAt: number, features: NewFeature[], figures: NewCountryFigure[]) => {
+    (owner: string, provider: string, retrievedAt: number, features: NewFeature[], figures: NewCountryFigure[]): number => {
+      // The characters of the records' lines and fields, for an estimate of what the batch adds to the log.
+      let text = 0;
       for (const f of features) {
         const box = f.bbox;
+        const geometry = f.geometry ? JSON.stringify(f.geometry) : null;
+        const props = JSON.stringify(f.props);
+        text += (geometry?.length ?? 0) + props.length;
         const { lastInsertRowid } = insertFeature.run(
           owner,
           provider,
@@ -511,8 +519,8 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           box?.[1] ?? null,
           box?.[2] ?? null,
           box?.[3] ?? null,
-          f.geometry ? JSON.stringify(f.geometry) : null,
-          JSON.stringify(f.props),
+          geometry,
+          props,
           f.provenance,
           f.accuracy,
           f.accuracyMeters,
@@ -563,6 +571,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           retrievedAt,
         );
       }
+      return text;
     },
   );
 
@@ -910,18 +919,20 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       const problems: string[] = [];
       let skipped = 0;
       let count = 0;
-      let flushes = 0;
+      let logged = 0;
       const flush = async () => {
         if (features.length === 0 && figures.length === 0) return;
-        writeBatch(owner, provider, retrievedAt, features, figures);
+        const text = writeBatch(owner, provider, retrievedAt, features, figures);
         forget();
         count += features.length + figures.length;
+        logged += (features.length + figures.length) * LOG_BYTES_PER_RECORD + 2 * text;
         features = [];
         figures = [];
-        flushes += 1;
         // Read in with SQLite's own checkpoint off (layers/service.ts `ingest`): the log is copied now and then by a worker.
-        if (flushes % FLUSHES_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
-        else await yieldToEventLoop();
+        if (logged >= LOG_BYTES_TO_CHECKPOINT) {
+          logged = 0;
+          await checkpointWhileApart(sqlite, databaseFile);
+        } else await yieldToEventLoop();
       };
       return {
         get count() {
