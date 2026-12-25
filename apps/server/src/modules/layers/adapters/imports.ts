@@ -134,9 +134,11 @@ function position(row: Record<string, string>, crs: Crs): { lat: number; lon: nu
 
 const required = (row: Record<string, string>, names: string[]) => names.filter((name) => !cleanText(row[name]));
 
-async function readFeaturesCsv(context: ReadContext, crs: Crs): Promise<void> {
+/** Reads a features CSV; gives the country each row kept names (null for a row that names none). */
+async function readFeaturesCsv(context: ReadContext, crs: Crs): Promise<Set<string | null>> {
   const { sink, meta } = context;
   const defaults = meta.options ?? {};
+  const countries = new Set<string | null>();
   for await (const { row, line } of csvRecords(context.filePath, context.signal)) {
     const merged: Record<string, string> = { ...defaults, ...Object.fromEntries(Object.entries(row).filter(([, value]) => value !== "")) };
     const missing = required(merged, ["name", "layer", "provenance", "publisher", "license", "accuracy"]);
@@ -161,13 +163,15 @@ async function readFeaturesCsv(context: ReadContext, crs: Crs): Promise<void> {
       sink.skip(`Line ${line}: ${typeof at === "string" ? at : "no position"}.`);
       continue;
     }
+    const country = countryCode(merged.country);
+    countries.add(country);
     await sink.add({
       sourceId: cleanText(merged.source_id, 120) || `line-${line}`,
       layer,
       kind: `import:${cleanText(merged.kind, 80) || "Imported place"}`,
       name: cleanText(merged.name),
       altNames: "",
-      country: countryCode(merged.country),
+      country,
       lat: at.lat,
       lon: at.lon,
       bbox: null,
@@ -183,6 +187,7 @@ async function readFeaturesCsv(context: ReadContext, crs: Crs): Promise<void> {
       publishedAt: cleanText(merged.published, 40) || null,
     });
   }
+  return countries;
 }
 
 function cleanUrl(text: string | undefined): string | null {
@@ -245,8 +250,10 @@ async function readGeoJson(context: ReadContext): Promise<string> {
   return crs.name;
 }
 
-async function readHistoricalCsv(context: ReadContext, ctx: AppContext, crs: Crs): Promise<void> {
+/** Reads a historical CSV; gives the country each row kept names (null for a row that names none). */
+async function readHistoricalCsv(context: ReadContext, ctx: AppContext, crs: Crs): Promise<Set<string | null>> {
   const { sink } = context;
+  const countries = new Set<string | null>();
   const documentExists = ctx.sqlite.prepare("SELECT 1 FROM documents WHERE id = ?");
   const seen = new Set<string>();
   for await (const { row, line } of csvRecords(context.filePath, context.signal)) {
@@ -293,13 +300,15 @@ async function readHistoricalCsv(context: ReadContext, ctx: AppContext, crs: Crs
       libraryDocumentId = null;
     }
     const name = cleanText(row.name) || cleanText(row.location_text) || recordId;
+    const country = countryCode(row.country);
+    countries.add(country);
     await sink.add({
       sourceId: recordId,
       layer: "historical",
       kind: `import:${cleanText(row.target_category, 80) || "Historical record"}`,
       name,
       altNames: recordId,
-      country: countryCode(row.country),
+      country,
       lat: at?.lat ?? null,
       lon: at?.lon ?? null,
       bbox: null,
@@ -331,6 +340,7 @@ async function readHistoricalCsv(context: ReadContext, ctx: AppContext, crs: Crs
       },
     });
   }
+  return countries;
 }
 
 async function readFiguresCsv(context: ReadContext): Promise<void> {
@@ -379,16 +389,21 @@ export async function readImport(context: ReadContext, ctx: AppContext, sink: Fe
   } catch (error) {
     throw new PermanentJobError((error as Error).message);
   }
-  if (format === "features-csv") await readFeaturesCsv(context, crs);
+  let named = new Set<string | null>();
+  if (format === "features-csv") named = await readFeaturesCsv(context, crs);
   else if (format === "geojson") crsName = await readGeoJson(context);
-  else if (format === "historical-csv") await readHistoricalCsv(context, ctx, crs);
+  else if (format === "historical-csv") named = await readHistoricalCsv(context, ctx, crs);
   else if (format === "country-figures-csv") await readFiguresCsv(context);
   else throw new PermanentJobError("Outpost does not know that kind of file.");
   if (crs.convert) crsName = crs.name;
   if (sink.count === 0) {
     throw new PermanentJobError("Nothing in the file could be used. The reasons for the first rows are listed with the import.");
   }
-  return { version: null, publishedAt: null, extra: { crs: crsName } };
+  // A file whose every row names one country is that country's (filed under it on Offline maps), not the world's, as one
+  // imported with the country chosen is (outpost-x0q9). Rows of several countries, or any naming none, leave it as asked.
+  const [only] = named;
+  const countries = named.size === 1 && only ? [only] : undefined;
+  return { version: null, publishedAt: null, ...(countries ? { countries } : {}), extra: { crs: crsName } };
 }
 
 export { REFERENCE_LAYERS };

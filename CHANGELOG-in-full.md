@@ -1252,6 +1252,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   id twice), was drawn three times over and found three times. Such a row is now the
   same record as the first. Two rows of one name a little apart are both kept.
 
+- **Layers: an imported file of one country's places is filed under that country**
+  (outpost-x0q9). A CSV whose every row said `country = GB` was listed under World basics,
+  "everywhere, at less detail", because only a country chosen at the import counted. Its
+  rows' own country now does, where they all name the same one.
+
 - **Maps: a walk started in water says so** (outpost-x0q9). The walk's answer says when
   its start is in water, or on a river or a cliff the map marks (`startBarred`); the card
   asks for a point on land instead of saying the ground all round is barred, and a walk

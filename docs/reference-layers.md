@@ -83,7 +83,9 @@ suggestions while any of its sets is not held.
 
 **Importing.** GeoJSON and CSV in WGS 84, Web Mercator, the British National Grid (to
 about 5 m) or the Swiss grids (about 1 m); others are refused. A WorldPop grid downloaded
-by hand imports if it is the 2020, 1 km, UN-adjusted product. Over 1,500 records in a view
+by hand imports if it is the 2020, 1 km, UN-adjusted product. A CSV whose every row names
+one country (its `country` column), or one imported with a country chosen, is listed under
+that country on Offline maps; any other file is under World basics. Over 1,500 records in a view
 are counted into patches: move closer.
 
 **The same record in two files.** A row of an imported file is shown once even when another

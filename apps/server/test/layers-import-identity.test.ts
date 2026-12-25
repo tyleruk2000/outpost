@@ -172,6 +172,35 @@ describe("rows of imported files with no id of their own", () => {
     expect(await importFile("features-csv", "imports/repeated-ids.csv", {}, "Repeated ids")).toMatchObject({ imported: 3, duplicates: 1 });
   });
 
+  it("files a file whose every row names one country under that country on Offline maps, not World basics", async () => {
+    const rows = (code: (i: number) => string) =>
+      [
+        `${HEADER},country`,
+        ...[0, 1].map((i) => `Gwlad ${code(i)} ${i},51.4${i},-3.2,shelters,Test,public-record,A council (test),OGL,To the door,${code(i)}`),
+      ].join("\n");
+    write(
+      "imports/welsh.csv",
+      rows(() => "GB"),
+    );
+    write(
+      "imports/two-countries.csv",
+      rows((i) => (i === 0 ? "GB" : "IE")),
+    );
+    const welsh = await importFile("features-csv", "imports/welsh.csv", {}, "Welsh shelters");
+    const mixed = await importFile("features-csv", "imports/two-countries.csv", {}, "Two countries");
+    const data = (await app.api("GET", "/api/maps/data")).body as {
+      countries: Array<{ country: string; rows: Array<{ items: Array<{ packId?: string }> }> }>;
+      world: Array<{ packId?: string }>;
+      other: Array<{ packId?: string }>;
+    };
+    const under = (packId: string) =>
+      data.countries.find((country) => country.rows.some((row) => row.items.some((item) => item.packId === packId)))?.country ?? null;
+    expect(under(welsh.packId)).toBe("GB");
+    // Rows of two countries say nothing of one: the file stays where any other is.
+    expect(under(mixed.packId)).toBeNull();
+    expect([...data.world, ...data.other].some((item) => item.packId === mixed.packId)).toBe(true);
+  });
+
   it("puts right, at the next start, rows an earlier Outpost hid as duplicates of another file's", async () => {
     // What the old check did: the second file's line 2 marked as the first file's line 2, and so on.
     const first = app.ctx.sqlite
