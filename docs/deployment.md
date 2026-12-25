@@ -709,6 +709,10 @@ Not tried; check your own set-up.
   connections without it, set `OUTPOST_OWN_ADDRESS_IS_LOCAL=false`.
 - Do not buffer `/api/events`, and allow uploads of `OUTPOST_MAX_UPLOAD_MB` (a backup
   restore is one request).
+- **Phones out of reach.** While Outpost is stopped or restarting, a proxy answers at once
+  with an error page of its own (nginx's `502 Bad Gateway`). A phone's kept app treats a 502,
+  503 or 504 that is not Outpost's own (Outpost's errors are JSON) as the server out of reach,
+  and opens the kept app, kept map areas and heights worked out on the phone instead.
 
 ```nginx
 server {

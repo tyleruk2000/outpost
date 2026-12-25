@@ -112,6 +112,17 @@ export const NETWORK_TIMEOUT_MS = 4_000;
 /** The wait for a page of the app when the server was out of reach a moment ago. A page is still always asked for. */
 export const PAGE_TIMEOUT_WHEN_DOWN_MS = 1_500;
 
+/**
+ * Whether an answer came from something in front of the server rather than from Outpost: a reverse proxy answers 502,
+ * 503 or 504 at once, with a page of its own, when Outpost is stopped or restarting. That is the server out of reach,
+ * and the kept app, kept tiles and worked answers are used (outpost-zk09). Outpost's own errors are JSON, so a 503 of
+ * its own ("busy") is still the server answering.
+ */
+export function isGatewayFailure(response: { status: number; headers: { get(name: string): string | null } }): boolean {
+  if (response.status !== 502 && response.status !== 503 && response.status !== 504) return false;
+  return !(response.headers.get("Content-Type") ?? "").toLowerCase().includes("application/json");
+}
+
 /** Messages from a page to the worker. */
 export type WorkerMessage =
   /** "I am running this build; if you are the same build and waiting, take over." */

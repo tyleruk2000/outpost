@@ -16,6 +16,7 @@ import { answerFromKept } from "./kept-terrain";
 import {
   DOWN_FOR_MS,
   handlingOf,
+  isGatewayFailure,
   isTilePath,
   KEPT_PREFIX,
   keptKey,
@@ -88,6 +89,8 @@ async function fromServer(request: Request, timeoutMs: number): Promise<Response
   request.signal.addEventListener("abort", givenUp);
   try {
     const response = await fetch(request, { signal: abort.signal });
+    // A proxy's own error page while Outpost is stopped: out of reach, as if nothing had answered.
+    if (isGatewayFailure(response)) throw new Error(`The way to the server answered ${response.status}`);
     downSince = 0;
     return response;
   } catch (error) {
@@ -151,10 +154,9 @@ async function keptThing(request: Request): Promise<Response> {
       const empty = await noTile();
       if (empty) return empty;
     }
+    let response: Response;
     try {
-      const response = await fetch(request);
-      downSince = 0;
-      return response;
+      response = await fetch(request);
     } catch (error) {
       if (request.signal.aborted) throw error;
       downSince = Date.now();
@@ -162,6 +164,14 @@ async function keptThing(request: Request): Promise<Response> {
       if (empty) return empty;
       throw error;
     }
+    if (isGatewayFailure(response)) {
+      // The proxy's answer, not the server's: out of reach. A tile outside the kept areas is "none here"; else the
+      // proxy's answer is all there is.
+      downSince = Date.now();
+      return (await noTile()) ?? response;
+    }
+    downSince = 0;
+    return response;
   }
   if (believedDown()) return serveKept(copy);
   try {
