@@ -128,9 +128,22 @@ export function mapLibraryTitle(title: string, bbox: Bbox, scale: number, made: 
   return `Map, ${where}, ${formatScale(scale)}, ${formatShortDate(made)}`;
 }
 
-/** The name the saved file goes by: the library's title for it, so that it says where, at what scale and when. */
+/** How long a file's name may be before ".pdf", as `pdfFileName` cuts it. */
+const FILE_NAME_LENGTH = 80;
+
+/**
+ * The name the saved file goes by: the library's title for it, so that it says where, at what scale and when. A long
+ * title is cut to make room for the scale and the day, which always end the name (outpost-ocam).
+ */
 export function mapFileName(title: string, bbox: Bbox, scale: number, made: Date): string {
-  return pdfFileName(mapLibraryTitle(title, bbox, scale, made));
+  const [west, south, east, north] = bbox;
+  const where = title.trim() || position((south + north) / 2, (west + east) / 2);
+  const stem = (text: string) => pdfFileName(text).slice(0, -".pdf".length);
+  const tail = stem(`${formatScale(scale)}, ${formatShortDate(made)}`);
+  const head = stem(`Map, ${where}`)
+    .slice(0, FILE_NAME_LENGTH - tail.length - 1)
+    .replace(/-+$/, "");
+  return `${head}-${tail}.pdf`;
 }
 
 /** The address of the map screen showing about the same ground, for the way back from the library. */

@@ -67,6 +67,18 @@ describe("what a printed map says of itself", () => {
     expect(mapFileName("Helvellyn from Glenridding", bbox, 25_000, made)).toBe("map-helvellyn-from-glenridding-1-25-000-16-nov-2026.pdf");
   });
 
+  it("keeps the scale and the day in the file's name however long the title (outpost-ocam)", () => {
+    const made = new Date(2026, 10, 16, 14, 30);
+    const title = "Ŵyth Ffordd — Ελλάδα 測試 🗺️ a very long title that goes on and on beyond the width of any reasonable sheet of paper";
+    const at50 = mapFileName(title, bbox, 50_000, made);
+    const at25 = mapFileName(title, bbox, 25_000, made);
+    expect(at50).toMatch(/^map-wyth-ffordd-ελλαδα-測試-a-very-long-.*-1-50-000-16-nov-2026\.pdf$/);
+    expect(at50.length).toBeLessThanOrEqual(84);
+    expect(at50.includes("--")).toBe(false);
+    // Two sheets of one long title at different scales are two names.
+    expect(at25).not.toBe(at50);
+  });
+
   it("is in the file as text over the map, drawn in no ink, and a reader of the PDF finds it", async () => {
     const sheet = layoutSheet({
       geometry,
