@@ -128,12 +128,15 @@ export function registerRecheck(app: FastifyInstance, ctx: AppContext, deps: Rec
     async run(run) {
       const { scope, automatic } = run.payload;
       const passphrase = passphrases.get(run.payload.token);
+      // Held for this one run only: a run started again (after a pause or a restart) passes protected backups over.
+      passphrases.delete(run.payload.token);
       const startedAt = Date.now();
+      // Each start of the check made by itself counts, however it ends: it is never tried more than a few times.
+      if (automatic) setAuto({ done: false, tries: auto().tries + 1 });
       let where: { location: LocationRow; folder: string };
       try {
         where = await deps.connected();
       } catch (error) {
-        if (automatic) setAuto({ ...auto(), tries: auto().tries + 1 });
         throw error instanceof AppError ? new PermanentJobError(messageOf(error)) : error;
       }
       const { location, folder } = where;
@@ -263,7 +266,7 @@ export function registerRecheck(app: FastifyInstance, ctx: AppContext, deps: Rec
       }
       run.progress({ current: listed.length, total: listed.length, unit: "backups", message: "Checked" });
       save();
-      if (automatic) setAuto(result.stopped ? { done: false, tries: auto().tries + 1 } : { done: true, tries: auto().tries + 1 });
+      if (automatic && !result.stopped) setAuto({ done: true, tries: auto().tries });
       return { ...result };
     },
   });
