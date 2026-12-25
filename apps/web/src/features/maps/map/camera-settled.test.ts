@@ -137,3 +137,35 @@ describe("the map's camera settled", () => {
     expect(container.dataset.mapCamera).toBe("settled");
   });
 });
+
+describe("a fit", () => {
+  function fitting(width: number, height: number) {
+    const { engine, map } = engineOverFakeMap();
+    const canvas = Object.assign(document.createElement("canvas"), {});
+    Object.defineProperty(canvas, "clientWidth", { value: width });
+    Object.defineProperty(canvas, "clientHeight", { value: height });
+    const fitBounds = vi.fn();
+    Object.assign(map, { getCanvas: () => canvas, fitBounds });
+    return { engine, fitBounds };
+  }
+  const box = [6, 45, 7, 46] as [number, number, number, number];
+
+  it("on a wide screen stays clear of the search box and the readout as well as what the camera keeps", () => {
+    const { engine, fitBounds } = fitting(1100, 800);
+    engine.setPadding({ top: 16, right: 108, bottom: 0, left: 0 }, false, 0, 0, { top: 64, bottom: 128 });
+    engine.fitBounds(box);
+    const { padding } = fitBounds.mock.calls[0]![1] as { padding: { top: number; bottom: number } };
+    expect(padding.top).toBeGreaterThanOrEqual(64 + 16);
+    expect(padding.bottom).toBeGreaterThanOrEqual(128 + 16);
+  });
+
+  it("in little room keeps at least a mark's reach round what it fits, so a place's disc at an end is not cut", () => {
+    const { engine, fitBounds } = fitting(390, 300);
+    engine.setPadding({ top: 120, right: 0, bottom: 100, left: 0 }, false, 0, 56);
+    engine.fitBounds(box);
+    const { padding } = fitBounds.mock.calls[0]![1] as { padding: { top: number; bottom: number } };
+    // 80 px are left between the bar and the sheet: an eighth of it (10 px) is less than a saved place's disc and ring.
+    expect(padding.top).toBeGreaterThanOrEqual(120 + 16);
+    expect(padding.bottom).toBeGreaterThanOrEqual(100 + 16);
+  });
+});

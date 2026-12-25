@@ -104,6 +104,16 @@ describe("where the map keeps its centre", () => {
     expect(padding).toEqual({ top: 16, right: 108, bottom: 0, left: 0 });
     expect(dockRoom).toBeUndefined();
   });
+
+  it("on a wide screen fits clear of the search box and of the readout and credits, though the centre stays the middle", () => {
+    // As map-furniture.tsx measures them at 1440 by 900: the search box 44 px, the readout and credits 110 px.
+    const { padding, fitEdges } = mapPadding({ ...base, isDesktop: true, clear: { top: 64, bottom: 128, held: 128 } });
+    expect(padding.top).toBe(16);
+    expect(padding.bottom).toBe(0);
+    expect(fitEdges).toEqual({ top: 64, bottom: 128 });
+    // A phone's camera keeps that room itself.
+    expect(mapPadding(base).fitEdges).toEqual({ top: 0, bottom: 0 });
+  });
 });
 
 describe("the map once it has started", () => {

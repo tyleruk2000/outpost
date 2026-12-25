@@ -214,6 +214,9 @@ function supportsWebGL2(): boolean {
 const DOUBLE_TAP_MS = 500;
 const PRESS_SETTLE_MS = 280;
 
+/** How far a mark at the end of a fitted route reaches past its point: a saved place's disc with its ring (BADGE), and a little. */
+const MARK_REACH = 16;
+
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export class MapEngine {
@@ -627,12 +630,21 @@ export class MapEngine {
    *
    * `fitRight` is room on the right that a fit keeps clear and the camera does not: the column of map buttons on a
    * phone or a compact wide screen, which a fitted route must not end under, though the centre stays the middle.
+   * `fitEdges` is the same at the top and the foot: on a wide screen the search box over the top of the map and the
+   * readout and credits over its foot, which a fitted route's ends and names must not lie under (outpost-x0q9).
    */
-  setPadding(padding: { top: number; right: number; bottom: number; left: number }, hold = false, spare = 0, fitRight = 0): void {
+  setPadding(
+    padding: { top: number; right: number; bottom: number; left: number },
+    hold = false,
+    spare = 0,
+    fitRight = 0,
+    fitEdges: { top: number; bottom: number } = { top: 0, bottom: 0 },
+  ): void {
     this.padding = padding;
     this.holdPadding = hold;
     this.spare = spare;
     this.fitRight = fitRight;
+    this.fitEdges = fitEdges;
     if (!hold) return;
     const first = !this.paddingHeld;
     const apply = () => {
@@ -699,6 +711,7 @@ export class MapEngine {
   }
   private padding = { top: 0, right: 0, bottom: 0, left: 0 };
   private fitRight = 0;
+  private fitEdges = { top: 0, bottom: 0 };
   /** How much of the bottom padding nothing lies over yet: room kept for a card, which a card's own height is not added to. */
   private spare = 0;
   private holdPadding = false;
@@ -801,15 +814,19 @@ export class MapEngine {
     const { left } = this.padding;
     const canvas = this.map.getCanvas();
     const keep = options.keepClear ?? {};
-    const top = Math.max(this.padding.top, Math.min(keep.top ?? 0, canvas.clientHeight - 72));
+    const top = Math.max(this.padding.top, Math.min(Math.max(keep.top ?? 0, this.fitEdges.top), canvas.clientHeight - 72));
     // The space to keep at the foot gives way before the fit does: at least 72 px of map stay to fit into.
-    const asked =
-      keep.bottom !== undefined ? Math.max(this.padding.bottom, keep.bottom) : this.paddingWith(options.clearBottom ?? 0).bottom;
+    const asked = Math.max(
+      this.fitEdges.bottom,
+      keep.bottom !== undefined ? Math.max(this.padding.bottom, keep.bottom) : this.paddingWith(options.clearBottom ?? 0).bottom,
+    );
     const bottom = Math.max(0, Math.min(asked, canvas.clientHeight - top - 72));
     const right = Math.max(this.padding.right, Math.min(Math.max(keep.right ?? 0, this.fitRight), canvas.clientWidth - left - 72));
     // A margin round what is fitted: 48 px where there is room, less on a small phone, where 48 px each side
-    // of little room left nothing to fit into and the map did not move at all.
-    const margin = (across: number) => Math.max(8, Math.min(48, across / 8));
+    // of little room left nothing to fit into and the map did not move at all. Never less than a mark drawn at an end of
+    // what is fitted reaches past its point (a saved place's disc and ring, 13 px), or a home at the start of a route lay
+    // half under the bar of Directions (outpost-x0q9).
+    const margin = (across: number) => Math.max(MARK_REACH, Math.min(48, across / 8));
     const padX = margin(canvas.clientWidth - left - right);
     const padY = margin(canvas.clientHeight - top - bottom);
     this.map.fitBounds(

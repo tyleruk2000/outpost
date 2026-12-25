@@ -2,7 +2,7 @@
  * Directions fits the planned route into the part of the map the bar and the sheet leave: every
  * point of the line is on screen, below the bar, above the sheet and inside the edges, on a phone
  * at 320 and 390 px wide; beside the sheet's panel on an iPad held upright; and beside the side
- * panel, short of the named buttons, on a wide screen. Two trips: one chosen by a press
+ * panel, short of the named buttons and above the readout, on a wide screen. Two trips: one chosen by a press
  * (Leatherhead to Chamonix, tall), and one typed, on a phone with the keyboard up as on an iPhone
  * (home to Reims, wide).
  *
@@ -129,9 +129,11 @@ for (const size of FORMS) {
                 .first()
                 .boundingBox())!;
               const left = Math.max(area.x, foot.x + foot.width <= area.x + 1 ? area.x : foot.x + foot.width);
-              // And below the search bar over the map's top.
+              // And below the search bar over the map's top, and above the readout and the credits over its foot, where a
+              // route's end and its name lay hidden (outpost-x0q9).
               const search = (await page.getByRole("button", { name: "Nearest" }).boundingBox())!;
-              clear = { left, right: column.x, top: search.y + search.height, bottom: area.y + area.height };
+              const footer = (await page.locator("[data-map-footer]").first().boundingBox())!;
+              clear = { left, right: column.x, top: search.y + search.height, bottom: footer.y };
             } else {
               const bar = (await page.getByRole("button", { name: "End directions" }).locator("xpath=ancestor::header[1]").boundingBox())!;
               // Clear of the column of map buttons on the right too (Where I am), which a fit keeps room for.

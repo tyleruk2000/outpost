@@ -214,15 +214,22 @@ export function MapFurniture({
   }, [phone, covered, docked]);
 
   // On a wide screen messages stand above the readout and the credits too, not over them (outpost-22bx): maps.css
-  // lifts them by the height of the foot under the two lanes.
+  // lifts them by the height of the foot under the two lanes. The search box at the top and that foot are handed to
+  // `onClear` too, for a fit to stay clear of (use-map-padding.ts): the camera's centre does not move for them.
   useLayoutEffect(() => {
     const box = lanes.current?.querySelector<HTMLElement>("[data-map-footer]");
     if (phone || !box || typeof ResizeObserver === "undefined") return;
-    const report = () =>
-      document.documentElement.style.setProperty("--map-foot-lift", `${Math.round(box.getBoundingClientRect().height)}px`);
+    const report = () => {
+      const height = Math.round(box.getBoundingClientRect().height);
+      document.documentElement.style.setProperty("--map-foot-lift", `${height}px`);
+      // The lanes' insets (12 px at the top, 10 px at the foot), and 8 px more, as on a phone.
+      const searched = head.current?.getBoundingClientRect().height ?? 0;
+      latest.current?.({ top: 12 + searched + 8, bottom: 10 + height + 8 });
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(box);
+    if (head.current) observer.observe(head.current);
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty("--map-foot-lift");
@@ -239,7 +246,9 @@ export function MapFurniture({
         <div className="flex min-h-0 flex-1 items-start gap-2">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 self-stretch">
             {/* Over what is under it, so that the search box's list of results is never under a key or a card. */}
-            <div className="relative z-[1] flex min-w-0 shrink-0">{search}</div>
+            <div ref={head} className="relative z-[1] flex min-w-0 shrink-0">
+              {search}
+            </div>
             {notice ? (
               <div className="scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto">{notice}</div>
             ) : null}

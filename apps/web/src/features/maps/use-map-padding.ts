@@ -74,7 +74,11 @@ export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { heig
   // has the sheet's whole height.
   const centre = top + Math.max(0, height - top - bottom) / 2;
   const dockRoom = wide ? undefined : side ? Math.max(0, height - 24) : Math.max(0, Math.round(height - centre - 22));
-  return { padding, steady: !isDesktop || compact, spare, fitRight: wide ? 0 : 56, dockRoom };
+  // On a wide screen the camera keeps the centre the middle of the map, but a fit stays clear of the search box over the
+  // top of it and of the readout and credits over its foot (measured by map-furniture.tsx), or a route's end and name lay
+  // under the readout (outpost-x0q9).
+  const fitEdges = wide ? { top: clear.top, bottom: clear.bottom } : { top: 0, bottom: 0 };
+  return { padding, steady: !isDesktop || compact, spare, fitRight: wide ? 0 : 56, fitEdges, dockRoom };
 }
 
 export function useMapPadding(input: PaddingInput): number | undefined {
@@ -86,7 +90,7 @@ export function useMapPadding(input: PaddingInput): number | undefined {
     const height = area.current?.clientHeight ?? 0;
     const width = area.current?.clientWidth ?? 0;
     const next = mapPadding({ isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, width, rem });
-    engine.setPadding(next.padding, next.steady, next.spare, next.fitRight);
+    engine.setPadding(next.padding, next.steady, next.spare, next.fitRight, next.fitEdges);
     setDockRoom(next.dockRoom);
   }, [engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight]);
   return dockRoom;
