@@ -6,6 +6,7 @@ import { dataTable, figure, heading, label, licenceStatus, type NoteList, note, 
 import { formatLongDate } from "@/lib/utils";
 import { type RepeaterExample, repeaterHowDrawing } from "../book-figures";
 import {
+  type BookRepeaterRange,
   type ChosenRepeater,
   chooseRepeaters,
   horizonRange,
@@ -65,6 +66,15 @@ const repeaterExample = (repeater: RepeaterDto): RepeaterExample => ({
   tone: repeater.ctcssHz ? `the tone ${repeater.ctcssHz} Hz` : repeater.dcsCode ? `DCS ${repeater.dcsCode}` : null,
 });
 
+/** The likely range as the table says it: marked by what it was worked out from, and "at least" where the terrain stops first. */
+function likelyRange(range: BookRepeaterRange): string {
+  if (range.basis !== "terrain") return metresWords(range.meters);
+  const mark = range.radio ? " (reach)" : " (in sight)";
+  return range.atLeast
+    ? `at least ${metresWords(range.meters)}${mark}, where the terrain held runs out`
+    : `${metresWords(range.meters)}${mark}`;
+}
+
 function repeaterRow(c: Context, each: ChosenRepeater, journey: boolean): string[] {
   const { repeater } = each;
   const range = c.repeaterRanges?.[repeater.id] ?? horizonRange(repeater);
@@ -79,7 +89,7 @@ function repeaterRow(c: Context, each: ChosenRepeater, journey: boolean): string
     repeater.modes.length > 0 ? repeater.modes.map(modeName).join(", ") : "FM",
     repeater.place,
     where,
-    `${metresWords(range.meters)}${range.basis === "terrain" ? (range.radio ? " (reach)" : " (in sight)") : ""}`,
+    likelyRange(range),
   ];
 }
 

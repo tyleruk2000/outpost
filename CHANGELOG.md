@@ -291,7 +291,8 @@ entry below says so where it applies; in short:
   ground on 2 m it is about 10 dB generous. CB is the roughest. The rainbow of colours
   is hard to read with some colour blindness; the key's words and the card's figures
   say the same. Where the terrain held runs out before the radio does, the usual reach is
-  said as "at least" that far and no circle is drawn at the terrain's edge. Beside
+  said as "at least" that far and no circle is drawn at the terrain's edge; the household
+  book's repeater tables say it the same way. Beside
   repeaters' ranges only the point's is shaded, so that its colours mean what its key
   says; theirs are left as outlines, and each circle is named.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,

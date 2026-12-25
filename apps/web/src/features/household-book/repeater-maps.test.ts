@@ -317,6 +317,27 @@ describe("a handheld's reach into a repeater", () => {
     expect(got[high.id]?.radio).toBeUndefined();
     // The reach's typical range, well past the 3 km in sight.
     expect(got[pool[0]!.id]!.meters).toBeGreaterThan(5_000);
+    expect(got[pool[0]!.id]!.atLeast).toBeUndefined();
+  });
+
+  it("marks a typical range that is only where the terrain held runs out, as the map does", async () => {
+    // Terrain to 5.5 km on more than half the bearings, still in reach there; out to 30 km on the rest, in reach to 12 km.
+    const level = (_bearing: number, meters: number): 0 | 1 | 2 | 3 =>
+      meters <= 2_000 ? 3 : meters <= 5_000 ? 2 : meters <= 12_000 ? 1 : 0;
+    const cut = rangeFixture(
+      "partial",
+      {
+        seen: (_bearing, meters) => meters <= 900,
+        unknownFrom: (bearing) => (bearing < 200 ? 5_500 : 30_000),
+        reach: { radio: "vhf", level },
+      },
+      first,
+    );
+    get.mockImplementation(async () => ({ ...cut, reach: { ...cut.reach!, far: "repeater" } }));
+    const { gatherRanges } = await import("./repeater-gather");
+    const got = await gatherRanges([group!], () => {});
+    expect(got[pool[0]!.id]).toMatchObject({ basis: "terrain", atLeast: true, radio: "vhf" });
+    expect(got[pool[0]!.id]!.meters).toBeLessThan(5_500);
   });
 });
 

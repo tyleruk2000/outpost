@@ -389,6 +389,13 @@ describe("the repeaters' likely range in the tables", () => {
     expect(reach).not.toMatch(/\*(reach|in sight)\*/);
   });
 
+  it("says at least that far where the terrain held runs out before the radio does, as the map says it", () => {
+    const short = words({ [pool[0]!.id]: { ...range, meters: 5_300, radio: "vhf", atLeast: true } });
+    expect(short).toMatch(/GB3NEAR 145\.6000 .*at least 5\.3 km \(reach\), where the terrain held runs out/);
+    const sight = words({ [pool[0]!.id]: { ...range, meters: 5_300, atLeast: true } });
+    expect(sight).toMatch(/at least 5\.3 km \(in sight\), where the terrain held runs out/);
+  });
+
   describe("with what stands round the handheld", () => {
     const at = (who: RepeaterDto) => ({ lat: who.lat!, lon: who.lon! });
     /** A reach into the repeater as the server answers it: over its map's surroundings, or as `among` says. */

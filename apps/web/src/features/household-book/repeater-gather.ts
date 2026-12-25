@@ -24,7 +24,7 @@ import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
 import { GET_A_MAP } from "@/features/nuclear/print-figures";
 import type { DrawMap } from "@/features/nuclear/print-maps";
-import { drawnRange, isReachDrawn } from "@/features/repeaters/map/range";
+import { drawnRange, isReachDrawn, typicalStopsAtTerrain } from "@/features/repeaters/map/range";
 import { api } from "@/lib/api";
 import {
   type BookRepeaterRange,
@@ -104,6 +104,8 @@ export async function gatherRanges(
           ...horizonRange(repeater),
           meters: typical,
           basis: "terrain",
+          // Where the terrain held stops first, that is all the figure says: it is the least the range could be.
+          ...(typicalStopsAtTerrain(drawn) ? { atLeast: true } : {}),
           sight: range,
           ...(reached ? { radio: reached } : {}),
         };

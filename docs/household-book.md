@@ -129,7 +129,8 @@ names the repeaters whose height was assumed. Each repeater's ground has a light
 hatching at its own angle and an outline with its own dash, and the key under the map
 shows each one, so overlapping areas read apart in colour and on a black-and-white copy.
 The tables' **Likely range** is the reach's usual distance (how far out at least half of all directions are still within reach), marked (reach); (in sight) for line
-of sight, unmarked for the radio horizon.
+of sight, unmarked for the radio horizon. Where the terrain held runs out before the radio does, that distance
+is only where the terrain stops, and the table says "at least" it, "where the terrain held runs out", as the map does.
 Where a map is busy, **Repeaters on each map** (on the last step, with the paper) draws only
 the nearest 4, 3 or 2 round each place, or along each journey's line; the map closes in round
 them, the caption says how many further ones were left off, and every one stays in the tables.

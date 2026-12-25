@@ -249,6 +249,11 @@ export interface BookRepeaterRange {
   /** The typical range (terrain): the reach's where there is one, else the line of sight's; or the radio horizon. */
   meters: number;
   basis: "terrain" | "horizon";
+  /**
+   * With terrain: the terrain held runs out before the radio does, so `meters` is where the terrain stops and only the
+   * least the range could be (`typicalStopsAtTerrain`), said "at least" as the map says it.
+   */
+  atLeast?: boolean;
   aerialMeters: number;
   /** Whether the list gave the aerial's height; otherwise `RANGE_DEFAULT_AERIAL_METERS` was assumed. */
   aerialListed: boolean;
