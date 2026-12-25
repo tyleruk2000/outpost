@@ -126,7 +126,9 @@ scale.describe("repeaters at the size of a worldwide list", () => {
     expect(valley.cells).toEqual([]);
 
     const everything = await timed("search across everything: a callsign", () => get<SearchResponse>("/api/search?q=QZ0AARS"));
-    expect(everything.results[0]!.kind).toBe("repeater");
+    // A repeater is a place: it is given beside the results, not among them (as repeaters.test.ts has it).
+    expect(everything.places[0]!.kind).toBe("repeater");
+    expect(everything.places[0]!.title).toBe("QZ0AARS");
     await timed("search across everything: two words that match nothing", () => get<SearchResponse>("/api/search?q=water+purification"));
 
     const chirp = await timed(
