@@ -141,7 +141,7 @@ detail: when an area is too large, Outpost says the deepest zoom it fits to, and
 or for a large place keep the part of it in view. Outside a kept area the map draws coarsely from the low zooms and the world
 outline. With terrain kept, contours, hill shading, the height readout and **Estimated
 radio range from the centre** work out of reach (the range only over ground the phone
-holds). Line of sight, walk reach, the relay planner and route heights need the server.
+holds), from terrain archives of WebP or PNG tiles alike. Line of sight, walk reach, the relay planner and route heights need the server.
 
 A kept area holds the lettering its own map names use. A saved place, route or area
 named in other letters (another alphabet, an arrow or a sign) is still drawn out of

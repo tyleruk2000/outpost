@@ -21,6 +21,7 @@ import {
   computeViewshed,
   createTileSampler,
   decodeLosslessWebp,
+  decodePngWith,
   type HeightTile,
   isRangeRadioId,
   isReachFarEnd,
@@ -84,6 +85,25 @@ async function unpack(response: Response): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+/** Unpacks a PNG's zlib data with the browser's own unpacker, refusing more than the image's stated size. */
+async function inflate(data: Uint8Array, maxLength: number): Promise<Uint8Array> {
+  const stream = new Response(data as Uint8Array<ArrayBuffer>).body!.pipeThrough(new DecompressionStream("deflate"));
+  const reader = stream.getReader();
+  const out = new Uint8Array(maxLength);
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (length + value.length > maxLength) {
+      await reader.cancel();
+      throw new RangeError("The image unpacks to more than its stated size.");
+    }
+    out.set(value, length);
+    length += value.length;
+  }
+  return out.subarray(0, length);
+}
+
 /** A sampler over the kept terrain tiles, or null when no kept area holds terrain. */
 export async function keptSampler(storage: CacheStorage) {
   const areas = await areasWithTerrain(storage);
@@ -96,8 +116,13 @@ export async function keptSampler(storage: CacheStorage) {
       for (const name of names) {
         const found = await (await storage.open(name)).match(`/api/maps/terrain/${z}/${x}/${y}.webp`);
         if (!found) continue;
-        // Kept tiles are as the archive holds them: lossless WebP. Anything else is a gap, not a guess.
-        return terrariumHeights(decodeLosslessWebp(await unpack(found)));
+        // Kept tiles are as the archive holds them, lossless WebP or PNG, as the server reads them (`elevation.ts`'s
+        // `decodeTile`), told apart by the type the server gave. Anything else is a gap, not a guess.
+        const type = found.headers.get("Content-Type");
+        const data = await unpack(found);
+        if (type === "image/png") return terrariumHeights(await decodePngWith(data, inflate));
+        if (type === "image/webp" || type === null) return terrariumHeights(decodeLosslessWebp(data));
+        return null;
       }
       return null;
     },

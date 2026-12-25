@@ -2,6 +2,7 @@
  * Heights and an aerial's range worked out on the phone from kept terrain, when the
  * server does not answer: the same sums as the server's, over the tiles a kept area holds.
  */
+import { deflateSync } from "node:zlib";
 import type { PointHeight, SightRange } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { FakeCacheStorage } from "@/features/kept/fake-caches";
@@ -130,6 +131,44 @@ describe("heights out of reach, from kept terrain", () => {
     const wrong = await ask(storage, `${path}&surroundings=forest`);
     expect(wrong.status).toBe(400);
     expect(wrong.body.error.message).toMatch(/suburban/);
+  });
+
+  it("reads a kept tile from a PNG terrain archive as the server does, not only WebP (outpost-pyb1)", async () => {
+    // A 64-pixel Terrarium PNG, 8-bit RGB, each row filtered differently, every pixel 900 m: as a PNG terrain archive serves it.
+    const size = 64;
+    const value = (900 + 32768) * 256;
+    const rgb = [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
+    const raw = new Uint8Array((size * 3 + 1) * size);
+    for (let y = 0; y < size; y += 1) {
+      // Filter 0 (none) on even rows, 2 (up) on odd ones: the differences from the row above are all zero.
+      raw[y * (size * 3 + 1)] = y % 2 === 0 ? 0 : 2;
+      for (let x = 0; x < size; x += 1) for (let c = 0; c < 3; c += 1) raw[y * (size * 3 + 1) + 1 + x * 3 + c] = y % 2 === 0 ? rgb[c]! : 0;
+    }
+    const chunk = (kind: string, body: Uint8Array) => {
+      const out = new Uint8Array(12 + body.length);
+      new DataView(out.buffer).setUint32(0, body.length);
+      out.set(new TextEncoder().encode(kind), 4);
+      out.set(body, 8);
+      return out; // The reader does not check the CRC, as the server's does not.
+    };
+    const header = new Uint8Array(13);
+    new DataView(header.buffer).setUint32(0, size);
+    new DataView(header.buffer).setUint32(4, size);
+    header.set([8, 2, 0, 0, 0], 8);
+    const png = new Uint8Array([
+      ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+      ...chunk("IHDR", header),
+      ...chunk("IDAT", new Uint8Array(deflateSync(raw))),
+      ...chunk("IEND", new Uint8Array()),
+    ]);
+    const storage = new FakeCacheStorage();
+    await keptArea(storage);
+    await (await storage.open(keptCacheName("area", "a1"))).put(
+      `/api/maps/terrain/${Z}/${TX}/${TY}.webp`,
+      new Response(png, { headers: { "Content-Type": "image/png" } }),
+    );
+    const { body } = await ask(storage, `/api/maps/height?at=${latOf(TY + 20.5 / 64)},${lonOf(TX + 10.5 / 64)}`);
+    expect((body as PointHeight).heightMeters).toBeCloseTo(900, 0);
   });
 
   it("takes the extent of the kept terrain from the areas kept with it", () => {
