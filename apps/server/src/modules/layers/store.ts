@@ -653,13 +653,15 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     );
     // And an earlier row of the same file that says the same in every way: a place listed twice in one file was drawn
     // and found twice (outpost-x0q9). Rows of one name a little apart are not taken for one: they may be two buildings.
+    // The unary + keeps SQLite on the id index and the R-tree: on the pack's own index it read the whole pack for every
+    // row, and a set of 30,000 held the server's thread for over a second.
     const repeatedById = sqlite.prepare(
-      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND f.collection_id = ?
-       AND f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND +f.collection_id = ?
+       AND +f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
     );
     const repeatedAt = sqlite.prepare(
-      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id = ?
-       AND f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND +f.collection_id = ?
+       AND +f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
     );
     const sameImported = (row: Candidate): number | undefined => {
       type Other = ImportedRow & { id: number };
