@@ -6,7 +6,7 @@
  * undo-alongside.ts). Each step ends by settling its line of the record: undone or not,
  * with the words a person reads beside it.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { driveMergeActions } from "../../db/schema.ts";
 import type { MergeRow } from "./apply-run.ts";
@@ -23,10 +23,11 @@ export type UndoRun = ReturnType<typeof undoRun>;
 
 export function undoRun(ctx: AppContext, merge: MergeRow, options: UndoOptions) {
   const { db, sqlite } = ctx;
+  // An action already undone stays as it was settled: it is never settled, or done, twice.
   const settle = (action: ActionRow, undone: boolean, message: string | null) => {
     db.update(driveMergeActions)
       .set({ undoneAt: undone ? Date.now() : null, undoMessage: message })
-      .where(and(eq(driveMergeActions.mergeId, merge.id), eq(driveMergeActions.seq, action.seq)))
+      .where(and(eq(driveMergeActions.mergeId, merge.id), eq(driveMergeActions.seq, action.seq), isNull(driveMergeActions.undoneAt)))
       .run();
   };
   const pageRow = (id: string) =>

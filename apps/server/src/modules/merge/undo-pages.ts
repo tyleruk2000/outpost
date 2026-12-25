@@ -1,5 +1,6 @@
 /**
- * Undoing what a merge did to a page: one it added goes to the trash, one it updated is put
+ * Undoing what a merge did to a page: one it added goes to the trash unless it has been
+ * written in since, one it updated is put
  * back (or, when it has been written in since, its earlier version comes back beside it),
  * one it moved goes back, and one it put in the trash is restored.
  */
@@ -28,6 +29,9 @@ export function pageUndo(run: UndoRun) {
         n: number;
       };
       if (children.n > 0) return settle(action, false, "It has sub-pages that were added since, so it was left where it is.");
+      // Never over what a person has written since: a page changed after the merge stays, as a place does.
+      if (action.homeHash && currentPageHash(sqlite, id) !== action.homeHash)
+        return settle(action, false, "It has been changed since the merge, so it was left where it is.");
       notes.trash(id);
       return settle(action, true, "Moved to the trash.");
     }

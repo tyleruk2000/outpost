@@ -89,6 +89,8 @@ export function createMergeService(ctx: AppContext): MergeService {
   const stagedFileOf = (id: string) => path.join(stagingOf(id), "drive.db");
   const changed = (id: string) => ctx.events.publish({ type: "merge.changed", id });
 
+  /** Merges being undone at this moment. */
+  const undoing = new Set<string>();
   const homeMigrations = () => (sqlite.prepare("SELECT count(*) AS n FROM __drizzle_migrations").get() as { n: number }).n;
 
   const libraryId = (): string => libraryIdOf(sqlite);
@@ -712,8 +714,16 @@ export function createMergeService(ctx: AppContext): MergeService {
       const row = mustFind(id);
       if (row.state !== "completed" && row.state !== "stopped") throw conflict("Only a merge that has been carried out can be undone.");
       if (row.undoneAt !== null) throw conflict("This merge has already been undone.");
-      await undoMerge(ctx, row, options);
-      setState(id, { undoneAt: Date.now() });
+      // Claimed before the first await, so a second press or another device is told so and does nothing.
+      // One server holds the data folder (core/instance-lock.ts), so this process is the only one undoing.
+      if (undoing.has(id)) throw conflict("This merge is being undone already.");
+      undoing.add(id);
+      try {
+        await undoMerge(ctx, row, options);
+        setState(id, { undoneAt: Date.now() });
+      } finally {
+        undoing.delete(id);
+      }
       ctx.events.publish({ type: "notes.changed" });
       ctx.events.publish({ type: "documents.changed" });
       ctx.events.publish({ type: "maps.changed" });

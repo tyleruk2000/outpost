@@ -652,6 +652,48 @@ describe("a drive that has been travelling", () => {
     expect(undone.report!.actions.find((action) => action.outcome === "removed")!.undoMessage).toMatch(/still where it was/);
   });
 
+  it("undoes a merge once when asked twice at the same moment: what it removed comes back once", async () => {
+    const world = await makeWorld();
+    const { home, ids } = world;
+    await world.travel(async (away) => {
+      away.ctx.services.maps.annotations.removeMarker(ids.wreck!);
+      away.ctx.services.maps.annotations.removeTrack(ids.ridge!);
+    });
+    const merge = await preview(world);
+    const merged = await commit(
+      world,
+      merge,
+      { [find(merge, "place", "deleted").key]: "apply", [find(merge, "track", "deleted").key]: "apply" },
+      true,
+    );
+    const { annotations } = home.ctx.services.maps;
+    expect(annotations.listMarkers().filter((marker) => marker.name === "Wreck")).toHaveLength(0);
+
+    const [first, second] = await Promise.all([
+      home.api("POST", `/api/merge/${merged.id}/undo`, {}),
+      home.api("POST", `/api/merge/${merged.id}/undo`, {}),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 409]);
+    expect(annotations.listMarkers().filter((marker) => marker.name === "Wreck")).toHaveLength(1);
+    expect(annotations.listTracks().filter((track) => track.name === "Ridge walk")).toHaveLength(1);
+  });
+
+  it("undo keeps a page the merge added when it has been written in since, and says so", async () => {
+    const world = await makeWorld();
+    const { home, ids } = world;
+    await goTravelling(world);
+    const merged = await commit(world, await preview(world));
+    await home.api("PATCH", `/api/notes/${ids.trip}`, { content: textDoc("Written at home after the merge.") });
+    const undone = (await home.api("POST", `/api/merge/${merged.id}/undo`, {})).body.merge as MergeDto;
+    const { notes } = home.ctx.services;
+    expect(notes.get(ids.trip!).trashedAt).toBeNull();
+    expect(await noteText(home, ids.trip!)).toBe("Written at home after the merge.");
+    expect(undone.report!.actions.find((action) => action.kind === "page" && action.title === "Trip notes")).toMatchObject({
+      undo: "left",
+      undoMessage: expect.stringMatching(/changed since the merge/),
+    });
+  });
+
   it("undo never overwrites what was written since: the earlier version comes back as its own page", async () => {
     const world = await makeWorld();
     const { home, ids } = world;

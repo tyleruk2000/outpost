@@ -415,7 +415,9 @@ happens until you have read the preview.
 Each item can be opened, and conflicts shown side by side. Choose **Keep both**, **Keep
 home's** or **Use the drive's** per item or for all; untick new or changed items to
 leave them for next time. A removed page goes to the trash with its sub-pages. **A
-removed document's file is deleted for good**: the one thing a merge cannot undo.
+removed document's file is deleted for good**: the one thing a merge cannot undo. A
+document whose file Outpost did not put there (a book used in place in a Calibre folder)
+is only forgotten, and its file stays where it is.
 
 **Highlights and earlier versions of pages** made on the drive come with the rest without
 being asked about one by one; the preview says how many, and they come even when nothing
@@ -462,10 +464,11 @@ changes came back, choose it as usual and pick the `data-before-update-…` fold
 
 **Storage → Bring back changes from a drive → Earlier merges** keeps each record, with
 **Update this drive** and **Undo this merge**. Undo removes what was added (to the
-trash), puts back what was changed or moved unless changed since (then adds the earlier
+trash; a page written in since stays, and the record says so), puts back what was changed or moved unless changed since (then adds the earlier
 version beside it), restores removed pages, places and tracks, and leaves copied
 documents and collections unless you tick otherwise. A removed document cannot be
-undone. Its changes are offered again next time.
+undone. Its changes are offered again next time. Undo runs once: pressed again, or from
+another device, while it runs, it is told it is already under way.
 
 **Limits:** one merge at a time; at most 20,000 changes in a preview; at most 100,000
 pages, documents and places, 20,000 tracks and a 32 GB database from one drive (a page
