@@ -352,6 +352,7 @@ export function MapsBody(props: MapsBodyProps) {
               setContextMenu(null);
               if (contextMenu.keyboard) engine?.focus();
             }}
+            onLeft={contextMenu.keyboard ? () => engine?.focus() : undefined}
           />
         ) : null}
 

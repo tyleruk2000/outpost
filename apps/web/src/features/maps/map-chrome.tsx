@@ -430,7 +430,7 @@ const openCards: symbol[] = [];
  * left to a dialog or a menu open over it, and to a field outside the card (the search box, with its list of
  * suggestions). A phone has Back.
  */
-function useCardKeys(
+export function useCardKeys(
   onClose: (() => void) | undefined,
   card: RefObject<HTMLElement | null>,
   /** Where the keyboard goes back to when nothing had it as the card opened (the search box blurs itself as it chooses). */
@@ -472,6 +472,7 @@ export function MapCard({
   titleHidden,
   onClose,
   back = true,
+  escape = back,
   closeLabel,
   action,
   focusOnOpen,
@@ -500,6 +501,11 @@ export function MapCard({
   onClose?: () => void;
   /** Back closes it, as Close does (back/use-back.ts): false for a card nobody opened (where the device is, first use). */
   back?: boolean;
+  /**
+   * On a wide screen Escape closes it, as Close does: as `back` unless said, so true for a card whose Back entry is its
+   * owner's rather than its own (Estimated radio range's, which is Back's whether folded or not: radio/point-range.tsx).
+   */
+  escape?: boolean;
   closeLabel?: string;
   children: ReactNode;
   className?: string;
@@ -507,7 +513,7 @@ export function MapCard({
   useBackLayer(onClose && back ? "card" : null, () => onClose?.());
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
-  useCardKeys(back ? onClose : undefined, card, returnTo);
+  useCardKeys(escape ? onClose : undefined, card, returnTo);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card opens
   useEffect(() => {
     if (focusOnOpen) card.current?.focus({ preventScroll: true });
@@ -841,6 +847,7 @@ export function ContextMenu({
   onRange,
   onReach,
   onClose,
+  onLeft,
 }: {
   point: { x: number; y: number };
   /** Size of the map area, to keep the menu inside it. */
@@ -865,8 +872,15 @@ export function ContextMenu({
    */
   onReach?: () => void;
   onClose: () => void;
+  /**
+   * Where the keyboard goes when the menu has gone and nothing has taken it (an item's card that does not take it, as
+   * Estimated radio range's and Reachable's do not): for a menu opened from the keyboard, the map it was opened on.
+   */
+  onLeft?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const leave = useRef(onLeft);
+  leave.current = onLeft;
   // The latest `onClose`, read when it is called: the page passes a new one each time it draws itself, and the effect
   // below runs once, when the menu opens. Run again on each drawing, it took the focus back to the first item from
   // whichever item the person had moved to (and Enter then saved a place).
@@ -886,10 +900,18 @@ export function ContextMenu({
     window.addEventListener("keydown", onKey, true);
     // Registered a moment later, so the press that opened the menu does not close it.
     const timer = window.setTimeout(() => window.addEventListener("pointerdown", onPointer, true), 0);
+    const menu = ref.current;
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPointer, true);
+      // A turn later: a card the chosen item opens may take the keyboard as it comes up, and keeps it then.
+      const back = leave.current;
+      if (back)
+        window.setTimeout(() => {
+          const now = document.activeElement;
+          if (!now || now === document.body || !now.isConnected || menu?.contains(now)) back();
+        }, 0);
     };
   }, []);
   // A finger held on the map opens the menu while it is still down, and the menu may open under it. Lifting it must not

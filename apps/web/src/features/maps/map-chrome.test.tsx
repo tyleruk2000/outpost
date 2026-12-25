@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import type { ComponentProps } from "react";
@@ -214,6 +214,26 @@ describe("the menu at a point from the keyboard (outpost-6og7)", () => {
     expect(item("Copy coordinates")).toHaveFocus();
     await userEvent.keyboard("{Home}");
     expect(item("Save a place here")).toHaveFocus();
+  });
+
+  it("gives the keyboard back to where it was opened from once an item has been chosen and nothing else took it (outpost-6dsx)", async () => {
+    // Estimated radio range from here and Reachable from here close the menu by opening their card, which does not take
+    // the keyboard: it fell to the page's body, and the next Tab began at Skip to content.
+    const returnTo = vi.fn();
+    const map = document.createElement("button");
+    document.body.append(map);
+    const { unmount } = render(<ContextMenu {...props} onRange={() => {}} onClose={() => {}} onLeft={returnTo} />);
+    screen.getByRole("menuitem", { name: "Estimated radio range from here" }).focus();
+    unmount();
+    await waitFor(() => expect(returnTo).toHaveBeenCalledTimes(1));
+    // Where something has taken it (a card that takes the keyboard), it is left there.
+    returnTo.mockClear();
+    const again = render(<ContextMenu {...props} onClose={() => {}} onLeft={returnTo} />);
+    map.focus();
+    again.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(returnTo).not.toHaveBeenCalled();
+    map.remove();
   });
 
   it("is one stop for Tab, which closes it", async () => {

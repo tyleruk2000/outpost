@@ -6,6 +6,7 @@
 import type { RangeRadioId, SightRange, SightRangeEvent, TerrainProfile } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
@@ -285,6 +286,25 @@ describe("an estimated radio range from any point", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop showing this range" }));
     await waitFor(() => expect(latest.card).toBeNull());
     expect(latest.outline).toBeNull();
+  });
+});
+
+describe("an estimated radio range and Escape on a wide screen (outpost-6dsx)", () => {
+  it("is put away by Escape, folded and open alike, as its close button does", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }));
+    asked.mockImplementation(answer("terrain"));
+    show();
+    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 } }));
+    await screen.findByText(/in sight within 10 km/);
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(latest.card).toBeNull());
+
+    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 } }));
+    await screen.findByText(/in sight within 10 km/);
+    unfold();
+    await screen.findByRole("button", { name: "Show less" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(latest.card).toBeNull());
   });
 });
 

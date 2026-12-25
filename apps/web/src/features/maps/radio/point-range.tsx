@@ -70,7 +70,7 @@ import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import type { MapEngine } from "../map/engine";
-import { MapCard } from "../map-chrome";
+import { MapCard, useCardKeys } from "../map-chrome";
 import { mapCard } from "../ui";
 import { downloadText, rangeFileName, rangeShapes } from "./range-files";
 import { GPS_TRACK_POINTS_WARNING, prepareRangeFiles } from "./range-files-worker";
@@ -354,6 +354,9 @@ export function usePointRange({
   // Back puts the range away, folded or whole: registered here, in the same drawing as the range is asked for, since the
   // folded card is not a MapCard and had no entry at all (outpost-zt8d).
   useBackLayer(at ? "card:range" : null, close);
+  // On a wide screen Escape closes it folded, as it does open (the MapCard's own): the folded card is not a MapCard, and
+  // took no Escape (outpost-6dsx).
+  useCardKeys(at && folded ? close : undefined, card);
   const short = range.isError
     ? "The range could not be worked out"
     : range.working
@@ -382,6 +385,8 @@ export function usePointRange({
       title="Estimated radio range"
       onClose={close}
       back={false}
+      // Escape closes it as its ✕ does: held to Back's rule, it took no Escape at all (outpost-6dsx).
+      escape
       closeLabel="Stop showing this range"
       action={
         <Button variant="ghost" size="icon-sm" aria-label="Show less" aria-expanded onClick={() => setFolded(true)} className="-mt-1">
