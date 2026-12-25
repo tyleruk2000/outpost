@@ -33,7 +33,7 @@ const SUMMARY: ReferenceLayersResponse = {
       id: "historical",
       count: 3,
       countries: ["GB"],
-      providers: [{ id: "import", name: "A file you import", count: 3 }],
+      providers: [{ id: "import", name: "A file you imported", count: 3 }],
       kinds: [{ kind: "import:Urban", label: "Urban", count: 3 }],
       provenance: [
         { provenance: "historical", count: 2 },
@@ -363,7 +363,7 @@ const historical: ReferenceFeatureDetail = {
   provenance: "historical",
   source: {
     provider: "import",
-    providerName: "A file you import",
+    providerName: "A file you imported",
     sourceId: "T-1",
     publisher: "A person transcribing",
     license: "Public domain (US Government work)",
@@ -404,7 +404,7 @@ describe("the map's credits for the layers drawn", () => {
       id,
       count: 3,
       countries: ["GB"],
-      providers: [{ id: "import", name: "A file you import", count: 3 }],
+      providers: [{ id: "import", name: "A file you imported", count: 3 }],
       kinds: [],
       provenance: [],
     })) as never,

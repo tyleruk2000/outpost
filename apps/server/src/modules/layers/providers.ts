@@ -192,7 +192,7 @@ export const PROVIDERS: ReferenceProviderDto[] = [
   },
   {
     id: "import",
-    name: "A file you import",
+    name: "A file you imported",
     publisher: "As stated by the person importing",
     url: "",
     license: "As stated by the person importing",
