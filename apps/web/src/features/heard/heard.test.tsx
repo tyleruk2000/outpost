@@ -132,6 +132,20 @@ describe("several sources on the map at once", () => {
     }
   });
 
+  it("writes each count's number in its disc, always, so that it stands for the words where they give way (outpost-6dsx)", () => {
+    for (const source of ["mesh", "aprs", "adsb", "ais"]) {
+      const number = layers.find((layer) => layer.id === `o-heard-${source}-count-number`) as
+        | { filter: unknown; layout: Record<string, unknown> }
+        | undefined;
+      expect(number, source).toBeDefined();
+      expect(number!.filter).toEqual(["has", "point_count"]);
+      expect(number!.layout["text-field"]).toEqual(["get", "point_count_abbreviated"]);
+      // In its disc whatever else is near, taking its place there, so that other words give way to it.
+      expect(number!.layout["text-allow-overlap"]).toBe(true);
+      expect(number!.layout["text-ignore-placement"]).toBe(false);
+    }
+  });
+
   it("draws every source's words over every source's discs, so that one source's marks never cover another's words", () => {
     const discs = layers.flatMap((layer, index) =>
       layer.type === "circle" && /^o-heard-(mesh|aprs|adsb|ais|pinned)-/.test(layer.id) ? [index] : [],

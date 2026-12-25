@@ -145,7 +145,7 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
   ];
   // Every source's discs first, then every source's words over them: drawn source by source, aircraft discs covered
   // the words of APRS stations under them. A count's words give way where they would run into other words (its disc
-  // stays and still opens): written over one another at zoom 9 to 12, none could be read.
+  // stays, with the number in it, and still opens): written over one another at zoom 9 to 12, none could be read.
   const sources = Object.keys(HEARD_SOURCES) as HeardSourceId[];
   for (const source of sources) {
     const id = HEARD_SOURCES[source];
@@ -196,6 +196,22 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
     const id = HEARD_SOURCES[source];
     const [one, many] = COUNT_WORDS[source];
     layers.push(
+      // The number in the disc, always: where the words under it give way, it says how many the disc holds. It takes its
+      // place there, so that other words give way to it, as a repeater count's does (repeaters/map/layers.ts).
+      {
+        id: `${id}-count-number`,
+        type: "symbol",
+        source: id,
+        filter: ["has", "point_count"],
+        layout: {
+          "text-font": [MAP_FONTS.medium] as string[],
+          "text-field": ["get", "point_count_abbreviated"],
+          "text-size": 12,
+          "text-allow-overlap": true,
+          "text-ignore-placement": false,
+        },
+        paint: { "text-color": theme.ink, "text-halo-color": theme.page, "text-halo-width": 1.4 },
+      },
       {
         id: `${id}-count-label`,
         type: "symbol",
