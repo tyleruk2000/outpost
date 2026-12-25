@@ -79,10 +79,12 @@ function CoordinateReadout({
       if (text.current) text.current.textContent = readout.text;
       if (source.current) {
         const where = pointer.current ? "Pointer" : "Centre";
-        // Outside the grid chosen there is no grid reference to give; say what is shown instead.
+        // Outside the grid chosen there is no grid reference to give; say what is shown instead: the grid that is used
+        // there (the Irish Grid in Ireland, the British one in Great Britain), or degrees.
         const outside =
           format === "osgb" ? "outside the British grid" : format === "irish" || format === "itm" ? "away from Ireland" : null;
-        source.current.textContent = outside && readout.format !== format ? `${where}, ${outside}` : where;
+        const instead = readout.format === "irish" ? "Irish Grid here" : readout.format === "osgb" ? "British grid here" : outside;
+        source.current.textContent = outside && readout.format !== format ? `${where}, ${instead}` : where;
       }
     };
     update();

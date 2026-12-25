@@ -610,10 +610,58 @@ function fromTm(easting: number, northing: number, grid: TmGrid): [lat: number, 
   ];
 }
 
-/** National Grid easting and northing of a WGS84 position, or null outside the grid. */
+/**
+ * Where the National Grid is meant to be used: Great Britain with its islands and its waters, the Isle of Man (whose
+ * maps are on it), Scilly, Orkney, Shetland, the Hebrides and St Kilda. Its edges run down the middle of the sea between
+ * Great Britain and its neighbours, so that Northern Ireland and the rest of Ireland (on the Irish Grid), the Channel
+ * Islands, France, Belgium, the Netherlands and the Faroes are outside it, though the grid's square reaches over several
+ * of them. Longitude and latitude, drawn by hand from the coasts (24 December 2026; nearest coast to an edge about 5 km,
+ * at the Mull of Kintyre). Rockall is left out.
+ */
+const BRITISH_GRID_AREA: readonly (readonly [number, number])[] = [
+  [-6.9, 49.7], // west of Scilly
+  [-5.2, 49.8], // south of the Lizard
+  [-4.0, 49.95],
+  [-2.5, 50.15], // north of Alderney and Guernsey
+  [-1.0, 50.35], // between the Isle of Wight and Cherbourg
+  [0.5, 50.45],
+  [1.2, 50.8],
+  [1.45, 51.0], // the Strait of Dover, between Dover and Cap Gris-Nez
+  [2.0, 51.35], // between the North Foreland and Dunkirk
+  [3.0, 52.0],
+  [3.2, 53.2], // between Norfolk and the Dutch coast
+  [3.0, 55.0],
+  [2.5, 56.5],
+  [1.5, 59.0],
+  [1.0, 60.0],
+  [0.5, 61.0], // east and north of Shetland
+  [-2.5, 61.1],
+  [-5.0, 59.6],
+  [-7.0, 59.4], // north of North Rona and Sula Sgeir
+  [-9.0, 58.5],
+  [-9.0, 57.0], // west of St Kilda
+  [-8.5, 56.3],
+  [-6.9, 55.55], // between Islay and Inishtrahull
+  [-6.0, 55.4], // between the Mull of Kintyre and Rathlin Island
+  [-5.55, 55.0],
+  [-5.2, 54.7], // between the Rhins of Galloway and the Ards peninsula
+  [-5.15, 54.3], // between the Isle of Man and County Down
+  [-5.3, 53.9],
+  [-5.4, 53.3], // between Anglesey and Dublin
+  [-5.7, 52.0], // between Pembrokeshire and Wexford
+  [-6.5, 51.0],
+  [-7.0, 50.3],
+];
+
+/** Whether the National Grid is the grid meant to be used at a position (`BRITISH_GRID_AREA`). */
+export function inBritishGridArea(lat: number, lon: number): boolean {
+  return isValidLatLon(lat, lon) && insideRing(lon, lat, BRITISH_GRID_AREA);
+}
+
+/** National Grid easting and northing of a WGS84 position, or null where the grid is not used (`BRITISH_GRID_AREA`). */
 export function toOsGrid(lat: number, lon: number): { easting: number; northing: number } | null {
-  // Far from Britain the projection is meaningless and its series diverge.
-  if (!isValidLatLon(lat, lon) || lat < 49 || lat > 62 || lon < -10 || lon > 4) return null;
+  // The grid's square reaches over Ireland and France, where it is not used: a reference there is no one's (outpost-atcl).
+  if (!inBritishGridArea(lat, lon)) return null;
   const [osLat, osLon] = shiftDatum(lat, lon, WGS84, AIRY_1830, HELMERT_TO_OSGB36);
   const grid = toTm(osLat, osLon, NATIONAL_GRID);
   if (grid.easting < 0 || grid.easting >= GRID_WIDTH || grid.northing < 0 || grid.northing >= GRID_HEIGHT) return null;
@@ -707,9 +755,17 @@ function nearIreland(lat: number, lon: number): boolean {
   return isValidLatLon(lat, lon) && lat >= 51 && lat <= 56.5 && lon >= -11.5 && lon <= -4.5;
 }
 
-/** Irish Grid easting and northing (TM75) of a WGS84 position, or null off the grid. */
+/**
+ * Where the two Irish grids are meant to be used: round Ireland, Northern Ireland with it, and not where the National
+ * Grid is (Galloway, Kintyre, Islay, the Isle of Man and Anglesey are within the box round Ireland).
+ */
+export function inIrishGridArea(lat: number, lon: number): boolean {
+  return nearIreland(lat, lon) && !inBritishGridArea(lat, lon);
+}
+
+/** Irish Grid easting and northing (TM75) of a WGS84 position, or null where the grid is not used. */
 export function toIrishGrid(lat: number, lon: number): { easting: number; northing: number } | null {
-  if (!nearIreland(lat, lon)) return null;
+  if (!inIrishGridArea(lat, lon)) return null;
   const [tmLat, tmLon] = shiftDatum(lat, lon, WGS84, AIRY_MODIFIED, invertHelmert(HELMERT_TM75_TO_WGS84));
   const grid = toTm(tmLat, tmLon, IRISH_GRID);
   if (!(grid.easting >= 0 && grid.easting < IRISH_GRID_SIZE && grid.northing >= 0 && grid.northing < IRISH_GRID_SIZE)) return null;
@@ -731,7 +787,7 @@ export function irishGridProjection(lat: number, lon: number): { easting: number
 
 /** Irish Transverse Mercator easting and northing of a WGS84 position, or null away from Ireland. */
 export function toItm(lat: number, lon: number): { easting: number; northing: number } | null {
-  if (!nearIreland(lat, lon)) return null;
+  if (!inIrishGridArea(lat, lon)) return null;
   return toTm(lat, lon, ITM_GRID);
 }
 

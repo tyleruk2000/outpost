@@ -118,8 +118,12 @@ reference or locator typed in the search box opens a card for it, which takes th
 The readout at the bottom gives the position of the cross at the centre of the map (with a
 mouse, of the pointer, marked "Pointer"). Choose its format: decimal degrees,
 degrees-minutes-seconds, British National Grid, Irish Grid, Irish Transverse Mercator (ITM),
-UTM, MGRS or Maidenhead. Away from the grid you chose (Great Britain, or Ireland for the two
-Irish ones) it shows decimal degrees and says so. Press it to copy.
+UTM, MGRS or Maidenhead. A national grid is shown only where it is used: the British National
+Grid in Great Britain, its islands and the Isle of Man (not Northern Ireland, the Channel
+Islands or France, though its square reaches them), the two Irish ones in Ireland, Northern
+Ireland included. Away from the grid you chose it gives the one used there ("Irish Grid
+here") or, with none, decimal degrees, and says so. UTM and MGRS work everywhere. Press it
+to copy.
 Beside it are the height of the ground and magnetic north's angle ("Magnetic 0.6° W"),
 which opens Tools → Compass ([tools-compass.md](tools-compass.md)). The address bar holds
 the current view, so a link to it can be kept in a note.

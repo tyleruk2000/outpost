@@ -7,6 +7,8 @@ import {
   formatMgrs,
   formatOsGridRef,
   formatUtm,
+  inBritishGridArea,
+  inIrishGridArea,
   type LocatorLength,
   type MgrsDigits,
   toMaidenhead,
@@ -65,6 +67,11 @@ export function decimalDigitsFor(metersPerPx: number): number {
  */
 export function formatPosition(lat: number, lon: number, format: ReadoutFormat, zoom?: number): Readout {
   const perPixel = zoom === undefined ? 1 : metersPerPixel(lat, zoom);
+  // A national grid chosen where it is not used gives way to the one that is, said by the format returned: the Irish
+  // Grid in Ireland (Northern Ireland with it) for the British one, the British one in Great Britain and the Isle of Man
+  // for an Irish one. Elsewhere, decimal degrees (outpost-atcl).
+  if (format === "osgb" && !inBritishGridArea(lat, lon) && inIrishGridArea(lat, lon)) format = "irish";
+  else if ((format === "irish" || format === "itm") && !inIrishGridArea(lat, lon) && inBritishGridArea(lat, lon)) format = "osgb";
   if (format === "osgb") {
     const reference = formatOsGridRef(lat, lon, zoom === undefined ? 8 : gridFiguresFor(perPixel));
     if (reference) return { text: reference, format: "osgb" };

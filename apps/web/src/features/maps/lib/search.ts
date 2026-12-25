@@ -1,6 +1,7 @@
 /** What the map's search box lists: a typed position, the person's own places and routes, and place names. */
 import {
   formatDecimal,
+  formatIrishGridRef,
   formatOsGridRef,
   haversineMeters,
   LOCATOR_CELL_NAMES,
@@ -118,8 +119,11 @@ export function coordinateDetail(coordinate: ParsedCoordinate): string {
   if (coordinate.format === "maidenhead") return locatorDetail(coordinate);
   if (coordinate.format === "utm" || coordinate.format === "mgrs" || coordinate.format === "itm") return gridDetail(coordinate);
   if (coordinate.format !== "osgb" && coordinate.format !== "irish") {
+    // The grid used where the point is: the British one in Great Britain, the Irish one in Ireland (outpost-atcl).
     const grid = formatOsGridRef(coordinate.lat, coordinate.lon, 8);
-    return grid ? `Coordinates · grid reference ${grid}` : COORDINATE_KINDS[coordinate.format];
+    if (grid) return `Coordinates · grid reference ${grid}`;
+    const irish = formatIrishGridRef(coordinate.lat, coordinate.lon, 8);
+    return irish ? `Coordinates · Irish Grid reference ${irish}` : COORDINATE_KINDS[coordinate.format];
   }
   const square = coordinate.precisionMeters;
   const size =

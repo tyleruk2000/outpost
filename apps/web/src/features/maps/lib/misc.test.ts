@@ -80,6 +80,18 @@ describe("coordinate readout", () => {
 
   it("falls back to decimal degrees outside the British grid", () => {
     expect(formatPosition(46.5, 8.0, "osgb")).toEqual({ text: "46.50000, 8.00000", format: "decimal" });
+    // Calais, Jersey: the grid's square reaches them, but it is not theirs (outpost-atcl).
+    expect(formatPosition(50.95, 1.85, "osgb").format).toBe("decimal");
+    expect(formatPosition(49.19, -2.11, "osgb").format).toBe("decimal");
+  });
+
+  it("gives the grid that applies where the chosen one does not: Irish in Ireland, British in Great Britain", () => {
+    // Dublin and Belfast with the British grid chosen: an Irish Grid reference, said to be one.
+    expect(formatPosition(53.35, -6.26, "osgb")).toEqual({ text: "O 1591 3469", format: "irish" });
+    expect(formatPosition(54.6, -5.93, "osgb").format).toBe("irish");
+    // The Isle of Man and Anglesey with an Irish grid chosen: the National Grid.
+    expect(formatPosition(54.15, -4.48, "irish").text).toMatch(/^SC /);
+    expect(formatPosition(53.31, -4.63, "itm").format).toBe("osgb");
   });
 
   it("claims no more precision than a pixel covers", () => {
@@ -256,6 +268,19 @@ describe("search results", () => {
       center: null,
     });
     expect(decimal[0]).toMatchObject({ title: "53.06850, -4.07630", detail: "Coordinates · grid reference SH 6098 5437" });
+    // In Dublin, the Irish Grid, not the British one whose square reaches it; in Calais, no grid (outpost-atcl).
+    const dublin = buildSearchResults({
+      ...{ places: [], markers: [], tracks: [], center: null },
+      query: "53.35, -6.26",
+      coordinate: { lat: 53.35, lon: -6.26, format: "decimal" },
+    });
+    expect(dublin[0]?.detail).toBe("Coordinates · Irish Grid reference O 1591 3469");
+    const calais = buildSearchResults({
+      ...{ places: [], markers: [], tracks: [], center: null },
+      query: "50.95, 1.85",
+      coordinate: { lat: 50.95, lon: 1.85, format: "decimal" },
+    });
+    expect(calais[0]?.detail).not.toMatch(/grid/i);
   });
 
   it("matches names without regard to case or accents", () => {

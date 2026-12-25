@@ -2,9 +2,12 @@ import {
   formatDdm,
   formatDecimal,
   formatDms,
+  formatIrishGridRef,
   formatOsGridRef,
   fromOsGrid,
   haversineMeters,
+  inBritishGridArea,
+  inIrishGridArea,
   parseCoordinates,
   parseOsGridRef,
   toOsGrid,
@@ -161,6 +164,56 @@ describe("National Grid conversion", () => {
     expect(toOsGrid(40.7, -74)).toBeNull();
     expect(fromOsGrid(-1, 100)).toBeNull();
     expect(formatOsGridRef(48.85, 2.35)).toBeNull();
+  });
+});
+
+describe("where the National Grid is used (outpost-atcl)", () => {
+  // Each place, and the grid its maps are on. The grid's square reaches over Ireland, Northern Ireland and northern
+  // France, so a rectangle round it wrote Dublin as SG 16591 92142 and Calais as TR 70505 23788.
+  const PLACES: [string, number, number, "british" | "irish" | "neither"][] = [
+    ["Dublin", 53.35, -6.26, "irish"],
+    ["Belfast", 54.6, -5.93, "irish"],
+    ["Rathlin Island", 55.29, -6.2, "irish"],
+    ["Inishtrahull", 55.43, -7.25, "irish"],
+    ["Wexford", 52.17, -6.36, "irish"],
+    ["Calais", 50.95, 1.85, "neither"],
+    ["Cap Gris-Nez", 50.87, 1.58, "neither"],
+    ["Dunkirk", 51.05, 2.37, "neither"],
+    ["Cherbourg", 49.64, -1.62, "neither"],
+    ["Jersey, St Helier", 49.19, -2.11, "neither"],
+    ["Guernsey, St Peter Port", 49.46, -2.54, "neither"],
+    ["Alderney", 49.71, -2.2, "neither"],
+    ["the Faroes, Suðuroy", 61.5, -6.8, "neither"],
+    ["Dover", 51.12, 1.32, "british"],
+    ["Dungeness", 50.91, 0.98, "british"],
+    ["the Lizard", 49.96, -5.2, "british"],
+    ["Scilly, Bishop Rock", 49.87, -6.45, "british"],
+    ["the Isle of Man, Douglas", 54.15, -4.48, "british"],
+    ["the Calf of Man", 54.05, -4.83, "british"],
+    ["the Mull of Kintyre", 55.31, -5.8, "british"],
+    ["Portpatrick", 54.84, -5.12, "british"],
+    ["Holyhead", 53.31, -4.63, "british"],
+    ["St Davids Head", 51.9, -5.31, "british"],
+    ["Islay, the Mull of Oa", 55.58, -6.33, "british"],
+    ["St Kilda", 57.81, -8.57, "british"],
+    ["Shetland, Lerwick", 60.155, -1.145, "british"],
+    ["Shetland, Muckle Flugga", 60.855, -0.885, "british"],
+    ["North Rona", 59.12, -5.82, "british"],
+    ["Lowestoft", 52.48, 1.76, "british"],
+  ];
+
+  it.each(PLACES)("%s is on the %s grid", (_name, lat, lon, grid) => {
+    expect(inBritishGridArea(lat, lon)).toBe(grid === "british");
+    expect(inIrishGridArea(lat, lon)).toBe(grid === "irish");
+    expect(formatOsGridRef(lat, lon) !== null).toBe(grid === "british");
+    expect(formatIrishGridRef(lat, lon) !== null).toBe(grid === "irish");
+  });
+
+  it("gives the Isle of Man, Scilly and Shetland their National Grid squares", () => {
+    expect(formatOsGridRef(54.15, -4.48, 4)).toMatch(/^SC /);
+    expect(formatOsGridRef(49.92, -6.31, 4)).toMatch(/^SV /);
+    expect(formatOsGridRef(60.155, -1.145, 4)).toMatch(/^HU /);
+    expect(formatOsGridRef(60.855, -0.885, 4)).toMatch(/^HP /);
   });
 });
 
