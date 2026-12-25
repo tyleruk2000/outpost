@@ -144,11 +144,20 @@ for (const folder of ["country-files", "collections/reference/fsa", "collections
   fs.mkdirSync(path.join(root, folder), { recursive: true });
 const databaseFile = path.join(app.ctx.config.dataDir, "outpost.db");
 
-async function timed<T>(name: string, work: () => Promise<T>): Promise<T> {
+/** Each stage's working time: this thread's, and the process's with its workers, which a busy machine does not stretch. */
+const work: Record<string, { threadS: number; processS: number }> = {};
+async function timed<T>(name: string, run: () => Promise<T>): Promise<T> {
   stage = name;
   const start = performance.now();
-  const value = await work();
+  const thread = threadMs();
+  const cpu = process.cpuUsage();
+  const value = await run();
   spans.push({ name: `${name} (all)`, start, end: performance.now() });
+  const used = process.cpuUsage(cpu);
+  work[name] = {
+    threadS: Number(((threadMs() - thread) / 1000).toFixed(1)),
+    processS: Number(((used.user + used.system) / 1e6).toFixed(1)),
+  };
   return value;
 }
 
@@ -249,6 +258,7 @@ Object.assign(report, {
   longestWorkIn: longestCpu.stage,
   peakHeapMB: Math.round(peakHeap / 2 ** 20),
   peakRssMB: Math.round(peakRss / 2 ** 20),
+  work,
   longestByStage: Object.fromEntries(
     [...perStage].map(([name, held]) => [name, { wallMs: Math.round(held.wallMs), workMs: Math.round(held.workMs) }]),
   ),

@@ -55,14 +55,18 @@ import { countLayers, nameLayers, packFiguresInWorker } from "./summary.ts";
 import type { FeatureSink, GeoJsonGeometry, NewCountryFigure, NewFeature } from "./types.ts";
 
 const INSERT_BATCH = 2_000;
+/** Records written at a time by a set's reader, between turns for the server's other requests. */
+const FEATURE_BATCH = 256;
 /**
  * Records removed in one go, between turns for the server's other requests. 5,000 held the
  * server's thread about 190 ms at a time on a Mac, removing a set of 523,614 (each record's
  * indexes, its place in the map's spatial index and in the search index go with it).
  */
 const DELETE_BATCH = 1_000;
-/** Ids read at a time when looking for the mapped objects that name a set's Wikidata items. */
-const LINK_SLICE = 20_000;
+/** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
+const LINK_SLICE = 5_000;
+/** How long one page of a set's duplicate check works before it commits and lets the server's other requests through. */
+const MARK_BUDGET_MS = 25;
 /** More features than this in a view are counted by patch rather than sent one by one. */
 export const POINT_LIMIT = 1_500;
 /** At most this many shapes in one answer. */
@@ -762,9 +766,17 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     );
     let found = 0;
     let after = 0;
-    // A page's marks are written in one transaction: one commit for the page, not one for each duplicate.
-    const markPage = sqlite.transaction((rows: Candidate[]) => {
+    // A page's marks are written in one transaction: one commit for the page, not one for each duplicate. A page stops
+    // early once it has worked for MARK_BUDGET_MS, and the next begins after the last record looked at: in a town each
+    // shop is compared with every other source's shops near it, and a page of 512 held the server's thread 170 ms on
+    // a Mac (outpost-g1h3). Where a page ends changes nothing found, since looking at a record marks only that record
+    // or another set's, never a later one of this set.
+    const markPage = sqlite.transaction((rows: Candidate[]): number => {
+      const until = performance.now() + MARK_BUDGET_MS;
+      let looked = 0;
       for (const row of rows) {
+        if (looked > 0 && performance.now() > until) break;
+        looked += 1;
         let original: number | undefined;
         original = row.provider === "import" ? sameImported(row) : sameRecord(row.provider, row.sourceId, collectionId);
         if (original === undefined && (row.provider === "osm" || row.provider === "osm-extract")) {
@@ -842,12 +854,12 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           found += 1;
         }
       }
+      return looked;
     });
     for (;;) {
       const rows = page.all(collectionId, after) as Candidate[];
       if (rows.length === 0) break;
-      after = rows.at(-1)!.id;
-      markPage(rows);
+      after = rows[markPage(rows) - 1]!.id;
       // What a view or a set's count showed before this page may have changed.
       forget();
       await yieldToEventLoop();
@@ -857,10 +869,11 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
   const store: ReferenceStore = {
     sink(owner, provider, retrievedAt) {
-      // The final PBF pass replays paths from a synchronous spool. Until the sink
-      // flushes, awaiting add() only drains microtasks. Keep the SQLite write (including
-      // spatial and full-text indexes) short and let requests and file callbacks run.
-      const batch = provider === "osm-extract" ? 256 : INSERT_BATCH;
+      // The final PBF pass replays paths from a synchronous spool, and other readers walk a file already parsed. Until
+      // the sink flushes, awaiting add() only drains microtasks. Keep the SQLite write (including spatial and full-text
+      // indexes) short and let requests and file callbacks run: 2,000 of the Food Standards Agency's shops at a time
+      // held the server's thread 90 to 250 ms on a Mac (outpost-g1h3), 256 a tenth of that.
+      const batch = FEATURE_BATCH;
       let features: NewFeature[] = [];
       let figures: NewCountryFigure[] = [];
       const problems: string[] = [];
