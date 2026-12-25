@@ -340,7 +340,7 @@ export default function KeptMapScreen() {
           </div>
         ) : null}
 
-        <div className="pointer-events-none absolute top-3 right-3 z-10">
+        <div className="pointer-events-none absolute top-3 right-[max(0.75rem,env(safe-area-inset-right))] z-10">
           <ControlGroup className="pointer-events-auto">
             <ControlButton label="Zoom in" disabled={!engine} onClick={() => engine?.zoomIn()}>
               <Plus />
@@ -371,7 +371,10 @@ export default function KeptMapScreen() {
           </ControlGroup>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-3 bottom-[calc(var(--sheet-height,0px)+0.625rem)] z-10">
+        <div
+          data-kept-map-foot
+          className="pointer-events-none absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(var(--sheet-height,0px)+0.625rem)] left-[max(0.75rem,env(safe-area-inset-left))] z-10"
+        >
           {/* A track being recorded: its card (pause, stop, save to wait for Outpost) and its line, as on the map at home. */}
           <div className="mb-2 flex flex-col items-start gap-2 empty:hidden">
             <TrackRecording engine={engine} onShowTrack={(track) => setSelected({ type: "track", id: track.id })} />

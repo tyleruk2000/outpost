@@ -98,7 +98,10 @@ function OutOfReachLine({ checking, onCheck }: { checking: boolean; onCheck: () 
   );
   if (brief) {
     return (
-      <div role="status" className="border-b border-border bg-surface px-4 py-1.5 text-small text-ink md:px-6">
+      <div
+        role="status"
+        className="border-b border-border bg-surface py-1.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-small text-ink md:pr-[max(1.5rem,env(safe-area-inset-right))] md:pl-6"
+      >
         <div className="flex items-center gap-x-3">
           <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
           <p className="min-w-0 flex-1 truncate font-medium">The server is out of reach.</p>
@@ -127,7 +130,7 @@ function OutOfReachLine({ checking, onCheck }: { checking: boolean; onCheck: () 
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2.5 text-small text-ink md:px-6"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface py-2.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-small text-ink md:pr-[max(1.5rem,env(safe-area-inset-right))] md:pl-6"
     >
       <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
       <p className="min-w-0 flex-1 basis-56">
@@ -155,7 +158,7 @@ function BackLine({
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2.5 text-small text-ink md:px-6"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface py-2.5 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-small text-ink md:pr-[max(1.5rem,env(safe-area-inset-right))] md:pl-6"
     >
       <Wifi aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
       <p className="min-w-0 flex-1 basis-56">
@@ -193,7 +196,11 @@ function Shell({ line }: { line: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh bg-page max-md:flex-col">
-      <aside aria-label="Main" className="sticky top-0 z-(--z-nav) hidden h-dvh w-64 shrink-0 flex-col bg-spine text-spine-ink md:flex">
+      <aside
+        aria-label="Main"
+        // As the app's own sidebar: clear of the notch on an iPhone held on its side, its width kept for the names.
+        className="sticky top-0 z-(--z-nav) box-content hidden h-dvh w-64 shrink-0 flex-col bg-spine pl-[env(safe-area-inset-left)] text-spine-ink md:flex"
+      >
         <div className="flex h-14 items-center px-3">
           <Link to="/kept" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-1.5 py-1 focus-visible:outline-spine-ink">
             <LogoMark />
@@ -246,7 +253,7 @@ function Shell({ line }: { line: ReactNode }) {
         </div>
       </aside>
 
-      <header className="sticky top-0 z-(--z-nav) flex h-13 items-center gap-2 bg-spine px-4 text-spine-ink md:hidden">
+      <header className="sticky top-0 z-(--z-nav) flex h-13 items-center gap-2 bg-spine pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-spine-ink md:hidden">
         <Link to="/kept" className="flex flex-1 items-center gap-2.5">
           <LogoMark />
           <span className="font-title text-lead">Outpost</span>
@@ -255,7 +262,7 @@ function Shell({ line }: { line: ReactNode }) {
       <nav
         ref={bar}
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-(--z-nav) flex border-t border-border bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+        className="fixed inset-x-0 bottom-0 z-(--z-nav) flex border-t border-border bg-page/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-sm md:hidden"
       >
         {NAV.map((item) => (
           <NavLink key={item.to} to={item.to} end className={tab}>
