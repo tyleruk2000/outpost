@@ -73,9 +73,14 @@ export function keptExtent(areas: KeptAreaRecord[]): TerrainExtent | null {
     Math.max(...areas.map((area) => area.bbox[2])),
     Math.max(...areas.map((area) => area.bbox[3])),
   ];
-  // Each area with its own finest zoom: a large area kept with less detail is read from that, not from the finest
-  // zoom kept somewhere else.
-  const parts = areas.map((area) => ({ bounds: area.bbox, maxzoom: area.terrainMaxZoom! }));
+  // Each area with the zooms kept for it (as `areaPositions` keeps them): a large area kept with less detail is read
+  // from its own finest zoom, not from the finest kept somewhere else. Where the server held fewer zooms than that (an
+  // import of one zoom alone) the sampler goes on to the finer ones kept.
+  const parts = areas.map((area) => ({
+    bounds: area.bbox,
+    minzoom: Math.min(area.sources!.sources!.terrain!.minzoom, area.terrainMaxZoom!),
+    maxzoom: area.terrainMaxZoom!,
+  }));
   return { minzoom, maxzoom, bounds, parts };
 }
 

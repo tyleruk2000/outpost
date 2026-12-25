@@ -68,6 +68,8 @@ export async function archiveSampler(archives: TerrainArchive[]): Promise<{ samp
               Math.max(...open.map((each) => each.from.bounds[2])),
               Math.max(...open.map((each) => each.from.bounds[3])),
             ],
+            // Each archive with its own zooms, so that each place is read from the archives that hold it.
+            parts: open.map(({ from }) => ({ bounds: from.bounds, minzoom: from.minZoom, maxzoom: from.maxZoom })),
           },
     async getTile(z, x, y) {
       const key = `${z}/${x}/${y}`;

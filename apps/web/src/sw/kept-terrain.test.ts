@@ -76,6 +76,48 @@ describe("heights out of reach, from kept terrain", () => {
     expect(none.coverage).toBe("none");
   });
 
+  it("reads an area whose terrain was held at one zoom alone, alone or with another area kept elsewhere (outpost-cpo8)", async () => {
+    // The area's kept tile is at zoom 12 only, as where the server held an import of zoom 12 alone, though its record
+    // says terrain from zoom 0; the range's further bands ask for coarser tiles than that.
+    const [x, y] = [TX * 4 + 1, TY * 4 + 1];
+    const lon = lonOf((x + 0.5) / 4);
+    const lat = latOf((y + 0.5) / 4);
+    const path = `/api/maps/sight-range?at=${lat},${lon}&aerial=10&station=2`;
+    const keep = async (storage: FakeCacheStorage) => {
+      const record = {
+        kind: "area",
+        id: "a1",
+        bbox: [lonOf(x / 4), latOf((y + 1) / 4), lonOf((x + 1) / 4), latOf(y / 4)],
+        terrainMaxZoom: 12,
+        sources: { sources: { terrain: { minzoom: 0, maxzoom: 12, bounds: [-180, -85, 180, 85] } } },
+      };
+      await (await storage.open(KEPT_INDEX)).put("/__kept/area/a1", new Response(JSON.stringify(record)));
+      await (await storage.open(keptCacheName("area", "a1"))).put(
+        `/api/maps/terrain/12/${x}/${y}.webp`,
+        new Response(bytes, { headers: { "Content-Type": "image/webp" } }),
+      );
+    };
+    const alone = new FakeCacheStorage();
+    await keep(alone);
+    const one = (await ask(alone, path)).body as SightRange;
+    // The tile is about 7 km across: the ground is known out to its edge on every bearing, not only to 2 km.
+    expect(Math.min(...one.bearings.map((bearing) => bearing.unknownFromMeters ?? 0))).toBeGreaterThan(2500);
+
+    const both = new FakeCacheStorage();
+    await keep(both);
+    const other = {
+      kind: "area",
+      id: "a2",
+      bbox: [10, 45, 10.1, 45.1],
+      terrainMaxZoom: 10,
+      sources: { sources: { terrain: { minzoom: 0, maxzoom: 12, bounds: [-180, -85, 180, 85] } } },
+    };
+    await (await both.open(KEPT_INDEX)).put("/__kept/area/a2", new Response(JSON.stringify(other)));
+    const two = (await ask(both, path)).body as SightRange;
+    expect(two.bearings).toEqual(one.bearings);
+    expect(two.typicalMeters).toBe(one.typicalMeters);
+  });
+
   it("works out a radio's reach as the server does, the line of sight the same, and refuses a radio it does not know", async () => {
     const storage = new FakeCacheStorage();
     await keptArea(storage);
@@ -179,14 +221,14 @@ describe("heights out of reach, from kept terrain", () => {
       terrainMaxZoom: zoom,
       sources: { sources: { terrain: { minzoom: 2, maxzoom: 13, bounds: [-180, -85, 180, 85] as [number, number, number, number] } } },
     });
-    // Each area with its own finest zoom, so that one kept with less detail is still read where another has more.
+    // Each area with its own zooms, so that one kept with less detail is still read where another has more.
     expect(keptExtent([area([0, 0, 1, 1], 10), area([2, 2, 3, 3], 12)])).toEqual({
       minzoom: 2,
       maxzoom: 12,
       bounds: [0, 0, 3, 3],
       parts: [
-        { bounds: [0, 0, 1, 1], maxzoom: 10 },
-        { bounds: [2, 2, 3, 3], maxzoom: 12 },
+        { bounds: [0, 0, 1, 1], minzoom: 2, maxzoom: 10 },
+        { bounds: [2, 2, 3, 3], minzoom: 2, maxzoom: 12 },
       ],
     });
     expect(keptExtent([])).toBeNull();
