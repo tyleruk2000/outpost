@@ -26,8 +26,13 @@ const SET_UPS = [
   { name: "390 by 844, the largest text, light", width: 390, height: 844, root: 24, scheme: "light" as const },
 ];
 
-/** What is wrong with the screen, or with `scope`, in words. */
+/**
+ * What is wrong with the screen, or with `scope`, in words. Measured at rest: a sheet part-way through a slide
+ * (`data-settled="false"`), or a line part-way through a transition, overlaps what it is passing.
+ */
 async function wrong(page: Page, scope?: string): Promise<string[]> {
+  await expect(page.locator('[data-settled="false"]')).toHaveCount(0);
+  await motionOver(page);
   const findings: Finding[] = await page.evaluate(auditLayout, scope ? { scope } : { shell: ['nav[aria-label="Main"]'] });
   return findings
     .filter((finding) => !finding.shell)
