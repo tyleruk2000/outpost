@@ -20,6 +20,7 @@ import { TagEditor } from "@/features/notes/tag-editor";
 import { notify } from "@/lib/notify";
 import { formatDateTime } from "@/lib/utils";
 import { DEVICE, ON_THIS_DEVICE } from "./device";
+import { useHoldWhileWriting } from "./hold";
 import { notePath } from "./keep";
 import { editFor, keepEdit, type OutboxEdit } from "./outbox";
 import { type KeptNote, keepingSupported, listKept, outOfRoomMessage, readKeptJson } from "./store";
@@ -105,6 +106,9 @@ function KeptNoteView({ note, item, edit }: { note: NoteDetail; item: KeptNote; 
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void keepNow(), KEEP_AFTER_MS);
   }, [keepNow]);
+
+  // While it is being changed, the server coming back does not swap the page for the full app's older text: it asks.
+  useHoldWhileWriting(editing, keepNow);
 
   // Kept at once when the page is hidden or left, not after the pause.
   useEffect(() => {

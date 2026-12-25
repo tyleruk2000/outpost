@@ -2,20 +2,50 @@
  * Writing while the server is out of reach: a check-in, or a new page of notes, kept on
  * this phone and sent when Outpost is back (`outbox.ts`). The list of what is waiting is
  * shown here and on "On this device". Nothing here asks the server.
+ *
+ * What is typed and not yet kept is a draft, kept on this device as it is typed
+ * (`outpost.kept.draft`), so that a reload, the app being closed, or the server coming
+ * back does not take it away. While there is one, the kept app stays in front should the
+ * server come back (`hold.ts`).
  */
 import type { CheckInStatus } from "@outpost/shared";
 import { CircleAlert, ShieldCheck } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Page, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { setDeviceName, useDeviceName } from "@/features/board/data";
+import { readStored, writeStored } from "@/lib/device-storage";
 import { notify } from "@/lib/notify";
 import { DEVICE } from "./device";
+import { useHoldWhileWriting } from "./hold";
 import { addCheckIn, addPage } from "./outbox";
 import { OutboxList } from "./outbox-list";
 import { outOfRoomMessage } from "./store";
+
+/** What was typed on Write and not yet kept. */
+interface Draft {
+  name?: string;
+  place?: string;
+  words?: string;
+  title?: string;
+  text?: string;
+}
+const DRAFT_KEY = "outpost.kept.draft";
+const isDraft = (value: unknown): value is Draft =>
+  typeof value === "object" && value !== null && Object.values(value).every((part) => typeof part === "string");
+const readDraft = (): Draft => readStored(DRAFT_KEY, isDraft, {});
+
+/** A part of the draft: read from the device once, kept there as it changes, and gone from there once empty. */
+function useDraft(part: keyof Draft, fallback = ""): [string, (next: string) => void] {
+  const [value, setValue] = useState(() => readDraft()[part] ?? fallback);
+  useEffect(() => {
+    const { [part]: _, ...rest } = readDraft();
+    writeStored(DRAFT_KEY, value && value !== fallback ? { ...rest, [part]: value } : rest);
+  }, [part, value, fallback]);
+  return [value, setValue];
+}
 
 function failed(error: unknown) {
   notify.error(outOfRoomMessage(error) ?? `This ${DEVICE} could not keep it. Nothing was written.`);
@@ -23,10 +53,11 @@ function failed(error: unknown) {
 
 function CheckInForm() {
   const stored = useDeviceName();
-  const [name, setName] = useState(stored ?? "");
-  const [place, setPlace] = useState("");
-  const [words, setWords] = useState("");
+  const [name, setName] = useDraft("name", stored ?? "");
+  const [place, setPlace] = useDraft("place");
+  const [words, setWords] = useDraft("words");
   const [pending, setPending] = useState<CheckInStatus | null>(null);
+  useHoldWhileWriting(Boolean(place.trim() || words.trim() || name.trim() !== (stored ?? "").trim()));
 
   const send = async (status: CheckInStatus, event?: FormEvent) => {
     event?.preventDefault();
@@ -80,9 +111,10 @@ function CheckInForm() {
 }
 
 function PageForm() {
-  const [title, setTitle] = useState("");
-  const [text, setText] = useState("");
+  const [title, setTitle] = useDraft("title");
+  const [text, setText] = useDraft("text");
   const [busy, setBusy] = useState(false);
+  useHoldWhileWriting(Boolean(title.trim() || text.trim()));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() && !text.trim()) return;

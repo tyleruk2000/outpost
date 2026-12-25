@@ -5,9 +5,10 @@
  */
 import { ownValue } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Map as MapIcon, PenLine, RefreshCw, WifiOff } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router";
+import { Map as MapIcon, PenLine, RefreshCw, Wifi, WifiOff } from "lucide-react";
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
+import { toast } from "sonner";
 import { LogoMark } from "@/components/logo";
 import { useMobileNavHeight } from "@/components/mobile-nav-height";
 import { Page } from "@/components/page";
@@ -16,8 +17,10 @@ import { Skeleton } from "@/components/ui/misc";
 import { PageIcon } from "@/features/notes/page-bits";
 import { cn } from "@/lib/utils";
 import { DEVICE, DeviceIcon, ON_THIS_DEVICE } from "./device";
+import { HoldContext, type Holds } from "./hold";
 import KeptNoteScreen from "./kept-note-screen";
 import KeptPage from "./kept-page";
+import { sendOutbox } from "./outbox";
 import { everyWhileShown, probeServer } from "./reach";
 import { tellWorkerReach } from "./register";
 import { useKept } from "./store";
@@ -73,7 +76,72 @@ function NeedsServer() {
   );
 }
 
-function Shell({ checking, onCheck }: { checking: boolean; onCheck: () => void }) {
+/**
+ * The server answered again while something here was being written: "asking" until the person chooses,
+ * "carrying-on" once they chose to stay. Null while it is out of reach.
+ */
+type Back = "asking" | "carrying-on" | null;
+
+function OutOfReachLine({ checking, onCheck }: { checking: boolean; onCheck: () => void }) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2.5 text-small text-ink md:px-6"
+    >
+      <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
+      <p className="min-w-0 flex-1 basis-56">
+        <span className="font-medium">The server is out of reach.</span> Showing what is kept on this {DEVICE}. What is written or changed
+        here is sent when it is back in reach.
+        {ON_THE_SERVER_ITSELF
+          ? " This is the computer Outpost runs on, so the server is stopped or still starting: give it a few seconds, or check that the Outpost service or container is running."
+          : null}
+      </p>
+      <Button size="sm" loading={checking} onClick={onCheck}>
+        <RefreshCw /> Try again
+      </Button>
+    </div>
+  );
+}
+
+/** Said instead of the line above once the server answers while something on this screen is being written. */
+function BackLine({
+  back,
+  leaving,
+  onCarryOn,
+  onOpen,
+}: {
+  back: "asking" | "carrying-on";
+  leaving: boolean;
+  onCarryOn: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2.5 text-small text-ink md:px-6"
+    >
+      <Wifi aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
+      <p className="min-w-0 flex-1 basis-56">
+        <span className="font-medium">Outpost is back.</span>{" "}
+        {back === "asking"
+          ? `Carry on here, or open the full app. What you have written here stays on this ${DEVICE} either way.`
+          : "The full app opens when you leave this screen."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {back === "asking" ? (
+          <Button size="sm" onClick={onCarryOn}>
+            Carry on here
+          </Button>
+        ) : null}
+        <Button size="sm" variant="primary" loading={leaving} onClick={onOpen}>
+          Open the full app
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function Shell({ line }: { line: ReactNode }) {
   const kept = useKept();
   const pages = (kept ?? []).filter((item) => item.kind === "note");
   const { pathname } = useLocation();
@@ -162,22 +230,7 @@ function Shell({ checking, onCheck }: { checking: boolean; onCheck: () => void }
 
       {/* A column, so that the map can take exactly the height the line above it leaves. */}
       <main id="content" ref={main} tabIndex={-1} className="flex min-w-0 flex-1 flex-col focus:outline-none">
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-4 py-2.5 text-small text-ink md:px-6"
-        >
-          <WifiOff aria-hidden className="size-4 shrink-0 text-ink-muted" strokeWidth={1.6} />
-          <p className="min-w-0 flex-1 basis-56">
-            <span className="font-medium">The server is out of reach.</span> Showing what is kept on this {DEVICE}. What is written or
-            changed here is sent when it is back in reach.
-            {ON_THE_SERVER_ITSELF
-              ? " This is the computer Outpost runs on, so the server is stopped or still starting: give it a few seconds, or check that the Outpost service or container is running."
-              : null}
-          </p>
-          <Button size="sm" loading={checking} onClick={onCheck}>
-            <RefreshCw /> Try again
-          </Button>
-        </div>
+        {line}
         <Suspense
           fallback={
             <div className="mx-auto w-full max-w-[70rem] px-5 pt-12 md:px-10" aria-busy>
@@ -199,15 +252,73 @@ export default function OutOfReachApp({ onReachable }: { onReachable: () => void
   const [checking, setChecking] = useState(false);
   const back = useRef(onReachable);
   back.current = onReachable;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const where = useRef(location);
+  where.current = location;
 
-  const check = useCallback(async (shown: boolean) => {
-    if (shown) setChecking(true);
-    const reachable = await probeServer();
-    if (shown) setChecking(false);
-    // Said each time: the worker forgets after a while, and would then make every kept tile wait for the server again.
-    tellWorkerReach(reachable);
-    if (reachable) back.current();
-  }, []);
+  // Screens holding something being written (Write, a kept page being changed): the full app waits for them.
+  const holds = useRef(new Map<string, (() => Promise<void>) | undefined>());
+  const holdsValue = useMemo<Holds>(
+    () => ({
+      set: (id, held, keepNow) => {
+        if (held) holds.current.set(id, keepNow);
+        else holds.current.delete(id);
+      },
+    }),
+    [],
+  );
+  const [serverBack, setServerBack] = useState<Back>(null);
+  /** The screen that was open when the server came back; leaving it opens the full app. */
+  const backAt = useRef<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const left = useRef(false);
+
+  // The full app, with what was written here sent first: a kept page then opens there with its changes, not the older text.
+  const openFullApp = useCallback(async () => {
+    if (left.current) return;
+    left.current = true;
+    setLeaving(true);
+    await Promise.all([...holds.current.values()].map((keepNow) => keepNow?.().catch(() => undefined)));
+    await sendOutbox().catch(() => undefined);
+    // Addresses under /kept/ (Write) are the kept app's own: the full app shows what is kept, and what waits, at /kept.
+    if (where.current.pathname.startsWith("/kept/")) navigate("/kept", { replace: true });
+    back.current();
+  }, [navigate]);
+
+  const check = useCallback(
+    async (shown: boolean) => {
+      if (shown) setChecking(true);
+      const reachable = await probeServer();
+      if (shown) setChecking(false);
+      // Said each time: the worker forgets after a while, and would then make every kept tile wait for the server again.
+      tellWorkerReach(reachable);
+      if (!reachable) {
+        setServerBack(null);
+        return;
+      }
+      // Nothing a person is writing is swapped away: the screen stays, and asks.
+      if (holds.current.size > 0) {
+        if (backAt.current === null) {
+          backAt.current = where.current.key;
+          // Said where it is seen while typing too: the line is at the top of the page, which may be scrolled away.
+          toast(`Outpost is back. Carry on here, or open the full app. What you have written stays on this ${DEVICE}.`, {
+            action: { label: "Open the full app", onClick: () => void openFullApp() },
+          });
+        }
+        setServerBack((current) => current ?? "asking");
+      } else void openFullApp();
+    },
+    [openFullApp],
+  );
+
+  // Moving to another screen once the server is back opens the full app there, as losing it shows the kept copies.
+  useEffect(() => {
+    if (serverBack !== null && backAt.current !== null && location.key !== backAt.current) void openFullApp();
+  }, [serverBack, location.key, openFullApp]);
+  useEffect(() => {
+    if (serverBack === null) backAt.current = null;
+  }, [serverBack]);
 
   // The server is asked again now and then while the app is in front (never while it is hidden),
   // and at once when the device says it has a network again or the app comes back to the front.
@@ -224,21 +335,30 @@ export default function OutOfReachApp({ onReachable }: { onReachable: () => void
     };
   }, [check]);
 
+  const line =
+    serverBack === null ? (
+      <OutOfReachLine checking={checking} onCheck={() => void check(true)} />
+    ) : (
+      <BackLine back={serverBack} leaving={leaving} onCarryOn={() => setServerBack("carrying-on")} onOpen={() => void openFullApp()} />
+    );
+
   return (
     <QueryClientProvider client={client}>
-      <Routes>
-        <Route element={<Shell checking={checking} onCheck={() => void check(true)} />}>
-          <Route index element={<KeptPage outOfReach />} />
-          <Route path="kept" element={<KeptPage outOfReach />} />
-          <Route path="notes/:id" element={<KeptNoteScreen />} />
-          <Route path="maps" element={<KeptMapScreen />} />
-          <Route path="prepare/plans/:id/use" element={<KeptPlanScreen />} />
-          <Route path="prepare/medical" element={<KeptMedicalScreen />} />
-          <Route path="kept/write" element={<WriteScreen />} />
-          <Route path="prepare/offline-drill" element={<KeptDrillScreen />} />
-          <Route path="*" element={<NeedsServer />} />
-        </Route>
-      </Routes>
+      <HoldContext.Provider value={holdsValue}>
+        <Routes>
+          <Route element={<Shell line={line} />}>
+            <Route index element={<KeptPage outOfReach />} />
+            <Route path="kept" element={<KeptPage outOfReach />} />
+            <Route path="notes/:id" element={<KeptNoteScreen />} />
+            <Route path="maps" element={<KeptMapScreen />} />
+            <Route path="prepare/plans/:id/use" element={<KeptPlanScreen />} />
+            <Route path="prepare/medical" element={<KeptMedicalScreen />} />
+            <Route path="kept/write" element={<WriteScreen />} />
+            <Route path="prepare/offline-drill" element={<KeptDrillScreen />} />
+            <Route path="*" element={<NeedsServer />} />
+          </Route>
+        </Routes>
+      </HoldContext.Provider>
     </QueryClientProvider>
   );
 }

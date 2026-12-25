@@ -38,6 +38,7 @@ const WHOLE = [
   "outpost.grabCards.formats",
   "outpost.grabCards.size",
   "outpost.heights",
+  "outpost.kept.draft",
   "outpost.learning.learner",
   "outpost.learning.recording",
   "outpost.library.madeCategory",

@@ -188,6 +188,8 @@ function Shell() {
           <Route path="help" element={<HelpPage />} />
           <Route path="help/:slug" element={<GuidePage />} />
           <Route path="kept" element={<KeptPage />} />
+          {/* The kept app's own screens (Write) are not the full app's: what they wrote waits on the list of what is kept. */}
+          <Route path="kept/*" element={<Navigate to="/kept" replace />} />
           <Route path="radio" element={<RadioPage />} />
           <Route path="tools" element={<ToolsPage />} />
           <Route path="tools/water" element={<WaterToolsPage />} />

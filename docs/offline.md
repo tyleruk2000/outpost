@@ -152,12 +152,19 @@ stays whole until every new tile has arrived.
   Other screens say they need the server.
 - A screen already open when the server went is left as it is, so nothing half-written
   is lost. The kept copies take over from the next screen.
+- The same holds the other way. When the server answers again while something is being
+  written on **Write** or a kept page is being edited, the screen stays and the line
+  says **Outpost is back. Carry on here, or open the full app.** The full app opens
+  when you press **Open the full app** or move to another screen, with what was written
+  sent first. With nothing being written, the full app comes back by itself.
 - The steps of the [offline drill](readiness.md#offline-drill) can be answered.
 
 ### Writing while out of reach
 
 **Write** holds a **Check in** (name, where you are, a few words, **I'm safe** or **I
-need help**) and **a new page** (title and plain text). A kept page's **Edit** changes its
+need help**) and **a new page** (title and plain text). What is typed there is kept on
+the phone as a draft until it is kept or sent, so a reload or the app being closed does
+not lose it. A kept page's **Edit** changes its
 title and text; pictures cannot be added, and an encrypted page cannot be changed here.
 
 Everything waits under **Written here, waiting to be sent** and goes, oldest first, when
