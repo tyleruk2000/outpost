@@ -157,6 +157,8 @@ describe("a fit", () => {
     const { padding } = fitBounds.mock.calls[0]![1] as { padding: { top: number; bottom: number } };
     expect(padding.top).toBeGreaterThanOrEqual(64 + 16);
     expect(padding.bottom).toBeGreaterThanOrEqual(128 + 16);
+    // And what is fitted has its middle where the camera's centre is, the middle of the clear map, where the cross is.
+    expect(padding.top - 16).toBe(padding.bottom - 0);
   });
 
   it("in little room keeps at least a mark's reach round what it fits, so a place's disc at an end is not cut", () => {

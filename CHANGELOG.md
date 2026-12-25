@@ -359,6 +359,10 @@ entry below says so where it applies; in short:
   the panel. Whatever was fitted last (a route, a range) is fitted again when the map
   changes size until the map is moved: a stop added on a phone gives Directions' bar a
   third row, and the start lay under it and the end under the credits.
+  once it is drawn again: on a slow device it could fall to the start of the page. On a
+  wide screen a fitted route keeps clear of the search box and the readout by as much at
+  the top as at the foot, so its middle is still the centre the cross marks, as a fly's
+  and an opened place's are: it landed some 26 px below it.
 - **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
   can be on together: the words of one source are drawn over every source's marks and
   give way where they would overprint, and a press on a mark's words opens it as a press

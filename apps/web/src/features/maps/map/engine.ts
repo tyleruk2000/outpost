@@ -832,10 +832,15 @@ export class MapEngine {
     const { left } = this.padding;
     const canvas = this.map.getCanvas();
     const keep = options.keepClear ?? {};
-    const top = Math.max(this.padding.top, Math.min(Math.max(keep.top ?? 0, this.fitEdges.top), canvas.clientHeight - 72));
+    // The search box and the readout (`fitEdges`) are kept clear by as much at the top as at the foot, the more of the
+    // two, so that what is fitted stays clear of both and its middle is still the middle of the part the camera keeps:
+    // the cross, a fly and an opened place all use that one. Kept only where each is, the fit landed 26 px below the
+    // middle of the clear map, and the cross with it (outpost-x0q9).
+    const edge = Math.max(0, this.fitEdges.top - this.padding.top, this.fitEdges.bottom - this.padding.bottom);
+    const top = Math.max(this.padding.top, Math.min(Math.max(keep.top ?? 0, this.padding.top + edge), canvas.clientHeight - 72));
     // The space to keep at the foot gives way before the fit does: at least 72 px of map stay to fit into.
     const asked = Math.max(
-      this.fitEdges.bottom,
+      edge > 0 ? this.padding.bottom + edge : 0,
       keep.bottom !== undefined ? Math.max(this.padding.bottom, keep.bottom) : this.paddingWith(options.clearBottom ?? 0).bottom,
     );
     const bottom = Math.max(0, Math.min(asked, canvas.clientHeight - top - 72));
