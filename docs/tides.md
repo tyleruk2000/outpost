@@ -15,9 +15,10 @@ the water.
 
 1. **Choose the place.** The current household's home (its saved place, or where a portable
    household was last said to be, named with how old that is) unless you choose another saved
-   place, or type coordinates. To use a point on the coast, save it
-   as a place on the Maps screen first. The place and the clock are the same ones the Solar
-   clock uses, and are remembered on this device.
+   place, or type coordinates. For a point on the coast, press and hold it on the Maps
+   screen (or right-click it) and choose **Tides here**: the screen opens for that point,
+   without changing the place remembered. The place and the clock are the same ones the
+   Solar clock uses, and are remembered on this device.
 2. **Choose the clock** the times are written on: this device's time zone, or a fixed
    offset from UTC.
 3. **Choose the station.** Up to eight stations within 100 km are offered, nearest first,

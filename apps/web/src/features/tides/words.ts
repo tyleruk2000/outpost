@@ -24,3 +24,7 @@ export function midnightOn(date: IsoDate, zone: ZoneChoice): number {
 
 /** Beyond this, the screen says the station is far and the tide here may differ. */
 export const FAR_KM = 50;
+
+/** Tide times at a point: the address the map's menu at a point opens ("Tides here"). */
+export const tidesAt = (position: { lat: number; lon: number }) =>
+  `/tools/tides?lat=${position.lat.toFixed(5)}&lon=${position.lon.toFixed(5)}`;

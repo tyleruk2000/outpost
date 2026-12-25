@@ -165,6 +165,27 @@ describe("the menu at a point on the map", () => {
     ]);
   });
 
+  it("offers the tides at the point after its sun times, when the page gives the way there (outpost-470q)", () => {
+    const onTides = vi.fn();
+    render(
+      <ContextMenu
+        point={{ x: 100, y: 100 }}
+        bounds={{ width: 800, height: 600 }}
+        coordinates="54.46100, -3.18400"
+        onSave={() => {}}
+        onMeasure={() => {}}
+        onDraw={() => {}}
+        onSun={() => {}}
+        onTides={onTides}
+        onClose={() => {}}
+      />,
+    );
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent);
+    expect(items.indexOf("Tides here")).toBe(items.indexOf("Sun times here") + 1);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tides here" }), { detail: 0 });
+    expect(onTides).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps the focus on the item moved to when the page draws itself again with a new onClose", async () => {
     const props = {
       point: { x: 100, y: 100 },

@@ -28,6 +28,8 @@ export interface ChosenPlace {
 }
 
 const TYPED = "typed";
+/** A point handed in by the address (the map's menu opens Tide times with one): it stands until another is chosen. */
+const GIVEN = "given";
 /** A portable household's position: home, but not a saved place. */
 const HERE = "home-here";
 const PLACE_KEY = "solar-clock.place";
@@ -39,14 +41,27 @@ export interface PlaceState {
   picker: React.ReactNode;
 }
 
-/** The place and the clock, and the controls that choose them. */
-export function usePlaceAndZone(): PlaceState {
+/** A position from the address (`?lat=&lon=`), or null where there is none or it is not a position. */
+export function givenPlace(params: URLSearchParams): { lat: number; lon: number } | null {
+  if (!params.has("lat") || !params.has("lon")) return null;
+  const lat = Number(params.get("lat"));
+  const lon = Number(params.get("lon"));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+  return { lat, lon };
+}
+
+/**
+ * The place and the clock, and the controls that choose them. `given` is a point handed in by the
+ * address: chosen while it stands, and not remembered, so the next visit is back to the choice kept.
+ */
+export function usePlaceAndZone(given?: { lat: number; lon: number } | null): PlaceState {
   const markers = useMarkers();
   const current = useHome();
-  const [key, setKeyState] = useState<string | null>(() => readPref(PLACE_KEY));
+  const [handed] = useState(() => given ?? null);
+  const [key, setKeyState] = useState<string | null>(() => (handed ? GIVEN : readPref(PLACE_KEY)));
   const setKey = (next: string) => {
     setKeyState(next);
-    writePref(PLACE_KEY, next);
+    if (next !== GIVEN) writePref(PLACE_KEY, next);
   };
   const [typed, setTyped] = useText("solar-clock.typed", "");
   const [zoneKey, setZoneKeyState] = useState<string>(() => readPref(ZONE_KEY) ?? "device");
@@ -62,20 +77,28 @@ export function usePlaceAndZone(): PlaceState {
   const home = homeId ? (list.find((marker) => marker.id === homeId) ?? null) : null;
   const saved = [...list].sort((a, b) => (a.id === home?.id ? -1 : b.id === home?.id ? 1 : a.name.localeCompare(b.name)));
   // What was chosen last time, if it is still there; else home, else the first saved place, else typing.
-  const known = key === TYPED || (key === HERE && here !== null) || saved.some((marker) => `marker:${marker.id}` === key);
+  const known =
+    key === TYPED ||
+    (key === GIVEN && handed !== null) ||
+    (key === HERE && here !== null) ||
+    saved.some((marker) => `marker:${marker.id}` === key);
   const chosen = known ? (key as string) : home ? `marker:${home.id}` : here ? HERE : saved[0] ? `marker:${saved[0].id}` : TYPED;
-  const usingTyped = chosen === TYPED || (markers.isError && chosen !== HERE);
+  const usingGiven = chosen === GIVEN && handed !== null;
+  const usingTyped = chosen === TYPED || (markers.isError && chosen !== HERE && !usingGiven);
   const typedPoint = typed.trim() ? parseCoordinates(typed) : null;
   const marker = usingTyped ? undefined : saved.find((each) => `marker:${each.id}` === chosen);
   const usingHere = !usingTyped && chosen === HERE && here !== null;
 
-  const place: ChosenPlace | null = marker
-    ? { lat: marker.lat, lon: marker.lon, name: marker.name || "Unnamed place" }
-    : usingHere && here
-      ? { lat: here.lat, lon: here.lon, name: here.name }
-      : usingTyped && typedPoint
-        ? { lat: typedPoint.lat, lon: typedPoint.lon, name: formatDecimal(typedPoint.lat, typedPoint.lon, 4) }
-        : null;
+  const place: ChosenPlace | null =
+    usingGiven && handed
+      ? { lat: handed.lat, lon: handed.lon, name: formatDecimal(handed.lat, handed.lon, 4) }
+      : marker
+        ? { lat: marker.lat, lon: marker.lon, name: marker.name || "Unnamed place" }
+        : usingHere && here
+          ? { lat: here.lat, lon: here.lon, name: here.name }
+          : usingTyped && typedPoint
+            ? { lat: typedPoint.lat, lon: typedPoint.lon, name: formatDecimal(typedPoint.lat, typedPoint.lon, 4) }
+            : null;
 
   const device = deviceZone();
   const zone: ZoneChoice =
@@ -110,6 +133,7 @@ export function usePlaceAndZone(): PlaceState {
                 value={chosen}
                 onChange={setKey}
                 options={[
+                  ...(handed ? [{ value: GIVEN, label: "The point chosen on the map" }] : []),
                   ...(here ? [{ value: HERE, label: homeLabel(here, Date.now()) }] : []),
                   ...saved.map((each) => ({
                     value: `marker:${each.id}`,

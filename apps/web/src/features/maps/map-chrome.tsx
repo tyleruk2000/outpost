@@ -844,6 +844,7 @@ export function ContextMenu({
   onDraw,
   onRoadRoute,
   onSun,
+  onTides,
   onRange,
   onReach,
   onClose,
@@ -864,6 +865,8 @@ export function ContextMenu({
   onRoadRoute?: (role: "from" | "to") => void;
   /** Drops a pin there with its sunrise and sunset times open. */
   onSun: () => void;
+  /** Opens Tide times for the point (tides/tides-page.tsx), at the stations nearest it. */
+  onTides?: () => void;
   /** Shows how far a radio there could reach over the terrain (maps/radio/point-range.tsx). */
   onRange?: () => void;
   /**
@@ -933,7 +936,9 @@ export function ContextMenu({
   const [drawn, setDrawn] = useState<number | null>(null);
   useLayoutEffect(() => setDrawn(ref.current?.offsetHeight || null), []);
   const width = 232;
-  const height = drawn ?? (place ? 254 : 218) + (locator ? 18 : 0) + (onRange ? 36 : 0) + (onReach ? 36 : 0) + (onRoadRoute ? 72 : 0);
+  const height =
+    drawn ??
+    (place ? 254 : 218) + (locator ? 18 : 0) + (onRange ? 36 : 0) + (onTides ? 36 : 0) + (onReach ? 36 : 0) + (onRoadRoute ? 72 : 0);
   // Never taller than the map: in landscape on a phone its rows are taller than the room, and the last of them (Copy
   // coordinates) was out of reach below the screen's edge. It scrolls within that height instead.
   const room = Math.max(120, bounds.height - 16);
@@ -1018,6 +1023,11 @@ export function ContextMenu({
       <button {...menuItem} onClick={onSun}>
         Sun times here
       </button>
+      {onTides ? (
+        <button {...menuItem} onClick={onTides}>
+          Tides here
+        </button>
+      ) : null}
       {onRange ? (
         <button {...menuItem} onClick={onRange}>
           Estimated radio range from here

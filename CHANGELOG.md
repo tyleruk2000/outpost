@@ -451,6 +451,9 @@ entry below says so where it applies; in short:
   are for the northern hemisphere only.
 - **Compass**: magnetic north from the World Magnetic Model 2025 (to the end of 2029),
   grid north and conversions, and a live compass on phones over HTTPS.
+- **Tide times** at the stations nearest a place, worked out with no internet. **Tides
+  here**, in the map's menu at a point (press and hold, or right-click), opens them for
+  that point without changing the place remembered.
 - **Calculators** for water, outdoors, radio, building and cooking, each with units, a
   sentence answer, its formula and dated source.
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the

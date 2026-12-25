@@ -107,6 +107,33 @@ describe("tide times", () => {
     expect(screen.queryByText(/The tide where you are may come earlier/)).not.toBeInTheDocument();
   });
 
+  it("takes the place from its address, as the map's menu gives it, and asks the server for that point (outpost-470q)", async () => {
+    fakeApi({
+      "GET /api/maps/markers": { markers: [home] },
+      "GET /api/tides/stations": { stations: [station()], nearest: station(), reachKm: 100, sources },
+      "GET /api/tides/stations/8518750/predictions": prediction(),
+    });
+    renderScreen(<TidesPage />, "/tools/tides?lat=40.71234&lon=-74.03456");
+    expect(await screen.findByText("05:34")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Place" })).toHaveTextContent("The point chosen on the map");
+    expect(screen.getByText("Stations within 100 km of 40.7123, -74.0346, nearest first.")).toBeInTheDocument();
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(asked.some((url) => url.includes("lat=40.71234") && url.includes("lon=-74.03456"))).toBe(true);
+    // Not remembered: the next visit without an address is back to the saved place.
+    expect(localStorage.getItem("outpost.tools.solar-clock.place")).toBeNull();
+  });
+
+  it("passes over an address that is not a position, and uses the saved place", async () => {
+    fakeApi({
+      "GET /api/maps/markers": { markers: [home] },
+      "GET /api/tides/stations": { stations: [station()], nearest: station(), reachKm: 100, sources },
+      "GET /api/tides/stations/8518750/predictions": prediction(),
+    });
+    renderScreen(<TidesPage />, "/tools/tides?lat=95&lon=-74");
+    expect(await screen.findByText("05:34")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Place" })).toHaveTextContent("Harbour cottage");
+  });
+
   it("warns when the station is some way off, and when it is up a river", async () => {
     const far = station({ id: "Tabc12345", name: "Sheerness", state: "United Kingdom", distanceKm: 62, source: "ticon", river: true });
     fakeApi({

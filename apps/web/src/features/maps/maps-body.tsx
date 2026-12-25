@@ -10,6 +10,7 @@
 import type { Bbox, MarkerDto } from "@outpost/shared";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import type { NavigateFunction } from "react-router";
+import { tidesAt } from "@/features/tides/words";
 import { cn } from "@/lib/utils";
 import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
 import type { toolListsOf } from "./browse/tool-lists";
@@ -346,6 +347,7 @@ export function MapsBody(props: MapsBodyProps) {
               startRoadRoute(role, { name: contextPlace?.name ?? pointName({ lat, lon }), lat, lon, from: "map" });
             }}
             onSun={() => phone.atPoint.sun(contextMenu.position, "A point chosen on the map")}
+            onTides={() => navigate(tidesAt(contextMenu.position))}
             onRange={() => phone.atPoint.range(contextMenu.position, contextPlace?.name)}
             onReach={() => phone.atPoint.reach(contextMenu.position, contextPlace?.name)}
             onClose={() => {

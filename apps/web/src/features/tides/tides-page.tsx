@@ -2,11 +2,12 @@
  * Tools → Tide times: high and low water at the tide stations nearest a place, worked out
  * on the server from harmonic constants that ship with Outpost, for a day to a month
  * ahead, with no connection. The place and the clock are chosen as on the Solar clock
- * (and remembered with it); the station, the start day and the span here.
+ * (and remembered with it), or handed in by the address as a point on the map; the station,
+ * the start day and the span here.
  */
 import { isIsoDate, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
 import { useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
 import { Field } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
@@ -14,7 +15,7 @@ import { formatIsoDay } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
 import { useText } from "@/lib/tool-kit";
-import { NoPlaceYet, usePlaceAndZone } from "../solar-clock/place";
+import { givenPlace, NoPlaceYet, usePlaceAndZone } from "../solar-clock/place";
 import { clockAt, reading, type ZoneChoice, zoneWords } from "../solar-clock/zone";
 import { useTidePredictions, useTideStations } from "./data";
 import { TideChart } from "./tide-chart";
@@ -23,7 +24,9 @@ import { FAR_KM, formatHeight, formatKm, midnightOn } from "./words";
 const SPANS = [1, 3, 7, 14, TIDE_MAX_DAYS] as const;
 
 export default function TidesPage() {
-  const { place, zone, picker } = usePlaceAndZone();
+  // A point from the address: the map's menu at a point opens this screen with `?lat=&lon=` ("Tides here").
+  const [params] = useSearchParams();
+  const { place, zone, picker } = usePlaceAndZone(givenPlace(params));
   return (
     <Page width="reading">
       <PageHeader
