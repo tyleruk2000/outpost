@@ -39,7 +39,18 @@ describe("Notes with no pages yet", () => {
     renderHome();
     expect(await screen.findByRole("heading", { name: "No pages yet" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "New page" })).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Import pages" })).toHaveAttribute("href", "/import");
+  });
+
+  it("offers Import, Trash and the templates once each, with no menu standing on its own", async () => {
+    serve([]);
+    renderHome();
+    await screen.findByRole("heading", { name: "No pages yet" });
+    const links = (href: string) => screen.getAllByRole("link").filter((link) => link.getAttribute("href") === href);
+    expect(links("/import")).toHaveLength(1);
+    expect(links("/notes?view=trash")).toHaveLength(1);
+    expect(links("/notes?view=templates")).toHaveLength(1);
+    // Nothing to export yet, and the rest is on the screen: the "…" menu would only repeat it.
+    expect(screen.queryByRole("button", { name: "Import, export, templates and trash" })).not.toBeInTheDocument();
   });
 
   it("keeps New page at the head of the screen once there are pages", async () => {
@@ -49,6 +60,7 @@ describe("Notes with no pages yet", () => {
     renderHome();
     expect(await screen.findByRole("button", { name: "New page" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "No pages yet" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import, export, templates and trash" })).toBeInTheDocument();
   });
 });
 

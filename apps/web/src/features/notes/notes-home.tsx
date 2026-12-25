@@ -231,6 +231,7 @@ export function NotesHome() {
     ? [...index.byId.values()].filter((item) => item.isFavorite).sort((a, b) => displayTitle(a.title).localeCompare(displayTitle(b.title)))
     : [];
   const shown = templates.data?.slice(0, 6) ?? [];
+  const empty = pageCount === 0 && !tree.isPending && !tree.isError;
 
   const newPageButton = (
     <Button variant="primary" onClick={newPage} loading={creating}>
@@ -245,20 +246,24 @@ export function NotesHome() {
         under="/notes"
         description="Pages you write and keep here: plans, lists, things learned. They link to each other and to your library, and they are searched with everything else."
         actions={
-          <>
-            {/* With no pages yet the empty state below offers it, beside Import: once is enough. */}
-            {pageCount === 0 && !tree.isPending && !tree.isError ? null : newPageButton}
-            <Menu>
-              <MenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Import, export, templates and trash">
-                  <Ellipsis />
-                </Button>
-              </MenuTrigger>
-              <MenuContent>
-                <WorkspaceMenuItems />
-              </MenuContent>
-            </Menu>
-          </>
+          // With no pages yet the empty state below offers New page, Import is linked under the title, and Trash and
+          // the templates are linked below: the "…" menu would only repeat them (there is nothing to export), and on
+          // a phone it stood alone on a row of its own.
+          empty ? null : (
+            <>
+              {newPageButton}
+              <Menu>
+                <MenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="Import, export, templates and trash">
+                    <Ellipsis />
+                  </Button>
+                </MenuTrigger>
+                <MenuContent>
+                  <WorkspaceMenuItems />
+                </MenuContent>
+              </Menu>
+            </>
+          )
         }
       />
 
@@ -271,20 +276,9 @@ export function NotesHome() {
         <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,min(24rem,45%))]">
           <div className="min-w-0">
             {pageCount === 0 ? (
-              <EmptyState
-                title="No pages yet"
-                seed={11}
-                action={
-                  <>
-                    {newPageButton}
-                    <Button asChild>
-                      <Link to="/import">Import pages</Link>
-                    </Button>
-                  </>
-                }
-              >
-                Start with an empty page or one of the templates. If you already keep notes in Markdown, Notion or Obsidian, they can be
-                imported.
+              <EmptyState title="No pages yet" seed={11} action={newPageButton}>
+                Start with an empty page or one of the templates. If you already keep notes in Markdown, Notion or Obsidian, Import, under
+                the title, brings them in.
               </EmptyState>
             ) : (
               <>
