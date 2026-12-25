@@ -2,8 +2,8 @@
 
 **Satellite imagery**, on the Maps screen, draws pictures of the ground under the map's roads and
 names, from Outpost's own disk: nothing is fetched while you look. Add them like any other map
-data, with **Add a place** on **Offline maps**: tick **Satellite pictures** for a drawn area (or
-**Add this view** on the map's Offline tab), or for **The whole world**. All are free and need
+data, with **Keep a map of…** on **Offline maps**: tick **Satellite pictures** for a drawn area (or
+**Keep a map of this view** on the map's Offline tab), or for **The whole world**. All are free and need
 no account.
 
 | | The world | A small area in detail |
@@ -19,7 +19,7 @@ that day's cloud, snow and season; the day is written in the credits under the m
 
 ## Pictures of an area
 
-1. In **Add a place**, choose **Draw an area on the map** (or **Add this view** on the map's
+1. In **Keep a map of…**, choose **Draw an area on the map** (or **Keep a map of this view** on the map's
    Offline tab), name it, and tick **Satellite pictures**. Tick **Map** too for its map.
 2. **Choose the picture** lists the passes of the last year: day, cloud and coverage. (With
    **Map** ticked, the map's download starts first.)

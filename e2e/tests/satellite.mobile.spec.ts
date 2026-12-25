@@ -1,6 +1,6 @@
 /**
  * Satellite imagery on a phone, 390 pixels wide: the switch is in the Layers sheet, the
- * picture shows under the map, and adding an area's pictures through Add a place (its day,
+ * picture shows under the map, and adding an area's pictures through Keep a map (its day,
  * reading its figures) all fit the screen, with nothing over anything else, nothing scrolling sideways and
  * nothing too small to touch (layout-audit.ts). Against the stand-ins for NASA and
  * Sentinel-2 (apps/server/test/fixtures/maps/imagery-stand-in.ts).

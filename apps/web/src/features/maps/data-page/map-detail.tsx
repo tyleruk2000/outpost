@@ -1,5 +1,5 @@
 /**
- * A place's map in its opened row: the detail held, in the four words Add a place uses, with the others named as
+ * A place's map in its opened row: the detail held, in the four words Keep a map uses, with the others named as
  * what could be had; whether hills and heights are held. Both can be changed from here. A change of detail is a new
  * download at the chosen detail, its size asked first, that takes the place of the map held only once it is in and
  * read: a download that fails or is cancelled leaves the map held as it was. Hills and heights are added where not
@@ -20,7 +20,7 @@ import { RemoveDialog } from "./remove-dialog";
 import { useAddTerrain, useChangeDetail } from "./use-map-data";
 import { isHere, namesText } from "./words";
 
-/** The detail levels a held map can be changed to: Add a place's four, and the one held where it is not among them. */
+/** The detail levels a held map can be changed to: Keep a map's four, and the one held where it is not among them. */
 export function detailOptions(held: number): number[] {
   return [...new Set([...detailChoices(undefined), held])].sort((a, b) => a - b);
 }

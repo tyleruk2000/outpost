@@ -1,7 +1,7 @@
 /**
  * Offline maps: one row per place with a word for each of Map, Routes, Nearby places; one line for
  * what is downloading and one for what is over a year old; every kind of row built from the same
- * row, state and menu; Add a place (a town found offline, several countries from a link, a
+ * row, state and menu; Keep a map (a town found offline, several countries from a link, a
  * country in parts, walking and cycling, satellite pictures); removing and updating by place; and
  * map data elsewhere (Storage's row, Downloads and tasks' titles) in the same parts and words.
  */
@@ -339,13 +339,13 @@ describe("Offline maps", () => {
     expect(screen.queryByRole("list", { name: /Kinds of nearby places/ })).not.toBeInTheDocument();
   });
 
-  it("opens Add a place for the place with Nearby places and that kind ticked, from Add", async () => {
+  it("opens Keep a map for the place with Nearby places and that kind ticked, from Add", async () => {
     const user = userEvent.setup();
     serve(franceHolding());
     renderScreen(<MapDataPage />, "/maps/data");
     await user.click(await screen.findByRole("button", { name: /^France/ }));
     await user.click(screen.getByRole("button", { name: "Add waymarked routes for France" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Waymarked routes" })).toBeChecked();
@@ -415,7 +415,7 @@ describe("Offline maps", () => {
     await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/air?deleteFiles=1")).toBe(true));
   });
 
-  it("lists a drawn area's kinds, and Add opens Add a place for the same box with that kind ticked", async () => {
+  it("lists a drawn area's kinds, and Add opens Keep a map for the same box with that kind ticked", async () => {
     const user = userEvent.setup();
     serve(
       mapData({
@@ -428,13 +428,13 @@ describe("Offline maps", () => {
     expect(details).toHaveTextContent("No kinds held yet.");
     expect(within(details).getByText("Flood zones (England)").closest("li")).toHaveTextContent("For an area up to about 20 km across");
     await user.click(within(details).getByRole("button", { name: "Add flood zones (England) for Lake shore" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Lake shore?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: "Flood zones (England)" })).toBeChecked();
   });
 
-  it("says the detail of the map held in Add a place's words, and changes it with a new download after asking its size", async () => {
+  it("says the detail of the map held in Keep a map's words, and changes it with a new download after asking its size", async () => {
     const user = userEvent.setup();
     serve(franceHolding(), {
       "GET /api/maps/overview": {
@@ -514,7 +514,7 @@ describe("Offline maps", () => {
     expect(await screen.findByRole("alertdialog", { name: "Remove “United Kingdom (roads and towns)”?" })).toBeInTheDocument();
   });
 
-  it("offers a drawn area its nearby places, opening Add a place for the same box with Nearby places ticked", async () => {
+  it("offers a drawn area its nearby places, opening Keep a map for the same box with Nearby places ticked", async () => {
     const user = userEvent.setup();
     serve(
       mapData({
@@ -534,7 +534,7 @@ describe("Offline maps", () => {
     const row = (await screen.findAllByRole("listitem")).find((each) => each.getAttribute("data-place")?.startsWith("area:"))!;
     expect(within(row).getByText("Drawn on the map")).toBeInTheDocument();
     await user.click(within(row).getByRole("button", { name: /Add nearby places for Lake shore/i }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Lake shore?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     expect(
@@ -542,11 +542,11 @@ describe("Offline maps", () => {
     ).toBeInTheDocument();
   });
 
-  it("with nothing yet, offers one button: Add a place", async () => {
+  it("with nothing yet, offers one button: Keep a map", async () => {
     serve(mapData({ summary: { totalBytes: 0, locations: [], active: 0 } }));
     renderScreen(<MapDataPage />, "/maps/data");
     expect(await screen.findByRole("heading", { name: "No offline maps yet" })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Add a place/ }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /Keep a map/ }).length).toBeGreaterThan(0);
   });
 });
 
@@ -624,7 +624,7 @@ describe("nearby places held for less than the whole place", () => {
       /Its 2,000 places leave the map.*“Ohio, United States of America: nearby places” no longer holds food and supplies/,
     );
     expect(confirm).toHaveTextContent("Other kinds, and other sets of food and supplies, stay as they are.");
-    expect(confirm).toHaveTextContent("To have them again, choose Ohio in Add a place: Ohio's source file is downloaded again and read.");
+    expect(confirm).toHaveTextContent("To have them again, choose Ohio in Keep a map: Ohio's source file is downloaded again and read.");
     await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies for Ohio" }));
     // Food is taken out of Ohio's set alone: hospitals stay, Kentucky's set is not touched.
     await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/ohio/layers/food")).toBe(true));
@@ -724,7 +724,7 @@ describe("nearby places held for less than the whole place", () => {
     );
     const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies for a drawn area from United Kingdom?" });
     expect(confirm).toHaveTextContent(
-      "To have them again, draw the area again in Add a place: they are asked again of an Overpass server, which needs the internet and your agreement to send it Outpost's name.",
+      "To have them again, draw the area again in Keep a map: they are asked again of an Overpass server, which needs the internet and your agreement to send it Outpost's name.",
     );
     await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies for a drawn area" }));
     // A set of food alone: removed whole.
@@ -788,7 +788,7 @@ describe("nearby places held for less than the whole place", () => {
     // Flood zones (England) are a kind of their own, with a layer of their own, had for an area drawn.
     const flood = line(details, "flood-zones");
     expect(flood).toHaveTextContent("Flood zones (England) · Not held");
-    expect(flood).toHaveTextContent("Added for an area you draw: in Add a place, choose Draw an area on the map.");
+    expect(flood).toHaveTextContent("Added for an area you draw: in Keep a map, choose Draw an area on the map.");
     expect(within(flood).getByRole("link", { name: "Draw an area for flood zones (England)" })).toBeInTheDocument();
   });
 
@@ -929,7 +929,7 @@ describe("nearby places held for less than the whole place", () => {
     expect(details).toHaveTextContent("2 kinds held of 9.");
   });
 
-  describe("Add a place's held marks", () => {
+  describe("Keep a map's held marks", () => {
     const OHIO: MapDataWhereResult = {
       type: "part",
       name: "Ohio",
@@ -962,11 +962,11 @@ describe("nearby places held for less than the whole place", () => {
       if (chosen === "country") renderScreen(<MapDataPage />, "/maps/data?add=1&country=US");
       else {
         renderScreen(<MapDataPage />, "/maps/data?add=1");
-        const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+        const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
         await user.type(within(dialog).getByRole("searchbox", { name: "Country, region or town" }), "Ohio");
         await user.click(await within(dialog).findByRole("button", { name: /^Ohio/ }));
       }
-      const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+      const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
       await within(dialog).findByRole("heading", { name: chosen === "country" ? "What for United States?" : "What for Ohio?" });
       const nearby = within(dialog).getByRole("checkbox", { name: /^Nearby places/ });
       if (!(nearby as HTMLInputElement).checked && nearby.getAttribute("aria-checked") !== "true") await user.click(nearby);
@@ -1015,7 +1015,7 @@ describe("nearby places held for less than the whole place", () => {
   });
 });
 
-describe("Add a place for a place already held", () => {
+describe("Keep a map for a place already held", () => {
   const franceMap = {
     id: "fr",
     regionId: "country-fr",
@@ -1050,7 +1050,7 @@ describe("Add a place for a place already held", () => {
       { "GET /api/maps/overview": overview },
     );
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     const map = within(dialog).getByRole("checkbox", { name: /^Map/ });
     const routes = within(dialog).getByRole("checkbox", { name: /^Routes/ });
@@ -1083,7 +1083,7 @@ describe("Add a place for a place already held", () => {
     };
     serve(mapData(), { "GET /api/maps/overview": { ...overview, regions: [worldMap] } });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     const map = within(dialog).getByRole("checkbox", { name: /^Map/ });
     expect(map).toBeEnabled();
@@ -1109,7 +1109,7 @@ describe("Add a place for a place already held", () => {
       "GET /api/maps/overview": overview,
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).not.toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /^Routes/ })).toBeChecked();
@@ -1121,7 +1121,7 @@ describe("Add a place for a place already held", () => {
       "GET /api/maps/overview": overview,
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     // Only Routes ticked: no control that would open to nothing.
     expect(within(dialog).queryByText("More choices")).not.toBeInTheDocument();
@@ -1168,7 +1168,7 @@ describe("Add a place for a place already held", () => {
       },
     );
     renderScreen(<MapDataPage />, "/maps/data?add=1");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     const world = await within(dialog).findByRole("button", { name: /The whole world/ });
     expect(world).toHaveTextContent("Some of it is held. Not held yet: nuclear power stations and research reactors");
     await user.click(world);
@@ -1180,13 +1180,13 @@ describe("Add a place for a place already held", () => {
   });
 });
 
-describe("Add a place", () => {
+describe("Keep a map", () => {
   it("finds a town offline and offers its part or all of its country", async () => {
     const user = userEvent.setup();
     const server = serve(mapData());
     renderScreen(<MapDataPage />, "/maps/data");
-    await user.click((await screen.findAllByRole("button", { name: /Add a place/ }))[0]!);
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await user.click((await screen.findAllByRole("button", { name: /Keep a map/ }))[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     expect(within(dialog).getByRole("heading", { name: "Where?" })).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText("Country, region or town"), "Chamonix");
     expect(await within(dialog).findByText(/is in France: Rhône-Alpes \(smaller\) or all of France\./)).toBeInTheDocument();
@@ -1222,7 +1222,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await user.type(within(dialog).getByRole("searchbox", { name: "Country, region or town" }), "Rhône");
     expect(await within(dialog).findByText(/Nothing is called that/)).toBeInTheDocument();
     // Nothing is asked of Geofabrik until the press.
@@ -1238,8 +1238,8 @@ describe("Add a place", () => {
     const user = userEvent.setup();
     const server = serve(mapData(), { "POST /api/roads/networks": { downloadId: null, jobId: "j1" } });
     renderScreen(<MapDataPage />, "/maps/data");
-    await user.click((await screen.findAllByRole("button", { name: /Add a place/ }))[0]!);
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await user.click((await screen.findAllByRole("button", { name: /Keep a map/ }))[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await user.click(within(dialog).getByRole("button", { name: /Routes from your own file/ }));
     expect(await within(dialog).findByRole("heading", { name: "Routes from your own file" })).toBeInTheDocument();
     expect(within(dialog).getByText(/Nothing is downloaded\. Your file stays where it is, untouched/)).toBeInTheDocument();
@@ -1258,7 +1258,7 @@ describe("Add a place", () => {
         { locationId: "loc1", relPath: "maps/kent-latest.osm.pbf", name: "Kent", country: "GB" },
       ]),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add a place" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Keep a map" })).toBeNull());
     expect(server.calls.filter((call) => call.startsWith("POST"))).toEqual(["POST /api/roads/networks"]);
   });
 
@@ -1275,8 +1275,8 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data");
-    await user.click((await screen.findAllByRole("button", { name: /Add a place/ }))[0]!);
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await user.click((await screen.findAllByRole("button", { name: /Keep a map/ }))[0]!);
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await user.click(within(dialog).getByRole("button", { name: /Routes from your own file/ }));
     await user.type(await within(dialog).findByLabelText(/Path in that location/), "kent.osm.pbf");
     await user.click(within(dialog).getByRole("button", { name: "Build routes" }));
@@ -1287,7 +1287,7 @@ describe("Add a place", () => {
     const user = userEvent.setup();
     const server = serve(mapData());
     renderScreen(<MapDataPage />, "/maps/data?add=1&countries=FR,CH");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     expect(await within(dialog).findByRole("heading", { name: "What for France and Switzerland?" })).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /Routes/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).not.toBeChecked();
@@ -1341,7 +1341,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR&kinds=streets");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     const walk = within(dialog).getByRole("checkbox", { name: /Walking and cycling/ });
     expect(walk).toBeChecked();
@@ -1398,7 +1398,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR&kinds=streets");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     expect(await within(dialog).findByText(title)).toBeInTheDocument();
     expect(within(dialog).getByText(new RegExp(`Walking and cycling for Kent ${words}.*can be cancelled there`))).toBeInTheDocument();
@@ -1512,7 +1512,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR&kinds=roads");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     // Not folded into More choices, and nothing silently applied: the choice is said, with Change beside it.
     const line = within(dialog).getByRole("region", { name: "The source file" });
@@ -1554,7 +1554,7 @@ describe("Add a place", () => {
     });
     // From the Layers tab: "Add shelters for France".
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR&kinds=places&layers=shelters");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     const fromFile = within(dialog).getByRole("list", { name: "Kinds from OpenStreetMap, read from the source file" });
@@ -1615,7 +1615,7 @@ describe("Add a place", () => {
       "POST /api/reference/downloads": { downloads: [] },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&world=1&kinds=places&layers=boundaries");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for The whole world?" });
     expect(within(dialog).getByRole("checkbox", { name: "Country boundaries" })).toBeChecked();
     expect(within(dialog).getByText("From Natural Earth, public domain")).toBeInTheDocument();
@@ -1669,7 +1669,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&bbox=6.8,45.9,7.0,46.0&name=Chamonix%20valley");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Chamonix valley?" });
     await user.click(within(dialog).getByRole("checkbox", { name: /^Map/ }));
     await user.click(within(dialog).getByRole("checkbox", { name: /Satellite pictures/ }));
@@ -1702,7 +1702,7 @@ describe("Add a place", () => {
     });
     serve(mapData(), { "GET /api/maps/overview": { regions: [region({})], places: [], counts: { markers: 0, tracks: 0, places: 0 } } });
     renderScreen(<MapDataPage />, "/maps/data?add=1&bbox=6.8,45.9,7.0,46.0&name=Chamonix%20valley");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Chamonix valley?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).not.toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).toHaveAccessibleDescription(/A map you hold already covers this view\./);
@@ -1718,7 +1718,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&bbox=6.8,45.9,7.0,46.0&name=Chamonix%20valley");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Chamonix valley?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).toBeChecked();
     expect(within(dialog).queryByText(/A map you hold already covers this view/)).not.toBeInTheDocument();
@@ -1733,7 +1733,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&bbox=6.8,45.9,7.0,46.0&name=Chamonix%20valley");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Chamonix valley?" });
     expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).toBeChecked();
   });
@@ -1754,7 +1754,7 @@ describe("Add a place", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=DE&kinds=roads");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Germany?" });
     expect(within(dialog).getByText(/Germany comes in 2 parts\. All are ticked\./)).toBeInTheDocument();
     await user.click(within(dialog).getByText("Choose parts"));
@@ -1811,7 +1811,7 @@ describe("Add a place", () => {
     });
     Element.prototype.scrollIntoView = scrolled;
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=DE&kinds=roads");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Germany?" });
     await user.click(within(dialog).getByRole("button", { name: "Check size" }));
     expect(await within(dialog).findByRole("button", { name: /^Download · 1\.60 GB/ })).toBeInTheDocument();
@@ -1835,7 +1835,7 @@ describe("Add a place", () => {
     });
     Element.prototype.scrollIntoView = scrolled;
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=DE&kinds=roads");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for Germany?" });
     await user.click(within(dialog).getByRole("button", { name: "Check size" }));
     expect(await within(dialog).findByText("Could not check the size")).toBeInTheDocument();
@@ -2051,7 +2051,7 @@ describe("street names from OpenStreetMap", () => {
     expect(dialog).toHaveTextContent("Without the source file, building routes, nearby places or street names again downloads it again.");
   });
 
-  it("offers Add street names on a country held without them, which opens Add a place with them alone ticked", async () => {
+  it("offers Add street names on a country held without them, which opens Keep a map with them alone ticked", async () => {
     const user = userEvent.setup();
     const kept = item({
       key: "x",
@@ -2078,7 +2078,7 @@ describe("street names from OpenStreetMap", () => {
     // Never read on its own: offered, on a press.
     expect(postedTimes("/api/maps/data/add")).toBe(0);
     await user.click(within(details).getByRole("button", { name: "Add street names" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for United Kingdom?" });
     const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
     expect(tick).toBeChecked();
@@ -2110,7 +2110,7 @@ describe("street names from OpenStreetMap", () => {
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for France?" });
     const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
     expect(tick).toBeChecked();
@@ -2126,7 +2126,7 @@ describe("street names from OpenStreetMap", () => {
   it("is not offered again for a country that holds them", async () => {
     serve(ukWith([streets]), whereUk);
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=GB");
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const dialog = await screen.findByRole("dialog", { name: "Keep a map" });
     await within(dialog).findByRole("heading", { name: "What for United Kingdom?" });
     const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
     expect(tick).not.toBeChecked();
@@ -2355,7 +2355,7 @@ describe("arriving from the map's Layers, and what a folded row holds", () => {
     serve(owners());
     renderScreen(<MapDataPage />, "/maps/data?kind=routes");
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Walking and cycling routes: nothing on this device holds it now. Add a place to add it.",
+      "Walking and cycling routes: nothing on this device holds it now. Keep a map of it to have it again.",
     );
     expect(screen.queryByRole("region", { name: /in detail$/ })).not.toBeInTheDocument();
   });

@@ -147,7 +147,7 @@ itself: see [step 10](#10-things-kept-to-the-pi-itself).
 
 ### 8. Maps, routes, and walking and cycling
 
-**Home → Download a map → Add a place**, choose the country, tick **Map**, **Routes** and
+**Home → Download a map → Keep a map**, choose the country, tick **Map**, **Routes** and
 **Nearby places**, and choose whether to keep the country's source file (the United
 Kingdom's is 2.3 GB, and walking and cycling is built from it) ([map-data.md](map-data.md#the-source-file)).
 
@@ -159,7 +159,7 @@ Walking, cycling and door-to-door routes come from an optional add-on
 ```
 
 It downloads Valhalla's image (about 700 MB) once and builds the streets image on the Pi.
-Then **Add a place** again with **Walking and cycling** ticked. Under **Where it works**,
+Then **Keep a map of…** again with **Walking and cycling** ticked. Under **Where it works**,
 a USB disk spares the card; the NAS is not offered there, because the routing engine
 cannot build on a network share (its source file can still be kept on the NAS and read
 from there). On the Pi 5 measured, the build took **91

@@ -1,5 +1,5 @@
 /**
- * "Add a place": the one way offline map data is added, from everywhere that offers it.
+ * "Keep a map": the one way offline map data is added, from everywhere that offers it.
  *
  * Step 1, "Where?": a country, a part of one or a town typed in ("Chamonix is in France:
  * Rhône-Alpes (smaller) or all of France"), a country tapped on a small map of the world, or a
@@ -583,7 +583,7 @@ export function AddMapData({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="Add a place" size="lg" className="max-md:h-[calc(100dvh-2rem)]">
+      <DialogContent title="Keep a map" size="lg" className="max-md:h-[calc(100dvh-2rem)]">
         {open ? (
           <Flow
             data={data}
@@ -602,7 +602,7 @@ export function AddMapData({
 }
 
 /**
- * The steps of Add a place, outside its dialog: on a phone, after "Keep a map of…" on Maps has chosen the place
+ * The steps of Keep a map, outside its dialog: on a phone, after "Keep a map of…" on Maps has chosen the place
  * (keep/keep-task.tsx). "Another place" goes back there rather than to the step with a field of its own.
  */
 export function AddMapDataSteps(props: {
@@ -698,7 +698,7 @@ function Flow({
         ).map((kind) => kind.id),
       ),
     );
-    // What the place holds already arrives unticked, and says so: Add a place never adds a second copy of it by default.
+    // What the place holds already arrives unticked, and says so: Keep a map never adds a second copy of it by default.
     // A larger map that only shows the place at less detail (the world's, over France) is not the place's own: not held.
     const heldNow = (bundle: Choosable) => next.length > 0 && next.every((place) => heldOf(place, bundle)?.locked === true);
     const wanted: Choosable[] = asked
@@ -1834,11 +1834,11 @@ function AgreeTick({
   );
 }
 
-/** The place a row stands for, as Add a place starts from it. */
+/** The place a row stands for, as Keep a map starts from it. */
 export function startOfPlace(place: MapDataPlace, bundle: MapDataBundleKind): AddStart {
   if (place.type === "world") return { world: true, bundles: [bundle] };
   if (place.country) return { country: place.country, bundles: [bundle] };
-  // A drawn area: Add a place for the same box, with what was asked ticked.
+  // A drawn area: Keep a map for the same box, with what was asked ticked.
   if (place.type === "area" && place.bbox) return { area: { name: place.name, bbox: place.bbox }, bundles: [bundle] };
   return { bundles: [bundle] };
 }

@@ -424,7 +424,7 @@ export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
         <p className="mt-3 text-small text-ink-muted">
           No map is on the server yet: an area is kept from its maps.{" "}
           <Link to="/maps/data?add=1" className="font-medium underline underline-offset-2">
-            Add a place on Offline maps
+            Keep a map of a place on Offline maps
           </Link>{" "}
           first.
         </p>

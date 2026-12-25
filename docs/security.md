@@ -501,7 +501,7 @@ instead, [below](#answers-from-a-language-model)), kiwix-serve, listing a share'
 ### Reference layers
 
 ([reference-layers.md](reference-layers.md)) Fetched only on **Check size** or
-**Download** in Add a place (or **Check** and **Update** for one set), through the guarded
+**Download** in Keep a map (or **Check** and **Update** for one set), through the guarded
 client, only from:
 
 | Host | What | Terms |

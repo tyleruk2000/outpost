@@ -444,7 +444,7 @@ for (const setUp of SET_UPS) {
       await taskBar(page).getByRole("button", { name: "Stop finding in layers" }).tap();
       await expectBrowsing(page);
 
-      // ── Keep a map of…: Add a place's "Where?" with its field in the bar; the other choices, then the steps, in the sheet ──
+      // ── Keep a map of…: Keep a map's "Where?" with its field in the bar; the other choices, then the steps, in the sheet ──
       const layersSheet = await openLayers(page);
       const offlineRow = layersSheet.getByRole("button", { name: /^Offline maps/ });
       await offlineRow.scrollIntoViewIfNeeded();

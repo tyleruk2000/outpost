@@ -1,8 +1,8 @@
 /**
  * Layer data is managed on Offline maps, on an iPhone (WebKit, touch): a layer with nothing held
- * in the Layers tab offers "Add hospitals for …", which opens Add a place with Nearby places and
+ * in the Layers tab offers "Add hospitals for …", which opens Keep a map with Nearby places and
  * that kind ticked; each kind's row, not its 18 px box, is the target; the source file's choice
- * is said on the main view and changed there. Pictures of Add a place at 390 and 1280, light and
+ * is said on the main view and changed there. Pictures of Keep a map at 390 and 1280, light and
  * dark, are attached to the report (and written to OUTPOST_SHOTS_DIR when it is set).
  */
 import fs from "node:fs";
@@ -29,7 +29,7 @@ test.describe("layer data in Offline maps on an iPhone", () => {
     await removeTestMaps(page, maps);
   });
 
-  test("a layer with nothing held leads to Add a place with it ticked, chosen and changed by touch", async ({ page, sealed }, info) => {
+  test("a layer with nothing held leads to Keep a map with it ticked, chosen and changed by touch", async ({ page, sealed }, info) => {
     const errors = watchForErrors(page);
     maps = await installTestMaps(page);
     await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`);
@@ -46,9 +46,9 @@ test.describe("layer data in Offline maps on an iPhone", () => {
     await picture(page, info, "layers-tab-390-light");
     await add.tap();
 
-    // Add a place, at What for…, Nearby places ticked and Hospitals under Which kinds.
+    // Keep a map, at What for…, Nearby places ticked and Hospitals under Which kinds.
     await expect(page).toHaveURL(/\/maps\/data/);
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog.getByRole("heading", { name: /^What for / })).toBeVisible();
     await expect(dialog.getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     const kinds = dialog.getByRole("list", { name: "Kinds from OpenStreetMap, read from the source file" });

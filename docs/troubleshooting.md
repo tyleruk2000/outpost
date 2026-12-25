@@ -432,7 +432,7 @@ Outpost. Rebuild and restart it; the streets already built are kept:
 
 ### "That area is too large to download at this detail in one go"
 
-Choose less detail under **More choices** in **Add a place**, or split the area. One map is
+Choose less detail under **More choices** in **Keep a map of…**, or split the area. One map is
 at most 60 GB.
 
 ### The map is empty somewhere

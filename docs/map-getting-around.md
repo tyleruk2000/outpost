@@ -72,10 +72,10 @@ key in words, the pace, the terrain it was read from and what it leaves out. Add
 
 Only where the optional Walking and cycling add-on is installed, each country on **Offline maps** has a
 **Walk/cycle** column, and **Walking and cycling** ("Walking, cycling and door-to-door
-routes") is one of the choices in **Add a place**. It is built on this device from the
+routes") is one of the choices in **Keep a map of…**. It is built on this device from the
 country's source file; nothing more is downloaded once that file is kept.
 
-1. Press **Add** under **Walk/cycle** on the country's row (or **Add a place**, then tick
+1. Press **Add** under **Walk/cycle** on the country's row (or **Keep a map of…**, then tick
    **Walking and cycling** in **What for France?**). Where the source file is not kept yet,
    the flow downloads it first and says so ("Needs France's source file, 4.9 GB:
    downloaded first").

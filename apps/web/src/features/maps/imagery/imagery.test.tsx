@@ -197,7 +197,7 @@ async function walkToConfirmation(answer: ImageryEstimate) {
     "POST /api/maps/imagery/areas": { download: {} },
   });
   const onClose = vi.fn();
-  // Reached from Add a place, for an area chosen there: the press that came here asks for the pictures.
+  // Reached from Keep a map, for an area chosen there: the press that came here asks for the pictures.
   renderScreen(<SatellitePicture area={{ bbox: [-3.3, 54.5, -3.0, 54.7], name: "Borrowdale" }} onBack={() => {}} onDone={onClose} />);
   expect(screen.getByRole("heading", { name: "Satellite pictures of Borrowdale" })).toBeInTheDocument();
   await userEvent.click(await screen.findByRole("radio", { name: /17 October 2026/ }));

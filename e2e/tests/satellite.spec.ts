@@ -1,7 +1,7 @@
 /**
  * Satellite imagery, from an empty map to a printed page: the button says what it needs
- * before anything is installed; the world is added through Add a place from a stand-in for
- * NASA after its size is shown; an area's pictures are added through Add a place too (Add this
+ * before anything is installed; the world is added through Keep a map from a stand-in for
+ * NASA after its size is shown; an area's pictures are added through Keep a map too (Add this
  * view, the Satellite pictures tick), its day picked and its figures read before it is fetched
  * from a stand-in for Sentinel-2; then the map shows the area's
  * picture over the world's, with the map's names on top and the picture's credit and day
@@ -107,9 +107,9 @@ test.describe("satellite imagery", () => {
     await expect(button).toHaveAttribute("aria-checked", "false");
     await expect(page.getByText(/No satellite pictures are downloaded yet/)).toBeVisible();
 
-    // Added like any other map data: Add a place, the whole world, the Satellite pictures tick.
+    // Added like any other map data: Keep a map, the whole world, the Satellite pictures tick.
     await page.goto("/maps/data?add=1&world=1");
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog.getByRole("heading", { name: "What for The whole world?" })).toBeVisible();
     const map = dialog.getByRole("checkbox", { name: /^Map/ });
     if (await map.isChecked()) await map.click();
@@ -132,11 +132,11 @@ test.describe("satellite imagery", () => {
     expect(errors).toEqual([]);
   });
 
-  test("an area's picture is added through Add a place: its day picked and its figures read before it is fetched", async ({ page }) => {
+  test("an area's picture is added through Keep a map: its day picked and its figures read before it is fetched", async ({ page }) => {
     const errors = watchForErrors(page);
     await openAt(page, IN_AREA, 13.5);
-    await (await openOfflineMaps(page)).getByRole("button", { name: "Add this view" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    await (await openOfflineMaps(page)).getByRole("button", { name: "Keep a map of this view" }).click();
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Test valley");
     await expect(dialog.getByRole("heading", { name: "What for Test valley?" })).toBeVisible();
     const map = dialog.getByRole("checkbox", { name: /^Map/ });

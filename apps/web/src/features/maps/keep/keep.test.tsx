@@ -1,7 +1,7 @@
 /**
  * "Keep a map of…" on a phone: the field is in the bar with its rows under it (a town gives the
  * part of its country and the whole country), the sheet holds the other ways to say where, and a
- * place chosen gives the sheet to Add a place's next step.
+ * place chosen gives the sheet to Keep a map's next step.
  */
 import type { MapDataWhereResult } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

@@ -214,10 +214,10 @@ test.describe("maps", () => {
       return downloads.filter((download) => ["map", "terrain", "places"].includes(download.kind)).map((download) => download.id);
     };
     const before = await mapDownloads();
-    // The first-use card leads to Add a place on Offline maps; it does not start a download.
-    await page.getByRole("button", { name: "Add a place" }).first().click();
+    // The first-use card leads to Keep a map on Offline maps; it does not start a download.
+    await page.getByRole("button", { name: "Keep a map of…" }).first().click();
     await expect(page).toHaveURL(/\/maps\/data(\?|$)/);
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog).toBeVisible();
     // The screen's heading is behind the dialog, so out of the accessibility tree while it is open: whether it was found
     // depended on how soon the dialog opened. It is looked for there, but must still be drawn.

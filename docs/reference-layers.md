@@ -7,7 +7,7 @@ England, population, historical records, walking and cycling routes with rights 
 and food and supplies.
 
 Nothing is bundled and nothing is fetched by itself. The layers are **nearby places**: a
-country's are added in **Offline maps → Add a place → Nearby places → Which kinds**, the
+country's are added in **Offline maps → Keep a map → Nearby places → Which kinds**, the
 worldwide sets under **World basics** the same way, each after its size has been shown; a
 file you obtained is imported. Every record
 keeps its source, dates, accuracy and licence, and the map says what kind of record it is:
@@ -49,11 +49,11 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
 - **Maps → Offline maps** (also from Storage): the one place layer data is managed. Open a
   place's row (a country, a part of one, an area you draw, or **World basics**): under
   **Nearby places** every kind it can have is listed, held or not, with how many places,
-  their size, the day and where for each held; **Add** beside a kind opens Add a place with
+  their size, the day and where for each held; **Add** beside a kind opens Keep a map with
   it ticked, and **Remove…** takes that kind away on its own after saying what goes and how it
   comes back. A kind is **Held** only where a set of the whole place holds it; a part's, a
   drawn area's or an imported file's set is listed under the kind with its own **Remove…**. **Update** in each place's **⋯** menu reads the kinds held again; **Remove…**
-  there removes all of them with the rest of the place. **Add a place** adds the kinds you
+  there removes all of them with the rest of the place. **Keep a map of…** adds the kinds you
   tick for a country, a part of one, an area you draw or the world; **Sources and licences**
   lists the sources that are only linked, with why.
 - **Preparedness → Nuclear preparedness** shows the same layers
@@ -61,7 +61,7 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
 
 ## Getting a set
 
-In **Add a place**, choose the place (a country, a part of one such as a US state, an area
+In **Keep a map of…**, choose the place (a country, a part of one such as a US state, an area
 you draw, or the whole world), tick **Nearby places**, then the kinds under **Which kinds**.
 Each kind says its source. A country's kinds are read from its source file; the others are
 asked of their own source on **Check size**, which shows each kind's size, then the total and
@@ -77,7 +77,7 @@ from its source file: the kinds held are read again with it), and **Remove…** 
 country's kinds are one set: removing one deletes its places from the set, and the set
 remembers it no longer holds it, so **Update** does not bring it back; removing the last
 kind removes the set. A world set holds one kind and is removed whole, its downloaded file
-with it. A file you imported is never deleted. The whole world stays in Add a place's
+with it. A file you imported is never deleted. The whole world stays in Keep a map's
 suggestions while any of its sets is not held.
 
 **Importing.** GeoJSON and CSV in WGS 84, Web Mercator, the British National Grid (to
@@ -137,7 +137,7 @@ is open, kept up or meant for you.
 
 The Environment Agency's Flood Zones 2 and 3, from rivers and the sea. England only.
 
-- **Getting it**: **Add a place → Draw an area on the map**, then **Nearby places →
+- **Getting it**: **Keep a map → Draw an area on the map**, then **Nearby places →
   Flood zones (England)** and **Check size**. At most 0.2° by 0.3° (about 22 by 20 km) and
   5,000 areas, so draw a small area. Larger boxes went unanswered.
 - **On the map** once a town fills a phone, at most 3,000 to a view. Zone 3 is
@@ -229,7 +229,7 @@ United Kingdom's **Food and supplies** line ("Also for an area you draw: every s
 registered with its council as selling food, from the Food Standards Agency (Open Government
 Licence)." with **Draw an area**), and each area held is listed there with its own
 **Remove…**: never a second kind, and never "Not held" beside food and supplies held for the
-whole country. Add a place counts a country as holding food only where its whole set does,
+whole country. Keep a map counts a country as holding food only where its whole set does,
 and a part where the country's or its own does. **Manage** beside Food and supplies in the
 map's Layers opens that line.
 
@@ -247,7 +247,7 @@ several times a day, which an offline copy cannot do: linked, not fetched.
 
 ### Food and supplies for a state or region
 
-In **Add a place**, type the state or region ("Ohio", "Bavaria"). Parts of countries are
+In **Keep a map of…**, type the state or region ("Ohio", "Bavaria"). Parts of countries are
 found once Geofabrik's list of regions has been read, which the first **Check size** does
 (about 500 kB); a country Geofabrik publishes in parts also offers **Choose parts**.
 

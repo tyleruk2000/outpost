@@ -329,7 +329,7 @@ a USB disk; the source file may stay on the NAS, it is only read):
    the sidecar is this branch's. For a USB disk, mount it read-write in the `valhalla`
    service in `compose.override.yaml` and add it under Storage as a USB drive. A network
    share is not offered and is refused (above).
-2. **Offline maps → Add a place → Great Britain → Walking and cycling**, **Where it works**
+2. **Offline maps → Keep a map → Great Britain → Walking and cycling**, **Where it works**
    on this device's own disk or the USB disk. Write down the last line under "What building
    it takes" (the squares' minutes and room it guesses), and that the NAS is not in the
    list and the line under it says why.

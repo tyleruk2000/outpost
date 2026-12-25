@@ -126,7 +126,7 @@ export default function MapsPage() {
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
   /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
   const findLayers = useFindInLayers();
-  /** "Keep a map of…" on a phone (keep/): Add a place's first step with its field in the bar, the rest in the sheet. */
+  /** "Keep a map of…" on a phone (keep/): Keep a map's first step with its field in the bar, the rest in the sheet. */
   const keepMap = useKeepMap();
   const phoneTask = phoneTaskOf({
     isDesktop,

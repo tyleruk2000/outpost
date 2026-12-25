@@ -174,11 +174,11 @@ test.describe("Other lists of suggestions by touch", () => {
     await removeReferencePacks(page);
   });
 
-  test("Add a place's Where? and the Layers tab's find", async ({ page }, info) => {
+  test("Keep a map's Where? and the Layers tab's find", async ({ page }, info) => {
     const errors = watchForErrors(page);
     await page.goto("/maps/data");
-    await page.getByRole("button", { name: "Add a place" }).first().tap();
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    await page.getByRole("button", { name: "Keep a map of…" }).first().tap();
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await dialog.getByLabel("Country, region or town").tap();
     await page.keyboard.type("Franc", { delay: 40 });
     await touch(page, dialog.getByRole("list", { name: "Places found" }).getByRole("button", { name: /^France/ }));

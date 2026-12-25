@@ -58,11 +58,11 @@ export interface RowContext {
   home: string | null;
   /** The bundle columns of the screen: map, routes, nearby, and walk where the add-on is installed. */
   columns: MapDataBundleKind[];
-  /** Add a place, at this place, with this bundle ticked. */
+  /** Keep a map, at this place, with this bundle ticked. */
   onAdd: (place: MapDataPlace, bundle: MapDataBundleKind) => void;
-  /** Add a place, at this place, with Nearby places and this kind of nearby place ticked (`hospitals`, `population`). */
+  /** Keep a map, at this place, with Nearby places and this kind of nearby place ticked (`hospitals`, `population`). */
   onAddKind: (place: MapDataPlace, kind: string) => void;
-  /** Add a place, at this country, with street names from OpenStreetMap ticked and nothing else. */
+  /** Keep a map, at this country, with street names from OpenStreetMap ticked and nothing else. */
   onAddStreetNames?: (place: MapDataPlace) => void;
   onUpdate: (place: MapDataPlace) => void;
   onRemove: (place: MapDataPlace) => void;

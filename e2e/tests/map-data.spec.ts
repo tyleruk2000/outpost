@@ -1,6 +1,6 @@
 /**
  * Offline maps (/maps/data): reached from the Offline tab, Storage and Downloads; a small country
- * (the suite's Monaco) added through Add a place in a few presses (found by name, Routes and
+ * (the suite's Monaco) added through Keep a map in a few presses (found by name, Routes and
  * Nearby places ticked, the size asked of the suite's Geofabrik stand-in on one press that reads
  * its list of regions too, the source file kept), then one row for Monaco saying where each
  * stands. A map over a year old is updated by place from the stand-in for the map source, and a
@@ -53,16 +53,16 @@ test.describe("Offline maps", () => {
     await expect(link).toBeVisible();
     // What needs the map stays: what covers the view, adding the view or an area drawn, satellite pictures, keeping the view.
     await expect(page.getByRole("region", { name: "What covers this view" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add this view" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep a map of this view" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Draw an area" })).toBeVisible();
-    // Satellite pictures are a tick of Add a place now, said beside the one link.
+    // Satellite pictures are a tick of Keep a map now, said beside the one link.
     await expect(page.getByText(/satellite pictures: add, update and remove them there/)).toBeVisible();
     await expect(page.getByRole("region", { name: "Satellite imagery" })).toHaveCount(0);
     // What moved is not here twice.
     await expect(page.getByRole("heading", { name: "Add a region" })).toHaveCount(0);
     await link.click();
     await expect(page.getByRole("heading", { name: "Offline maps", level: 1 })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add a place" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Keep a map of…" }).first()).toBeVisible();
 
     await page.goto("/storage");
     // One row among the kinds of content, not a table by kind: Offline maps · size · where › Manage.
@@ -84,8 +84,8 @@ test.describe("Offline maps", () => {
     test.setTimeout(90_000);
     const errors = watchForErrors(page);
     await page.goto("/maps/data");
-    await page.getByRole("button", { name: "Add a place" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    await page.getByRole("button", { name: "Keep a map of…" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog.getByRole("heading", { name: "Where?" })).toBeVisible();
     await dialog.getByLabel("Country, region or town").fill("Monaco");
     await dialog
@@ -130,7 +130,7 @@ test.describe("Offline maps", () => {
     expect(networks).toEqual([expect.objectContaining({ regionId: "monaco", extract: expect.objectContaining({ kept: true }) })]);
 
     // Remembered: the next time the choice is said in one line on the main view, with Change; nothing is folded away.
-    await page.getByRole("button", { name: "Add a place" }).first().click();
+    await page.getByRole("button", { name: "Keep a map of…" }).first().click();
     await dialog.getByLabel("Country, region or town").fill("Luxembourg");
     await dialog
       .getByRole("list", { name: "Places found" })
@@ -205,9 +205,9 @@ test.describe("Offline maps", () => {
     await expect(detail).toContainText(/kinds held of 9/);
     await shoot("monaco-kinds-wide", detail);
 
-    // Add opens Add a place for Monaco with that kind ticked, and nothing is downloaded until asked.
+    // Add opens Keep a map for Monaco with that kind ticked, and nothing is downloaded until asked.
     await fromFile.getByRole("button", { name: "Add shelters and assembly points for Monaco" }).click();
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog.getByRole("heading", { name: "What for Monaco?" })).toBeVisible();
     await expect(dialog.getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
     await expect(dialog.getByRole("checkbox", { name: "Shelters and assembly points" })).toBeChecked();
@@ -447,7 +447,7 @@ test.describe("Offline maps", () => {
     expect(sealed.external).toEqual([]);
   });
 
-  test("adds walking and cycling through Add a place: the source file downloaded and kept first, the build said and queued", async ({
+  test("adds walking and cycling through Keep a map: the source file downloaded and kept first, the build said and queued", async ({
     page,
     sealed,
   }) => {
@@ -456,7 +456,7 @@ test.describe("Offline maps", () => {
     installStreets("none");
     try {
       await page.goto("/maps/data?add=1&country=MC&kinds=streets");
-      const dialog = page.getByRole("dialog", { name: "Add a place" });
+      const dialog = page.getByRole("dialog", { name: "Keep a map" });
       await expect(dialog.getByRole("heading", { name: "What for Monaco?" })).toBeVisible();
       await expect(dialog.getByRole("checkbox", { name: /Walking and cycling/ })).toBeChecked();
       await expect(dialog.getByText(/Needs Monaco's source file.*downloaded and kept first/)).toBeVisible();

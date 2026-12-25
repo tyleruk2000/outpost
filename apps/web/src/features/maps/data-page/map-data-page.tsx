@@ -2,9 +2,9 @@
  * Offline maps (/maps/data): the one place offline map data is managed. One row per place (a
  * country, a part of one, an area drawn on the map, the world's basics), each saying where its
  * Map, Routes, Nearby places and Walk/cycle stand; a line for anything downloading; a line for
- * what is over a year old; one button, "Add a place". Everything else that offers map data
+ * what is over a year old; one button, "Keep a map". Everything else that offers map data
  * (Road route, Reach, the map's first card, Storage, quick search, the Layers tab) leads here; the
- * layers' data is nearby places, added under Add a place › Nearby places › Which kinds.
+ * layers' data is nearby places, added under Keep a map › Nearby places › Which kinds.
  */
 import { type Bbox, type MapDataBundleKind, type MapDataPlace, type MapDataResponse, REFERENCE_LAYER_INFO } from "@outpost/shared";
 import { ChevronRight, Plus } from "lucide-react";
@@ -166,7 +166,7 @@ function ArrivalNote({ arrival, onGo }: { arrival: Arrival; onGo: (holder: Holde
         </p>
       ) : (
         <p className="text-ink">
-          <span className="font-medium">{name}</span>: nothing on this device holds it now. Add a place to add it.
+          <span className="font-medium">{name}</span>: nothing on this device holds it now. Keep a map of it to have it again.
         </p>
       )}
       {arrival.others.length > 0 ? (
@@ -245,10 +245,10 @@ export default function MapDataPage() {
         ...(layers.length > 0 ? { layers } : {}),
       });
     }
-    // Layer data (an older link, ?get=places): nearby places are a tick of Add a place like the rest.
+    // Layer data (an older link, ?get=places): nearby places are a tick of Keep a map like the rest.
     if (params.get("get"))
       setAdding({ ...(countries.length > 0 ? { countries } : {}), bundles: ["nearby"], ...(layers.length > 0 ? { layers } : {}) });
-    // Walking and cycling are a tick of Add a place, as every kind of map data is added.
+    // Walking and cycling are a tick of Keep a map, as every kind of map data is added.
     // On a phone, "Import a file" in "Keep a map of…" on Maps leads here (?import=1).
     if (params.get("import")) setImporting(true);
     if (params.get("streets")) setAdding({ ...(countries.length > 0 ? { countries } : {}), bundles: ["walk"] as MapDataBundleKind[] });
@@ -314,7 +314,7 @@ export default function MapDataPage() {
         }
         actions={
           <Button variant="primary" onClick={() => setAdding({})} disabled={!answer}>
-            <Plus /> Add a place
+            <Plus /> Keep a map of…
           </Button>
         }
       />
@@ -363,7 +363,7 @@ export default function MapDataPage() {
               compact
               action={
                 <Button variant="primary" onClick={() => setAdding({})}>
-                  <Plus /> Add a place
+                  <Plus /> Keep a map of…
                 </Button>
               }
             >

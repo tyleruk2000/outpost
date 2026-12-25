@@ -103,7 +103,7 @@ export function suggestionsFor(input: SuggestionInput): Suggestions {
   const namesHere = places.some(
     (dataset) => dataset.source === "geonames" && (dataset.countries.includes(country.code) || dataset.dataset.startsWith("cities")),
   );
-  // Offline maps' one way in, Add a place: a ready-made part of a country by its box, else the country.
+  // Offline maps' one way in, Keep a map: a ready-made part of a country by its box, else the country.
   const add =
     preset && !preset.id.startsWith("country-")
       ? `/maps/data?add=1&bbox=${preset.bbox.join(",")}&name=${encodeURIComponent(preset.name)}`

@@ -1,7 +1,7 @@
 /**
  * Layer data on this device is nearby places: a country's, read from its source file, and the
  * worldwide sets under World basics, all added, updated and removed on Offline maps like the
- * rest of the map data (Add a place › Nearby places › Which kinds). What stays here is the
+ * rest of the map data (Keep a map › Nearby places › Which kinds). What stays here is the
  * import of a file a person obtained (an official shelter register, emergency planning zones,
  * historical records), and the short section that leads to Offline maps.
  */

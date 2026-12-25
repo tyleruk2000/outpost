@@ -18,7 +18,7 @@ its head and the same list under it, and the buttons at the map's right are name
 If the map shows only a plain outline of the world, none is installed.
 
 1. Open **Maps → Offline maps** (or **Layers → Offline maps → All offline maps** on the map)
-   and press **Add a place**. Type a country, a region or a town, tap it on the small map, or choose a suggestion (where the map is now, home, or an
+   and press **Keep a map of…**. Type a country, a region or a town, tap it on the small map, or choose a suggestion (where the map is now, home, or an
    area you draw).
 2. **Map** (with its hills and towns by name) and **Routes** are ticked. Tick **Nearby
    places** for hospitals, shelters and food.

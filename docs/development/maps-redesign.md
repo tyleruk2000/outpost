@@ -173,7 +173,7 @@ Save a place and a place's Edit and Move (`place/`), Measure (`measure/`), Draw 
 (`draw/`), Line of sight (`radio/sight-task.tsx`), Print (`print/use-print.ts`), and Rename (a
 drawn route's name and a saved place's name in their bars; a route's and a saved road route's
 name on their Details pages), Find in layers (`find-layers/`) and Offline "Where?" as "Keep a
-map of…" (`keep/`; the steps after "Where?" are Add a place's own, `AddMapDataSteps`), and
+map of…" (`keep/`; the steps after "Where?" are Keep a map's own, `AddMapDataSteps`), and
 Find a route (`find-route/find-route-panel.tsx` with `phone`). Every row of the table is built. A bar that is a field with
 suggestions is `task/suggest-bar.tsx`: the field in the spine, its rows on the page's surface
 straight under the bar, over the map.
@@ -233,7 +233,7 @@ straight under the bar, over the map.
   place's form take none.
 - **The cross** is put away while a task's sheet has the whole room.
 - **Keep a map of…** is taken up on Maps (Offline maps in the Layers sheet, the first-use
-  card). The Map data screen keeps its Add a place dialog: it is not the map. Draw an area
+  card). The Map data screen keeps its Keep a map dialog: it is not the map. Draw an area
   hands over to drawing the area on the map, as before; Import a file opens the import on Map
   data. A town found gives two rows, the part of its country and the whole country. Reading
   Geofabrik's list of parts is left on Map data.

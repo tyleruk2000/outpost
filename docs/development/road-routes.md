@@ -290,7 +290,7 @@ Map data (`data-page/`; `/maps?offline=roads` leads to `/maps/data?add=1&kinds=r
 A region's roads come from its country file, one download read for roads and places
 together and then kept or deleted as the person chose (`POST /api/maps/data/add`, see
 [map data](maps.md#map-data-and-country-files)); a kept file is read again with no
-download. A file of the person's own in storage is built from in **Add a place → Routes from
+download. A file of the person's own in storage is built from in **Keep a map → Routes from
 your own file** (`data-page/own-roads-file.tsx`: location, path, name, country), as
 `POST /api/roads/networks` with `locationId` and `relPath`; the path is resolved inside the
 location, opened with links followed and checked on what was opened (`openFollowingLinks`),

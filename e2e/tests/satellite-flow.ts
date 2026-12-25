@@ -1,6 +1,6 @@
 /**
  * Satellite pictures of the area in view, added the one way map data is added: the map's
- * Offline tab, Add this view, then in Add a place the area's name, Map left unticked and
+ * Offline tab, Keep a map of this view, then in Keep a map the area's name, Map left unticked and
  * Satellite pictures ticked, and Choose the picture. Leaves the dialog at the list of pictures.
  */
 import type { Locator, Page } from "@playwright/test";
@@ -11,8 +11,8 @@ export async function startAreaPictures(page: Page, name: string, touch = false)
   // Offline maps is a page of the Layers sheet (a popover on a wide screen), opened from the Layers button.
   await press(page.getByRole("button", { name: "Layers", exact: true }));
   await press(page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Offline maps/ }));
-  await press(page.getByRole("button", { name: "Add this view" }));
-  const dialog = page.getByRole("dialog", { name: "Add a place" });
+  await press(page.getByRole("button", { name: "Keep a map of this view" }));
+  const dialog = page.getByRole("dialog", { name: "Keep a map" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
   await expect(dialog.getByRole("heading", { name: `What for ${name}?` })).toBeVisible();
   const map = dialog.getByRole("checkbox", { name: /^Map/ });

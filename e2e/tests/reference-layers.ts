@@ -33,11 +33,11 @@ export async function referenceLayersFlow(page: Page, testInfo: TestInfo, phone:
   const file = testInfo.outputPath("shelters.csv");
   fs.writeFileSync(file, SHELTERS);
 
-  // Imported through Add a place on Offline maps: nothing is fetched; who published it and under what licence is kept with each row.
+  // Imported through Keep a map on Offline maps: nothing is fetched; who published it and under what licence is kept with each row.
   await page.goto("/maps/data");
-  await page.getByRole("button", { name: "Add a place" }).first().click();
+  await page.getByRole("button", { name: "Keep a map of…" }).first().click();
   await page
-    .getByRole("dialog", { name: "Add a place" })
+    .getByRole("dialog", { name: "Keep a map" })
     .getByRole("button", { name: /Import a file/ })
     .click();
   const dialog = page.getByRole("dialog", { name: "Import a file" });

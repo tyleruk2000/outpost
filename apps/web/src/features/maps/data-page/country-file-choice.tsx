@@ -1,7 +1,7 @@
 /**
  * Where a kept source file goes: the last place one was kept, else the connected location with
  * the most room. The choice itself (keep it or delete it once read) is a two-line question in
- * Add a place, asked the first time and remembered.
+ * Keep a map, asked the first time and remembered.
  */
 import type { StorageLocation } from "@outpost/shared";
 

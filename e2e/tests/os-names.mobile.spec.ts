@@ -1,5 +1,5 @@
 /**
- * Place names for Great Britain on a phone: added with Great Britain's map through Add a place
+ * Place names for Great Britain on a phone: added with Great Britain's map through Keep a map
  * on Offline maps, with nothing more to choose: Ordnance Survey is asked for its edition on the
  * same press as the map's size (the stand-ins in tools/fake-dist.mjs, serving a small real
  * sample of OS Open Names and a small map), then a village and a postcode found from the
@@ -35,9 +35,9 @@ test.describe("place names for Great Britain from a phone", () => {
     test.setTimeout(90_000);
     const errors = watchForErrors(page);
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    // Place names come with a country's map, on Offline maps: the older link leads to Add a place.
+    // Place names come with a country's map, on Offline maps: the older link leads to Keep a map.
     await page.goto("/maps/data?names=1&country=GB");
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await expect(dialog.getByRole("heading", { name: "What for United Kingdom?" })).toBeVisible();
     await expect(dialog.getByRole("checkbox", { name: /^Map/ })).toBeChecked();
     // Hills come from a source the suite does not stand in for: the map alone.

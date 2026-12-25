@@ -574,7 +574,7 @@ describe("Nuclear preparedness", () => {
         /No population grid is installed\. To see how many people live inside each ring, add WorldPop's population grid .* on Offline maps/,
       ),
     ).toBeInTheDocument();
-    // Straight to Add a place with Population density ticked for the country the rings are in, found on this device.
+    // Straight to Keep a map with Population density ticked for the country the rings are in, found on this device.
     expect(await screen.findByRole("link", { name: "Add population density for United Kingdom" })).toHaveAttribute(
       "href",
       "/maps/data?add=1&country=GB&kinds=places&layers=population",

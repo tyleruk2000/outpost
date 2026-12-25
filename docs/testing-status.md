@@ -472,7 +472,7 @@ The nightly run of the packaged app, the browser tests, the iPhone specs on a Ma
 image for both architectures is written (`.github/workflows/nightly.yml`) and has not run: put the
 date of its first green run in the rows above when it has.
 
-The browser test that failed in the fourth shard's first run on 21 December is `maps-touch.iphone.spec.ts`, "Add a place's Where? and
+The browser test that failed in the fourth shard's first run on 21 December is `maps-touch.iphone.spec.ts`, "Keep a map's Where? and
 the Layers tab's find": after the tap on Find in layers the search box did not have the focus within
 8 seconds. Alone on an empty server it failed once in five runs, so it is not a matter of what ran
 before it.

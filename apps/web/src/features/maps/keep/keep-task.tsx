@@ -1,9 +1,9 @@
 /**
- * "Keep a map of…", as a task on a phone: Add a place's first step with its field in the bar
+ * "Keep a map of…", as a task on a phone: Keep a map's first step with its field in the bar
  * (a country, a region or a town, found on this device) and its rows under it; the sheet holds
  * the other ways to say where (where the map is now, home, an area drawn on the map, the whole
- * world, a file), and once a place is chosen, the rest of Add a place's steps. A wide screen,
- * and the Map data screen, keep the Add a place dialog.
+ * world, a file), and once a place is chosen, the rest of Keep a map's steps. A wide screen,
+ * and the Map data screen, keep the Keep a map dialog.
  */
 import type { MapDataWhereResult } from "@outpost/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";

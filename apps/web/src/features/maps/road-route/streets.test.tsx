@@ -559,7 +559,7 @@ describe("reachable areas", () => {
   });
 });
 
-describe("walking and cycling in Add a place", () => {
+describe("walking and cycling in Keep a map", () => {
   const estimate: StreetsEstimate = {
     regions: [{ regionId: "europe/great-britain", name: "Great Britain", country: "GB", dataDate: "2026-11-22" }],
     inputBytes: 2_205_301_182,
@@ -573,7 +573,7 @@ describe("walking and cycling in Add a place", () => {
     warnings: [],
   };
 
-  it("says what building takes once ticked in Add a place, and can work on a USB disk to spare the card", async () => {
+  it("says what building takes once ticked in Keep a map, and can work on a USB disk to spare the card", async () => {
     serve(NO_STREETS, {
       "/api/streets/tiles/estimate": estimate,
       "/api/storage/locations": {

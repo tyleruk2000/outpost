@@ -1,7 +1,7 @@
 /**
- * "Keep a map of…", as a task on a phone: Add a place's first step, with its field in the bar.
+ * "Keep a map of…", as a task on a phone: Keep a map's first step, with its field in the bar.
  * Whether it is in hand, what is typed, and the place chosen, after which the sheet holds the
- * rest of Add a place's steps.
+ * rest of Keep a map's steps.
  */
 import { useCallback, useState } from "react";
 import type { LatLon } from "@/lib/map/geo";

@@ -59,7 +59,7 @@ will drive through: a trip from England to Austria needs the United Kingdom, Fra
 Belgium or Luxembourg and Germany (or however you go), and Austria. Neighbouring countries
 join at their borders by themselves.
 
-1. Press **Add a place** (or **Add** under **Routes** on a place's row), and say where:
+1. Press **Keep a map of…** (or **Add** under **Routes** on a place's row), and say where:
    a country, a part of one, or a town (Outpost finds its country on this device).
 2. In **What for France?**, tick **Routes** ("Plan a drive").
 3. **Check size** asks the map source how large the country's source file is. Nothing is
@@ -80,7 +80,7 @@ Germany (and some other large countries) comes in parts: all are ticked, and the
 Each place's **⋯** menu has **Update**, which reads its source file again (downloading it
 when none is kept) and replaces the routes, and **Remove…**, which lets you tick what to
 remove (saved routes keep their directions). Routes can also be built from an `.osm.pbf`
-file already in your storage: in **Add a place**, choose **Routes from your own file**, the
+file already in your storage: in **Keep a map of…**, choose **Routes from your own file**, the
 storage location and the file's path in it (`maps/kent-latest.osm.pbf`), a name and, if you
 like, its country, then **Build routes**. Nothing is downloaded; that file is yours and is
 never moved or deleted.
@@ -201,7 +201,7 @@ before this have their roads' cells worked out once, by a task after the update;
 has run, the outlines answer. Before you press anything it says what is missing:
 
 - **France has no roads yet**: "This route runs through France. Great Britain is
-  ready." **Add roads for France** opens **Add a place** for France alone, which asks
+  ready." **Add roads for France** opens **Keep a map of…** for France alone, which asks
   the size first; it needs a connection once. Several are named together ("France and
   Switzerland have no roads yet") and added with one press. The route waits until then.
 - **Only part of France has roads**: roads are kept for a part of the country and a point
@@ -309,7 +309,7 @@ said plainly ("Walking and cycling is not added for France").
 To turn the add-on on, see [Street routes on a Raspberry Pi](deployment.md#street-routes)
 (the screens link there only on a device that may change things; one that only reads, under
 a household PIN, says that whoever looks after Outpost can turn it on);
-**Walking and cycling** is then one of the choices in **Add a place** (see
+**Walking and cycling** is then one of the choices in **Keep a map of…** (see
 [map-getting-around.md](map-getting-around.md#walking-and-cycling)).
 
 ## Reachable from here

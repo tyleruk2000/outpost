@@ -54,13 +54,13 @@ describe("Offline maps for a view across the 180° meridian", () => {
 
   it("says why the view cannot be added as one area", () => {
     panel([177, -19, 183, -16], [region({})]);
-    expect(screen.getByRole("button", { name: "Add this view" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Keep a map of this view" })).toBeDisabled();
     expect(screen.getByText(/Move the map off the 180° meridian to add the view/)).toBeInTheDocument();
     expect(screen.queryByText(/Zoom in to add the view/)).toBeNull();
   });
 
   it("still adds a view on one side of it", () => {
     panel([177, -19, 179.5, -16], [region({})]);
-    expect(screen.getByRole("button", { name: "Add this view" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Keep a map of this view" })).toBeEnabled();
   });
 });

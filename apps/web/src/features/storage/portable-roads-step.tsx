@@ -51,7 +51,7 @@ export function RoutesToTake({ chosen, onChange }: { chosen: string[]; onChange:
         </Notice>
       ) : held.length === 0 ? (
         <p className="mt-0.5 text-small text-ink-muted">
-          No routes are held here. Add a place’s routes under Offline maps to take them: the drive then plans a drive with no connection.
+          No routes are held here. Keep a map’s routes under Offline maps to take them: the drive then plans a drive with no connection.
         </p>
       ) : (
         <>

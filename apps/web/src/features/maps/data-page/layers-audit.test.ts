@@ -22,7 +22,7 @@ import { heldFacts } from "./nearby-list";
 import { country, item, mapData } from "./test-data";
 import { placesIn } from "./words";
 
-/** Layers had only from a file you obtained and import (Add a place › Import a file): no publisher Outpost downloads from. */
+/** Layers had only from a file you obtained and import (Keep a map › Import a file): no publisher Outpost downloads from. */
 const IMPORTED_ONLY: Partial<Record<ReferenceLayerId, string>> = {
   "planning-zones": "Authorities publish the zones round nuclear sites only for a person to fetch",
   historical: "Records transcribed from declassified documents",
@@ -76,7 +76,7 @@ function holding(layer: string) {
 describe("everything the map's Layers can list has its line on Offline maps", () => {
   const everything = [...REFERENCE_LAYERS, "population"] as const;
 
-  it.each(everything)("%s is offered on Offline maps, by a kind of Add a place or by Import a file", (layer) => {
+  it.each(everything)("%s is offered on Offline maps, by a kind of Keep a map or by Import a file", (layer) => {
     const kinds = offered(layer);
     if (kinds.length === 0) expect(IMPORTED_ONLY[layer as ReferenceLayerId], `${layer} is offered nowhere`).toBeTruthy();
     else expect(IMPORTED_ONLY[layer as ReferenceLayerId]).toBeUndefined();

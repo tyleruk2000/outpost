@@ -1,5 +1,5 @@
 /**
- * Satellite pictures, chosen inside Add a place (Offline maps): for an area, the day of its
+ * Satellite pictures, chosen inside Keep a map (Offline maps): for an area, the day of its
  * picture (with its cloud) or a government's aerial photograph, then what it will be, take and
  * cost before anything is fetched; for the whole world, NASA's picture at each detail. Nothing is
  * fetched until the person has seen whose picture, of what day, how fine, how large, how much
@@ -176,7 +176,7 @@ function SatelliteFacts({ estimated }: { estimated: ImageryEstimate }) {
 }
 
 /**
- * The satellite step of Add a place for an area: the picture (a day and its cloud, or an aerial
+ * The satellite step of Keep a map for an area: the picture (a day and its cloud, or an aerial
  * photograph), then what it will be and cost, then Fetch. The area and its name come from Add a
  * place's first step. The search is the press of the step before.
  */

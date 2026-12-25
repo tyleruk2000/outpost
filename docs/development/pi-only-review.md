@@ -117,7 +117,7 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   removed. France's routes and source file were removed afterwards; the disk came back to
   within 39 MB.*
 - [ ] **M5. Walking and cycling in Compose.** `./deploy/pi/install.sh --street-routes`, then
-  **Add a place → United Kingdom → Walking and cycling**, once on the card and once with
+  **Keep a map → United Kingdom → Walking and cycling**, once on the card and once with
   **Where it works** on a USB disk (a NAS is no longer offered: see M5b). Record time,
   lowest available memory and `docker stats outpost-valhalla-1`.
 - [x] **M5b. Walking and cycling with hills.** With hills and heights installed for Great
@@ -191,7 +191,7 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   passages in 135 s and the PDF's 1,506 in 402 s. `oom` and `oom_kill` stayed 0, the lowest
   available memory was 6,080 MB and `/api/health` answered every 10 s. Both documents were
   removed afterwards. Not run: ten large PDFs with **Documents processed at once** at 4.*
-- [x] **M9. Nearby places.** **Add a place → England → Nearby places** (1.72 GB), tick
+- [x] **M9. Nearby places.** **Keep a map → England → Nearby places** (1.72 GB), tick
   every kind. Record time and peak memory. Then Ohio, for comparison with the Mac's
   minute and 650 MB.
   *Measured 21 December 2026 on the same Pi 5 with the cap on: it does not finish, in the

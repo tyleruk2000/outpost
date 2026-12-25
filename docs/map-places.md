@@ -110,7 +110,7 @@ Britain. **Street names from OpenStreetMap** reads them into place search as a l
 own, "Street names from OpenStreetMap: United Kingdom". It holds street names only, with no house
 numbers.
 
-- **Adding them.** In **Add a place**, tick **Street names from OpenStreetMap** under **Map**.
+- **Adding them.** In **Keep a map of…**, tick **Street names from OpenStreetMap** under **Map**.
   It starts ticked when **Routes** is ticked, because the file is read for routes anyway. In
   every other case it starts unticked, so the file is never downloaded for street names unless
   you ask. A country held before street names existed is not read when Outpost is upgraded.

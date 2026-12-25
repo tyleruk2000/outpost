@@ -1,5 +1,5 @@
 /**
- * Food and supplies for a whole state, at phone width, through Add a place like all map data:
+ * Food and supplies for a whole state, at phone width, through Keep a map like all map data:
  * the state found by name once Geofabrik's list of regions is read (from the stand-in), Nearby
  * places with only Food and supplies ticked under Which kinds, the source file's choice said
  * on the main view, the size before the download, the file fetched, read and deleted, and the
@@ -22,9 +22,9 @@ test.describe("food and supplies for a state on a phone", () => {
     const errors = watchForErrors(page);
     // The list of regions, as the first Check size reads it: here asked for up front, from the stand-in.
     await api(page, "POST", "/api/reference/regions", {});
-    // The older link the Layers tab gave (?get=places) now opens Add a place with Nearby places to tick.
+    // The older link the Layers tab gave (?get=places) now opens Keep a map with Nearby places to tick.
     await page.goto("/maps/data?get=places&layers=food");
-    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    const dialog = page.getByRole("dialog", { name: "Keep a map" });
     await dialog.getByLabel("Country, region or town").fill("Ohio");
     await dialog.getByRole("list", { name: "Places found" }).getByRole("button", { name: /^Ohio/ }).tap();
     await expect(dialog.getByRole("heading", { name: "What for Ohio?" })).toBeVisible();

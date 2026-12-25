@@ -20,12 +20,12 @@ export const SATELLITE_NOTES: Record<Exclude<SatelliteReach, "drawn">, { label: 
   "none-installed": {
     label: "Satellite: none downloaded yet",
     message:
-      "No satellite pictures are downloaded yet. On Offline maps, Add a place: tick Satellite pictures for the whole world (NASA) or an area of your own (Sentinel-2). Both are free.",
+      "No satellite pictures are downloaded yet. On Offline maps, choose Keep a map of… and tick Satellite pictures for the whole world (NASA) or an area of your own (Sentinel-2). Both are free.",
   },
   "none-here": {
     label: "Satellite: none downloaded for this area",
     message:
-      "Satellite pictures are on, but none are downloaded for this part of the map. Add this view on the Offline tab and tick Satellite pictures.",
+      "Satellite pictures are on, but none are downloaded for this part of the map. Keep a map of this view on the Offline tab and tick Satellite pictures.",
   },
 };
 

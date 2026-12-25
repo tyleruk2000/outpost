@@ -83,12 +83,12 @@ test.describe("street routes", () => {
     ])
       doors.push((await api<{ marker: { id: string } }>(page, "POST", "/api/maps/markers", place)).marker.id);
     try {
-      // Installed with no streets yet: the row's Add opens Add a place with Walking and cycling ticked, its cost said.
+      // Installed with no streets yet: the row's Add opens Keep a map with Walking and cycling ticked, its cost said.
       installStreets("none");
       await page.goto("/maps/data");
       const gb = page.locator('[data-place="country:GB"]');
       await gb.getByRole("button", { name: "Add walking and cycling for United Kingdom" }).click();
-      const dialog = page.getByRole("dialog", { name: "Add a place" });
+      const dialog = page.getByRole("dialog", { name: "Keep a map" });
       await expect(dialog.getByRole("heading", { name: "What for United Kingdom?" })).toBeVisible();
       await expect(dialog.getByRole("checkbox", { name: /Walking and cycling/ })).toBeChecked();
       await expect(dialog.getByText(/source file.*Raspberry Pi 5/).first()).toBeVisible();

@@ -73,7 +73,7 @@ const markTone = (bundle: MapDataBundle, now: number) =>
 
 /**
  * A bundle's mark in a row: its name (on a phone, where there are no columns), an icon and a
- * word. Nothing added yet: an Add that starts Add a place with this ticked. Not offered: a dash.
+ * word. Nothing added yet: an Add that starts Keep a map with this ticked. Not offered: a dash.
  */
 export function StateMark({
   bundle,

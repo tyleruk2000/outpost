@@ -3,7 +3,7 @@
  * legend of where things come from, population with its scale, filters that fit what is
  * installed, and a search of the records in the layers shown. Nothing is downloaded or
  * removed here: a layer with nothing held offers "Add hospitals for United Kingdom", which
- * opens Add a place on Offline maps with it ticked, where all map data is managed; a layer held
+ * opens Keep a map on Offline maps with it ticked, where all map data is managed; a layer held
  * has Manage, which opens its line there.
  */
 import {
@@ -449,7 +449,7 @@ function useSuggestedCountry(centre: LatLon | null): { code: string; name: strin
 
 /**
  * Layers with nothing held, each as the step that adds it: a country's from its source file (for
- * the country in view, or home), the worldwide sets for the world. Each opens Add a place with
+ * the country in view, or home), the worldwide sets for the world. Each opens Keep a map with
  * that kind ticked.
  */
 function NotHeld({ summary, centre }: { summary: ReferenceLayersResponse; centre: LatLon | null }) {

@@ -1,7 +1,7 @@
 /**
  * How the map answers what is in hand on the Maps screen: whether saved places can be picked up, the cursor, the room
  * the camera keeps clear of what lies over the map (use-map-padding.ts), a route of Directions fitted again and a place
- * being saved slid into view when a task's sheet changes height, and the hint of Add a place put away. Called where
+ * being saved slid into view when a task's sheet changes height, and the hint of Keep a map put away. Called where
  * these effects stood, in their order; what is in hand is the screen's state, handed in.
  */
 import { useEffect } from "react";

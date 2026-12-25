@@ -1,6 +1,6 @@
 /**
  * The Offline tab of Maps: only what needs the map in view. What covers the view now; "Add this
- * view" (or an area drawn on the map), which opens Add a place on Offline maps with that area,
+ * view" (or an area drawn on the map), which opens Keep a map on Offline maps with that area,
  * where its map and its satellite pictures are ticks; keeping the view on this device; and one
  * link to Offline maps, the one place map data is managed.
  */
@@ -24,20 +24,20 @@ import { PanelHeading, PanelLoading } from "../ui";
 /** What the panel was opened to do, when it was opened from elsewhere on the screen. */
 export type OfflineIntent = { type: "add"; presetId?: string; draw?: boolean } | { type: "imagery" } | null;
 
-/** Add a place, on Offline maps, for an area of the map. */
+/** Keep a map, on Offline maps, for an area of the map. */
 export function addAreaLink(bbox: Bbox, name = "This area"): string {
   const box = bbox.map((value) => Number(value.toFixed(5))).join(",");
   return `/maps/data?add=1&bbox=${box}&name=${encodeURIComponent(name)}`;
 }
 
-/** Add a place for a ready-made area an older link names: the world, or a country (`country-ke`). */
+/** Keep a map for a ready-made area an older link names: the world, or a country (`country-ke`). */
 export function addPresetLink(presetId: string | undefined): string {
   if (presetId === "world") return "/maps/data?add=1&world=1";
   const country = /^country-([a-z]{2})$/.exec(presetId ?? "")?.[1];
   return country ? `/maps/data?add=1&country=${country.toUpperCase()}` : "/maps/data?add=1";
 }
 
-/** The view, a little inside its edges: the area "Add this view" offers. */
+/** The view, a little inside its edges: the area "Keep a map of this view" offers. */
 export function viewArea(view: Bbox): Bbox {
   const inset = (low: number, high: number) => (high - low) * 0.06;
   return [
@@ -103,7 +103,7 @@ function useView(engine: MapEngine | null): Bbox[] | null {
   return view;
 }
 
-/** Drawing a box on the map for an area to keep: once drawn, Add a place on Offline maps opens for it. Escape stops. */
+/** Drawing a box on the map for an area to keep: once drawn, Keep a map on Offline maps opens for it. Escape stops. */
 function useDrawArea(engine: MapEngine | null, onDone: () => void, onNeedMap: () => void): string | null {
   const navigate = useNavigate();
   const [problem, setProblem] = useState<string | null>(null);
@@ -158,7 +158,7 @@ export function DrawAreaCard({ engine, onDone }: { engine: MapEngine | null; onD
   );
 }
 
-/** Drawing an area on the map, in the panel beside it: drag a box, then Add a place for it. Escape stops. */
+/** Drawing an area on the map, in the panel beside it: drag a box, then Keep a map for it. Escape stops. */
 function DrawArea({ engine, onDone, onNeedMap }: { engine: MapEngine | null; onDone: () => void; onNeedMap: () => void }) {
   const problem = useDrawArea(engine, onDone, onNeedMap);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -193,7 +193,7 @@ export function OfflinePanel({
   onDraw,
   onKeep,
 }: {
-  /** On a phone: "Keep a map of…", Add a place's first step as a task with its field in the bar. */
+  /** On a phone: "Keep a map of…", Keep a map's first step as a task with its field in the bar. */
   onKeep?: () => void;
   overview: UseQueryResult<MapOverview>;
   engine: MapEngine | null;
@@ -214,11 +214,11 @@ export function OfflinePanel({
   useEffect(() => {
     if (!intent) return;
     if (intent.type === "add") {
-      // Adding is done in one place, Add a place on Offline maps; only drawing needs the map.
+      // Adding is done in one place, Keep a map on Offline maps; only drawing needs the map.
       if (intent.draw) (onDraw ?? (() => setDrawing(true)))();
       else navigate(addPresetLink(intent.presetId));
     }
-    // Satellite pictures are added through Add a place, for this view or an area drawn.
+    // Satellite pictures are added through Keep a map, for this view or an area drawn.
     if (intent.type === "imagery") navigate("/maps/data?add=1&kinds=imagery");
     onIntentHandled();
   }, [intent, onIntentHandled, navigate, onDraw]);
@@ -277,7 +277,7 @@ export function OfflinePanel({
             disabled={!canAddView}
             onClick={() => area && navigate(addAreaLink(area, "This view"))}
           >
-            <Scan /> Add this view
+            <Scan /> Keep a map of this view
           </Button>
           <Button variant="ghost" onClick={onDraw ?? (() => setDrawing(true))} disabled={!engine}>
             <SquareDashedMousePointer /> Draw an area

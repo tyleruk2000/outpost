@@ -1,5 +1,5 @@
 /**
- * Walking and cycling inside Add a place: what building it takes, said plainly once it is ticked
+ * Walking and cycling inside Keep a map: what building it takes, said plainly once it is ticked
  * (about an hour for a large country on a Raspberry Pi 5, the memory, what it writes to the disk it
  * works on), with the choice to work on another local disk to spare an SD card (never a network share,
  * which the routing engine cannot work on; its source files may still be read from one); and the one

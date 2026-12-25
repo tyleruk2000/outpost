@@ -42,8 +42,8 @@ function ringsBox(at: { lat: number; lon: number }, metres: number): Box {
 }
 
 /**
- * Where the population grid is added: Add a place on Offline maps, with Population density ticked for
- * the country the rings are in (found on this device, as Add a place finds it), or for a country chosen there.
+ * Where the population grid is added: Keep a map on Offline maps, with Population density ticked for
+ * the country the rings are in (found on this device, as Keep a map finds it), or for a country chosen there.
  */
 function useAddPopulation(at: { lat: number; lon: number }, wanted: boolean): { to: string; label: string } {
   const lat = at.lat.toFixed(2);

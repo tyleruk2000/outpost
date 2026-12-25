@@ -173,10 +173,10 @@ desktop at 1280 px.
 
 | Plan a walk from a point on the map (streets add-on installed) | Not possible | 6 (press and hold, Plan a route from here, Walk, To, a place, Plan route); 5 once Walk is remembered | Not possible | 6 (right-click, the same) | One Plan a route with its ways of travelling; the way chosen is remembered |
 | Show 30 minutes' drive from a point | Not possible | 2 (press and hold, Reachable from here): 30 minutes is the default | Not possible | 2 (right-click, Reachable from here) | From the quick search ("reachable"), 2 for the middle of the map. Works on every installation with a road network (Main roads only) |
-| Maps and routes for France, first time, from Offline maps | 10 (Add map data, Another place (home was chosen), France, tick Roads for routes, Read the list of regions, Check sizes, Next, the country file, Next, Download) | 5 (Add a place, France, Check size, the source file, Download) | 8 (the same, with no Next) | 5 | Nothing chosen for the person; Map and Routes ticked; the list of regions read on the Check size press; the source file a two-line choice on the same view. 4 once the choice is remembered. From a route that needs France: 3 (Add roads for France, Check size, Download) |
+| Maps and routes for France, first time, from Offline maps | 10 (Add map data, Another place (home was chosen), France, tick Roads for routes, Read the list of regions, Check sizes, Next, the country file, Next, Download) | 5 (Keep a map, France, Check size, the source file, Download) | 8 (the same, with no Next) | 5 | Nothing chosen for the person; Map and Routes ticked; the list of regions read on the Check size press; the source file a two-line choice on the same view. 4 once the choice is remembered. From a route that needs France: 3 (Add roads for France, Check size, Download) |
 | See what a place has, on a phone | Scroll 21 rows for 3 countries (3,931 px) | One row a place (about 90 px each), 1 press to open it | 7 rows a country | One row a place, in a table | |
-| Walking and cycling for a country with no source file kept, from its row | 8 (Add, Keep a country file, Check size, keep it, Download, wait, Add again, Build streets) | 3 (Add, Check size, Download) | 8 | 3 | A tick of Add a place: the source file is kept and the build queued when it is in, its time on a Raspberry Pi, writes and where it works said under the tick. With the file kept already: 3 |
-| Satellite pictures of the view | 8 (Offline, Choose an area, Use the current view, name, Find pictures, a day, Continue, Fetch) | 9 (Offline, Add this view, name, untick Map, tick Satellite pictures, Choose the picture, a day, Continue, Download) | 8 | 9 | One more press, for one flow and one set of words for all map data; the map of the area comes on the same flow (Check size and Download before the picture is chosen) |
+| Walking and cycling for a country with no source file kept, from its row | 8 (Add, Keep a country file, Check size, keep it, Download, wait, Add again, Build streets) | 3 (Add, Check size, Download) | 8 | 3 | A tick of Keep a map: the source file is kept and the build queued when it is in, its time on a Raspberry Pi, writes and where it works said under the tick. With the file kept already: 3 |
+| Satellite pictures of the view | 8 (Offline, Choose an area, Use the current view, name, Find pictures, a day, Continue, Fetch) | 9 (Offline, Keep a map of this view, name, untick Map, tick Satellite pictures, Choose the picture, a day, Continue, Download) | 8 | 9 | One more press, for one flow and one set of words for all map data; the map of the area comes on the same flow (Check size and Download before the picture is chosen) |
 | See the space map data takes, in Storage | Two tables by kind (7 rows) | One row, Offline maps, 1 press to open it by place | Two tables | One row | |
 
 On a tablet at 768 px every screen gained 196 px of width; the full sidebar is one press
@@ -195,7 +195,7 @@ phone) is shown, added, updated and removed one way. The parts are in
 | State | `StateMark` (`pattern.tsx`), words from `bundleStateText` and `bundleMark` (`words.ts`) | Not added · Waiting · Downloading 1.0 of 2.3 GB, 19 min left · Building · Ready, from 17 Nov 2026 · Over a year old · Failed: what to do · Storage not connected · Moving |
 | Menu | `MapDataMenu`: these actions in this order, one left out when it does not apply, never reordered | Update · Move… · Remove… · Details |
 | Progress | `MapDataProgress`: one bar from real figures and one line of words | As the state |
-| Add | Add a place (`add-map-data.tsx`), opened from anywhere with `/maps/data?add=1` (`&countries=FR,CH`, `&kinds=roads`, `&bbox=w,s,e,n&name=…`, `&world=1`) | Where? · What for France? · Check size · Download · 4.1 GB |
+| Add | Keep a map (`add-map-data.tsx`), opened from anywhere with `/maps/data?add=1` (`&countries=FR,CH`, `&kinds=roads`, `&bbox=w,s,e,n&name=…`, `&world=1`) | Where? · What for France? · Check size · Download · 4.1 GB |
 | Remove | `RemovePlaceDialog`: ticks with sizes, the source file unticked, what stops working | Remove France? · Remove · frees 3.1 GB |
 | Update | `PlaceUpdatesDialog`: by place, Check then Update for each, and Update all | France · Map from 1 Jun 2025 |
 | Done, failed | A toast for what started ("Adding France. Progress is shown on Offline maps."); a failure in its dialog, "Failed" and what happened | |
@@ -207,7 +207,7 @@ line that names who is asked. Sets made once and never revised are `ageless` and
 over a year old. `map-data-page.test.tsx` renders each kind's row and checks it is built from
 these parts, with the menu in this order.
 
-Walking and cycling and satellite pictures are ticks of Add a place like the rest, each with
+Walking and cycling and satellite pictures are ticks of Keep a map like the rest, each with
 its cost line: walking and cycling keeps the source file and says the build's time on a
 Raspberry Pi, its writes and where it works under the tick; satellite pictures of an area go on
 to choosing the picture (its day and cloud) in the same dialog.

@@ -260,7 +260,7 @@ export function restingCardOf({
       closeLabel="Dismiss"
       back={false}
       // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
-      // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
+      // scroll). It opens Keep a map on Offline maps: where, then what for it, then its size. Nothing starts here.
       action={
         <Button
           size="sm"
@@ -268,12 +268,12 @@ export function restingCardOf({
           onClick={() => (isDesktop ? navigate("/maps/data?add=1") : keepMap.start(engine?.getCenter() ?? null))}
           className="-mt-1"
         >
-          Add a place
+          Keep a map of…
         </Button>
       }
     >
       <p className="mt-1 text-small text-ink-muted">
-        What you see is an outline of the world that comes with Outpost. Add a place, anywhere, and its map works with no connection.
+        What you see is an outline of the world that comes with Outpost. Keep a map of a place, anywhere, and it works with no connection.
       </p>
     </MapCard>
   ) : null;

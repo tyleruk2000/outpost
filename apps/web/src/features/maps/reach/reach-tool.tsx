@@ -159,7 +159,7 @@ function NoRoadsHere({ country, onAdd }: { country: RoadCoverageCountry | null; 
         <AddRoadsButton countries={[country]} onAdd={(codes) => onAdd(codes)} size="sm" all={country.state === "part"} />
       ) : (
         <Button size="sm" variant="primary" onClick={() => onAdd([])}>
-          Add a place
+          Keep a map of…
         </Button>
       )}
     </div>

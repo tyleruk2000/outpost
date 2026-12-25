@@ -88,7 +88,7 @@ describe("routes to take on a drive", () => {
   it("says so when none are held", async () => {
     serve([]);
     show();
-    expect(await screen.findByText(/No routes are held here\. Add a place’s routes under Offline maps to take them/)).toBeInTheDocument();
+    expect(await screen.findByText(/No routes are held here\. Keep a map’s routes under Offline maps to take them/)).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 

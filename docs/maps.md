@@ -49,10 +49,10 @@ foot. Quick search is the first row of **More** in the bar of screens.
   ([map-places.md](map-places.md#saving-and-changing-a-place-on-a-phone)). **Find in layers**
   (in the Layers sheet, and the last row of the search bar's results) has its field in the
   bar and the records found under it ([reference-layers.md](reference-layers.md#where-it-is)).
-  **Keep a map of…** (Offline maps in the Layers sheet, or **Add a place** on the first-use
+  **Keep a map of…** (Offline maps in the Layers sheet, or **Keep a map of…** on the first-use
   card) has a field in its bar for a country, region or town, with the places found under
   it; its sheet offers where the map is now, home, drawing an area, the whole world and
-  importing a file, and once a place is chosen holds Add a place's steps
+  importing a file, and once a place is chosen holds Keep a map's steps
   ([map-data.md](map-data.md)). **Find a route** (on the Routes page) has the route's name in
   its bar with **This map view** / **Anywhere** under it; its sheet says that it asks the
   internet before anything is asked ([map-routes.md](map-routes.md#finding-a-known-route)).

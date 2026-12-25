@@ -21,7 +21,7 @@ each thing a place can have stands:
 
 On a phone the row is the place's name, its size and **…**, then one line ("Map, Routes 43%,
 Nearby places: Add"); on a wider screen the same rows line up as a table. **Add** in a row
-starts Add a place for that place with that ticked; an area drawn on the map offers a map and
+starts Keep a map for that place with that ticked; an area drawn on the map offers a map and
 its nearby places (no routes), and World basics the world's. A row opens to what is behind each word:
 the day the data is from, where it is kept, the source file, and progress with Pause and
 Cancel.
@@ -37,12 +37,12 @@ Above the rows, a line follows anything downloading ("United Kingdom routes: 1.0
 updates**. Below them: whether walking and cycling is set up, what is kept on this phone, and
 **Sources and licences**.
 
-### Add a place
+### Keep a map
 
-One button, **Add a place**, wherever a map, routes or nearby places are offered.
+One button, **Keep a map of…**, wherever a map, routes or nearby places are offered.
 
 On Maps on a phone the first step is a task, **Keep a map of…** (in Offline maps in the
-Layers sheet, and **Add a place** on the card shown while no map is held): the field is in the
+Layers sheet, and **Keep a map of…** on the card shown while no map is held): the field is in the
 bar at the top, with the places found in rows under it (a town gives two: the part of its
 country and the whole country); the sheet at the foot offers where the map is now, home,
 **Draw an area on the map**, the whole world and **Import a file**, and once a place is chosen
@@ -135,7 +135,7 @@ to …** (the name is shown word for word); nothing is asked of them until you d
 To see or change what a place holds, open its row (press its name). Under **Nearby places**
 each set held keeps its line (what it holds, how many places, its size, where, the day), and
 under it every kind the place can have is listed, held or not, grouped by where it comes
-from as Add a place groups them ("Hospitals · Held · 1,204 places · 3.1 MB · from 21 Nov
+from as Keep a map groups them ("Hospitals · Held · 1,204 places · 3.1 MB · from 21 Nov
 2026 · Internal storage"; "Military sites · Not held"). A kind read for that its source has
 none of says so. A kind held from elsewhere that no line of the place names is listed after
 them, so nothing held goes unsaid.
@@ -197,7 +197,7 @@ and names each other place that holds it, a press away. A kind nothing holds say
 set opens World basics. The panel's last link, **All places on Offline maps**, opens the page
 as it is.
 
-- **Add** beside a kind not held opens Add a place for that place with Nearby places and that
+- **Add** beside a kind not held opens Keep a map for that place with Nearby places and that
   kind ticked. A country's kind is read from the kept source file with no download, or the
   file is downloaded again.
 - **Remove…** beside a kind held asks first, saying what goes (its places leave the map and
@@ -224,7 +224,7 @@ reads the kinds held again. A set from its own source is checked with **Check**,
 
 ### A place's map: its detail, and hills and heights
 
-The opened row's **Map** part says the detail held in the words Add a place uses ("Detail
+The opened row's **Map** part says the detail held in the words Keep a map uses ("Detail
 held: Everything. Also to be had: Roads and towns, Villages and tracks and Footpaths and
 buildings.") and whether hills and heights are held.
 
@@ -314,8 +314,8 @@ on the same line.
 
 ### An area of the map
 
-**Offline** on the Maps screen shows what covers the view, with **Add this view** and **Draw
-an area** (drag a box on the map; Escape stops). Both open Add a place with that area, where
+**Offline** on the Maps screen shows what covers the view, with **Keep a map of this view** and **Draw
+an area** (drag a box on the map; Escape stops). Both open Keep a map with that area, where
 you name it. Where a map on this device (on a connected storage location) already covers the
 area at that detail, **Map** starts unticked and says so ("A map you hold already covers this
 view"), so satellite pictures of the view are one tick. A box cannot cross the 180° meridian (make two), and a map of over about 20

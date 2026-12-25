@@ -1,6 +1,6 @@
 /**
  * A place's nearby places, kind by kind, in its opened row: every kind the place can have, held or not, grouped by
- * where it comes from as Add a place groups them. A kind is "Held" only where a set for the whole place holds it: then
+ * where it comes from as Keep a map groups them. A kind is "Held" only where a set for the whole place holds it: then
  * it says how many places, about what they take, the day they are from and where they are kept, with Remove…. Where
  * only parts of a country hold it the line says which ("Held for Ohio and Kentucky"); each part, each drawn area asked
  * of an Overpass server and each file imported that holds it is listed under the line with its own facts and its own
@@ -102,12 +102,12 @@ export function removeKindWords(
         ? "The file you imported is left where it is: import it again to have these places back."
         : covers.type === "part" && provider === SOURCE_FILE
           ? keptFile
-            ? `To have them again, choose ${where} in Add a place: they are read again from ${where}'s kept source file, with no download.`
-            : `To have them again, choose ${where} in Add a place: ${where}'s source file is downloaded again and read.`
+            ? `To have them again, choose ${where} in Keep a map: they are read again from ${where}'s kept source file, with no download.`
+            : `To have them again, choose ${where} in Keep a map: ${where}'s source file is downloaded again and read.`
           : covers.type === "area" && provider === "osm"
-            ? "To have them again, draw the area again in Add a place: they are asked again of an Overpass server, which needs the internet and your agreement to send it Outpost's name."
+            ? "To have them again, draw the area again in Keep a map: they are asked again of an Overpass server, which needs the internet and your agreement to send it Outpost's name."
             : covers.type === "area"
-              ? `To have them again, draw the area again in Add a place: they are downloaded again from ${PUBLISHERS[provider] ?? publisherOf(line.kind.source)}, which needs the internet.`
+              ? `To have them again, draw the area again in Keep a map: they are downloaded again from ${PUBLISHERS[provider] ?? publisherOf(line.kind.source)}, which needs the internet.`
               : "To have them again, add them as they were added.";
     return {
       title: covers.type === "file" ? `Remove ${name} of ${where}, from ${place.name}?` : `Remove ${name} for ${where} from ${place.name}?`,
@@ -279,7 +279,7 @@ function KindRow({
           </p>
         ) : null}
         {line.offer === "draw" && !held ? (
-          <p className="text-micro text-ink-muted">Added for an area you draw: in Add a place, choose Draw an area on the map.</p>
+          <p className="text-micro text-ink-muted">Added for an area you draw: in Keep a map, choose Draw an area on the map.</p>
         ) : null}
         {line.offer === "add" && !held && line.additions.length > 0 ? (
           <p className="text-micro text-ink-muted">{addGetsText(line, place)}</p>

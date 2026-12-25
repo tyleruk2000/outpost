@@ -281,7 +281,7 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
       hosts: list,
       note,
     });
-    if (kind === "imagery") return way("elsewhere", [], "Not updated: add the area again under Add a place and choose a newer picture.");
+    if (kind === "imagery") return way("elsewhere", [], "Not updated: add the area again under Keep a map and choose a newer picture.");
     if (kind === "map" || kind === "terrain")
       return row.meta.imported ? null : way("download", kind === "map" ? hosts.map() : hosts.terrain());
     if (kind === "names")
@@ -901,7 +901,7 @@ export function partOfDivision(
 }
 
 /**
- * "Where?" for Add a place, answered from what Outpost holds and nothing else: a country by its
+ * "Where?" for Keep a map, answered from what Outpost holds and nothing else: a country by its
  * name, a part of one from Geofabrik's list (once read), a town from the place names held, which
  * is said with its country and the part it is in ("Chamonix is in France: Rhône-Alpes"), and the
  * country of a point tapped on the small world map.

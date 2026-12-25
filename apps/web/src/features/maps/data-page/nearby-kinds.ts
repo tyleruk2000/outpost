@@ -1,5 +1,5 @@
 /**
- * The kinds of nearby places (the layers on the map) that Add a place offers under Nearby places,
+ * The kinds of nearby places (the layers on the map) that Keep a map offers under Nearby places,
  * by the place it is for: a country's are read from its source file, with a few national sets
  * from their own publishers; World basics are the worldwide sets; a drawn area's are asked of
  * the sources that answer by area. Each kind says its source as a detail line.
@@ -200,7 +200,7 @@ export const WORLD_LAYERS: ReferenceLayerId[] = ["boundaries", "regions", "towns
 export const COUNTRY_LAYERS: ReferenceLayerId[] = FROM_FILE.flatMap((kind) => kind.layers);
 
 /**
- * What Add a place says beside a kind already held for the place: "Held" where a set for the whole of it holds the
+ * What Keep a map says beside a kind already held for the place: "Held" where a set for the whole of it holds the
  * kind (for a part, a set of the whole country or of that part); for a whole country holding the kind only for some of
  * its parts, "Held for Ohio and Kentucky", which is not held for the country; else null. A country's kinds are judged
  * by each set's coverage on Offline maps (`rows`), never by the layers' summary, whose countries are those any place of
@@ -292,7 +292,7 @@ export interface HeldInPart extends HeldIn {
 }
 
 /**
- * How a kind not held is had for the place: "add", Add opens Add a place for the place with it ticked; "draw", it is
+ * How a kind not held is had for the place: "add", Add opens Keep a map for the place with it ticked; "draw", it is
  * added only for an area drawn on the map (the Food Standards Agency's shops); null, it is held from elsewhere only.
  */
 export type KindOffer = "add" | "draw" | null;
@@ -312,7 +312,7 @@ export interface KindLine {
   additions: NearbyKind[];
 }
 
-/** Where a place's kinds are offered from, as Add a place offers them. */
+/** Where a place's kinds are offered from, as Keep a map offers them. */
 export function nearbyPlaceOfRow(place: Pick<MapDataPlace, "type" | "country">): NearbyPlace {
   if (place.type === "world") return { type: "world" };
   if (place.type === "area") return { type: "area" };
@@ -369,7 +369,7 @@ function heldIn(kind: NearbyKind, item: MapDataItem): HeldIn | null {
 const layerName = (layer: string) => (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
 
 /**
- * Every kind a place can have, held or not, in Add a place's order; for the United Kingdom (or wherever one is held)
+ * Every kind a place can have, held or not, in Keep a map's order; for the United Kingdom (or wherever one is held)
  * the kinds its own publishers give only for a drawn area; then any kind it holds that is not among them (a file
  * imported, a set an older Outpost read), so that nothing held goes unsaid. A set holds a kind for the whole place, or
  * for less (a part, a drawn area, a file): only the first makes the line "Held".
@@ -517,7 +517,7 @@ export function partlyName(held: HeldInPart): string {
   return covers.name ?? item.title;
 }
 
-/** The link that opens Add a place with one kind ticked. */
+/** The link that opens Keep a map with one kind ticked. */
 export function addLayerLink(kind: string, where: { country: string } | { world: true }): string {
   const place = "world" in where ? "world=1" : `country=${where.country}`;
   return `/maps/data?add=1&${place}&kinds=places&layers=${encodeURIComponent(kind)}`;
