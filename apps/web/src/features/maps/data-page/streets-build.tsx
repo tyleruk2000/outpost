@@ -33,8 +33,15 @@ export function buildTimeText(minutes: number): string {
 
 /** The figures of a build, each in a plain sentence. */
 export function estimateLines(estimate: StreetsEstimate): string[] {
+  // One time for the whole build: with hills, making their heights first is counted in it, not said as a second time in
+  // the hills' line (outpost-dz4h). How much longer the routing build takes with heights is not measured: it is a guess.
+  const hills = estimate.hills?.included ? estimate.hills.minutes : 0;
+  const time =
+    hills > 0
+      ? `Takes ${buildTimeText(estimate.minutes + hills)} on a Raspberry Pi 5 with the hills' heights made first (a guess until it is timed), less on a faster computer.`
+      : `Takes ${buildTimeText(estimate.minutes)} on a Raspberry Pi 5, less on a faster computer.`;
   return [
-    `Takes ${buildTimeText(estimate.minutes)} on a Raspberry Pi 5, less on a faster computer. Routes keep working meanwhile.`,
+    `${time} Routes keep working meanwhile.`,
     `Uses about ${formatBytes(estimate.memoryBytes)} of memory while it builds.`,
     `Writes about ${formatBytes(estimate.writtenBytes)} to the disk it works on, and needs ${formatBytes(estimate.freeSpaceBytes)} free there.`,
     `Walking and cycling then take ${formatBytes(estimate.resultBytes)}.`,

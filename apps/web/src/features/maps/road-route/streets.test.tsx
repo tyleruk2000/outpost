@@ -13,7 +13,7 @@ import { type ReactElement, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentText } from "@/lib/print-kit";
-import { StreetsNotInstalled, WalkDetails, walkCostLine } from "../data-page/streets-build";
+import { estimateLines, StreetsNotInstalled, WalkDetails, walkCostLine } from "../data-page/streets-build";
 import { DirectionsPanel } from "../directions/directions-panel";
 import { DirectionsPicker } from "../directions/picker";
 import { useDirections } from "../directions/use-directions";
@@ -674,6 +674,30 @@ describe("walking and cycling in Keep a map", () => {
     expect(walkCostLine("France", null, true)).toMatch(/About an hour on a Raspberry Pi 5 for a large country\.$/);
     expect(walkCostLine("Monaco", 370, false, true)).toBe(
       "Needs Monaco's source file, 370 bytes: downloaded and kept first, then built on this device.",
+    );
+  });
+
+  it("says one time for a build, the hills' heights counted in it, where the server gives no sentences of its own (outpost-dz4h)", () => {
+    const base = {
+      regions: [],
+      inputBytes: 1e9,
+      joined: false,
+      minutes: 40,
+      memoryBytes: 2e9,
+      writtenBytes: 20e9,
+      freeSpaceBytes: 3e9,
+      resultBytes: 1e9,
+      measured: true,
+      warnings: [],
+    };
+    const hills = { included: true, terrain: ["Surrey hills"], squares: 80, bytes: 2e9, minutes: 20, line: "Hills are in this build." };
+    const lines = estimateLines({ ...base, hills });
+    expect(lines[0]).toBe(
+      "Takes about an hour on a Raspberry Pi 5 with the hills' heights made first (a guess until it is timed), less on a faster computer. Routes keep working meanwhile.",
+    );
+    expect(lines.filter((line) => /\b(minutes?|hours?)\b|an hour/.test(line))).toHaveLength(1);
+    expect(estimateLines(base)[0]).toBe(
+      "Takes about 40 minutes on a Raspberry Pi 5, less on a faster computer. Routes keep working meanwhile.",
     );
   });
 

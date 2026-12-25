@@ -178,6 +178,19 @@ function minutesWords(minutes: number): string {
 }
 
 /**
+ * The first thing said of a build: how long it takes, one time for the whole of it. With hills, making their heights
+ * first is counted in, not said apart as a second time (outpost-dz4h); how much longer the build itself takes with
+ * heights is not measured, so the time is then a guess.
+ */
+export function timeWarning(minutes: number, hillsMinutes = 0): string {
+  const time =
+    hillsMinutes > 0
+      ? `This takes ${minutesWords(minutes + hillsMinutes)} on a Raspberry Pi 5 with the hills' heights made first (a guess until it is timed)`
+      : `This takes ${minutesWords(minutes)} on a Raspberry Pi 5`;
+  return `${time}, which is slower for everything else while it builds. The walking and cycling in use keep working until the new ones are ready.`;
+}
+
+/**
  * Whether a build will have hills in it, said before it starts: what the heights are made from and what making
  * them takes, or that there is no terrain for the area and what to do about it.
  */
@@ -207,7 +220,8 @@ export function hillsEstimate(plan: HeightsPlan | null, oldService = false): Str
     squares: plan.cells.length,
     bytes: plan.bytes,
     minutes: plan.minutes,
-    line: `Hills are in this build: heights are made first from ${from}, with nothing downloaded, so that routes prefer gentler ways. Making them takes about ${plan.minutes} more minute${plan.minutes === 1 ? "" : "s"} on a Raspberry Pi 5 and up to ${gb(plan.bytes)} more room where the build works, freed afterwards; how much longer the build itself then takes is not measured yet.`,
+    // Their time is in the build's own line, which says one time for the whole build (`minutes`, outpost-dz4h).
+    line: `Hills are in this build: heights are made first from ${from}, with nothing downloaded, so that routes prefer gentler ways. They need up to ${gb(plan.bytes)} more room where the build works, freed afterwards.`,
   };
 }
 
@@ -219,7 +233,7 @@ export function estimateBuild(regions: StreetsRegion[], inputBytes: number, join
   const freeSpaceBytes = inputBytes * (joined ? 4 : 3);
   const measured = inputBytes <= GB_INPUT * 1.05;
   const warnings: string[] = [
-    `This takes ${minutesWords(minutes)} on a Raspberry Pi 5, which is slower for everything else while it builds. The walking and cycling in use keep working until the new ones are ready.`,
+    timeWarning(minutes),
     `It writes about ${gb(writtenBytes)} to the disk it works on. An SD card wears with writes: build again only when the roads have changed, or work on a USB SSD.`,
     `It needs ${gb(freeSpaceBytes)} free to work in, and walking and cycling take about ${gb(resultBytes)} afterwards.`,
     inputBytes <= GB_INPUT
@@ -505,7 +519,9 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       country: f.country,
     }));
     const hills = hillsEstimate(planHeights(ctx, await areasOf(kept, coming)), !canHeights());
-    return { ...base, hills, warnings: [...base.warnings, hills.line] };
+    const [, ...rest] = base.warnings;
+    const time = timeWarning(base.minutes, hills.included ? hills.minutes : 0);
+    return { ...base, hills, warnings: [time, ...rest, hills.line] };
   }
 
   /** Whether the service builds with heights: one older than this Outpost does not say so, and is made none. */

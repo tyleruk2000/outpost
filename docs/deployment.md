@@ -168,7 +168,8 @@ in use meanwhile. Those times are without hills: where hills and heights are ins
 the place, heights are made from them first and the build uses them, which takes longer
 (making them took about 7 minutes for the United Kingdom on a Pi 5; how much longer the
 build itself takes with them is not measured yet) and needs about 2.2 GB more where it
-works. The screen says which it will be before you start.
+works. The screen says which it will be before you start, with one time for the whole
+build, the heights counted in it.
 
 ### 9. A reference library
 

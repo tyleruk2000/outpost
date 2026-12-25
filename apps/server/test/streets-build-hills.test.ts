@@ -12,7 +12,7 @@ import { costingOptions, USE_HILLS } from "../src/modules/streets/client.ts";
 import { heightsMinutes } from "../src/modules/streets/heights.ts";
 import { HGT_BYTES, readHgt } from "../src/modules/streets/hgt.ts";
 import { hillsBuildNote, hillsWarnings } from "../src/modules/streets/hills-words.ts";
-import { hillsEstimate, streetsHeights, streetsTimings } from "../src/modules/streets/tiles.ts";
+import { hillsEstimate, streetsHeights, streetsTimings, timeWarning } from "../src/modules/streets/tiles.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { buildArchive } from "./fixtures/maps/archive.ts";
 import { type Ground, groundTiles, worldOf } from "./fixtures/maps/terrain.ts";
@@ -66,7 +66,7 @@ describe("the words for hills in a build", () => {
     });
     expect(some).toMatchObject({ included: true, squares: 80, minutes: 16, terrain: ["Great Britain (terrain)"] });
     expect(some.line).toBe(
-      "Hills are in this build: heights are made first from “Great Britain (terrain)”, with nothing downloaded, so that routes prefer gentler ways. Making them takes about 16 more minutes on a Raspberry Pi 5 and up to 2.1 GB more room where the build works, freed afterwards; how much longer the build itself then takes is not measured yet.",
+      "Hills are in this build: heights are made first from “Great Britain (terrain)”, with nothing downloaded, so that routes prefer gentler ways. They need up to 2.1 GB more room where the build works, freed afterwards.",
     );
   });
 
@@ -231,6 +231,10 @@ describe("a build where terrain is installed", () => {
     // Kent's file here says nothing of its area, so its country's box is used: the terrain is all in one square of it.
     expect(said.hills).toMatchObject({ included: true, squares: 1, bytes: HGT_BYTES, terrain: ["Surrey hills"] });
     expect(said.warnings.at(-1)).toMatch(/^Hills are in this build: heights are made first from “Surrey hills”, with nothing downloaded/);
+    // One time for the whole build, the heights counted in it, and none in the hills' line (outpost-dz4h).
+    expect(said.warnings[0]).toBe(timeWarning(said.minutes, said.hills!.minutes));
+    expect(said.warnings[0]).toMatch(/with the hills' heights made first \(a guess until it is timed\)/);
+    expect(said.warnings.filter((line) => /\bminutes?\b|\bhours?\b/.test(line))).toHaveLength(1);
   });
 
   it("says in words when there is no room for the heights, and leaves nothing behind", async () => {

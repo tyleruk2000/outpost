@@ -202,13 +202,16 @@ planned (below). They are made at `nice` 19 (and `ionice` idle where the contain
 it); about 2 GB of `.hgt` files in the work folder while the build runs (the check before
 it starts asks for the upper bound, every square, 3.6 GB, plus the build's own three
 times the source file). How much longer Valhalla's own build takes with heights, how much
-more it writes and how much memory it takes are **not known**. The estimate shown before
-the button says "Making them takes about N more minutes …; how much longer the build
-itself then takes is not measured yet", from `HEIGHTS_SECONDS_PER_CELL` in
+more it writes and how much memory it takes are **not known**. Since 25 Dec 2026 the estimate
+shown before the button gives one time for the whole build, the heights counted in it: "This
+takes about N minutes on a Raspberry Pi 5 with the hills' heights made first (a guess until
+it is timed)", and the hills' line gives only the room they need (it used to say "Making them
+takes about N more minutes …" beside the build's own time). The heights' part is from
+`HEIGHTS_SECONDS_PER_CELL` in
 `apps/server/src/modules/streets/heights.ts`, **3.1 s a square planned since 24 Dec 2026**:
 the 22 Dec run's 6 min 50 s (410 s) over its 132 squares planned. It is counted per
 square planned, not per square written (4.9 s), because the estimate is made before
-anyone knows which squares hold land; 132 squares then read "about 7 more minutes". The
+anyone knows which squares hold land; 132 squares then add about 7 minutes. The
 countdown during the build still uses the figures measured without heights, so it will
 say "taking longer than usual" towards the end until the table above is measured again.
 
