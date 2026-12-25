@@ -182,6 +182,49 @@ describe("Downloads", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
+  it("moves focus to the next download after Cancel takes the row away, not to the page", async () => {
+    serve({
+      "POST /api/downloads/run/cancel": {
+        download: download({ id: "run", title: "Best of Wikipedia", state: "cancelled", finishedAt: 8 }),
+      },
+    });
+    renderScreen(<DownloadsPage />);
+    const active = within(await section("In progress"));
+    await userEvent.click(active.getByRole("button", { name: "Cancel Best of Wikipedia" }));
+    await waitFor(() => expect(active.queryByRole("heading", { name: "Best of Wikipedia" })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    // The row that was next: Wikipedia 100's first control.
+    expect(document.activeElement?.closest("li")).toHaveTextContent("Wikipedia 100");
+  });
+
+  it("moves focus to the heading after the last download is cancelled", async () => {
+    const only = download({ id: "run", title: "Best of Wikipedia" });
+    serve({
+      "GET /api/downloads": { downloads: [only] },
+      "POST /api/downloads/run/cancel": { download: { ...only, state: "cancelled", finishedAt: 8 } },
+    });
+    renderScreen(<DownloadsPage />);
+    const active = within(await section("In progress"));
+    await userEvent.click(active.getByRole("button", { name: "Cancel Best of Wikipedia" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "In progress" })).toHaveFocus());
+  });
+
+  it("moves focus on after Remove takes a row out of history", async () => {
+    let removed = false;
+    serve({
+      "GET /api/downloads": () => ({ downloads: everything.filter((item) => !(removed && item.id === "done")) }),
+      "DELETE /api/downloads/done": () => {
+        removed = true;
+        return { ok: true };
+      },
+    });
+    renderScreen(<DownloadsPage />);
+    const history = within(await section("History"));
+    await userEvent.click(history.getByRole("button", { name: "Remove from history: Vikidia" }));
+    await waitFor(() => expect(history.queryByRole("heading", { name: "Vikidia" })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.activeElement?.closest("li")).toHaveTextContent("Gardenology"));
+  });
+
   it("shows older history a page at a time, when asked, each download once", async () => {
     const finished = (n: number) =>
       download({ id: `old${n}`, title: `Old download ${n}`, state: "completed", collectionId: null, finishedAt: 1_000 - n });

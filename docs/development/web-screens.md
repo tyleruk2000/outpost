@@ -263,6 +263,9 @@ secret (a one-time pad) gets none of these buttons.
   buttons have an `aria-label`; controls are labelled (`Field`, `Field optional`).
 - A dialog returns focus to what opened it (`DialogContent`, `ConfirmDialog`, or
   `useFocusReturn`). A dialog without a description is described by nothing.
+- A button that takes its own row away (Cancel, Remove) calls `focusAfterRemoval`
+  (`lib/focus-after-removal.ts`) as it is pressed, so focus goes to the next row, or the
+  part's heading, and not to the page.
 - App shortcuts (`/`, Ctrl/⌘ K, `g` then a letter, Ctrl/⌘ \) act only outside fields,
   menus, lists and dialogs; a screen's own keys follow the same rule.
 - Mobile-first from 320 px. Leave `Page`'s bottom padding. Touch targets ≥44 px: the shared

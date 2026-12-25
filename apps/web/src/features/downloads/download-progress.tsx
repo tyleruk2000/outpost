@@ -1,9 +1,10 @@
 import { type DownloadDto, formatBytes } from "@outpost/shared";
 import { Pause, Play, RotateCw, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Checkbox, Progress } from "@/components/ui/misc";
+import { focusAfterRemoval } from "@/lib/focus-after-removal";
 import { cn } from "@/lib/utils";
 import { describeDownload, mapTaskTitle, removalDeletesPartialFile } from "./download-text";
 import { useDownloadAction, useRemoveDownload } from "./use-downloads";
@@ -88,7 +89,11 @@ export function DownloadControls({ download, className }: { download: DownloadDt
           variant="ghost"
           size="sm"
           loading={busy === "cancel"}
-          onClick={() => action.mutate("cancel")}
+          onClick={(event) => {
+            // The row goes to History, and this button with it.
+            focusAfterRemoval(event.currentTarget);
+            action.mutate("cancel");
+          }}
           aria-label={`Cancel ${mapTaskTitle(download.title)}`}
         >
           {busy === "cancel" ? null : <X />} Cancel
@@ -102,6 +107,7 @@ export function DownloadControls({ download, className }: { download: DownloadDt
 export function RemoveDownloadButton({ download, label, onRemoved }: { download: DownloadDto; label: string; onRemoved?: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const [deleteFile, setDeleteFile] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
   const fileId = useId();
   const kept = download.keptFile;
   const deleteKeptFile = kept?.available === true && deleteFile;
@@ -115,11 +121,15 @@ export function RemoveDownloadButton({ download, label, onRemoved }: { download:
   return (
     <>
       <Button
+        ref={opener}
         variant="ghost"
         size="sm"
         loading={remove.isPending && !confirming}
         onClick={() => {
-          if (!ask) return remove.mutate(false, { onSuccess: onRemoved });
+          if (!ask) {
+            focusAfterRemoval(opener.current);
+            return remove.mutate(false, { onSuccess: onRemoved });
+          }
           setDeleteFile(false);
           setConfirming(true);
         }}
@@ -145,14 +155,15 @@ export function RemoveDownloadButton({ download, label, onRemoved }: { download:
         }
         confirmLabel={confirmLabel}
         confirmVariant={kept && !deleteKeptFile ? "primary" : "danger"}
-        onConfirm={() =>
+        onConfirm={() => {
+          focusAfterRemoval(opener.current);
           remove.mutate(deleteKeptFile, {
             onSuccess: () => {
               setConfirming(false);
               onRemoved?.();
             },
-          })
-        }
+          });
+        }}
         loading={remove.isPending}
       >
         {kept?.available ? (
