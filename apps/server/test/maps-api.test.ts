@@ -581,6 +581,39 @@ describe("downloading a region", () => {
     expect(app.ctx.services.downloads.list()).toEqual([]);
   });
 
+  it("lists a failed download of an area under the country its box is in, by the area's own name, as one under way is", async () => {
+    configure({ "downloads.maxAttempts": 1 });
+    const LLYN: [number, number, number, number] = [-4.2, 52.8, -3.8, 53.1];
+    const items = async () => {
+      const listed = (await app.api<MapDataResponse>("GET", "/api/maps/data")).body;
+      return {
+        gb: listed.countries.find((country) => country.country === "GB")?.rows.flatMap((row) => row.items) ?? [],
+        other: listed.other,
+        places: listed.places ?? [],
+      };
+    };
+    // Sized while the source works; started once it fails.
+    expect((await app.api("POST", "/api/maps/estimate", { bbox: LLYN, maxZoom: 6 })).status).toBe(200);
+    server.failWith = 500;
+    const started = await app.api("POST", "/api/maps/regions", { name: "Llyn valley", bbox: LLYN, maxZoom: 6 });
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    expect((await settled(started.body.downloads[0].id)).state).toBe("failed");
+
+    const { gb, other, places } = await items();
+    expect(other).toEqual([]);
+    expect(gb).toEqual([
+      expect.objectContaining({
+        kind: "map",
+        title: "Llyn valley",
+        state: "failed",
+        reason: "The map source answered with HTTP 500. Retry it, now or later.",
+      }),
+    ]);
+    // No place of its own named after the download.
+    expect(places.map((place) => place.name)).toEqual(["United Kingdom"]);
+    server.failWith = null;
+  });
+
   it("tidies its working files away when a failed download is removed", async () => {
     configure({ "downloads.maxAttempts": 1 });
     // The fixture is small, so its tile data comes in a handful of requests; the

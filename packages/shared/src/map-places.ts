@@ -68,13 +68,18 @@ export const mapItemOnDisk = (item: MapDataItem) => !item.downloadId && !UNDER_W
  */
 export function isMapItemSuperseded(item: MapDataItem, all: MapDataItem[]): boolean {
   if (item.state !== "failed" || !(item.downloadId || item.taskId)) return false;
+  // A map or its hills and heights is of an area, by name: a failed one of Llyn valley is never taken for a copy of the
+  // country's map held beside it, which has no Geofabrik region to tell them apart by.
+  const sameArea = item.kind === "map" || item.kind === "terrain";
   return all.some(
     (other) =>
       other !== item &&
       other.kind === item.kind &&
       other.state !== "failed" &&
       STATE_OF[other.state] !== "failed" &&
-      (other.regionId === item.regionId || other.regionId === null || item.regionId === null),
+      (sameArea
+        ? fold(other.title) === fold(item.title)
+        : other.regionId === item.regionId || other.regionId === null || item.regionId === null),
   );
 }
 

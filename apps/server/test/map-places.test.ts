@@ -191,6 +191,22 @@ describe("places from the rows", () => {
     expect(alone).toMatchObject({ state: "failed", sizeBytes: 0 });
   });
 
+  it("never takes a failed map of an area for a copy of the country's map held beside it", () => {
+    const failed = item({ key: "download:llyn", kind: "map", title: "Llyn valley", state: "failed", downloadId: "llyn", reason: "HTTP 500" });
+    const [uk] = mapPlacesOf(
+      {
+        countries: [country("GB", "United Kingdom", [item({ key: "uk", kind: "map", title: "United Kingdom", regionId: "country-gb" }), failed])],
+        world: [],
+        other: [],
+      },
+      { streets: false, now: NOW },
+    );
+    expect(uk!.items.map((each) => each.key)).toContain("download:llyn");
+    // A failed copy of the same area, made good by a later one, is still hidden.
+    const again = item({ key: "llyn", kind: "map", title: "Llyn valley" });
+    expect(mapBundleOf("map", [failed, again]).items).toEqual(["llyn"]);
+  });
+
   it("never counts a set made once as over a year old", () => {
     const old = item({ key: "ne", kind: "places", dataDate: "2022-05-13" });
     expect(isMapItemStale(old, NOW)).toBe(true);

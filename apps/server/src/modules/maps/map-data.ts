@@ -154,6 +154,17 @@ const OWN_SHARE = 0.6;
 const areaAnswers = new Map<string, string | null>();
 
 /**
+ * Why a download failed, with what to do where its own words do not say: "The map source answered with HTTP 500.
+ * Retry it, now or later." (each row on its way has Retry beside it).
+ */
+export function failedReason(error: string | null): string {
+  const said = error?.trim() || "The download stopped.";
+  return /\b(retry|try again|choose|free some|reconnect|download it again|add it again|check)\b/i.test(said)
+    ? said
+    : `${said} Retry it, now or later.`;
+}
+
+/**
  * The country a map area is of, by the country outlines (core/geo/borders.ts), not by boxes:
  * its box is looked at on a grid of 17 by 17 points, and the country that holds the most of
  * the points on land is it, when it holds half of them for a ready-made area, or 0.6 for a
@@ -390,7 +401,7 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
             : state === "downloading" || state === "paused"
               ? { current: row.receivedBytes, total: row.totalBytes, unit: "bytes", message: dto.message, step: null }
               : null,
-        reason: state === "failed" ? (row.error ?? "The download stopped.") : null,
+        reason: state === "failed" ? failedReason(row.error) : null,
         ahead: state === "waiting" ? waitingAhead(row) : null,
         downloadId: row.id,
         taskId: row.jobId,
@@ -427,17 +438,18 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
       else if (!imagery && bounds) put(countryOfArea(bounds as Bbox, preset), item);
       else other.push({ ...item, bbox: (bounds as Bbox | undefined) ?? null });
     }
-    for (const row of active.filter((d) => d.kind === "map" || d.kind === "terrain")) {
-      const meta = row.meta as { bbox?: Bbox; regionId?: string; imagery?: unknown };
+    // Every one not finished, a failed one too (shown until it is retried or removed): filed where its box is, as the map it
+    // will be is, and by the name it will have ("Llyn valley", "Llyn valley (terrain)"), not the download's ("Map: Llyn
+    // valley"), so that it is never a place of its own beside the area or the country it is for.
+    for (const row of downloads.unfinished().filter((d) => d.kind === "map" || d.kind === "terrain")) {
+      const meta = row.meta as { bbox?: Bbox; regionId?: string; imagery?: unknown; regionName?: unknown };
       const kind: MapDataKind = meta.imagery ? "imagery" : row.kind === "terrain" ? "terrain" : "map";
-      const item = fromDownload(row, kind);
+      const name = typeof meta.regionName === "string" && meta.regionName.trim() ? meta.regionName : row.title;
+      const item = fromDownload(row, kind, name);
       if (meta.bbox && isWorld(meta.bbox)) put(null, item, true);
       else if (!meta.imagery && meta.bbox) put(countryOfArea(meta.bbox, meta.regionId ?? null), item);
       else other.push({ ...item, bbox: meta.bbox ?? null });
     }
-    // A failed download stays shown until it is retried or removed; so does every unfinished one above.
-    for (const row of downloads.unfinished().filter((d) => d.state === "failed" && (d.kind === "map" || d.kind === "terrain")))
-      other.push(fromDownload(row, row.kind === "terrain" ? "terrain" : "map"));
 
     // ── Place names ──
     for (const row of collections.list({ kind: "places" })) {
