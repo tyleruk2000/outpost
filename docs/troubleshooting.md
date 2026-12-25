@@ -531,6 +531,27 @@ Raspberry Pi with 16 KiB memory pages could leave the rest of a page as zeros on
 (the check then says, for example, "too many bytes in the stream"). Backups to a network share
 are now written in whole 1 MiB blocks, as downloads are.
 
+### A backup is shown as "Found damaged", or was "Verified" and now is not
+
+Until 25 December 2026 a backup was checked by reading it back straight after it was
+written, and on Linux that read came from the computer's memory of the file, not from the
+share. A share that had kept zeros in place of part of the file passed the check: on one
+Raspberry Pi three of ten backups on a NAS were recorded as verified and were damaged.
+
+The check now reads from the drive or share itself (O_DIRECT). Run **Settings → Automatic
+backups → Check stored backups again** once (it runs by itself a few minutes after the
+update when the backups are on a network share). Each backup is read again and marked
+**Found damaged** or verified from the share; nothing is deleted or renamed. A backup found
+damaged is not counted and is never deleted automatically: keep it while it is the only
+copy (it may still partly open), and delete it from its menu once a good backup is there.
+**Restore this one anyway** is still offered, with a warning. If new backups are found
+damaged too, suspect the share or the network, and try a backup to a USB disk.
+
+A backup marked "Verified on …, but read through this computer's memory" was checked the
+weaker way: before the update, or on a system that cannot read past its memory (macOS, or a
+file system that refuses O_DIRECT). Protected backups are checked again only with their
+passphrase (**Check protected ones with the passphrase**).
+
 ### Fewer backups are kept than set, or a backup is marked "Another Outpost's"
 
 Another Outpost keeps its backups in the same folder. Each now keeps and deletes only its

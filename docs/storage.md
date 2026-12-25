@@ -315,11 +315,28 @@ location, in a folder `outpost-backups`.
 
 - **When**: daily or weekly at a time you choose, by the server's clock. **Back up now**
   makes one any time.
-- **Checked**: each is read back whole before it is listed as verified. One that fails
-  is kept as **Not verified**, never used to replace a good one, and tried again later.
+- **Checked**: each is read back whole before it is listed as verified, from the drive or
+  share itself (O_DIRECT, in aligned blocks), not from the computer's memory of what it has
+  just written. One that fails is kept as **Not verified**, never used to replace a good one,
+  and tried again later. The record beside each backup (`<name>.verified.json`) says how it
+  was read; a backup listed "Verified on …, but read through this computer's memory" was
+  checked the weaker way, as every check was before 25 December 2026 and as every check still
+  is where the system cannot read past its memory (macOS; a file system refusing O_DIRECT).
+  Before then, backups to a network share could be recorded as verified and yet be damaged.
+- **Check stored backups again** reads every one of this Outpost's stored backups from the
+  storage again and adds `<name>.rechecked.json` beside each: every later check, newest
+  first, with when, what it found (`verified` or `damaged`), how it read the file, and which
+  Outpost checked. The backup and its other records are never changed, so an older Outpost
+  still reads the folder. What a backup is listed as comes from its latest check read from
+  the storage. **Include another Outpost's backups** reads those too and writes nothing
+  beside them. Protected backups need their passphrase. It runs once by itself a few minutes
+  after this version first starts, when backups are on a network share and some were
+  recorded the old way, and stops, keeping what it found, if the share goes away.
+- **Found damaged**: not counted, not deleted to keep fewer, and never the "newest verified"
+  that is always kept; delete it by hand. It can still be restored, with a warning.
 - **Location not connected**: the backup is made once the location is back.
 - **How many**: seven scheduled and seven by hand. Outpost deletes only its own backup
-  files there, and never the newest verified one.
+  files there, and never the newest one that is verified and not found damaged.
 - **Two Outposts, one folder**: each notes which Outpost made a backup in the record beside
   it, and counts and deletes only its own. Another's are listed as **Another Outpost's** and
   can still be restored (which brings that Outpost's data here). A backup from before this was

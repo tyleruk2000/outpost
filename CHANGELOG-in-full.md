@@ -1201,6 +1201,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Backups: a backup on a network share recorded as verified could be damaged.** The
+  check after writing read the backup back straight away, and on Linux that read came from
+  the computer's memory of the file, which held the right bytes while the share had kept a
+  run of zeros: on the owner's Raspberry Pi three of ten backups on a NAS were recorded as
+  verified and were damaged (outpost-ayh8). The check, and **Test a restore**, now read
+  from the drive or share itself (O_DIRECT in aligned blocks), and the record beside each
+  backup says how it was read. **Check stored backups again** reads every stored backup
+  again from the storage and adds `<name>.rechecked.json` beside it, changing and deleting
+  nothing; it runs once by itself after the update for backups on a network share. A backup
+  found damaged is listed so, not counted, never removed to keep fewer, and restoring it
+  warns first. Run the check once after updating.
+
 - **Maps: a map source that sends more than the part asked for is stopped there.** A
   reply was read whole before its length was checked, so a source or proxy that ignored
   the range could send a whole planet into memory. It is now read only as far as asked.

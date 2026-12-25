@@ -428,8 +428,13 @@ entry below says so where it applies; in short:
   is staged and checked before it is applied and keeps what it replaces; a power cut
   part-way is finished at the next start.
 - **Scheduled backups**, daily or weekly, off until a location is chosen. Each is read
-  back and checked, and written to a network share in whole blocks (a CIFS share on a
-  Raspberry Pi with 16 KiB pages kept zeros after a write that ended inside a page). A disconnected location is skipped, never replaced by another, and a
+  back and checked from the drive or share itself, and written to a network share in whole
+  blocks (a CIFS share on a Raspberry Pi with 16 KiB pages kept zeros after a write that
+  ended inside a page). Until 25 December 2026 the check read the backup back from the
+  computer's memory of it, so a backup to a network share could be recorded as verified and
+  yet be damaged: on one Pi, three of ten were. **Check stored backups again** reads each
+  stored backup from the storage and marks one found damaged, deleting and changing nothing;
+  a damaged one is never counted or removed automatically, and restoring it warns first. A disconnected location is skipped, never replaced by another, and a
   backup slept through is made on waking. The newest seven scheduled and seven
   hand-started are kept by default, and only files Outpost can read as its own backups
   are ever removed. Two Outposts sharing one backup folder each keep and delete only their
@@ -533,6 +538,10 @@ For anyone who ran a build made before this release.
 - **Where anything was encrypted earlier**, the first start merges the search index once
   and erases freed space, without changing what is encrypted. Compact the database once
   (**Storage → Manage and clean up**) to remove what may still be inside parts in use.
+- **Run Settings → Automatic backups → Check stored backups again once.** Backups recorded
+  as verified before this version were checked through the computer's memory, and on a
+  network share may be damaged. It runs by itself a few minutes after the update when the
+  backups are on a network share; protected backups need their passphrase.
 - **Backups no longer hold the household PIN.** Earlier ones held its hash, from which a
   four-digit PIN can be found in minutes on any computer. If a backup made before this
   version has left your hands, choose a new PIN.
