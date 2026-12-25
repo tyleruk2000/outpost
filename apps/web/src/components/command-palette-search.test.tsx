@@ -91,6 +91,27 @@ describe("the palette, with reference collections answering later", () => {
     expect(screen.getByText(/Nothing in your library matches “sheepshank”/)).toBeInTheDocument();
   });
 
+  it("offers a spelling only when nothing at all matched, and says it is the library that has nothing", async () => {
+    const user = userEvent.setup();
+    serveSearch(() => ownAnswer([], { referenceToCome: false, didYouMean: { query: "bowline", words: ["bowline"] } }));
+    show();
+    await user.type(screen.getByPlaceholderText(/Search, or go to a screen/), "bowlnie");
+    expect(await screen.findByRole("group", { name: "Nothing in your library matches “bowlnie”" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Did you mean bowline?" })).toBeInTheDocument();
+  });
+
+  it("does not offer another word when screens matched the word as typed", async () => {
+    const user = userEvent.setup();
+    serveSearch(() => ownAnswer([], { referenceToCome: false, didYouMean: { query: "time", words: ["time"] } }));
+    show();
+    await user.type(screen.getByPlaceholderText(/Search, or go to a screen/), "tide");
+    const goTo = await screen.findByRole("group", { name: "Go to" });
+    expect(within(goTo).getAllByRole("option", { name: /Tide times/ }).length).toBeGreaterThan(0);
+    expect(await screen.findByText(/Nothing in your library matches “tide”/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Nothing matches/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Did you mean/ })).not.toBeInTheDocument();
+  });
+
   it("drops the search of reference collections when more is typed", async () => {
     const user = userEvent.setup();
     const server = serveSearch(() => ownAnswer(OWN));

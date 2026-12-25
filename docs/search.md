@@ -108,7 +108,8 @@ are not about it: they are listed apart, under "Not about “tetanus”".
 When a word you typed is in no passage of your library (or in only one or two, and few
 results come back), Outpost offers the nearest word your library does hold, as a link:
 "Did you mean **purify** water?" Your search stays as you typed it. The words come from
-your own library, not from reference collections.
+your own library, not from reference collections. Quick search offers it only when no
+screen matched what you typed: "tide" goes to Tide times, and is not taken for "time".
 
 A slip of the first key counts too: "vattery" offers **battery**, a far commoner word than
 one that starts with a "v". Reference collections are then asked both ways, as typed and

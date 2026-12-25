@@ -267,8 +267,9 @@ export function CommandPalette({
                         ))}
                       </Command.Group>
                     ) : null
-                  ) : searching && results.isSuccess && results.data?.didYouMean ? (
-                    <Command.Group heading={`Nothing matches “${debounced}”`} className={groupClass}>
+                  ) : searching && results.isSuccess && results.data?.didYouMean && places.length + actions.length === 0 ? (
+                    // Another spelling only when nothing at all matched: a word that named a screen was typed as meant.
+                    <Command.Group heading={`Nothing in your library matches “${debounced}”`} className={groupClass}>
                       <Command.Item
                         value={`__suggest ${results.data.didYouMean.query}`}
                         onSelect={() => setQuery(results.data!.didYouMean!.query)}
