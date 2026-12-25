@@ -8,7 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/misc";
-import { beforeYouStart, TrackRecording, useAtMostEvery, useNow, useRecordTool } from "./record-ui";
+import { beforeYouStart, positionWords, TrackRecording, useAtMostEvery, useNow, useRecordTool } from "./record-ui";
+import type { RecorderSnapshot } from "./recorder";
 
 beforeAll(() => {
   // A browser with geolocation, as every phone has. It is never asked for anything in these tests.
@@ -137,5 +138,17 @@ describe("the recording's line on the map", () => {
     rerender({ value: 12, now: "paused" });
     expect(result.current).toBe(12);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("what the card says of a position not recorded (outpost-ebcu)", () => {
+  const state = (refusal: "jump" | "out-of-order") =>
+    ({ problem: null, lastFix: { at: 1_000, accuracy: 6, refusal } }) as unknown as RecorderSnapshot;
+  it("says a far position is held back, and positions earlier than the last are not recorded", () => {
+    expect(positionWords(state("jump"), 2_000)).toEqual({ text: expect.stringMatching(/^The last position was too far/), trouble: true });
+    expect(positionWords(state("out-of-order"), 2_000)).toEqual({
+      text: expect.stringMatching(/times before the last one kept.*clock may have been changed/),
+      trouble: true,
+    });
   });
 });

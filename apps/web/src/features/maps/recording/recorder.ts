@@ -35,7 +35,7 @@ import {
   type Fix,
   type FixRefusal,
   fixTime,
-  judgeFix,
+  judgeNext,
   newRecordingId,
   type RecordedPoint,
   type Tally,
@@ -141,6 +141,11 @@ export interface RecorderEnv {
   /** Whether the page was opened over HTTPS or on the device itself: browsers share a location with no other. */
   secure(): boolean;
   now(): number;
+  /**
+   * A clock that only goes forwards, whatever is done to the device's (performance.now), in milliseconds from any start.
+   * Fixes are timed by it where the browser has one, so a clock set back does not refuse them (outpost-ebcu).
+   */
+  monotonic?: () => number;
   /** That many bytes of chance, for a new recording's id. */
   random(count: number): ArrayLike<number>;
   visible(): boolean;
@@ -203,6 +208,10 @@ export class Recorder {
   /** The recording in hand. */
   private meta: RecordingMeta | null = null;
   private tally: Tally = emptyTally();
+  /** A far fix held back until the next one confirms it or not (track-log.ts, `judgeNext`). */
+  private held: Fix | null = null;
+  /** The recording's steady clock: the device's time when it was first read, moved on by the monotonic clock. */
+  private anchor: { wall: number; mono: number } | null = null;
   private line = new DisplayLine();
   /** A recording an earlier visit left behind, read and ready to be taken up. */
   private parked: Parked | null = null;
@@ -354,6 +363,8 @@ export class Recorder {
     }
     this.meta = meta;
     this.tally = emptyTally();
+    this.held = null;
+    this.anchor = null;
     this.line = new DisplayLine();
     this.begin({ id: meta.id, totals: EMPTY_TOTALS, interruptions: [], position: null, lastFix: null });
     return "started";
@@ -375,6 +386,17 @@ export class Recorder {
     void this.keepAwake();
   }
 
+  /**
+   * The time now by the recording's steady clock: the device's clock as first read (never before the last point kept,
+   * for a recording carried on from an earlier visit), moved on by the monotonic clock. Without one, the device's clock.
+   */
+  private steadyNow(): number {
+    const mono = this.env.monotonic?.();
+    if (mono === undefined) return this.env.now();
+    this.anchor ??= { wall: Math.max(this.env.now(), (this.tally.lastTime ?? Number.NEGATIVE_INFINITY) + 1), mono };
+    return this.anchor.wall + (mono - this.anchor.mono);
+  }
+
   private stopWatching(): void {
     if (this.watch !== undefined) this.env.geolocation?.clearWatch(this.watch);
     this.watch = undefined;
@@ -385,28 +407,38 @@ export class Recorder {
     if (this.snapshot.phase !== "recording" || !meta) return;
     const now = this.env.now();
     const { coords } = position;
+    const steady = this.steadyNow();
+    let time = fixTime(position.timestamp, steady);
+    // The fix's own time is the device's clock too: set back a little (within what fixTime believes), it would still be
+    // earlier than the last point. The steady clock says it is not.
+    const last = this.tally.last;
+    if (this.env.monotonic && last && time <= last.time && steady > last.time) time = steady;
     const fix: Fix = {
       lat: coords.latitude,
       lon: coords.longitude,
       accuracy: coords.accuracy,
       altitude: coords.altitude,
       altitudeAccuracy: coords.altitudeAccuracy,
-      time: fixTime(position.timestamp, now),
+      time,
     };
-    const verdict = judgeFix(fix, this.tally.last, meta.segment);
-    const refusal = verdict.keep ? null : verdict.reason;
+    const judged = judgeNext(fix, last, meta.segment, this.held);
+    this.held = judged.held;
+    const refusal = judged.reason;
+    const kept = judged.keep.length > 0;
     // A fix that was good enough to keep, or only too near the last one, shows the device still knows where it is.
-    if (this.hiddenAt !== null && (verdict.keep || refusal === "too-close")) this.fixWhileHidden = true;
+    if (this.hiddenAt !== null && (kept || refusal === "too-close")) this.fixWhileHidden = true;
     const patch: Partial<RecorderSnapshot> = {
       lastFix: { at: now, accuracy: fix.accuracy, refusal },
       problem: this.snapshot.problem === "unavailable" ? null : this.snapshot.problem,
     };
-    // The walker is shown where a usable fix last put them: never at a position too poor to record.
-    if (verdict.keep || refusal === "too-close") patch.position = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy };
-    if (verdict.keep) {
-      this.tally = addPoint(this.tally, verdict.point);
-      this.line.add(verdict.point);
-      this.keep(meta.id, verdict.point);
+    // The walker is shown where a usable fix last put them: never at a position too poor to record, nor one held back.
+    if (kept || refusal === "too-close") patch.position = { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy };
+    for (const point of judged.keep) {
+      this.tally = addPoint(this.tally, point);
+      this.line.add(point);
+      this.keep(meta.id, point);
+    }
+    if (kept) {
       patch.totals = totalsOf(this.tally);
       patch.lineRevision = this.snapshot.lineRevision + 1;
     }
@@ -499,6 +531,8 @@ export class Recorder {
   private clearInHand(): void {
     this.meta = null;
     this.tally = emptyTally();
+    this.held = null;
+    this.anchor = null;
     this.line = new DisplayLine();
     this.letGoOfTab();
     this.set({
@@ -566,6 +600,8 @@ export class Recorder {
     this.parked = null;
     this.meta = meta;
     this.tally = parked.tally;
+    this.held = null;
+    this.anchor = null;
     this.line = parked.line;
     this.set({
       unfinished: null,

@@ -18,10 +18,19 @@ interface Sent {
 }
 
 function world(
-  options: { store?: ReturnType<typeof createMemoryStore>; secure?: boolean; wake?: "ok" | "refuse" | "none"; lockHeld?: boolean } = {},
+  options: {
+    store?: ReturnType<typeof createMemoryStore>;
+    secure?: boolean;
+    wake?: "ok" | "refuse" | "none";
+    lockHeld?: boolean;
+    /** false: a browser with no monotonic clock. */
+    monotonic?: boolean;
+  } = {},
 ) {
   const store = options.store ?? createMemoryStore();
   let now = T0;
+  /** The page's monotonic clock (performance.now): moved on by waiting, never by a change of the device's clock. */
+  let mono = 1_000;
   let visible = true;
   let onPosition: ((position: PositionLike) => void) | undefined;
   let onError: ((error: { code: number }) => void) | undefined;
@@ -61,6 +70,7 @@ function world(
     },
     secure: () => options.secure ?? true,
     now: () => now,
+    ...(options.monotonic === false ? {} : { monotonic: () => mono }),
     random: (count) => new Uint8Array(count).fill(7),
     visible: () => visible,
     onVisibility: (listener) => {
@@ -135,6 +145,7 @@ function world(
     /** Moves the clock on, in seconds, running any timer that falls due. */
     async wait(seconds: number) {
       now += seconds * 1000;
+      mono += seconds * 1000;
       for (const [id, timer] of [...timers]) {
         if (timer.at <= now) {
           timers.delete(id);
@@ -144,6 +155,10 @@ function world(
       await settle();
     },
     timers: () => timers.size,
+    /** The device's clock is set by that many seconds (back, when negative), as a network time correction does. */
+    stepClock(seconds: number) {
+      now += seconds * 1000;
+    },
     /** The device reports a position, `north` ten-thousandths of a degree north of the start (11.12 m each). */
     async at(north: number, extra: Partial<PositionLike["coords"]> = {}) {
       onPosition?.({
@@ -189,6 +204,7 @@ function world(
     async march(count: number) {
       for (let step = 0; step < count && onPosition; step += 1) {
         now += 1000;
+        mono += 1000;
         onPosition({
           coords: { latitude: 10 + step * 0.0001, longitude: -3.09, accuracy: 4, altitude: null, altitudeAccuracy: null },
           timestamp: now,
@@ -661,5 +677,67 @@ describe("saving when Outpost is out of reach", () => {
     expect(w.store.metas.size).toBe(0);
     expect(w.store.rows.size).toBe(0);
     expect(w.timers()).toBe(0);
+  });
+});
+
+describe("fixes that cannot be right (outpost-ebcu)", () => {
+  /** 1.4 m/s, a fix every 5 s: 7 m, in the world's tenths of a thousandth of a degree (11.12 m each). */
+  const STEP = 7 / 11.1195;
+
+  it("sets aside one fix kilometres away from a walk, and says so", async () => {
+    const w = world();
+    await w.recorder.start();
+    for (let fix = 0; fix <= 12; fix += 1) {
+      // At 30 s the device puts the walker 3 km north, and claims 8 m.
+      if (fix === 6) await w.at(fix * STEP + 270, { accuracy: 8 });
+      else await w.at(fix * STEP);
+      if (fix === 6) expect(w.state().lastFix).toMatchObject({ refusal: "jump" });
+      await w.wait(5);
+    }
+    const totals = w.state().totals;
+    // 84 m walked in truth (12 legs of 7 m, one of them 14 m where the bad fix was left out).
+    expect(totals.distanceMeters).toBeGreaterThan(80);
+    expect(totals.distanceMeters).toBeLessThan(90);
+    expect(totals.points).toBe(12);
+  });
+
+  it("keeps a far fix once the next one confirms it: a real fast start is not lost", async () => {
+    const w = world();
+    await w.recorder.start();
+    await w.at(0);
+    await w.wait(5);
+    // 1,112 m in 5 s: no one on foot, a bike or in a car. Held back.
+    await w.at(100);
+    expect(w.state().lastFix).toMatchObject({ refusal: "jump" });
+    expect(w.state().totals.points).toBe(1);
+    await w.wait(5);
+    // 56 m on from it in 5 s: it was right.
+    await w.at(105);
+    expect(w.state().totals.points).toBe(3);
+    expect(w.state().totals.distanceMeters).toBeCloseTo(1167.5, 0);
+  });
+});
+
+describe("the device's clock set back during a recording (outpost-ebcu)", () => {
+  it("goes on keeping points, ordered by the page's own steady clock", async () => {
+    const w = world();
+    await w.recorder.start();
+    await walk(w, 3);
+    w.stepClock(-30 * 60);
+    await walk(w, 3, 3);
+    expect(w.state().totals.points).toBe(6);
+    expect(w.state().totals.distanceMeters).toBeCloseTo(55.6, 0);
+    // The points' times still go forwards.
+    const times = (w.store.rows.get(w.state().id!) ?? []).map((point) => point.time);
+    expect([...times].sort((a, b) => a - b)).toEqual(times);
+  });
+
+  it("where the browser has no steady clock, says why the positions are not being recorded", async () => {
+    const w = world({ monotonic: false });
+    await w.recorder.start();
+    await walk(w, 2);
+    w.stepClock(-30 * 60);
+    await w.at(3);
+    expect(w.state().lastFix).toMatchObject({ refusal: "out-of-order" });
   });
 });

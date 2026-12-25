@@ -171,7 +171,7 @@ function figures(totals: Totals, until: number): { elapsed: string; moving: stri
 }
 
 /** What the device last said about where it is, in a sentence. */
-function positionWords(state: RecorderSnapshot, now: number): { text: string; trouble: boolean } {
+export function positionWords(state: RecorderSnapshot, now: number): { text: string; trouble: boolean } {
   if (state.problem === "unavailable") {
     return { text: "This device cannot find where it is just now. Recording carries on as soon as it can.", trouble: true };
   }
@@ -185,6 +185,19 @@ function positionWords(state: RecorderSnapshot, now: number): { text: string; tr
     };
   }
   if (quiet > 30_000) return { text: `No position has arrived for ${formatSpan(quiet)}.`, trouble: false };
+  // Refused for a reason the person cannot see: said, so a stretch not recorded is not a surprise (outpost-ebcu).
+  if (state.lastFix.refusal === "jump") {
+    return {
+      text: "The last position was too far from the one before to be walked, ridden or driven, so it is held back until the next one shows whether it was right.",
+      trouble: true,
+    };
+  }
+  if (state.lastFix.refusal === "out-of-order") {
+    return {
+      text: "Positions are arriving with times before the last one kept, so they are not being recorded. The device's clock may have been changed.",
+      trouble: true,
+    };
+  }
   return { text: `Position good to ${formatDistance(Math.max(1, state.lastFix.accuracy))}.`, trouble: false };
 }
 

@@ -16,7 +16,14 @@
  *   while its position wanders. The 5 m floor is there so that a device claiming a
  *   very small radius still has to go a few steps before a point is added; the cost
  *   is that a corner tighter than 5 m is cut.
- * - **Time only goes forwards.** A fix no later than the last kept point is dropped.
+ * - **Time only goes forwards.** A fix no later than the last kept point is dropped. The recorder times fixes by the
+ *   page's own steady clock where the browser has one, so a device clock set back (a network time correction) does not
+ *   leave every fix "earlier" than the last until the clock catches up.
+ * - **No one walks, rides or drives at 70 m/s.** A fix that would mean moving faster than that from the last kept point
+ *   (beyond what the two radii allow) is held back, not kept: one bad fix next to buildings or in a car, 3 km off and
+ *   claiming 8 m, had added 6 km to an 84 m walk. The next fix decides: if it follows on from the held one, both are
+ *   kept (a real fast start, or a first point that was itself poor, is not lost); if it follows on from the last kept
+ *   point, the held one is dropped (`judgeNext`).
  * - **A height is kept as the device gives it**, unless the device says it is good to
  *   worse than 30 m. Climb is added up exactly as the server adds it up for any track
  *   (rises counted once the height has moved 3 m from the last counted one), so the
@@ -43,6 +50,8 @@ export const MIN_MOVING_SPEED = 1000 / 3600;
  * across ground that was never recorded.
  */
 export const BACKGROUND_GAP_MS = 60_000;
+/** Faster than this between two fixes, in metres a second, is not someone on foot, on a bike or in a car. */
+export const MAX_SPEED = 70;
 /** A fix's own clock is believed when it is within this of the device's; otherwise the device's clock is used. */
 const TIMESTAMP_TOLERANCE_MS = 5 * 60_000;
 
@@ -72,7 +81,7 @@ export interface RecordedPoint {
   accuracy: number;
 }
 
-export type FixRefusal = "invalid" | "inaccurate" | "out-of-order" | "too-close";
+export type FixRefusal = "invalid" | "inaccurate" | "out-of-order" | "too-close" | "jump";
 export type Verdict = { keep: true; point: RecordedPoint } | { keep: false; reason: FixRefusal };
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -115,6 +124,49 @@ export function judgeFix(fix: Fix, last: RecordedPoint | null, segment: number):
       accuracy: round(fix.accuracy, 1),
     },
   };
+}
+
+/** Whether going from `a` to `b` would take a speed no one travels at, allowing for both positions' radii. */
+export function impossibleMove(a: { lat: number; lon: number; accuracy: number; time: number }, b: typeof a): boolean {
+  const meters = haversineMeters(a.lat, a.lon, b.lat, b.lon) - a.accuracy - b.accuracy;
+  const seconds = Math.max(1, (b.time - a.time) / 1000);
+  return meters > MAX_SPEED * seconds;
+}
+
+/** What one fix comes to, with a far fix held back: the points to keep, in order, and the fix still held. */
+export interface Judged {
+  keep: RecordedPoint[];
+  /** A far fix waiting for the next one to confirm it, or null. */
+  held: Fix | null;
+  /** Why this fix was not kept (now or yet); null when it was. */
+  reason: FixRefusal | null;
+}
+
+/**
+ * `judgeFix`, with the rule for fixes that cannot be right: one that would mean an impossible speed from the last kept
+ * point of the same stretch is held, and the next usable fix decides whether it is kept or dropped. Across a pause or
+ * an interruption (a new stretch) any distance is believed: the device may well have been driven while it was off.
+ */
+export function judgeNext(fix: Fix, last: RecordedPoint | null, segment: number, held: Fix | null): Judged {
+  const verdict = judgeFix(fix, last, segment);
+  if (!verdict.keep) {
+    // Too close to the last kept point is a fix that confirms it: whatever was held was the jump.
+    return { keep: [], held: verdict.reason === "too-close" ? null : held, reason: verdict.reason };
+  }
+  const point = verdict.point;
+  const sameStretch = last !== null && last.segment === segment;
+  if (held && sameStretch) {
+    const waiting = judgeFix(held, last, segment);
+    if (waiting.keep && !impossibleMove(waiting.point, point)) {
+      // This fix follows on from the held one: that was right, and both are kept.
+      const after = judgeFix(fix, waiting.point, segment);
+      return after.keep
+        ? { keep: [waiting.point, after.point], held: null, reason: null }
+        : { keep: [waiting.point], held: null, reason: after.reason };
+    }
+  }
+  if (sameStretch && last && impossibleMove(last, point)) return { keep: [], held: fix, reason: "jump" };
+  return { keep: [point], held: null, reason: null };
 }
 
 /** What a recording adds up to so far. */

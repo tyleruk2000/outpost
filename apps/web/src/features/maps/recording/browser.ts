@@ -34,6 +34,7 @@ function browserEnv(): RecorderEnv {
     geolocation: typeof navigator !== "undefined" && "geolocation" in navigator ? navigator.geolocation : null,
     secure: () => window.isSecureContext,
     now: () => Date.now(),
+    monotonic: typeof performance !== "undefined" ? () => performance.now() : undefined,
     random: (count) => crypto.getRandomValues(new Uint8Array(count)),
     visible: () => document.visibilityState === "visible",
     onVisibility: (listener) => {

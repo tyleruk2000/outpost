@@ -57,8 +57,11 @@ import the GPX file.
    stretch; nothing is kept while paused.
 3. **Stop**, then give a name and colour. **Carry on** undoes a stop.
 
-Leaving the Maps screen does not stop a recording. Saved, it exports as GPX with the time of
-every point.
+Leaving the Maps screen does not stop a recording: every other screen says it is running, and
+on a phone **Back** first folds the card to its line, then leaves Maps with the recording still
+going. Leaving Outpost itself (closing the tab, or Back from the first screen it opened on) would
+end it, so the browser asks first; Safari on an iPhone does not ask. Saved, it exports as GPX with
+the time of every point.
 
 - **The screen**: Outpost asks the browser to keep the screen on, and the card says whether it
   agreed. Where it cannot or will not, set the phone not to lock for the walk. A screen kept on
@@ -69,7 +72,10 @@ every point.
   device as they come, and Outpost offers **Continue**, **Save what there is** or **Discard**
   next time it opens.
 - **Positions**: fixes worse than 30 m are ignored, and a fix must be 5 m from the last, so a
-  phone lying still adds no distance. Climb counts rises of 3 m, so a wandering height adds
+  phone lying still adds no distance. A fix that would mean moving faster than 70 m/s from the
+  last (one thrown off by buildings, say) is held back until the next shows whether it was
+  right, and the card says so. Fixes are timed by the page's own steady clock, so the phone's
+  clock being corrected mid-walk loses nothing. Climb counts rises of 3 m, so a wandering height adds
   false climb: treat it as rough. Phone heights may sit tens of metres off the map's.
 - **Out of reach of the server**: recording needs no server; saving does. The recording waits
   on the device, is sent again by itself until the server has it (never twice), and **Download

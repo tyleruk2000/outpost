@@ -17,6 +17,7 @@ import {
   formatDuration,
   formatSpan,
   judgeFix,
+  judgeNext,
   MAX_ACCURACY_METERS,
   MIN_MOVE_METERS,
   newRecordingId,
@@ -363,5 +364,48 @@ describe("small things", () => {
     expect(earlier < later).toBe(true);
     // The first ten characters are the time, and nothing else.
     expect(newRecordingId(T0, () => new Uint8Array(16)).slice(0, 10)).toBe(earlier.slice(0, 10));
+  });
+});
+
+describe("a fix that cannot be right (outpost-ebcu)", () => {
+  const T = Date.UTC(2026, 11, 24, 10, 0, 0);
+  const at = (north: number, seconds: number, accuracy = 5): Fix => ({
+    lat: 54 + north * 0.0001,
+    lon: -3,
+    accuracy,
+    altitude: null,
+    altitudeAccuracy: null,
+    time: T + seconds * 1000,
+  });
+
+  it("is held, and dropped when the next fix follows on from the last kept point", () => {
+    const first = judgeNext(at(0, 0), null, 0, null);
+    expect(first.keep).toHaveLength(1);
+    const last = first.keep[0]!;
+    // 3 km in 5 s.
+    const far = judgeNext(at(270, 5, 8), last, 0, null);
+    expect(far).toMatchObject({ keep: [], reason: "jump" });
+    expect(far.held).not.toBeNull();
+    const next = judgeNext(at(1.3, 10), last, 0, far.held);
+    expect(next).toMatchObject({ held: null, reason: null });
+    expect(next.keep.map((point) => point.lat)).toEqual([54.00013]);
+  });
+
+  it("is kept with the next fix when that follows on from it", () => {
+    const last = judgeNext(at(0, 0), null, 0, null).keep[0]!;
+    const far = judgeNext(at(100, 5), last, 0, null);
+    const next = judgeNext(at(105, 10), last, 0, far.held);
+    expect(next.keep.map((point) => point.lat)).toEqual([54.01, 54.0105]);
+  });
+
+  it("is believed across a pause, a new stretch, however far", () => {
+    const last = judgeNext(at(0, 0), null, 0, null).keep[0]!;
+    expect(judgeNext(at(270, 5), last, 1, null).keep).toHaveLength(1);
+  });
+
+  it("allows for the two radii, and for a car on a motorway", () => {
+    const last = judgeNext(at(0, 0), null, 0, null).keep[0]!;
+    // 36 m/s: 180 m in 5 s.
+    expect(judgeNext(at(16.2, 5), last, 0, null).keep).toHaveLength(1);
   });
 });
