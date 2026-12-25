@@ -133,9 +133,14 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
   /** Writes the in-memory progress of a running transfer to its row and to the browser. */
   function flush(id: string): void {
     const state = live.get(id);
-    if (!state || closed || !get(id)) return;
+    const row = state && !closed ? get(id) : undefined;
+    if (!state || !row) return;
     state.lastFlush = Date.now();
-    write(id, { receivedBytes: state.receivedBytes, totalBytes: state.totalBytes });
+    // A transfer gone quiet, or a file being installed, is told to the browser every few seconds; its row is written
+    // only when its figures have moved. On a Raspberry Pi's card each write while a set of places was installed was
+    // one more wait for the card (outpost-g1h3).
+    if (row.receivedBytes === state.receivedBytes && row.totalBytes === state.totalBytes) rows.announce(row);
+    else write(id, { receivedBytes: state.receivedBytes, totalBytes: state.totalBytes });
   }
 
   // ── Keeping the row in step with its job ──
