@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { type ContentKind, type ContentKindDefaults, HOLDS_DATA_FOLDER, IS_DATA_FOLDER } from "@outpost/shared";
+import { type ContentKind, type ContentKindDefaults, formatBytes, HOLDS_DATA_FOLDER, IS_DATA_FOLDER } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
@@ -1053,12 +1053,17 @@ export function createStorageService(ctx: AppContext): StorageService {
       if (!space) return;
       const needed = bytes + SPACE_RESERVE_BYTES;
       if (space.freeBytes < needed) {
-        throw new AppError("insufficient_space", `"${row.name}" does not have enough free space for this.`, {
-          locationId,
-          requiredBytes: bytes,
-          freeBytes: space.freeBytes,
-          reserveBytes: SPACE_RESERVE_BYTES,
-        });
+        // The figures, as the library says them (kiwix/files.ts): what it needs, what is free, and what Outpost keeps clear.
+        throw new AppError(
+          "insufficient_space",
+          `"${row.name}" does not have enough free space for this: ${formatBytes(bytes)} would be needed and ${formatBytes(space.freeBytes)} is free, of which Outpost keeps ${formatBytes(SPACE_RESERVE_BYTES)} clear. Free some space, or choose another storage location.`,
+          {
+            locationId,
+            requiredBytes: bytes,
+            freeBytes: space.freeBytes,
+            reserveBytes: SPACE_RESERVE_BYTES,
+          },
+        );
       }
     },
 

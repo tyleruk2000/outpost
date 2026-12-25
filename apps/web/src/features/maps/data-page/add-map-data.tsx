@@ -40,6 +40,7 @@ import {
   type ReferenceLayersResponse,
   type ReferenceRegionDto,
   type ReferenceRegionsResponse,
+  type StorageLocation,
   streetNamesAllowance,
 } from "@outpost/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -56,7 +57,7 @@ import {
   SquareDashedMousePointer,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Disclosure, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -64,9 +65,10 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui
 import { Field, Input } from "@/components/ui/input";
 import { Checkbox, Progress, Segmented, Spinner } from "@/components/ui/misc";
 import { ChoiceList } from "@/features/downloads/choice-list";
+import { locationProblem, SPACE_RESERVE_BYTES } from "@/features/downloads/location-picker";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { useCatalogue, useLayersSummary, useStartDownloads } from "@/features/layers/data";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { countTiles } from "@/lib/map/geo";
 import { isCameraView, readStored, STORAGE_KEYS } from "@/lib/map/view";
 import { cn, hostOf } from "@/lib/utils";
@@ -558,6 +560,23 @@ function nearbyPlaceOf(places: Chosen[]): NearbyPlace {
   return places.length === 1 ? { type: "country", code: first.code, part: first.part } : { type: "country", code: null };
 }
 
+/** "“Internal storage” does not have room for the source file: 4.00 PB would be needed and 12.0 GB is free, …" */
+export function noRoomWords(location: Pick<StorageLocation, "name" | "freeBytes">, what: string, bytes: number): string {
+  return location.freeBytes === null
+    ? `“${location.name}” does not have room for ${what} (${formatBytes(bytes)}).`
+    : `“${location.name}” does not have room for ${what}: ${formatBytes(bytes)} would be needed and ${formatBytes(location.freeBytes)} is free, of which Outpost keeps ${formatBytes(SPACE_RESERVE_BYTES)} clear.`;
+}
+
+/** No connected location has room: the one with most free space said, with its figures. */
+function noRoomAnywhere(what: string, bytes: number, locations: StorageLocation[]): string {
+  const roomiest = locations
+    .filter((location) => location.status === "available")
+    .sort((a, b) => (b.freeBytes ?? 0) - (a.freeBytes ?? 0))[0];
+  return roomiest
+    ? `${noRoomWords(roomiest, what, bytes)} No other storage location connected has more. Free some space, connect a drive, or choose less.`
+    : `No storage location is connected to keep ${what} on. Reconnect a drive, or add a location under Storage.`;
+}
+
 /** A source that asks to be told what is asking, by a short name for the tick. */
 const askerName = (provider: string, name: string) =>
   provider === "osm" ? "the Overpass server" : provider === "wikidata" ? "Wikidata" : name;
@@ -632,6 +651,8 @@ function Flow({
 }) {
   const toWhere = () => (onAnotherPlace ? onAnotherPlace() : setStep("where"));
   const navigate = useNavigate();
+  // On Offline maps itself, where the progress is the next thing seen: the toast does not send the person there.
+  const onOfflineMaps = useLocation().pathname.startsWith("/maps/data");
   const client = useQueryClient();
   const presets = useMapRegions(true);
   const add = useAddMapData();
@@ -667,7 +688,15 @@ function Flow({
   const [sizes, setSizes] = useState<{ key: string; sizes: Sizes } | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<unknown>(null);
+  /** Why Download did not start: said as that, not as a size that could not be checked. */
+  const [sendError, setSendError] = useState<unknown>(null);
   const [sending, setSending] = useState(false);
+  // The answer is at the foot of a long dialog: brought into view once it is drawn (a timer set as the check ended ran
+  // before the answer was drawn, and on a phone left it half under the buttons).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on each answer, Check size's or Download's
+  useEffect(() => {
+    if (!checking) resultRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [checking, checkError, sendError]);
   /** Where a walking and cycling build works: Outpost's own disk, or another location. */
   const [workWhere, setWorkWhere] = useState(OWN);
   /** NASA's picture of the world, when Satellite pictures is ticked for the world. */
@@ -717,6 +746,7 @@ function Flow({
     setLeftOut(new Set());
     setSizes(null);
     setCheckError(null);
+    setSendError(null);
     setStep("what");
   }
 
@@ -950,6 +980,7 @@ function Flow({
   const checkSize = async () => {
     setChecking(true);
     setCheckError(null);
+    setSendError(null);
     try {
       const hosts: string[] = [];
       let regions = regionsHeld.data?.held ? regionsHeld.data.regions : [];
@@ -1048,8 +1079,6 @@ function Flow({
       setCheckError(error);
     } finally {
       setChecking(false);
-      // The answer is at the foot of a long dialog: brought into view, where the person is looking.
-      window.setTimeout(() => resultRef.current?.scrollIntoView?.({ block: "nearest" }), 0);
     }
   };
 
@@ -1079,6 +1108,33 @@ function Flow({
   }, [suggested, fileDestination, data.countryFileChoice.locationId]);
 
   const askFile = fromFile && countries.length > 0 && !allKept;
+  /**
+   * Where there is no room, said at Check size beside the total, with the figures, and Download held back: not after
+   * Download, as a size that "could not be checked". A source file not kept is downloaded where nearby places are set to
+   * go, else to the default location, to be read there and deleted (the server's downloads.start).
+   */
+  const readWhere =
+    fileDestination.locations.find((location) => location.defaultFor?.includes("layers")) ??
+    fileDestination.locations.find((location) => location.isDefault);
+  const noRoom = !found
+    ? []
+    : [
+        askFile && keepChoice === false && fileBytes > 0 && readWhere && locationProblem(readWhere, fileBytes) === "too_small"
+          ? `${noRoomWords(readWhere, "the source file", fileBytes)} Free some space there, or keep the source file on a storage location with room.`
+          : null,
+        askFile && keepChoice && fileBytes > 0 && fileDestination.locations.length > 0 && !fileDestination.locationId
+          ? noRoomAnywhere("the source file", fileBytes, fileDestination.locations)
+          : null,
+        (ticks.has("map") || worldBytes > 0) &&
+        mapBytes + namesBytes + worldBytes > 0 &&
+        mapDestination.locations.length > 0 &&
+        !mapDestination.locationId
+          ? noRoomAnywhere("the map", mapBytes + namesBytes + worldBytes, mapDestination.locations)
+          : null,
+        otherBytes > 0 && layersDestination.locations.length > 0 && !layersDestination.locationId
+          ? noRoomAnywhere("the nearby places", otherBytes, layersDestination.locations)
+          : null,
+      ].filter((each): each is string => each !== null);
   /** What stops Check size: nothing is asked of anyone until these are settled. */
   const before = [
     ticks.size === 0 && !streetsTicked ? "Choose what to add." : null,
@@ -1089,6 +1145,7 @@ function Flow({
   ].filter((each): each is string => each !== null);
   const problems = [
     ...before,
+    noRoom.length > 0 ? "Not enough room: see above." : null,
     askFile && keepChoice === undefined ? "Choose what happens to the source file." : null,
     otherBytes > 0 && !layersDestination.locationId ? "Choose where to keep the nearby places." : null,
     askFile && keepChoice && fileBytes > 0 && !fileDestination.locationId ? "Choose where to keep the source file." : null,
@@ -1166,13 +1223,13 @@ function Flow({
         });
       }
       mapDestination.remember();
-      toast.success(`Adding ${namesText(places.map((place) => place.name))}. Progress is shown on Offline maps.`);
+      toast.success(`Adding ${namesText(places.map((place) => place.name))}.${onOfflineMaps ? "" : " Progress is shown on Offline maps."}`);
       onAdded?.(places[0]!);
       // Satellite pictures of an area: the picture is chosen next, in this dialog.
       if (areaPicture) setStep("picture");
       else onClose();
     } catch (error) {
-      setCheckError(error);
+      setSendError(error);
     } finally {
       setSending(false);
     }
@@ -1652,19 +1709,39 @@ function Flow({
               {errorMessage(checkError)}
             </Notice>
           ) : found ? (
-            <p className="text-small text-ink">
-              <span className="tabular font-semibold">
-                {allKept && mapBytes === 0 ? "No download: read from the kept file" : `${formatBytes(total)} to download`}
-              </span>
-              {fromFile && !allKept
-                ? keepChoice === undefined
-                  ? `, the source file${fileSize} kept or deleted as you choose`
-                  : keepChoice
-                    ? `, the source file${fileSize} kept${keptOn}`
-                    : `, the source file${fileSize} deleted once read`
-                : ""}
-              .{found.hosts.length > 0 ? <span className="block text-ink-muted">Sizes from {namesText(found.hosts)}.</span> : null}
-            </p>
+            <>
+              <p className="text-small text-ink">
+                <span className="tabular font-semibold">
+                  {allKept && mapBytes === 0 ? "No download: read from the kept file" : `${formatBytes(total)} to download`}
+                </span>
+                {fromFile && !allKept
+                  ? keepChoice === undefined
+                    ? `, the source file${fileSize} kept or deleted as you choose`
+                    : keepChoice
+                      ? `, the source file${fileSize} kept${keptOn}`
+                      : `, the source file${fileSize} deleted once read`
+                  : ""}
+                .{found.hosts.length > 0 ? <span className="block text-ink-muted">Sizes from {namesText(found.hosts)}.</span> : null}
+              </p>
+              {noRoom.length > 0 ? (
+                <Notice tone="danger" icon={<CircleAlert />} title="Not enough room">
+                  {noRoom.join(" ")}
+                </Notice>
+              ) : null}
+              {sendError ? (
+                <Notice
+                  tone="danger"
+                  icon={<CircleAlert />}
+                  title={
+                    sendError instanceof ApiError && sendError.code === "insufficient_space"
+                      ? "Not enough room"
+                      : "Could not start the download"
+                  }
+                >
+                  {errorMessage(sendError)}
+                </Notice>
+              ) : null}
+            </>
           ) : (
             <p className="max-w-[60ch] text-small text-ink-muted">
               Asks the map sources how large it is. Nothing is downloaded yet.

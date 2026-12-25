@@ -96,11 +96,17 @@ holds the steps below from step 2. **Another place** goes back to the field in t
    not need, and only those are read. A press anywhere on a row ticks it.
 3. **Check size** asks the map sources how large it is; the first time, it reads Geofabrik's
    list of regions too (download.geofabrik.de). Nothing is downloaded yet. The answer, or why
-   it could not be had, is brought into view under the ticks. Geofabrik sends its largest
+   it could not be had, is brought into view under the ticks. Where the storage location it
+   would go to has no room, it says so there, under **Not enough room**, with what would be
+   needed and what is free, and **Download** waits: a source file deleted once read is
+   downloaded where nearby places are set to go (Storage), else to the default location. A
+   map source that answers with an error is said to have ("The map source (host) answered with
+   an error (HTTP 500). Try again later."). Geofabrik sends its largest
    country files (Germany's) from another server, which Outpost does not download from: for
    such a country the parts are fetched instead, each its own file, and the dialog says so.
 4. **Download · 4.1 GB**. Progress shows at the top of Offline maps and under **Downloads and
-   tasks**; you can leave the screen.
+   tasks**; you can leave the screen. Should the server still refuse (the room went while you
+   chose), the dialog says why under **Not enough room** or **Could not start the download**.
 
 A route that needs countries you have no roads for opens the same steps with those countries
 and **Routes** ticked. A layer with nothing held, in the Layers tab, opens them with its kind

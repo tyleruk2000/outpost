@@ -697,6 +697,10 @@ describe("failures", () => {
     expect(error.details.requiredBytes).toBe(required);
     expect(error.details.freeBytes).toBeGreaterThan(0);
     expect(error.details.freeBytes).toBeLessThan(required);
+    // In words, with the figures: what it needs, what is free and what Outpost keeps clear.
+    expect(error.message).toMatch(
+      /^"Internal storage" does not have enough free space for this: 8\.00 PB would be needed and .+ is free, of which Outpost keeps 256 MB clear\. Free some space, or choose another storage location\.$/,
+    );
     expect(server.requests).toHaveLength(0);
     expect(downloads(app).list()).toHaveLength(0);
   });
