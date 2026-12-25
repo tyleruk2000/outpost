@@ -188,6 +188,9 @@ describe("the condensed plain text", () => {
     const box = screen.getByLabelText("The route as plain text") as HTMLTextAreaElement;
     const lines = box.value.split("\n");
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(48);
+    // At the small text size, which follows Text size, not a fixed 13 px.
+    expect(box).toHaveClass("text-small");
+    expect(box.className).not.toMatch(/text-\[/);
     expect(lines[0]).toBe("Leatherhead to Chamonix");
     expect(box.value).toContain("A39 - Genève");
     expect(box.value).not.toMatch(/receipt/i);
