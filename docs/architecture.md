@@ -106,14 +106,16 @@ cached for a year, map fonts for a week. API JSON over 1 kB is compressed as sen
 embedding model (a worker ended after five idle minutes), reading a saved web page, and
 reading GPX (a streaming reader whose memory is bounded by the points kept) run in
 worker threads. So do the count of what each map layer holds and of an installed set of
-nearby places, and the copy of the database's log after a set is made visible
-(`core/wal-checkpoint.ts`, with SQLite's own checkpoint off on the server's connection
-meanwhile). A set of nearby places is written under its own id and held back by a row in
+nearby places, and every copy of the database's log into the database once the server is
+up (`core/wal-checkpoint.ts`: SQLite's own checkpoint is off on the server's connection; a
+timer has a worker copy the log when it holds 16 MiB not yet copied or has been quiet for
+10 s, and SQLite's own is let make the copy again only if the log keeps growing or the
+worker keeps failing). A set of nearby places is written under its own id and held back by a row in
 `reference_unpublished`; making it visible takes that row out (and puts one in for a set
 it replaces, whose records then go in turns of about 20 ms), so it costs the same for ten
 records as for half a million; its duplicate check works in pages of at most 25 ms, and
-while a set is read in or removed a worker copies the log now and then in place of the
-commits. Imported Markdown, HTML and text are converted in a child process,
+while a set is read in, checked or removed, the writing stops while a worker copies the
+log, and pauses for half of any wait for the disk over 0.1 s (at most 2 s). Imported Markdown, HTML and text are converted in a child process,
 because their memory is not bounded by file size and a worker out of heap can take the
 server with it ([security.md](security.md#files-people-upload)).
 

@@ -570,8 +570,14 @@ entry below says so where it applies; in short:
   in slices, and its removal goes in turns of about 20 ms. On a Mac, with a made-up set of
   England's size (523,614 records), the longest any step held other requests went from
   125 s (Wikidata's nuclear sites after it) and 18 s (reading it again) to under 0.2 s of
-  the server's own work, with the same records kept and the same duplicates hidden. It
-  has not been timed on the Pi since. Workers that
+  the server's own work, with the same records kept and the same duplicates hidden. On
+  the Pi's card health checks still waited up to 9.5 s, most of it while the set was
+  checked for duplicates: the server's own connection went back to copying the log
+  itself once the set was read in, and the log had grown to 2.6 GB, as small writes made
+  while a worker copied it kept it from being used from its start again. Now, once the
+  server is up, only a worker copies the log, it copies again what was written
+  meanwhile, and long writing pauses for a share of any long wait for the disk; this has
+  not been timed on the Pi yet. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost
   stopped can be tried again without fetching it, and goes with its download when removed,
