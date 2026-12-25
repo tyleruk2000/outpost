@@ -4,7 +4,8 @@
  * at 320 and 390 px wide; beside the sheet's panel on an iPad held upright; and beside the side
  * panel, short of the named buttons and above the readout, on a wide screen. Two trips: one chosen by a press
  * (Leatherhead to Chamonix, tall), and one typed, on a phone with the keyboard up as on an iPhone
- * (home to Reims, wide).
+ * (home to Reims, wide). On a phone the pressed trip has a stop added, by Reims, and is checked again, with its
+ * ends clear of the bar and nothing of it under the credits.
  *
  * Pictures are attached to the report, and kept in OUTPOST_E2E_SHOTS when it names a folder.
  */
@@ -109,6 +110,7 @@ for (const size of FORMS) {
             await press(picker.getByRole("option", { name: /^Reims/ }));
             if (size.keyboard) await keyboard(page, 0);
           } else await press(picker.getByRole("option", { name: /^Chamonix/ }));
+          // Planned again once a stop is added (below), and checked again as it is then.
           const route = (await (await planned).json()) as RoadRouteResult;
           const sheet = page.getByRole("region", { name: "Directions" });
           await expect(sheet.getByRole("heading", { name: /\d+ km/ })).toBeVisible({ timeout: 60_000 });
@@ -149,9 +151,47 @@ for (const size of FORMS) {
               (point) => point.x < clear.left || point.x > clear.right || point.y < clear.top || point.y > clear.bottom,
             );
             expect(outside.slice(0, 3), `${moment}: of ${points.length} points, in ${JSON.stringify(clear)}`).toEqual([]);
+            if (wide) return;
+            // On a phone, the marks at the ends as well as the line: neither end's mark half under the bar, and no part of
+            // the route or its end's mark under the credits over the foot of the map (outpost-x0q9, re-measured for
+            // outpost-dz4h). Half a mark is 8 px.
+            const credits = (await page.locator("[data-credits]").first().boundingBox())!;
+            const ends = [points[0]!, points.at(-1)!];
+            expect(
+              ends.filter((end) => end.y < clear.top + 8),
+              `${moment}: an end within half a mark of the bar's foot at ${clear.top}`,
+            ).toEqual([]);
+            const underCredits = points.filter((point, index) => {
+              // The line itself, or within half a mark of an end.
+              const pad = index === 0 || index === points.length - 1 ? 8 : 0;
+              return (
+                point.x > credits.x - pad &&
+                point.x < credits.x + credits.width + pad &&
+                point.y > credits.y - pad &&
+                point.y < credits.y + credits.height + pad
+              );
+            });
+            expect(underCredits.slice(0, 3), `${moment}: under the credits at ${JSON.stringify(credits)}`).toEqual([]);
           };
           await inView("planned");
-          if (!typed) return;
+          if (!typed) {
+            // A stop added on a phone fits the route again, from Leatherhead by Reims to Chamonix: its end and its start
+            // stay clear of the bar and the credits (outpost-x0q9's B11, not re-measured until outpost-dz4h).
+            if (size.form !== "phone") return;
+            await press(sheet.getByRole("button", { name: "Options" }));
+            await press(sheet.getByRole("button", { name: "Add a stop" }));
+            await press(page.getByRole("dialog", { name: "Stop 1: where?" }).getByRole("option", { name: /^Reims/ }));
+            const replanned = page.waitForResponse((response) => response.url().endsWith("/api/roads/route") && response.ok(), {
+              timeout: 60_000,
+            });
+            await press(page.getByRole("button", { name: "Done" }));
+            const viaReims = (await (await replanned).json()) as RoadRouteResult;
+            await expect(sheet.getByRole("heading", { name: /\d+ km/ })).toBeVisible({ timeout: 60_000 });
+            await expect(page.getByRole("button", { name: "Via Reims" })).toBeVisible();
+            route.geometry = viaReims.geometry;
+            await inView("stop");
+            return;
+          }
           // Back from a step on its own and the list of steps, the whole route again (a wide screen has its steps in
           // place, with no Steps page); and once it is saved.
           if (!wide) {

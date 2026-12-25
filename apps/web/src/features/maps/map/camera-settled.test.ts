@@ -140,13 +140,13 @@ describe("the map's camera settled", () => {
 
 describe("a fit", () => {
   function fitting(width: number, height: number) {
-    const { engine, map } = engineOverFakeMap();
+    const { engine, map, fire } = engineOverFakeMap();
     const canvas = Object.assign(document.createElement("canvas"), {});
     Object.defineProperty(canvas, "clientWidth", { value: width });
     Object.defineProperty(canvas, "clientHeight", { value: height });
     const fitBounds = vi.fn();
     Object.assign(map, { getCanvas: () => canvas, fitBounds });
-    return { engine, fitBounds };
+    return { engine, fitBounds, fire };
   }
   const box = [6, 45, 7, 46] as [number, number, number, number];
 
@@ -167,5 +167,29 @@ describe("a fit", () => {
     // 80 px are left between the bar and the sheet: an eighth of it (10 px) is less than a saved place's disc and ring.
     expect(padding.top).toBeGreaterThanOrEqual(120 + 16);
     expect(padding.bottom).toBeGreaterThanOrEqual(100 + 16);
+  });
+
+  it("is made again when the map changes size, until something else moves the map (outpost-dz4h)", () => {
+    const { engine, fitBounds, fire } = fitting(390, 500);
+    engine.setPadding({ top: 120, right: 0, bottom: 100, left: 0 }, false, 0, 56);
+    engine.fitBounds(box, { maxZoom: 12 });
+    // Directions' bar grows a row once a stop is added: the map is shorter, and the route is fitted into it again.
+    fire("resize");
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+    expect(fitBounds.mock.calls[1]![0]).toEqual([
+      [6, 45],
+      [7, 46],
+    ]);
+    expect(fitBounds.mock.calls[1]![1]).toMatchObject({ maxZoom: 12, animate: false });
+    // Moved by a finger, the map is the person's: a resize leaves it where they put it.
+    fire("movestart", { originalEvent: {} });
+    fire("resize");
+    expect(fitBounds).toHaveBeenCalledTimes(2);
+    // And after a fly to somewhere else.
+    engine.fitBounds(box);
+    Object.assign((engine as unknown as { map: object }).map, { flyTo: vi.fn() });
+    engine.flyTo({ lat: 45.5, lon: 6.5 });
+    fire("resize");
+    expect(fitBounds).toHaveBeenCalledTimes(3);
   });
 });

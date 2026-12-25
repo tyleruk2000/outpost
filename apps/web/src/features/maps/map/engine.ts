@@ -301,7 +301,9 @@ export class MapEngine {
     const container = map.getContainer();
 
     map.on("move", () => this.emit("move", undefined));
-    map.on("movestart", () => {
+    map.on("movestart", (event) => {
+      // Moved by a pointer, a finger or a key: what was fitted last is no longer what the person is looking at.
+      if ((event as { originalEvent?: unknown }).originalEvent) this.lastFit = null;
       container.dataset.mapIdle = "false";
       container.dataset.mapCamera = "moving";
       delete container.dataset.mapBounds;
@@ -338,6 +340,13 @@ export class MapEngine {
       }
     });
     map.on("load", () => this.flushOverlays());
+    // The map grew or shrank under a fit nobody has moved away from since: fitted again into what it now has. A stop
+    // added on a phone gives Directions' bar a third row once the route is planned, and the start lay under the bar
+    // (outpost-dz4h); a phone's keyboard, a window resized, the same.
+    map.on("resize", () => {
+      const fit = this.lastFit;
+      if (fit) this.fitBounds(fit.bbox, { ...fit.options, animate: false });
+    });
     map.on("error", (event) => {
       const error = event.error as { message?: string; status?: number } | undefined;
       // A tile that does not exist is normal: it is how the edge of a region is found.
@@ -714,6 +723,8 @@ export class MapEngine {
     }, 0);
   }
   private padding = { top: 0, right: 0, bottom: 0, left: 0 };
+  /** The last fit, while nothing has moved the map since: fitted again when the map changes size. */
+  private lastFit: { bbox: Bbox; options: Parameters<MapEngine["fitBounds"]>[1] } | null = null;
   private fitRight = 0;
   private fitEdges = { top: 0, bottom: 0 };
   /** How much of the bottom padding nothing lies over yet: room kept for a card, which a card's own height is not added to. */
@@ -730,6 +741,7 @@ export class MapEngine {
   /** `clearBottom` is how much more of the bottom of the map is covered just now, beyond the usual chrome. */
   flyTo(position: LatLon, zoom?: number, clearBottom = 0): void {
     const target = zoom === undefined ? Math.max(this.map.getZoom(), 12) : zoom;
+    this.lastFit = null;
     this.map.flyTo({ center: [position.lon, position.lat], zoom: target, padding: this.paddingWith(clearBottom), essential: false });
   }
 
@@ -798,6 +810,7 @@ export class MapEngine {
   }
 
   jumpTo(view: CameraView): void {
+    this.lastFit = null;
     this.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
   }
 
@@ -815,6 +828,7 @@ export class MapEngine {
       keepClear?: { top?: number; right?: number; bottom?: number };
     } = {},
   ): void {
+    this.lastFit = { bbox, options };
     const { left } = this.padding;
     const canvas = this.map.getCanvas();
     const keep = options.keepClear ?? {};
@@ -1114,6 +1128,7 @@ export class MapEngine {
 
   /** Slides the map so that a position is in the middle of the part in plain view, at the zoom it has. */
   panTo(position: LatLon, clearBottom = 0): void {
+    this.lastFit = null;
     this.map.panTo([position.lon, position.lat], { duration: prefersReducedMotion() ? 0 : 200, padding: this.paddingWith(clearBottom) });
   }
 
