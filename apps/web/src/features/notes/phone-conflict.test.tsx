@@ -96,4 +96,37 @@ describe("a page changed on a phone and on Outpost", () => {
     expect(patches[0]).not.toHaveProperty("baseUpdatedAt");
     await waitFor(async () => expect(await listOutbox()).toEqual([]));
   });
+
+  it("offers the choice at once on the open page when the phone's changes meet it after it opened (outpost-pyb1)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <MemoryRouter>
+            <NoteScreen id="plan" />
+          </MemoryRouter>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Meet at the bridge.")).toBeInTheDocument();
+
+    // The phone's outbox is sent while the page is open, and its changes meet the version shown here: marked, not sent.
+    const edit = await keepEdit({ noteId: "plan", title: "Field plan (from the hills)", content: textDoc("Meet at the church."), base: 1 });
+    const cache = await caches.open(OUTBOX);
+    await cache.put(
+      `/__outbox/${encodeURIComponent(edit.id)}`,
+      new Response(JSON.stringify({ ...edit, conflict: { updatedAt: SAVED_AT, title: "Field plan" } })),
+    );
+    // Any change to the outbox is told to the screens that read it (here, a check-in kept beside it).
+    const { addCheckIn } = await import("@/features/kept/outbox");
+    await addCheckIn({ author: "Ana", status: "safe", body: "", place: null });
+
+    const notice = await screen.findByText(/Changes made to this page on this \w+ while Outpost was out of reach/);
+    expect(notice).toBeInTheDocument();
+    // The text on screen is not replaced under the person: they choose when to see both.
+    expect(screen.getByText("Meet at the bridge.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Choose which version to keep" }));
+    expect(await screen.findByText("This page was changed somewhere else")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Field plan (from the hills)")).toBeInTheDocument();
+  });
 });

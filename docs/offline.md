@@ -188,7 +188,8 @@ the phone next reaches Outpost:
 - A new page becomes a new page in Notes; sending twice makes it once.
 - Changes to a kept page are saved unless the page changed at home meanwhile. Then they
   stay marked **Changed on Outpost too**, and the page offers **Keep my version** or
-  **Load the other version**.
+  **Load the other version**. If the page is open when that is found, the text on screen
+  stays as it is and the page offers **Choose which version to keep**.
 - With a household PIN set, nothing is sent until the phone is unlocked with it
   ([security.md](security.md#the-household-pin)).
 

@@ -76,6 +76,8 @@ function NoteSkeleton() {
 export function NoteScreen({ id }: { id: string }) {
   const client = useQueryClient();
   const viewed = useRef(false);
+  /** Bumped to open the page afresh on the phone's changes, when they meet it after it opened. */
+  const [opened, setOpened] = useState(0);
   const note = useQuery({
     queryKey: noteKeys.detail(id),
     queryFn: () => {
@@ -137,10 +139,11 @@ export function NoteScreen({ id }: { id: string }) {
   // The editor is made for one page in one mode; a restored page gets a fresh, editable one.
   return (
     <LoadedNote
-      key={`${id}:${note.data.note.trashedAt === null}`}
+      key={`${id}:${note.data.note.trashedAt === null}:${opened}`}
       note={note.data.note}
       reload={reload}
       phoneEdit={note.data.note.trashedAt === null ? (phoneEdit ?? undefined) : undefined}
+      onShowPhoneEdit={() => setOpened((count) => count + 1)}
     />
   );
 }
@@ -149,11 +152,14 @@ function LoadedNote({
   note,
   reload,
   phoneEdit,
+  onShowPhoneEdit,
 }: {
   note: NoteDetail;
   reload(): Promise<NoteDetail | undefined>;
   /** Held as a conflict from the start, for the person to choose; taken off the phone once they have. */
   phoneEdit?: OutboxEdit;
+  /** Opens the page afresh on `phoneEdit`, when it turned up after the page opened. */
+  onShowPhoneEdit?: () => void;
 }) {
   const client = useQueryClient();
   const actions = useNoteActions();
@@ -440,6 +446,29 @@ function LoadedNote({
             <Notice tone="info" icon={<LayoutTemplate />} title="This page is a template">
               It is kept outside your pages and offered whenever you start a new one. Changes here apply to pages made from it later, not to
               ones already made.
+            </Notice>
+          ) : null}
+
+          {phoneEdit && !held && editable && onShowPhoneEdit ? (
+            // Sent while the page was open (the server came back), and it met the version shown here. The text on screen
+            // is not swapped under the person: they choose when to see both.
+            <Notice tone="warning" icon={<TriangleAlert />} title={`Changes from this ${DEVICE} are waiting`}>
+              <p>
+                Changes made to this page on this {DEVICE} while Outpost was out of reach met the version shown here. Nothing has been
+                overwritten.
+              </p>
+              <div className="mt-3">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={async () => {
+                    await flush();
+                    onShowPhoneEdit();
+                  }}
+                >
+                  Choose which version to keep
+                </Button>
+              </div>
             </Notice>
           ) : null}
 
