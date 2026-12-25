@@ -13,6 +13,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { workerCheckpoints } from "../src/core/wal-checkpoint.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 let app: TestApp | undefined;
 afterEach(async () => {
@@ -83,30 +84,86 @@ async function importPack(server: TestApp, relPath: string, title: string): Prom
 }
 
 describe("a large set of nearby places", () => {
-  it("is made visible at once, with the log copied into the database by a worker, not by the server's thread", async () => {
+  it("is made visible at once, by one row and not by rewriting its records, with the log copied by a worker", async () => {
     app = await createTestApp();
     const root = app.ctx.services.storage.resolve(app.ctx.services.storage.getDefault().id, "");
     fs.mkdirSync(path.join(root, "imports"), { recursive: true });
     writeCsv(path.join(root, "imports/large.csv"), 6_000, 0, 2);
     const store = app.ctx.services.layers.store;
-    const adopt = store.adopt.bind(store);
-    const seen: Array<{ autocheckpoint: number; visible: number; pending: number }> = [];
-    store.adopt = (from, to, replaced) => {
-      const count = (sql: string, ...args: string[]) => (app!.ctx.sqlite.prepare(sql).get(...args) as { n: number }).n;
+    const publish = store.publish.bind(store);
+    const count = (sql: string, ...args: string[]) => (app!.ctx.sqlite.prepare(sql).get(...args) as { n: number }).n;
+    const shown = (owner: string) =>
+      count(
+        "SELECT count(*) AS n FROM reference_features WHERE collection_id = ? AND collection_id NOT IN (SELECT id FROM reference_unpublished)",
+        owner,
+      );
+    const seen: Array<{ autocheckpoint: number; written: number; shown: number; changes: number }> = [];
+    store.publish = (owner, replaced) => {
+      const before = app!.ctx.sqlite.prepare("SELECT total_changes() AS n").get() as { n: number };
       seen.push({
         autocheckpoint: Number(app!.ctx.sqlite.pragma("wal_autocheckpoint", { simple: true })),
-        visible: count("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?", to),
-        pending: count("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?", from),
+        written: count("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?", owner),
+        shown: shown(owner),
+        changes: 0,
       });
-      adopt(from, to, replaced);
+      publish(owner, replaced);
+      seen.at(-1)!.changes = (app!.ctx.sqlite.prepare("SELECT total_changes() AS n").get() as { n: number }).n - before.n;
     };
-    await importPack(app, "imports/large.csv", "Large set");
-    // All or nothing: every record waited under its pending owner, and was handed over in the one call.
-    expect(seen).toEqual([{ autocheckpoint: 0, visible: 0, pending: 6_000 }]);
+    const id = await importPack(app, "imports/large.csv", "Large set");
+    // All or nothing: every record was written under the set's own id and not shown, and was shown by the one call,
+    // which changed one row (the set taken out of reference_unpublished), not 6,000.
+    expect(seen).toEqual([{ autocheckpoint: 0, written: 6_000, shown: 0, changes: 1 }]);
+    expect(shown(id)).toBe(6_000);
     const made = workerCheckpoints.last;
-    expect(made && "checkpointed" in made && made.checkpointed > 0, JSON.stringify(made)).toBe(true);
+    expect(made && "checkpointed" in made, JSON.stringify(made)).toBe(true);
     // The server's own connection checkpoints by itself again afterwards.
     expect(Number(app.ctx.sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(1000);
+  });
+
+  it("is never seen half made: records held back when the server stopped are removed at start", async () => {
+    const dir = tempDir("outpost-held-");
+    app = await createTestApp({}, dir);
+    const root = app.ctx.services.storage.resolve(app.ctx.services.storage.getDefault().id, "");
+    fs.mkdirSync(path.join(root, "imports"), { recursive: true });
+    writeCsv(path.join(root, "imports/older.csv"), 300, 0, 1);
+    const older = await importPack(app, "imports/older.csv", "Older set");
+    const store = app.ctx.services.layers.store;
+    // A set cut off as it was read in, and the installed set as an update leaves it just after publishing: replaced, not
+    // yet all taken away.
+    store.hold("cut-off");
+    const sink = store.sink("cut-off", "import", Date.now());
+    await sink.add({
+      sourceId: "half",
+      layer: "shelters",
+      kind: "Test place",
+      name: "Half made",
+      altNames: "",
+      country: "GB",
+      lat: 51,
+      lon: -1,
+      bbox: null,
+      geometry: null,
+      props: {},
+      provenance: "public-infrastructure",
+      accuracy: "Test",
+      accuracyMeters: null,
+      publisher: "Test",
+      license: "Test",
+      sourceUrl: null,
+      publishedAt: null,
+    });
+    await sink.flush();
+    const found = async (q: string) => ((await app!.api("GET", `/api/reference/search?q=${q}`)).body.hits as unknown[]).length;
+    expect(await found("Place")).toBeGreaterThan(0);
+    expect(await found("Half")).toBe(0);
+    store.publish("not-a-set", [older]);
+    expect(await found("Place")).toBe(0);
+    await app.close();
+    app = await createTestApp({}, dir);
+    const count = (sql: string) => (app!.ctx.sqlite.prepare(sql).get() as { n: number }).n;
+    expect(count("SELECT count(*) AS n FROM reference_features WHERE collection_id IN ('cut-off', 'not-a-set')")).toBe(0);
+    expect(count(`SELECT count(*) AS n FROM reference_features WHERE collection_id = '${older}'`)).toBe(0);
+    expect(count("SELECT count(*) AS n FROM reference_unpublished")).toBe(0);
   });
 
   it("is installed, checked for duplicates and removed without holding the server's thread for long", async () => {

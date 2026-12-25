@@ -9,7 +9,7 @@ import type { FeatureProvenance, ReferenceLayerId, ReferenceLayerSummary } from 
 import type Database from "better-sqlite3";
 import { workerUrl } from "../../core/paths.ts";
 import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
-import type { PackFigures } from "./pack-figures.ts";
+import { type PackFigures, shownSql } from "./pack-figures.ts";
 
 /** A layer's counts as they are kept: providers and kinds by id, named when they are given out. */
 export interface CountedLayer {
@@ -25,7 +25,7 @@ export interface CountedLayer {
 export const SUMMARY_KEY = "layers.summary";
 const SUMMARY_VERSION = 1;
 
-const LIVE = "duplicate_of IS NULL AND collection_id NOT LIKE 'pending:%'";
+const LIVE = `duplicate_of IS NULL AND ${shownSql()}`;
 
 /** Counts every layer, in one read transaction so that every figure is of the same moment. */
 export function countLayers(db: Database.Database): CountedLayer[] {

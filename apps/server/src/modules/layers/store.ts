@@ -49,6 +49,7 @@ import {
   PACK_RECORDS_SQL,
   PACK_TEXT_SQL,
   type PackFigures,
+  shownSql,
 } from "./pack-figures.ts";
 import { countLayers, nameLayers, packFiguresInWorker } from "./summary.ts";
 import type { FeatureSink, GeoJsonGeometry, NewCountryFigure, NewFeature } from "./types.ts";
@@ -313,8 +314,21 @@ export interface ReferenceStore {
   sink(owner: string, provider: string, retrievedAt: number): FeatureSink & { flush(): Promise<void>; problems: string[]; skipped: number };
   removeRows(owner: string): Promise<number>;
   removeRowsNow(owner: string): number;
-  /** Hands the rows written under `from` to `to`, and removes those of `replaced` packs, in one transaction. */
-  adopt(from: string, to: string, replaced: string[]): void;
+  /**
+   * Keeps `owner`'s records from being shown until it is published: a set is written under its own id from the start.
+   * Removing all of its records (`removeRows`) also forgets it.
+   */
+  hold(owner: string): void;
+  /**
+   * Shows the records written under `owner` and stops showing those of the `replaced` sets, in one transaction of a few
+   * rows, however many records there are (`reference_unpublished`). The replaced sets' records are then removed by
+   * `removeRows`, in batches, as the sets are.
+   */
+  publish(owner: string, replaced: string[]): void;
+  /** Whether `owner`'s records are kept from being shown (a set being read in, or one replaced and being taken away). */
+  isHeld(owner: string): boolean;
+  /** Every owner whose records are kept from being shown. */
+  held(): string[];
   /** Marks this pack's records that describe something already held; returns how many. */
   findDuplicates(collectionId: string): Promise<number>;
   /** After a pack has gone: records that were hidden as its duplicates are looked at again. */
@@ -455,6 +469,9 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     "DELETE FROM reference_features WHERE id IN (SELECT id FROM reference_features WHERE collection_id = ? LIMIT ?)",
   );
   const deleteFigures = sqlite.prepare("DELETE FROM country_figures WHERE collection_id = ?");
+  const holdOwner = sqlite.prepare("INSERT INTO reference_unpublished (id, since) VALUES (?, ?) ON CONFLICT (id) DO NOTHING");
+  const unhold = sqlite.prepare("DELETE FROM reference_unpublished WHERE id = ?");
+  const isHeldOwner = sqlite.prepare("SELECT 1 FROM reference_unpublished WHERE id = ?");
 
   const writeBatch = sqlite.transaction(
     (owner: string, provider: string, retrievedAt: number, features: NewFeature[], figures: NewCountryFigure[]) => {
@@ -546,11 +563,12 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       if (changes < DELETE_BATCH) break;
     }
     deleteFigures.run(owner);
+    unhold.run(owner);
     return removed;
   }
 
   const filterSql = (filter: Partial<ReferenceFilter>, alias = "f"): { sql: string; args: unknown[] } => {
-    const parts = [`${alias}.duplicate_of IS NULL`, `${alias}.collection_id NOT LIKE 'pending:%'`];
+    const parts = [`${alias}.duplicate_of IS NULL`, shownSql(`${alias}.collection_id`)];
     const args: unknown[] = [];
     const list = (column: string, values: string[] | undefined) => {
       if (!values || values.length === 0) return;
@@ -625,7 +643,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     // The unary + keeps SQLite on the slice of ids, not the index of providers or of duplicates.
     const slice = sqlite.prepare(
       `SELECT id, json_extract(props, '$.wikidata') AS q FROM reference_features WHERE id >= ? AND id < ?
-       AND +provider IN ('osm', 'osm-extract') AND +collection_id NOT LIKE 'pending:%' AND +duplicate_of IS NULL
+       AND +provider IN ('osm', 'osm-extract') AND ${shownSql("+collection_id")} AND +duplicate_of IS NULL
        AND instr(props, '"wikidata"') > 0 ORDER BY id`,
     );
     for (let from = 0; last !== null && from <= last; from += LINK_SLICE) {
@@ -659,7 +677,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       geometry: string | null;
     };
     const sameRecordOf = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE provider = ? AND source_id = ? AND collection_id != ? AND collection_id NOT LIKE 'pending:%'
+      `SELECT id FROM reference_features WHERE provider = ? AND source_id = ? AND collection_id != ? AND ${shownSql("collection_id")}
        AND duplicate_of IS NULL LIMIT 1`,
     );
     // One OpenStreetMap object is the same record whether it came by Overpass or in a Geofabrik extract. Asked once a
@@ -678,11 +696,11 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       "f.id AS id, f.source_id AS sourceId, f.layer AS layer, f.kind AS kind, f.name AS name, f.publisher AS publisher, f.lat AS lat, f.lon AS lon, f.geometry AS geometry";
     const importedById = sqlite.prepare(
       `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND f.collection_id != ?
-       AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+       AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
     );
     const importedAt = sqlite.prepare(
       `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id != ?
-       AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+       AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
     );
     // And an earlier row of the same file that says the same in every way: a place listed twice in one file was drawn
     // and found twice (outpost-x0q9). Rows of one name a little apart are not taken for one: they may be two buildings.
@@ -717,7 +735,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     };
     // An OpenStreetMap object that names its Wikidata item, and the item itself.
     const byWikidata = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE provider = 'wikidata' AND source_id = ? AND collection_id NOT LIKE 'pending:%' AND duplicate_of IS NULL LIMIT 1`,
+      `SELECT id FROM reference_features WHERE provider = 'wikidata' AND source_id = ? AND ${shownSql("collection_id")} AND duplicate_of IS NULL LIMIT 1`,
     );
     // And the item to the object: the first mapped object (by id) that names it. Asked of SQLite for each item, this read
     // every mapped record's fields, as nothing indexes what they name: 0.25 s an item for a country's set on a Mac, and
@@ -725,10 +743,10 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     // pages, a slice of ids at a time with turns between; checked again when used, in case a turn changed the record.
     const linksTo = sqlite.prepare(
       `SELECT id FROM reference_features WHERE provider IN ('osm', 'osm-extract') AND json_extract(props, '$.wikidata') = ?
-       AND collection_id NOT LIKE 'pending:%' AND duplicate_of IS NULL AND id != ? LIMIT 1`,
+       AND ${shownSql("collection_id")} AND duplicate_of IS NULL AND id != ? LIMIT 1`,
     );
     const stillLinks = sqlite.prepare(
-      `SELECT id FROM reference_features WHERE id = ? AND provider IN ('osm', 'osm-extract') AND collection_id NOT LIKE 'pending:%'
+      `SELECT id FROM reference_features WHERE id = ? AND provider IN ('osm', 'osm-extract') AND ${shownSql("collection_id")}
        AND duplicate_of IS NULL`,
     );
     const linked = await mappedObjectsNaming(collectionId);
@@ -740,7 +758,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     };
     const near = sqlite.prepare(
       `SELECT f.id AS id, f.name AS name, f.lat AS lat, f.lon AS lon, f.provider AS provider, f.props AS props ${rtreeJoin}
-       WHERE ${rtreeWhere} AND f.layer = ? AND f.provider != ? AND f.collection_id != ? AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL`,
+       WHERE ${rtreeWhere} AND f.layer = ? AND f.provider != ? AND f.collection_id != ? AND ${shownSql("f.collection_id")} AND f.duplicate_of IS NULL`,
     );
     let found = 0;
     let after = 0;
@@ -893,16 +911,28 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         await yieldToEventLoop();
       }
       deleteFigures.run(owner);
+      unhold.run(owner);
       return removed;
     },
 
-    adopt(from, to, replaced) {
+    hold(owner) {
+      holdOwner.run(owner, Date.now());
+    },
+
+    publish(owner, replaced) {
       forget();
       sqlite.transaction(() => {
-        for (const old of replaced) removeRowsNow(old);
-        sqlite.prepare("UPDATE reference_features SET collection_id = ? WHERE collection_id = ?").run(to, from);
-        sqlite.prepare("UPDATE country_figures SET collection_id = ? WHERE collection_id = ?").run(to, from);
+        for (const old of replaced) holdOwner.run(old, Date.now());
+        unhold.run(owner);
       })();
+    },
+
+    isHeld(owner) {
+      return isHeldOwner.get(owner) !== undefined;
+    },
+
+    held() {
+      return (sqlite.prepare("SELECT id FROM reference_unpublished").all() as Array<{ id: string }>).map((row) => row.id);
     },
 
     findDuplicates,
@@ -922,7 +952,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         )
         .run();
       forget();
-      for (const { owner } of orphans) if (!owner.startsWith("pending:")) await findDuplicates(owner);
+      for (const { owner } of orphans) if (!store.isHeld(owner)) await findDuplicates(owner);
     },
 
     async repairImportDuplicates(signal) {
@@ -965,7 +995,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       // What came back may still be the same as a record of another source, by the test of today.
       for (const pack of touched) {
         if (signal?.aborted) break;
-        if (!pack.startsWith("pending:")) released -= await findDuplicates(pack);
+        if (!store.isHeld(pack)) released -= await findDuplicates(pack);
       }
       forget();
       return released;
@@ -1111,14 +1141,14 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
 
     detail(id, packs) {
       const row = prepared(`SELECT ${COLUMNS} FROM reference_features f WHERE f.id = ?`).get(id) as FeatureRow | undefined;
-      if (!row || row.collectionId.startsWith("pending:")) return null;
+      if (!row || store.isHeld(row.collectionId)) return null;
       const primary =
         row.duplicateOf !== null
           ? ((prepared(`SELECT ${COLUMNS} FROM reference_features f WHERE f.id = ?`).get(row.duplicateOf) as FeatureRow | undefined) ?? row)
           : row;
       const others = (
         prepared(`SELECT ${COLUMNS} FROM reference_features f WHERE f.duplicate_of = ? ORDER BY f.id`).all(primary.id) as FeatureRow[]
-      ).filter((other) => !other.collectionId.startsWith("pending:"));
+      ).filter((other) => !store.isHeld(other.collectionId));
       const h = prepared("SELECT * FROM historical_records WHERE feature_id = ?").get(primary.id) as Record<string, unknown> | undefined;
       let historical: HistoricalRecordDto | null = null;
       if (h) {
@@ -1253,7 +1283,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       const rows = prepared(
         `SELECT id, country, indicator, value, value_text AS valueText, unit, year, source_title AS sourceTitle, publisher,
              published_at AS publishedAt, url, page, license, notes, collection_id AS packId
-           FROM country_figures WHERE collection_id NOT LIKE 'pending:%' ${country ? "AND country = ?" : ""} ORDER BY country, indicator, year`,
+           FROM country_figures WHERE ${shownSql("collection_id")} ${country ? "AND country = ?" : ""} ORDER BY country, indicator, year`,
       ).all(...(country ? [country] : [])) as CountryFigureDto[];
       return rows;
     },
@@ -1321,7 +1351,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     },
 
     historical({ recordType, limit, offset }) {
-      const where = `f.duplicate_of IS NULL AND f.collection_id NOT LIKE 'pending:%' ${recordType ? "AND h.record_type = ?" : ""}`;
+      const where = `f.duplicate_of IS NULL AND ${shownSql("f.collection_id")} ${recordType ? "AND h.record_type = ?" : ""}`;
       const args = recordType ? [recordType] : [];
       const from =
         "FROM historical_records h JOIN reference_features f ON f.id = h.feature_id LEFT JOIN documents d ON d.id = h.library_document_id";

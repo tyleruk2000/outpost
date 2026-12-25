@@ -1583,6 +1583,20 @@ export const referenceFeatures = sqliteTable(
 );
 
 /**
+ * Sets of reference features whose records are in the database but not shown: a set still
+ * being read in, written under its own id from the start, and a set it replaces, while its
+ * records are taken away. Publishing a set is one row taken out of this table (and a row
+ * put in for each set it replaces), not a change to each of its records, so that a
+ * country's set of half a million is shown whole or not at all without holding the server
+ * (outpost-g1h3). Rows of a set still listed here at start are removed.
+ */
+export const referenceUnpublished = sqliteTable("reference_unpublished", {
+  /** The set's id: the `collection_id` of its records. */
+  id: text("id").primaryKey(),
+  since: integer("since").notNull(),
+});
+
+/**
  * What a historical record says beyond its place: one row for each feature in the
  * "historical" layer. `recordType` keeps apart an actual historical target list, a
  * historical assessment of likely targets and an author's speculation; it is required.

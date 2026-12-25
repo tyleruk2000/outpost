@@ -68,6 +68,7 @@ const GROUPS: Record<Exclude<DatabaseGroupId, "other">, string[]> = {
     "reference_features_fts_idx",
     "historical_records",
     "country_figures",
+    "reference_unpublished",
   ],
   radio: [
     "repeaters",

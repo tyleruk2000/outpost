@@ -9,6 +9,12 @@
 import type { ReferenceLayerId } from "@outpost/shared";
 import type Database from "better-sqlite3";
 
+/**
+ * A test that a record's set is shown: not a set still being read in, nor one replaced and being taken away, both listed
+ * in `reference_unpublished` (db/schema.ts).
+ */
+export const shownSql = (column = "collection_id") => `${column} NOT IN (SELECT id FROM reference_unpublished)`;
+
 /** The characters a record's text takes, counting its name twice (once more in the search index). */
 const TEXT = `length(source_id) + length(kind) + 2 * (length(name) + length(alt_names)) + coalesce(length(geometry), 0)
   + length(props) + length(accuracy) + length(publisher) + length(license) + coalesce(length(source_url), 0)`;

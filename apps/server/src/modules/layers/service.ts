@@ -3,10 +3,11 @@
  * what arrives as packs (collections of kind "dataset"), imports files people bring, and
  * answers the map.
  *
- * A pack is installed in one way whatever its source: rows are written under a
- * temporary owner while the file is read; only when all of it was read is the pack
- * recorded, the rows handed to it and any pack it replaces removed, in one transaction.
- * An interrupted or failed install leaves the installed pack as it was.
+ * A pack is installed in one way whatever its source: rows are written under the pack's
+ * own id, held back from being shown, while the file is read; only when all of it was read
+ * is the pack recorded and published, which shows its rows and stops showing those of any
+ * pack it replaces in one transaction of a few rows; the replaced pack's rows are then
+ * removed in batches. An interrupted or failed install leaves the installed pack as it was.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -361,7 +362,6 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     };
     const { collection, meta: packMeta } = await ingest({
       adapter,
-      owner: `pending:import-${newId()}`,
       meta,
       title: input.title,
       filePath,
@@ -434,7 +434,6 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       problems,
     } = await ingest({
       adapter: "import",
-      owner: `pending:import-${newId()}`,
       meta,
       title: input.title,
       filePath: opened.readPath,
@@ -452,7 +451,6 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
   /** Reads a file into a pack: the one way every pack is installed. */
   async function ingest(input: {
     adapter: ReferenceAdapter | "import";
-    owner: string;
     meta: ReferenceMeta;
     title: string;
     filePath: string;
@@ -471,8 +469,10 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     const retrievedAt = Date.now();
     const providerId =
       input.adapter === "import" ? (input.meta.format === "osm-pbf" ? "osm-extract" : "import") : input.adapter.provider.id;
-    store.removeRowsNow(input.owner);
-    const sink = store.sink(input.owner, providerId, retrievedAt);
+    // Written under the pack's own id from the start, and not shown until it is published (store.publish).
+    const owner = newId();
+    store.hold(owner);
+    const sink = store.sink(owner, providerId, retrievedAt);
     const meta: ReferenceMeta = { ...input.meta };
     if (providerId === "worldpop") {
       meta.options = { ...meta.options, sidecar: population.sidecarKey(input.locationId, input.relPath) };
@@ -500,13 +500,34 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
         );
       }
     } catch (error) {
-      await store.removeRows(input.owner);
+      await store.removeRows(owner);
       if (error instanceof PermanentJobError && sink.problems.length > 0 && !error.message.includes("first reasons")) {
         throw new PermanentJobError(`${error.message} ${sink.problems.slice(0, 3).join(" ")}`);
       }
       throw error;
     }
+    try {
+      return await publish(input, { owner, meta, sink, result, retrievedAt, providerId });
+    } catch (error) {
+      // Not published: its records go, and the installed pack is as it was.
+      if (store.isHeld(owner)) await store.removeRows(owner);
+      throw error;
+    }
+  }
 
+  /** Records a read pack, shows it in place of any it replaces, and checks it for duplicates. */
+  async function publish(
+    input: Parameters<typeof ingest>[0],
+    read: {
+      owner: string;
+      meta: ReferenceMeta;
+      sink: ReturnType<ReferenceStore["sink"]>;
+      result: ReadResult;
+      retrievedAt: number;
+      providerId: string;
+    },
+  ): Promise<{ collection: CollectionRow; meta: PackMeta; duplicates: number; skipped: number; problems: string[] }> {
+    const { owner, meta, sink, result, retrievedAt, providerId } = read;
     const replaced = replacedBy(meta);
     const provider = PROVIDERS.find((entry) => entry.id === providerId) ?? importProvider;
     // Only the places read out are kept: the extract gives way to a short record of what it was, deleted once the pack is in.
@@ -571,6 +592,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     };
     const firstPublisher = input.adapter === "import" ? (meta.options?.publisher ?? AS_IN_FILE) : provider.publisher;
     const collection = await collections.create({
+      id: owner,
       kind: "dataset",
       title: input.title,
       description:
@@ -588,9 +610,11 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       ...(kept.sha256 ? { sha256: kept.sha256 } : {}),
       meta: { dataset: "reference", reference: packMeta } as CollectionMeta,
     });
-    // Made visible in one transaction, all or nothing. Its log (173 MB for England's set) is copied into the database by a
-    // worker afterwards, not by this thread as the transaction commits (core/wal-checkpoint.ts).
-    await withCheckpointApart(ctx.sqlite, databaseFile, () => store.adopt(input.owner, collection.id, replaced));
+    // Shown all at once, in place of the packs it replaces, by a transaction of a few rows whatever its size: rewriting
+    // each record's owner held the server's thread 1.2 s on a Mac for England's set, and removing the pack it replaced
+    // in the same transaction about 30 s (outpost-g1h3). The replaced packs' records go below, in batches, as the packs
+    // are removed. Any log the reading left is copied into the database by a worker (core/wal-checkpoint.ts).
+    await withCheckpointApart(ctx.sqlite, databaseFile, () => store.publish(owner, replaced));
     if (placesOnly && !input.countryFile) await fs.promises.rm(input.filePath, { force: true });
     const duplicates = await store.findDuplicates(collection.id);
     for (const old of replaced) {
@@ -619,7 +643,6 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
         : null;
     const { collection } = await ingest({
       adapter,
-      owner: `pending:${download.id}`,
       meta,
       title: meta.title,
       filePath,
@@ -645,14 +668,26 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     changed();
   });
 
-  // Rows whose pack is gone (removed while the server was down, or an install cut off) are cleared at start.
+  // Rows whose pack is gone (removed while the server was down), or that were never shown (an install cut off before it
+  // was published, a replaced pack's not yet all taken away), are cleared at start.
   const known = new Set(installedPacks().map(({ row }) => row.id));
+  const held = new Set(store.held());
   let cleared = false;
   for (const owner of store.owners())
-    if (!known.has(owner)) {
+    if (!known.has(owner) || held.has(owner)) {
       store.removeRowsNow(owner);
       cleared = true;
     }
+  for (const owner of held) store.removeRowsNow(owner);
+  // "Erase everything" removes every pack, and their records with them; what is left of this table is only the note of
+  // sets that have no records (one being read in keeps its note until it is published or given up).
+  ctx.personal.register({
+    key: "layers.unpublished",
+    eraseAll() {
+      for (const owner of store.held()) if (!store.owners().includes(owner)) store.removeRowsNow(owner);
+      return {};
+    },
+  });
   if (cleared) {
     counted = null;
     writeKept(ctx.sqlite, null);
@@ -985,7 +1020,6 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       const { md5: _md5, ...meta } = input.reference;
       const { collection, meta: packMeta } = await ingest({
         adapter,
-        owner: `pending:country-file-${newId()}`,
         meta,
         title: input.reference.title,
         filePath: input.filePath,

@@ -429,9 +429,11 @@ describe("downloaded packs", () => {
     );
     const after = await packs();
     expect(after.find((entry) => entry.id === before.id)).toMatchObject({ records: 2 });
-    expect(app.ctx.sqlite.prepare("SELECT count(*) AS n FROM reference_features WHERE collection_id LIKE 'pending:%'").get()).toEqual({
-      n: 0,
-    });
+    // Nothing of the failed read is left: no records held back from being shown, nor any of a set that is not installed.
+    expect(app.ctx.sqlite.prepare("SELECT count(*) AS n FROM reference_unpublished").get()).toEqual({ n: 0 });
+    expect(
+      app.ctx.sqlite.prepare("SELECT count(*) AS n FROM reference_features WHERE collection_id NOT IN (SELECT id FROM collections)").get(),
+    ).toEqual({ n: 0 });
   });
 
   it("replaces a pack whole when its update is in, deleting the old downloaded file", async () => {

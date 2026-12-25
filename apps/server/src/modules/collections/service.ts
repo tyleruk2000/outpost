@@ -25,6 +25,8 @@ export type CollectionKind = CollectionRow["kind"];
 export type CollectionStatus = CollectionRow["status"];
 
 export interface CreateCollection {
+  /** Given when what belongs to the collection is written under its id before it is created (a set of nearby places). */
+  id?: string;
   kind: CollectionKind;
   title: string;
   locationId: string;
@@ -220,7 +222,7 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
       if (taken) throw conflict("That file already belongs to an installed collection.");
 
       const now = Date.now();
-      const id = newId();
+      const id = input.id ?? newId();
       db.insert(collections)
         .values({
           id,

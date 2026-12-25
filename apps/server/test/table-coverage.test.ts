@@ -219,6 +219,11 @@ const TABLES: Record<string, Decision> = {
   reference_features_rtree: { group: "maps", drive: true },
   historical_records: { group: "maps", drive: true },
   country_figures: { group: "maps", drive: true },
+  reference_unpublished: {
+    group: "maps",
+    notRestored: "A set still being read in, or being taken away, when the backup was made: its records are removed at start.",
+    drive: true,
+  },
   network_devices: { group: "other", drive: true },
   network_scans: { group: "other", drive: true },
   game_saves: { group: "other", drive: true },
