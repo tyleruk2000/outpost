@@ -181,6 +181,15 @@ describe("the Weather and hazards screen", () => {
     expect(posted).toEqual([]);
   });
 
+  it("says beside Update now why it cannot be pressed yet", async () => {
+    show({});
+    await screen.findByRole("heading", { name: "Choose a place for forecasts" });
+    const button = screen.getByRole("button", { name: "Update now" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("Nothing to update yet: choose a place first.");
+    expect(screen.getByText("Nothing to update yet: choose a place first.")).toBeVisible();
+  });
+
   it("says once that a place is needed, and offers no units before there is anything to show in them", async () => {
     show({});
     expect(await screen.findByRole("heading", { name: "Choose a place for forecasts" })).toBeInTheDocument();

@@ -179,6 +179,7 @@ export default function WeatherPage() {
       places: data?.places.length ?? 0,
     });
   const liveKinds = kindsFor(weather.data);
+  const nothingToUpdate = weather.data !== undefined && liveKinds.length === 0;
   const uk = plan.country === "GB";
   const ukPlace = places.some((candidate) => candidate.country === "GB");
   // What is opened most first: what the weather will do and what is warned of, then levels and the barometer read on
@@ -287,16 +288,25 @@ export default function WeatherPage() {
         title="Weather and hazards"
         description="Forecasts, warnings, flood warnings and river levels fetched when you press, and kept here for when there is no connection. Each says how old it is."
         actions={
-          <Button
-            size="lg"
-            variant="primary"
-            loading={update.isPending}
-            onClick={() => runUpdate(liveKinds)}
-            disabled={!weather.data || liveKinds.length === 0}
-          >
-            <RefreshCw />
-            Update now
-          </Button>
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              size="lg"
+              variant="primary"
+              loading={update.isPending}
+              onClick={() => runUpdate(liveKinds)}
+              disabled={!weather.data || liveKinds.length === 0}
+              aria-describedby={nothingToUpdate ? "update-now-why" : undefined}
+            >
+              <RefreshCw />
+              Update now
+            </Button>
+            {/* Greyed out with no reason beside it, the reason was only further down the screen. */}
+            {nothingToUpdate ? (
+              <p id="update-now-why" className="text-small text-ink-muted">
+                Nothing to update yet: choose a place first.
+              </p>
+            ) : null}
+          </div>
         }
       />
 
