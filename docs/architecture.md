@@ -107,15 +107,26 @@ embedding model (a worker ended after five idle minutes), reading a saved web pa
 reading GPX (a streaming reader whose memory is bounded by the points kept) run in
 worker threads. So do the count of what each map layer holds and of an installed set of
 nearby places, and every copy of the database's log into the database once the server is
-up (`core/wal-checkpoint.ts`: SQLite's own checkpoint is off on the server's connection; a
-timer has a worker copy the log when it holds 16 MiB not yet copied or has been quiet for
-10 s, and SQLite's own is let make the copy again only if the log keeps growing or the
-worker keeps failing). A set of nearby places is written under its own id and held back by a row in
+up (`core/wal-checkpoint.ts`: SQLite's own checkpoint is off on the server's connection and
+is never turned back on; a timer has a worker copy the log when it holds 16 MiB not yet
+copied or has been quiet for 10 s. When two copies do not catch up, because more was
+written during each, the worker asks the server's thread to hold back its own writes:
+taken between two turns of the event loop, so no write of its own is under way, long work
+then waits at its next turn and a job's progress and a download's figures are kept to be
+written after, while the worker copies the rest and lets them go on. That takes no lock a
+writer needs, so a write made all the same is never kept waiting; a log over
+`journal_size_limit` is cut back to nothing in that moment. A log past 32,768 pages is
+warned of and copied the same way). A set of nearby places is written under its own id and held back by a row in
 `reference_unpublished`; making it visible takes that row out (and puts one in for a set
 it replaces, whose records then go in turns of about 20 ms), so it costs the same for ten
-records as for half a million; its duplicate check works in pages of at most 25 ms, and
-while a set is read in, checked or removed, the writing stops while a worker copies the
-log, and pauses for half of any wait for the disk over 0.1 s (at most 2 s). Imported Markdown, HTML and text are converted in a child process,
+records as for half a million. Its duplicate check is read in a worker on a read-only
+connection (`modules/layers/duplicates.ts`), a page of about 100 ms at a time, the marks a
+page makes noted in a temp table that its later questions leave out; the server's thread
+writes each page's marks, each only if both records are still shown and not hidden, and
+reads here only should the worker fail. The hidden records looked over after a set is
+removed are read there too. While a set is read in, checked or removed, the writing stops
+while a worker copies the log, and pauses for half of any wait for the disk over 0.1 s (at
+most 2 s). Imported Markdown, HTML and text are converted in a child process,
 because their memory is not bounded by file size and a worker out of heap can take the
 server with it ([security.md](security.md#files-people-upload)).
 

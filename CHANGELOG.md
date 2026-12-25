@@ -602,10 +602,17 @@ entry below says so where it applies; in short:
   the Pi's card health checks still waited up to 9.5 s, most of it while the set was
   checked for duplicates: the server's own connection went back to copying the log
   itself once the set was read in, and the log had grown to 2.6 GB, as small writes made
-  while a worker copied it kept it from being used from its start again. Now, once the
+  while a worker copied it kept it from being used from its start again. Once the
   server is up, only a worker copies the log, it copies again what was written
-  meanwhile, and long writing pauses for a share of any long wait for the disk; this has
-  not been timed on the Pi yet. Workers that
+  meanwhile, and long writing pauses for a share of any long wait for the disk. Timed on
+  the Pi, waits over 1.5 s fell from 163 to 18 and no health check failed during the
+  install, but each copy took seconds and a job's progress written meanwhile still kept
+  the log from its start; when removal began, SQLite's own checkpoint, let back on as a
+  safety net, held the server 50 s. Now a copy that cannot catch up has the server hold
+  back its own long writing and progress for a moment while the worker finishes it, a
+  long log is cut back to nothing there, and SQLite's own checkpoint is never turned back
+  on. The duplicate check's reads moved to a worker as well; the server only writes what
+  each page found. Neither has been timed on the Pi yet. Workers that
   read documents, scans, web pages and imports are given what the limit leaves, and say
   so in words when it is too little. A download whose file was in place when Outpost
   stopped can be tried again without fetching it, and goes with its download when removed,
