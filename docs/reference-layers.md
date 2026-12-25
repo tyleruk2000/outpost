@@ -43,8 +43,9 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
   last row of the search bar's results ("Find in layers: …", with what was typed), puts a
   field in the bar at the top with the records it finds in rows under it, nearest home (or
   the middle of the map) first. The record chosen opens its card in the sheet at the foot;
-  closing the card (Back, or its ✕) gives the same rows back, scrolled as they were, to look at the next one;
-  ✕ in the bar ends it. On a wider screen the search is in the Layers tab.
+  closing the card (Back, or its ✕) gives the same rows back, scrolled as they were, to
+  look at the next one; ✕ in the bar ends it. On a wider screen the search is in the
+  Layers tab.
 - **A press on a record** opens its card: kind, class, source, dates, licence, accuracy,
   and every field the source gives.
 - **Maps → Offline maps** (also from Storage): the one place layer data is managed. Open a
