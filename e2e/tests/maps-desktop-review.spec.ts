@@ -4,7 +4,7 @@
  * readout and the buttons share the room at 200% text, and so on. Each test failed on the build the review was made of.
  */
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { api, expect, test } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_PANEL, openLayers, takeUpTool } from "./maps-phone";
 import { mapAtRest } from "./settled";
@@ -27,6 +27,14 @@ test.afterAll(async ({ browser }) => {
   const page = await browser.newPage();
   await removeTestMaps(page, maps);
   await page.close();
+});
+
+/** The places the tests below save. Other specs on this server count the saved places, so these go, pass or fail. */
+const SAVED = ["Keyboard cairn", "Toast cairn"];
+test.afterEach(async ({ page }) => {
+  // Through `api`, which sends the header the server asks of every change: a bare fetch's DELETE is refused, unseen.
+  const { markers } = await api<{ markers: { id: string; name: string }[] }>(page, "GET", "/api/maps/markers");
+  for (const marker of markers.filter((one) => SAVED.includes(one.name))) await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
 });
 
 /** Makes the root font this many pixels before anything is drawn: 32 is 200% text. */
@@ -211,12 +219,6 @@ test.describe("Saving a place from the keyboard at 1440 by 900", () => {
     await expect(page.getByText("“Keyboard cairn” is saved to your places.")).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     await expect(page.locator(":focus")).toContainText("Keyboard cairn");
-    const made = await page.evaluate(
-      async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[],
-    );
-    for (const marker of made.filter((one) => one.name === "Keyboard cairn")) {
-      await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
-    }
   });
 });
 
@@ -240,12 +242,6 @@ test.describe("A message on Maps at 1440 by 900", () => {
     const box = (await toast.boundingBox())!;
     const foot = (await page.locator("[data-map-footer]").boundingBox())!;
     expect(box.y + box.height, "the message's foot against the top of the readout and credits").toBeLessThanOrEqual(foot.y);
-    const made = await page.evaluate(
-      async () => (await (await fetch("/api/maps/markers")).json()).markers as { id: string; name: string }[],
-    );
-    for (const marker of made.filter((one) => one.name === "Toast cairn")) {
-      await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
-    }
   });
 });
 
