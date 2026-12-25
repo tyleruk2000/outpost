@@ -5,6 +5,7 @@
  */
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { steady } from "./settled";
 
 /** What lies over the focused control's middle, if it is not the control: a bar, or nothing. */
 const coveredBy = (page: Page) =>
@@ -74,9 +75,10 @@ test("a link to a place in Settings lands right under the phone's top bar", asyn
     await page.goto(`/settings#${id}`);
     const heading = page.locator(`#${id}-title`);
     await expect(heading).toBeVisible();
-    // The screen holds the place for a moment while the sections above it fill in.
-    // Kept: no signal says when every section above has filled in; not replaced, as no change here was run to prove it.
-    await page.waitForTimeout(1200);
+    // The screen holds the place while the sections above it fill in: every section drawn (the skeleton at the foot,
+    // aria-busy, stands for those still waiting), none of them still a skeleton, and the section come to rest.
+    await expect(page.locator('#content [aria-busy="true"], #content .skeleton')).toHaveCount(0);
+    await steady(page.locator(`section#${id}`));
     const bar = await page.locator("header.sticky").boundingBox();
     const box = await page.locator(`section#${id}`).boundingBox();
     const gap = box!.y - (bar!.y + bar!.height);

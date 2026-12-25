@@ -1,5 +1,6 @@
 import path from "node:path";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { motionOver, steady } from "./settled";
 
 test.describe("the shell", () => {
   test("opens on Home with every asset served locally and a strict content policy", { tag: "@smoke" }, async ({ page }) => {
@@ -210,9 +211,11 @@ test("on a 13-inch laptop the screen in view is shown clear of the sidebar's fad
     await page.goto(screen);
     const lit = page.locator('aside[aria-label="Main"] nav [aria-current="page"]').first();
     await expect(lit).toBeInViewport();
-    // The tree arrives a moment after the screen and the sidebar looks again, so it is let settle.
-    // Kept: no signal says when the sidebar has looked again after the tree arrived; not replaced, as no change here was run to prove it.
-    await page.waitForTimeout(1600);
+    // The tree of pages arrives a moment after the screen (its skeleton is aria-busy until then) and the sidebar looks
+    // again: the lit row is where it comes to rest once the tree is drawn, and the fade has finished fading.
+    await expect(page.locator('aside[aria-label="Main"] [aria-busy="true"]')).toHaveCount(0);
+    await steady(lit);
+    await motionOver(page);
     const fade = page.locator('aside[aria-label="Main"] [data-more-below]');
     if ((await fade.count()) === 0) continue;
     const litBox = (await lit.boundingBox())!;

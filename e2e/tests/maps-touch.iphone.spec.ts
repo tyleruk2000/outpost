@@ -227,11 +227,19 @@ test.describe("Other lists of suggestions by touch", () => {
   });
 });
 
-/** A tab of its own, whose page can be put in the background as switching tabs does. */
-async function openTab(context: BrowserContext, path: string): Promise<Page> {
+/**
+ * A tab of its own, whose page can be put in the background as switching tabs does. With `streaming`, once its live
+ * stream is open too: the stream is what holds one of the six connections WebKit gives a server, and the tab has done
+ * its starting work once the server has answered it.
+ */
+async function openTab(context: BrowserContext, path: string, streaming = false): Promise<Page> {
   const tab = await context.newPage();
+  const stream = streaming
+    ? tab.waitForResponse((response) => new URL(response.url()).pathname === "/api/events", { timeout: 30_000 })
+    : null;
   await tab.goto(path, { waitUntil: "domcontentloaded" });
   await tab.getByRole("button", { name: "Quick search" }).waitFor({ timeout: 30_000 });
+  await stream;
   return tab;
 }
 
@@ -255,9 +263,7 @@ test("with six tabs open, five behind, the sixth still searches", async ({ page 
   });
   const behind: Page[] = [];
   for (const path of ["/", "/library", "/notes", "/search", "/maps/data"]) {
-    const tab = await openTab(context, path);
-    // Kept: no signal says when a tab has done its starting work before it is put away; not replaced, as no change here was run to prove it.
-    await tab.waitForTimeout(500);
+    const tab = await openTab(context, path, true);
     await tab.evaluate(() => (window as unknown as { putAway: (away: boolean) => void }).putAway(true));
     behind.push(tab);
   }
