@@ -447,6 +447,15 @@ word).
   burn question, which the main set holds too). Patterns only: the fixture library has no
   grades for them and no test reads them. Run with `--queries what-to-do.json`. They are
   development questions. On the Raspberry Pi that day: nDCG@5 0.555, success@3 64%.
+- `scripts/search-eval/blind-c.json` (set "blind-c"): 40 questions written on 19 December
+  2026 by an agent that had seen neither the ranking code nor any earlier question set,
+  graded by patterns only (no fixture grades), added on 20 December 2026
+  to be measured once on the Pi before any tuning against it. Measured once, that day, live on
+  the Raspberry Pi after its update to `ffc1f48b`, by `scripts/search-eval.mjs` as the server
+  ranks (one run, search by meaning on): nDCG@5 0.868, success@3 88%, against 0.829 and 93%
+  for the main set of 165 tuned questions measured the same way that day. That one run is
+  its blind result; a later run is not blind if anything was changed with its questions or
+  results in view.
 - `--record file` keeps, beside the candidates, the server's own list for each question, its
   results by words alone (`mode=keyword`, with the prior this checkout works out for each)
   and by meaning alone (`mode=semantic`); `--replay file` then also puts each question in the
