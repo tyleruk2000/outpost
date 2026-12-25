@@ -37,6 +37,7 @@ import { PlanHouseholdLine } from "./household-line";
 import { TemplateLicences } from "./licences";
 import { CommsSection, NotesSection, PlacesSection, PowerSection, WhereSection } from "./more-sections";
 import { ContactsSection, PeopleSection } from "./people-section";
+import { PlanMissing, planMissing } from "./plan-missing";
 import { StepsSection } from "./steps-section";
 import { SuppliesSection } from "./supplies-section";
 import { REVIEW_CHOICES } from "./words";
@@ -283,6 +284,7 @@ export default function EmergencyPlanPage() {
       </Page>
     );
   }
+  if (response.isError && planMissing(response.error)) return <PlanMissing />;
   if (response.isError || !draft || !response.data) {
     return (
       <Page width="reading">
@@ -310,7 +312,7 @@ export default function EmergencyPlanPage() {
           <>
             <span className="block">{planCaveat(draft.emergencyNumber)}</span>
             <span className="mt-1 block text-small" aria-live="polite">
-              {STATE_WORDS[state]} Last opened {before.current?.at ? timeAgo(before.current.at) : "never before"}; changed{" "}
+              {STATE_WORDS[state]} {before.current?.at ? `Last opened ${timeAgo(before.current.at)}` : "Not opened before"}; changed{" "}
               {timeAgo(plan.updatedAt)}.
             </span>
           </>

@@ -17,6 +17,7 @@ import { KeepPlanSection } from "@/features/kept/keep-plan";
 import { plural } from "@/lib/utils";
 import { usePlan, usePlanAction, useTick } from "./data";
 import { PlanHouseholdLine } from "./household-line";
+import { PlanMissing, planMissing } from "./plan-missing";
 import { PlanInUse, stateLine } from "./use-view";
 import { HomeWarningLine } from "./warning-line";
 
@@ -42,6 +43,7 @@ export default function UsePlanPage() {
       </Page>
     );
   }
+  if (response.isError && planMissing(response.error)) return <PlanMissing />;
   if (response.isError || !response.data) {
     return (
       <Page width="reading">

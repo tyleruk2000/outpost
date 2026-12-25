@@ -20,6 +20,7 @@ import { formatShortDate, plural } from "@/lib/utils";
 import type { CardPaper } from "./cards";
 import { usePlan } from "./data";
 import { fridgeDocument, grabDocument, walletDocument } from "./kit-cards";
+import { PlanMissing, planMissing } from "./plan-missing";
 import { type Readable, readableOf } from "./printable";
 
 type Kind = "wallet" | "fridge" | "grab";
@@ -134,6 +135,7 @@ export default function CardsPage() {
     grab: "What to take if leaving: the plan's supplies, with the amount for the household and a box to tick for each.",
   };
 
+  if (response.isError && planMissing(response.error)) return <PlanMissing />;
   return (
     <Page width="reading">
       <PageHeader

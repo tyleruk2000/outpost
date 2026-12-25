@@ -15,6 +15,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { timeAgo } from "@/lib/utils";
 import { usePlan, usePlanAction } from "./data";
 import { PlanHouseholdLine } from "./household-line";
+import { PlanMissing, planMissing } from "./plan-missing";
 import { type ReadNumber, readableOf } from "./printable";
 
 function Dial({ number }: { number: ReadNumber }) {
@@ -60,6 +61,7 @@ export default function ReadPlanPage() {
       </Page>
     );
   }
+  if (response.isError && planMissing(response.error)) return <PlanMissing />;
   if (response.isError || !response.data || !readable) {
     return (
       <Page width="reading">

@@ -378,7 +378,9 @@ describe("a plan", () => {
     expect(await screen.findByText(/Last opened 3 days ago/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Make a copy" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Power cut (copy)" })).toBeInTheDocument();
-    expect(screen.getByText(/Last opened never before/)).toBeInTheDocument();
+    // Never opened: said in words that read, not "Last opened never before".
+    expect(screen.getByText(/Not opened before; changed /)).toBeInTheDocument();
+    expect(screen.queryByText(/Last opened/)).not.toBeInTheDocument();
   });
 
   it("links a person's own number from Contacts, without offering to type a number it would not keep", async () => {
@@ -584,7 +586,7 @@ describe("a plan to read", () => {
   });
 
   it("says what failed, with a way to try again", async () => {
-    serve({});
+    serve({ "/api/emergency-plans/p1": () => new Response("{}", { status: 500 }) });
     show("/prepare/plans/p1/read", <ReadPlanPage />, "/prepare/plans/:id/read");
     expect(await screen.findByRole("button", { name: /Try again/ })).toBeInTheDocument();
   });
@@ -994,5 +996,23 @@ describe("plans for a household", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Power cut" })).toBeInTheDocument();
     expect(screen.queryByTestId("plan-household")).toBeNull();
     expect(screen.queryByTestId("for-household")).toBeNull();
+  });
+});
+
+describe("a plan that is not here", () => {
+  // A deleted plan, an old link or a bookmark: the server says 404 (the stand-in answers so for anything it has not been given).
+  it.each([
+    ["the plan", "/prepare/plans/gone", <PlanPage key="plan" />, "/prepare/plans/:id"],
+    ["Use now", "/prepare/plans/gone/use", <UsePlanPage key="use" />, "/prepare/plans/:id/use"],
+    ["reading it", "/prepare/plans/gone/read", <ReadPlanPage key="read" />, "/prepare/plans/:id/read"],
+    ["its cards", "/prepare/plans/gone/cards", <CardsPage key="cards" />, "/prepare/plans/:id/cards"],
+  ])("says so with a way on, and offers no Try again that cannot work (%s)", async (_what, path, element, route) => {
+    serve({ "/api/households": ONE_HOUSEHOLD });
+    show(path, element, route);
+    expect(await screen.findByRole("heading", { level: 1, name: "This plan is not here any more" })).toBeInTheDocument();
+    expect(screen.getByText(/It may have been deleted, or the address may be mistyped/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All emergency plans" })).toHaveAttribute("href", "/prepare/plans");
+    expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
   });
 });
