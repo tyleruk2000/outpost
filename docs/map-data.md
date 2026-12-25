@@ -365,11 +365,9 @@ browser, with routes and places, for when it cannot reach the server. See
   optional add-on, above.
 - **Surveyed contours**, crags, scree and spot heights.
 - **Recording in the background**: only while the screen is on and Outpost is in front.
-- **Measured radio coverage**: line of sight is geometry, and the radio range is an
-  estimate from published models, not yet checked against real contacts (see
-  [map-sun-and-radio.md](map-sun-and-radio.md#estimated-radio-range-from-a-point)).
 - **Measured radio coverage**: the estimated radio range is a signal-strength estimate from
-  the terrain, the installed map and the radio's usual figures, not a measurement
+  the terrain, the installed map and the radio's usual figures, not a measurement and not
+  yet checked against real contacts
   ([map-sun-and-radio.md](map-sun-and-radio.md#estimated-radio-range-from-a-point)); line of
   sight between two points is geometry alone.
 - **A place's time zone, moonrise and moonset.**
