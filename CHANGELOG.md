@@ -515,7 +515,9 @@ entry below says so where it applies; in short:
   a move never replaces a file already there. A document move a power cut stops after its
   copy is in place finishes at the next start.
   **Storage → Manage and clean up** shows space by kind and location. "Erase everything"
-  needs a typed phrase and offers a backup first.
+  needs a typed phrase and offers a backup first. A supply or plan it could not remove is
+  found by search again at its next change, without a restart (it was not until Outpost
+  restarted), and the vectors held in memory for search by meaning go with it.
 - **The database in plain words**: its size and what is in it, a quick or full check, and
   **Reclaim unused space**.
 - **Backups.** One file holding the database, attachments and extracted text. A restore

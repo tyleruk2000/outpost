@@ -656,20 +656,23 @@ export function createSearchService(ctx: AppContext): SearchService {
     syncKind(kind, entities) {
       const given = synced.get(kind) ?? new Map<string, string>();
       synced.set(kind, given);
+      // What the index holds now, not what it was last given: rows can go by other means (Erase everything's
+      // `eraseAllBut`), and an item whose row went is written again even when it is unchanged.
+      const held = new Set(sqlite.prepare("SELECT entity_id FROM search_entities WHERE kind = ?").pluck().all(kind) as string[]);
       const seen = new Set<string>();
       for (const entity of entities) {
         seen.add(entity.entityId);
         const fingerprint = JSON.stringify(entity);
-        if (given.get(entity.entityId) === fingerprint) continue;
+        if (given.get(entity.entityId) === fingerprint && held.has(entity.entityId)) continue;
         service.upsert(entity);
         given.set(entity.entityId, fingerprint);
       }
-      const held = sqlite.prepare("SELECT entity_id FROM search_entities WHERE kind = ?").pluck().all(kind) as string[];
       for (const entityId of held) {
         if (seen.has(entityId)) continue;
         service.remove(kind, entityId);
-        given.delete(entityId);
       }
+      // And nothing is remembered of an item that is gone, however it went.
+      for (const entityId of given.keys()) if (!seen.has(entityId)) given.delete(entityId);
     },
 
     remove(kind, entityId) {

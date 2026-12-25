@@ -49,7 +49,7 @@ export interface VectorIndex {
   /**
    * Deletes every stored vector, whatever model it was made by: those of a model nobody
    * recorded after `removeModel` for each that was, or all of them for "erase
-   * everything". Answers how many went. What is held in memory is not let go here.
+   * everything". Answers how many went. The matrix held in memory goes with them.
    */
   forgetStored(): number;
   /**
@@ -244,7 +244,11 @@ export function createFlatVectorIndex(sqlite: Sqlite): VectorIndex {
 
     total: () => (sqlite.prepare("SELECT count(*) AS n FROM embeddings").get() as { n: number }).n,
 
-    forgetStored: () => sqlite.prepare("DELETE FROM embeddings").run().changes,
+    forgetStored() {
+      // Not left to the next search's count to notice: its memory is given back now, and nothing erased is held.
+      letGo();
+      return sqlite.prepare("DELETE FROM embeddings").run().changes;
+    },
 
     renumbered(moves) {
       if (!held) return;
