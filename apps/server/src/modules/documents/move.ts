@@ -123,6 +123,18 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
         await fs.promises.rmdir(path.dirname(source)).catch(() => {});
       };
 
+      /** Takes away the folders from `folder` up to and including `outermost`, each only while it is empty. */
+      const removeEmptyFolders = async (folder: string, outermost: string) => {
+        for (let at = folder; ; at = path.dirname(at)) {
+          const removed = await fs.promises.rmdir(at).then(
+            () => true,
+            () => false,
+          );
+          if (!removed) return;
+          if (at === outermost || path.dirname(at) === at) return;
+        }
+      };
+
       for (const row of rows) {
         signal.throwIfAborted();
         progress({ current: done, total, message: `Moving ${row.title}` });
@@ -152,6 +164,8 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
         let madePartial = false;
         // The copy this move put at the destination, by its identity, until the record points at it.
         let placed: { dev: bigint; ino: bigint } | undefined;
+        // The outermost folder this move made on the way to the copy, if any: taken away again, while empty, when the copy is.
+        let madeFolder: string | undefined;
         try {
           if (await entryExists(destination)) {
             const ours = placing?.id === row.id && placing.relPath === row.relPath && placing.sha256 === row.sha256;
@@ -177,7 +191,7 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
           const original = (await openRegularFile(source)).handle;
           let fd: number;
           try {
-            await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+            madeFolder = await fs.promises.mkdir(path.dirname(destination), { recursive: true });
             // Created afresh (O_EXCL): never written through an existing file or a link.
             fd = await openFile(partial, "wx").catch(async (error: NodeJS.ErrnoException) => {
               if (error.code !== "EEXIST") throw error;
@@ -248,10 +262,16 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
             const now = await fs.promises.lstat(destination, { bigint: true }).catch(() => undefined);
             if (now && now.dev === placed.dev && now.ino === placed.ino) await fs.promises.rm(destination, { force: true });
           }
+          if (madeFolder) await removeEmptyFolders(path.dirname(destination), madeFolder);
           if (placing?.id === row.id) note(undefined);
           if (signal.aborted) throw error;
           done = before + row.sizeBytes;
           const code = (error as NodeJS.ErrnoException).code;
+          if (locationOf(row.id) === undefined) {
+            // Deleted from the library while it was being moved (outpost-hxty): nothing is left to move.
+            left.push({ title: row.title, reason: "It was deleted while it was being moved." });
+            continue;
+          }
           left.push({
             title: row.title,
             reason:

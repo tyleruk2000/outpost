@@ -526,7 +526,9 @@ entry below says so where it applies; in short:
 - **Moving and cleaning up.** Collections and documents are copied, flushed to the drive,
   read back from the drive or share itself and checked before the original is deleted, and
   a move never replaces a file already there. A document move a power cut stops after its
-  copy is in place finishes at the next start.
+  copy is in place finishes at the next start. A document deleted while it is being moved
+  takes the move's copy, and the folder the move made for it, with it; a file the person
+  put at that name stays.
   **Storage → Manage and clean up** shows space by kind and location. "Erase everything"
   needs a typed phrase and offers a backup first. A supply or plan it could not remove stays
   findable (it was lost from search until Outpost restarted), and the vectors held in memory for search by meaning go with it.

@@ -370,21 +370,36 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
         if (job.state === "queued" || job.state === "running" || job.state === "paused") ctx.jobs.cancel(job.id);
       }
       if (!forget) {
-        // Never deleted through a link that leads out of the storage locations.
-        const file = await storage.resolveChecked(location.id, row.relPath);
-        // Only the folder Outpost made for this document goes with it. A file that
-        // was relocated somewhere else leaves its surroundings alone.
-        const ownFolder = `documents/${row.id}`;
-        const folder = row.relPath.startsWith(`${ownFolder}/`) ? await storage.resolveChecked(location.id, ownFolder) : null;
-        try {
-          await fs.promises.rm(file, { force: true });
-          if (folder) await fs.promises.rm(folder, { recursive: true, force: true });
-        } catch (error) {
-          throw new AppError(
-            "storage_unavailable",
-            `The file of "${row.title}" could not be deleted from "${location.name}" (${messageOf(error)}). Check that the drive is writable and try again. Nothing was removed.`,
-            { locationId: location.id },
-          );
+        const deleteFileAt = async (at: { locationId: string; relPath: string }) => {
+          const where = storage.get(at.locationId);
+          // Never deleted through a link that leads out of the storage locations.
+          const file = await storage.resolveChecked(where.id, at.relPath);
+          // Only the folder Outpost made for this document goes with it. A file that
+          // was relocated somewhere else leaves its surroundings alone.
+          const ownFolder = `documents/${row.id}`;
+          const folder = at.relPath.startsWith(`${ownFolder}/`) ? await storage.resolveChecked(where.id, ownFolder) : null;
+          try {
+            await fs.promises.rm(file, { force: true });
+            if (folder) await fs.promises.rm(folder, { recursive: true, force: true });
+          } catch (error) {
+            throw new AppError(
+              "storage_unavailable",
+              `The file of "${row.title}" could not be deleted from "${where.name}" (${messageOf(error)}). Check that the drive is writable and try again. Nothing was removed.`,
+              { locationId: where.id },
+            );
+          }
+        };
+        let deleted = { locationId: row.locationId, relPath: row.relPath };
+        await deleteFileAt(deleted);
+        // A move that was copying this document may have pointed its record at the copy while the file was
+        // being deleted (outpost-hxty): the document's file is then the copy, and it goes as well. Only a
+        // file the record names is removed; a move changes the record once, so this settles at once.
+        for (let round = 0; round < 3; round += 1) {
+          const now = findRow(id);
+          if (!now || (now.locationId === deleted.locationId && now.relPath === deleted.relPath)) break;
+          deleted = { locationId: now.locationId, relPath: now.relPath };
+          if (!storage.isAvailable(deleted.locationId)) break;
+          await deleteFileAt(deleted);
         }
       }
       const tagIds = tagIdsOf(id);

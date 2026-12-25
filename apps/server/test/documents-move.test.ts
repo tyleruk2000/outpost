@@ -179,6 +179,65 @@ describe("moving documents between storage locations", () => {
     expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).toBe(first.locationId);
   });
 
+  it("removes its own copy, and the folder it made for it, when the document is deleted while it is being copied", async () => {
+    const original = app.ctx.services.documents.absolutePath(first.id);
+    const destination = path.join(ssd.path, first.relPath);
+    // Deleted from the library while the move is reading its copy back.
+    const open = storageRead.open;
+    let removed: Promise<unknown> | undefined;
+    vi.spyOn(storageRead, "open").mockImplementation(async (file: string) => {
+      if (!removed && file.endsWith(MOVE_PART)) removed = app.ctx.services.documents.remove(first.id);
+      return open(file);
+    });
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    await removed;
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.result).toMatchObject({ moved: 0, left: [{ title: "Tide tables", reason: "It was deleted while it was being moved." }] });
+    expect(fs.existsSync(original)).toBe(false);
+    expect(fs.existsSync(destination)).toBe(false);
+    expect(fs.existsSync(`${destination}${MOVE_PART}`)).toBe(false);
+    expect(fs.existsSync(path.dirname(destination))).toBe(false);
+    expect((await app.api("GET", `/api/documents/${first.id}`)).status).toBe(404);
+  });
+
+  it("removes its own copy when the document is deleted while the record is being pointed at it", async () => {
+    const destination = path.join(ssd.path, first.relPath);
+    // The deletion starts just before the record is pointed at the copy, and finishes after.
+    const relocate = app.ctx.services.documents.relocate;
+    let removed: Promise<unknown> | undefined;
+    vi.spyOn(app.ctx.services.documents, "relocate").mockImplementation(async (...args) => {
+      removed = app.ctx.services.documents.remove(first.id);
+      return relocate(...args);
+    });
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    await removed?.catch(() => {});
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.state).toBe("succeeded");
+    expect((await app.api("GET", `/api/documents/${first.id}`)).status).toBe(404);
+    expect(fs.existsSync(destination)).toBe(false);
+    expect(fs.existsSync(path.dirname(destination))).toBe(false);
+  });
+
+  it("never removes a file the person put at the destination after the document was deleted", async () => {
+    const destination = path.join(ssd.path, first.relPath);
+    const open = storageRead.open;
+    let removed: Promise<unknown> | undefined;
+    vi.spyOn(storageRead, "open").mockImplementation(async (file: string) => {
+      if (!removed && file.endsWith(MOVE_PART)) {
+        // The document goes, and the person puts a file of their own at the name the copy would take.
+        removed = app.ctx.services.documents.remove(first.id).then(() => fs.writeFileSync(destination, "my own notes"));
+        await removed;
+      }
+      return open(file);
+    });
+    await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    expect(fs.readFileSync(destination, "utf8")).toBe("my own notes");
+    expect(fs.existsSync(`${destination}${MOVE_PART}`)).toBe(false);
+  });
+
   it("says when what is in the way is a copy of the document itself, and still neither uses nor removes it", async () => {
     const destination = path.join(ssd.path, first.relPath);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
