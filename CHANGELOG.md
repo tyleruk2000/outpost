@@ -455,7 +455,6 @@ entry below says so where it applies; in short:
   of reach the app is read-only and says so, except that kept pages can be edited and
   sync back, asking when both sides changed. A reverse proxy's 502, 503 or 504 counts as
   the server out of reach.
-  sync back, asking when both sides changed.
 - **Nothing being written is lost when the server comes back.** A check-in or page half
   written on Write, or a kept page being edited, keeps its screen and asks "Carry on here,
   or open the full app"; what is typed on Write is kept on the phone as a draft.
