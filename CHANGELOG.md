@@ -234,7 +234,9 @@ entry below says so where it applies; in short:
 - **Your own places and routes.** Saved places with sixteen icons, routes with elevation
   profiles, measuring, markers, and GPX import and export; coordinates include British
   National Grid and Maidenhead locators. A track can be recorded as you walk; it runs
-  only while the screen is on.
+  only while the screen is on, goes on when you leave Maps (closing the tab asks first),
+  and holds back a fix that jumps further than 70 m/s could go until the next one
+  confirms it.
 - **Directions by road.** Routes are built on your computer from a country's
   OpenStreetMap source file, downloaded or one of your own, and planned as soon as both
   ends are known, with stops. A damaged source file can have only its damaged part
@@ -287,7 +289,7 @@ entry below says so where it applies; in short:
   the map and a sheet, and each tool (Directions, Measure, Line of sight, Print, Draw a
   route, Save a place) has a bar and sheet of its own. **Back** closes the last thing
   opened rather than leaving Maps, and a place or route being changed is asked about
-  before anything puts it away.
+  before anything puts it away. Downloading an area is **Keep a map of…** everywhere.
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
@@ -414,7 +416,8 @@ entry below says so where it applies; in short:
 - **The app opens out of reach** and can go on the Home Screen (HTTPS needed). **Keep on
   this phone** holds notes, routes, saved places, a map area and an emergency plan. Out
   of reach the app is read-only and says so, except that kept pages can be edited and
-  sync back, asking when both sides changed.
+  sync back, asking when both sides changed. A reverse proxy's 502, 503 or 504 counts as
+  the server out of reach.
 
 **Storage, backups and portable drives**
 

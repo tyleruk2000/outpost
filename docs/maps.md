@@ -57,7 +57,8 @@ foot. Quick search is the first row of **More** in the bar of screens.
   its bar with **This map view** / **Anywhere** under it; its sheet says that it asks the
   internet before anything is asked ([map-routes.md](map-routes.md#finding-a-known-route)).
 - **The sheet** is the Maps list. Lowered, it shows its handle, **Nearest** and
-  **Directions**. Raised, it lists **Places** (saved places), **Routes**
+  **Directions**. Drag the handle, or flick it: a quick flick up or down goes to the next
+  height that way, however short the flick. Raised, it lists **Places** (saved places), **Routes**
   ([map-routes.md](map-routes.md) and [road routes](road-routes.md)) and **Sun**
   ([Sunrise and sunset](map-sun-and-radio.md#sunrise-and-sunset)), each a page with **← Maps** at its top, and
   under them your favourite places, nearest first.
@@ -65,10 +66,16 @@ foot. Quick search is the first row of **More** in the bar of screens.
   by search or linked to) opens its card: **Directions**, **Edit** (the place as a task, below),
   **Move** (with the cross) and its star. A saved route has **Show all of it** and **Details**; a saved road route **Plan
   it again** and **Details**. A place found by search has **Save this place** and
-  **Directions to here**. Close the card to have the sheet back.
+  **Directions to here**; one found by its coordinates, or dropped on the map, is titled
+  **Position**, with its coordinates once under it to copy. Close the card to have the sheet back.
+- **The menu at a point** (a long press on a phone, a right-click on a computer) stays open
+  when the finger is lifted: nothing in it is chosen until it is tapped. In landscape it
+  scrolls inside the map.
 - **Back** (the phone's Back button, or a swipe from the left edge on an iPhone) closes the
   last thing you opened on Maps (the picker, a task, a card, a page of the sheet, the Layers
-  or Tools sheet) rather than leaving Maps; with nothing open it leaves Maps as before. A
+  or Tools sheet, Record a track, Print, Estimated radio range) rather than leaving Maps;
+  with nothing open it leaves Maps as before. During a recording Back folds its card, then
+  leaves Maps with the recording still running ([map-routes.md](map-routes.md)). A
   place with a change not saved asks first, as ✕ does; **Keep editing** keeps it, and Back
   asks again. Forward does not bring back what Back closed. After a reload, Back leaves Maps.
 

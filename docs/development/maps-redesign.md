@@ -233,7 +233,9 @@ straight under the bar, over the map.
   place's form take none.
 - **The cross** is put away while a task's sheet has the whole room.
 - **Keep a map of…** is taken up on Maps (Offline maps in the Layers sheet, the first-use
-  card). The Map data screen keeps its Keep a map dialog: it is not the map. Draw an area
+  card). It is the one phrase for downloading an area (outpost-1f3k): the wizard is **Keep a
+  map**, Offline's button **Keep a map of this view**; "Add a place" was too near "Save a
+  place". The first-use card, once closed, stays closed on that device. The Map data screen keeps its Keep a map dialog: it is not the map. Draw an area
   hands over to drawing the area on the map, as before; Import a file opens the import on Map
   data. A town found gives two rows, the part of its country and the whole country. Reading
   Geofabrik's list of parts is left on Map data.
@@ -346,6 +348,9 @@ saved route's page stays, as a saved road route's Details).
   gains **Rename**.
 - **Back**: opening a task, a card, a page in the sheet or the picker adds a history entry;
   Back (and an edge swipe on iOS) undoes the last of these rather than leaving Maps.
+  Record a track's card, Print and Estimated radio range are things opened like the rest
+  (outpost-zt8d); a recording is app-wide, so Back folds its card and then leaves Maps with
+  it running, and closing the tab asks first (`beforeunload`).
 - **Press the map to move the cross**: while choosing on the map, a press moves the map so
   the cross is on the pressed point.
 - **Results ranked from the start**: in the picker for To and for stops, saved places and
