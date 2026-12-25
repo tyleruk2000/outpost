@@ -60,11 +60,12 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
       );
       await press(panel.getByRole("button", { name: "Save", exact: true }));
       savedId = ((await (await saving).json()) as { id: string }).id;
-      await expect(panel.getByText(`Saved as “${from} to ${to}”, with its directions.`)).toBeVisible();
+      // A walk with a stop keeps it in its name, as a drive does (outpost-lgr9).
+      await expect(panel.getByText(`Saved as “${from} to ${to}, via ${via}”, with its directions.`)).toBeVisible();
       await press(panel.getByRole("button", { name: "End directions" }));
     }
     // Opened again from Saved routes: as planned, nothing asked of the streets.
-    const saveName = `${from} to ${to}`;
+    const saveName = `${from} to ${to}, via ${via}`;
     // They are on the Routes page, under its list: of the sheet on a phone, of the panel on a wide screen.
     if (touch) await openSheetPage(page, "Routes");
     else await openPanelPage(page, "Routes");
@@ -90,7 +91,8 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     const downloading = page.waitForEvent("download");
     await press(page.getByRole("button", { name: "Save GPX" }));
     const download = await downloading;
-    expect(download.suggestedFilename()).toBe(`${saveName}.gpx`);
+    // The file is named after the route, with what a file name cannot hold (the comma before "via") left out (gpx.ts).
+    expect(download.suggestedFilename()).toBe(`${from} to ${to} via ${via}.gpx`);
     const gpx = fs.readFileSync((await download.path())!, "utf8");
     expect(gpx).toContain('<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">');
     expect(gpx).toContain(`<name>Start: ${from}</name>`);
@@ -157,7 +159,7 @@ async function planAndSaveOnPhone(page: Page, ends: { from: string; via: string;
   const saving = page.waitForResponse((response) => response.url().endsWith("/api/roads/routes") && response.request().method() === "POST");
   await sheet.getByRole("button", { name: "Save" }).tap();
   const id = ((await (await saving).json()) as { id: string }).id;
-  await expect(sheet.getByText(`Saved as “${ends.from} to ${ends.to}”, with its directions.`)).toBeVisible();
+  await expect(sheet.getByText(`Saved as “${ends.from} to ${ends.to}, via ${ends.via}”, with its directions.`)).toBeVisible();
   await page.getByRole("button", { name: "End directions" }).tap();
   return id;
 }
