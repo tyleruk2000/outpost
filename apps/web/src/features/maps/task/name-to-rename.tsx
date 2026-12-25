@@ -89,9 +89,17 @@ export function NameToRename({
 }) {
   const [editing, setEditing] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
+  // The keyboard back on the name once it is drawn again: after the commit, not a frame on, which a slow render can
+  // outlast, leaving the keyboard on the page.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (editing || !refocus.current) return;
+    refocus.current = false;
+    back.current?.focus();
+  }, [editing]);
   const stop = () => {
+    refocus.current = true;
     setEditing(false);
-    requestAnimationFrame(() => back.current?.focus());
   };
 
   if (editing) {

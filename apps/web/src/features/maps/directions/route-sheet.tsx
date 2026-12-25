@@ -354,9 +354,17 @@ function SavedLine({ saved, onRenamed }: { saved: { id: string; name: string; al
   const rename = useRenameRoadRoute();
   const [renaming, setRenaming] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  // The keyboard back on Rename once it is drawn again: after the commit, not a frame on, which a slow render (a
+  // phone under load) can outlast, leaving the keyboard on the page.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (renaming || !refocus.current) return;
+    refocus.current = false;
+    button.current?.focus();
+  }, [renaming]);
   const stop = () => {
+    refocus.current = true;
     setRenaming(false);
-    requestAnimationFrame(() => button.current?.focus());
   };
   if (renaming) {
     return (
