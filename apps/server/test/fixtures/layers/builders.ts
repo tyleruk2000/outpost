@@ -274,6 +274,16 @@ export function buildPbf(data: {
   /** The box the file says it covers, [west, south, east, north], as Geofabrik's extracts say theirs in the header. */
   bbox?: [number, number, number, number];
 }): Buffer {
+  return Buffer.concat([
+    pbfHeaderBlob(data),
+    pbfDataBlob({ nodes: data.nodes }),
+    pbfDataBlob({ ways: data.ways }),
+    pbfDataBlob({ relations: data.relations }),
+  ]);
+}
+
+/** A PBF file's header blob, for a file written a block at a time (`pbfDataBlob`). */
+export function pbfHeaderBlob(data: { timestamp?: number; features?: string[]; bbox?: [number, number, number, number] }): Buffer {
   const header = new Writer();
   if (data.bbox) {
     // HeaderBBox: left, right, top, bottom, in billionths of a degree.
@@ -282,7 +292,14 @@ export function buildPbf(data: {
   }
   for (const feature of data.features ?? ["OsmSchema-V0.6", "DenseNodes"]) header.field(4, Buffer.from(feature, "utf8"));
   if (data.timestamp) header.uint(32, data.timestamp);
+  return blob("OSMHeader", header.buffer());
+}
 
+/**
+ * One data blob of a PBF file: the nodes given (dense), else the ways, else the relations. A large file is many of
+ * these, nodes first, as osmium writes them (8,000 objects to a block).
+ */
+export function pbfDataBlob(data: { nodes?: PbfNode[]; ways?: PbfWay[]; relations?: PbfRelation[] }): Buffer {
   const block = (fill: (group: Writer, string: (text: string) => number) => void): Buffer => {
     const strings = [""];
     const index = new Map<string, number>();
@@ -300,90 +317,105 @@ export function buildPbf(data: {
     return new Writer().field(1, table.bytes).field(2, group.bytes).uint(17, 100).buffer();
   };
 
-  const nodes = block((group, string) => {
-    const dense = new Writer();
-    dense.packed(
-      1,
-      data.nodes.map((node) => node.id),
-      true,
-      true,
+  if (data.nodes) {
+    const nodes = data.nodes;
+    return blob(
+      "OSMData",
+      block((group, string) => {
+        const dense = new Writer();
+        dense.packed(
+          1,
+          nodes.map((node) => node.id),
+          true,
+          true,
+        );
+        dense.packed(
+          8,
+          nodes.map((node) => Math.round(node.lat * 1e7)),
+          true,
+          true,
+        );
+        dense.packed(
+          9,
+          nodes.map((node) => Math.round(node.lon * 1e7)),
+          true,
+          true,
+        );
+        const keysVals: number[] = [];
+        for (const node of nodes) {
+          for (const [key, value] of Object.entries(node.tags ?? {})) keysVals.push(string(key), string(value));
+          keysVals.push(0);
+        }
+        dense.packed(10, keysVals, false, false);
+        group.field(2, dense.bytes);
+      }),
     );
-    dense.packed(
-      8,
-      data.nodes.map((node) => Math.round(node.lat * 1e7)),
-      true,
-      true,
+  }
+  if (data.ways) {
+    const ways = data.ways;
+    return blob(
+      "OSMData",
+      block((group, string) => {
+        for (const way of ways) {
+          const w = new Writer().uint(1, way.id);
+          const tags = Object.entries(way.tags ?? {});
+          w.packed(
+            2,
+            tags.map(([key]) => string(key)),
+            false,
+            false,
+          );
+          w.packed(
+            3,
+            tags.map(([, value]) => string(value)),
+            false,
+            false,
+          );
+          w.packed(8, way.refs, true, true);
+          group.field(3, w.bytes);
+        }
+      }),
     );
-    dense.packed(
-      9,
-      data.nodes.map((node) => Math.round(node.lon * 1e7)),
-      true,
-      true,
-    );
-    const keysVals: number[] = [];
-    for (const node of data.nodes) {
-      for (const [key, value] of Object.entries(node.tags ?? {})) keysVals.push(string(key), string(value));
-      keysVals.push(0);
-    }
-    dense.packed(10, keysVals, false, false);
-    group.field(2, dense.bytes);
-  });
-  const ways = block((group, string) => {
-    for (const way of data.ways) {
-      const w = new Writer().uint(1, way.id);
-      const tags = Object.entries(way.tags ?? {});
-      w.packed(
-        2,
-        tags.map(([key]) => string(key)),
-        false,
-        false,
-      );
-      w.packed(
-        3,
-        tags.map(([, value]) => string(value)),
-        false,
-        false,
-      );
-      w.packed(8, way.refs, true, true);
-      group.field(3, w.bytes);
-    }
-  });
-  const relations = block((group, string) => {
-    for (const relation of data.relations) {
-      const r = new Writer().uint(1, relation.id);
-      const tags = Object.entries(relation.tags ?? {});
-      r.packed(
-        2,
-        tags.map(([key]) => string(key)),
-        false,
-        false,
-      );
-      r.packed(
-        3,
-        tags.map(([, value]) => string(value)),
-        false,
-        false,
-      );
-      r.packed(
-        8,
-        relation.members.map((member) => string(member.role)),
-        false,
-        false,
-      );
-      r.packed(
-        9,
-        relation.members.map((member) => member.ref),
-        true,
-        true,
-      );
-      r.packed(
-        10,
-        relation.members.map(() => 1),
-        false,
-        false,
-      );
-      group.field(4, r.bytes);
-    }
-  });
-  return Buffer.concat([blob("OSMHeader", header.buffer()), blob("OSMData", nodes), blob("OSMData", ways), blob("OSMData", relations)]);
+  }
+  const relations = data.relations ?? [];
+  return blob(
+    "OSMData",
+    block((group, string) => {
+      for (const relation of relations) {
+        const r = new Writer().uint(1, relation.id);
+        const tags = Object.entries(relation.tags ?? {});
+        r.packed(
+          2,
+          tags.map(([key]) => string(key)),
+          false,
+          false,
+        );
+        r.packed(
+          3,
+          tags.map(([, value]) => string(value)),
+          false,
+          false,
+        );
+        r.packed(
+          8,
+          relation.members.map((member) => string(member.role)),
+          false,
+          false,
+        );
+        r.packed(
+          9,
+          relation.members.map((member) => member.ref),
+          true,
+          true,
+        );
+        r.packed(
+          10,
+          relation.members.map(() => 1),
+          false,
+          false,
+        );
+        group.field(4, r.bytes);
+      }
+    }),
+  );
 }
