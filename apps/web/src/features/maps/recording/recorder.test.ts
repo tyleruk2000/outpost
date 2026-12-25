@@ -167,6 +167,14 @@ function world(
       });
       await settle();
     },
+    /** The device hands over a reading it made that many seconds ago, as the first one after a reload often is. */
+    async atOld(north: number, secondsAgo: number) {
+      onPosition?.({
+        coords: { latitude: 54.46 + north * 0.0001, longitude: -3.09, accuracy: 4, altitude: null, altitudeAccuracy: null },
+        timestamp: now - secondsAgo * 1000,
+      });
+      await settle();
+    },
     async geolocationError(code: number) {
       onError?.({ code });
       await settle();
@@ -730,6 +738,20 @@ describe("the device's clock set back during a recording (outpost-ebcu)", () => 
     // The points' times still go forwards.
     const times = (w.store.rows.get(w.state().id!) ?? []).map((point) => point.time);
     expect([...times].sort((a, b) => a - b)).toEqual(times);
+  });
+
+  it("does not take an old reading handed over again for a new one", async () => {
+    const w = world();
+    await w.recorder.start();
+    await walk(w, 3);
+    // Timed when the last point was, ten seconds ago: the device's clock has not moved back, the reading is old.
+    await w.atOld(8, 10);
+    expect(w.state().totals.points).toBe(3);
+    // Even one made a moment ago: it is timed before the last point while the clock is past it.
+    await w.wait(1);
+    await w.atOld(9, 11.5);
+    expect(w.state().totals.points).toBe(3);
+    expect(w.state().lastFix).toMatchObject({ refusal: "out-of-order" });
   });
 
   it("where the browser has no steady clock, says why the positions are not being recorded", async () => {

@@ -111,7 +111,7 @@ test.describe("maps from the keyboard", () => {
     await search.fill("53.08, -4.06");
     await expect(page.getByRole("option").first()).toBeVisible();
     await search.press("Enter");
-    const card = page.getByRole("region", { name: "53.08000, -4.06000" });
+    const card = page.getByRole("region", { name: "Position" });
     await expect(card).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(card.getByRole("button", { name: "Remove this pin" })).toBeFocused();

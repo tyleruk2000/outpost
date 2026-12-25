@@ -412,7 +412,10 @@ export class Recorder {
     // The fix's own time is the device's clock too: set back a little (within what fixTime believes), it would still be
     // earlier than the last point. The steady clock says it is not.
     const last = this.tally.last;
-    if (this.env.monotonic && last && time <= last.time && steady > last.time) time = steady;
+    // Only while the device's clock itself is behind the last point. A reading timed at or before the last point while
+    // the clock is past it is an old one handed over again (the first after a reload is often the very one last kept):
+    // an old position, not a clock set back, and it stays refused as out of order.
+    if (this.env.monotonic && last && time <= last.time && steady > last.time && now <= last.time) time = steady;
     const fix: Fix = {
       lat: coords.latitude,
       lon: coords.longitude,
