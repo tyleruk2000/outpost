@@ -108,7 +108,8 @@ Fresnel zone should be clear. The ray runs from aerial top to aerial top.
 
 Press and hold the map and choose **Estimated radio range from here**: where a radio there
 would reach, shaded by strength, a dashed magenta circle at the usual reach, grey rings at 10, 25,
-50 and 100 km out to the first beyond the furthest reach, and the card's usual and furthest
+50 and 100 km out to the first beyond the furthest reach (each with its distance written along
+it wherever it is on screen), and the card's usual and furthest
 distances ("Usually reaches about 4 km; furthest 31 km to the north-east"). The usual reach is
 how far out at least half of all directions are still within reach; the furthest is one
 direction, often a single hilltop. With **Line of sight only** the circle is the typical range,

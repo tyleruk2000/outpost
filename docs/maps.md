@@ -33,6 +33,7 @@ foot. Quick search is the first row of **More** in the bar of screens.
   or, for a task, a bar and a sheet of its own (below).
 - **Credits.** On a phone the map's credits are one line with **N more**; where a task's sheet
   leaves only a strip of map they fold to one word, **Credits**, which opens them all.
+  Several imported files drawn at once share one credit, "Imported files: …".
 - **A task** (Directions, Save a place and a place's Edit or Move, Measure, Draw a route,
   Line of sight, Print, Find in layers, Keep a map of…, Find a route) has its own bar across the top in place of the search
   bar, with ✕ on its leading edge to leave it, and its own sheet at the foot in place of
@@ -113,7 +114,9 @@ from here**, **Draw a route from here**, **Directions from here**, **Directions 
 **Sun times here**, **Estimated radio range from here** and
 **Copy coordinates** (and **Move** on a saved place).
 
-From the keyboard, the point is the cross at the centre of the map. Tab to the map, move it
+From the keyboard, the point is the cross at the centre of the map. On a wide screen with the
+panel open, the first Tab on Maps (after **Skip to content**) is **Skip to the map**, which
+puts the keyboard on the map past the panel. Tab to the map, move it
 with the arrow keys (plus and minus zoom), then press **Shift F10** (or the menu key) for the
 same menu at the centre; the arrow keys, Home and End move in it, Enter chooses, and Tab or
 Escape closes it. While measuring, **Enter** adds the centre as the next point; with

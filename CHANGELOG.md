@@ -282,7 +282,8 @@ entry below says so where it applies; in short:
   gentler ways where that costs little, and Directions shows the climb and the steepest
   stretch. Hills in the build have not yet been run against a real Valhalla. On a
   Raspberry Pi 5 the heights for the United Kingdom took about 7 minutes and 2.2 GB (the
-  screen now says so before the button; it said 27), but the build tried with them failed:
+  screen now says so before the button, one time for the whole build with the heights
+  counted in; it said 27, as a second time beside the build's), but the build tried with them failed:
   it worked on a NAS over SMB, where Valhalla could not save its boundaries database.
   With that database kept on the streets' own disk, a second try (24 December 2026)
   passed the boundaries and stopped in the tiles stage: Valhalla renames a file over one
@@ -324,7 +325,9 @@ entry below says so where it applies; in short:
   set's. Beside
   repeaters' ranges only the point's is shaded, so that its colours mean what its key
   says; theirs are left as outlines, which the ranges' key then shows as an edge, and
-  each circle is named, its distance with whose it is.
+  each circle is named, its distance with whose it is. A ring's distance is written along
+  it wherever it is on screen, not once at its top, where on a phone it fell under the
+  keys or off the map.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
   with scale bars, north, a grid, credits and optional magnetic north. The notes on what
   is drawn and the credits are measured first and the map takes the rest of the page;
@@ -351,7 +354,11 @@ entry below says so where it applies; in short:
   a point's range is fitted below the keys too. Measure's button that forgets the points
   is **Start again**, as in Directions and Line of sight. After a rename (a route just
   saved in Directions, a name on a Details page) the keyboard goes back to **Rename**
-  once it is drawn again: on a slow device it could fall to the start of the page.
+  once it is drawn again: on a slow device it could fall to the start of the page. With
+  the panel open, the first stop on Maps is **Skip to the map**, past the sixty or so in
+  the panel. Whatever was fitted last (a route, a range) is fitted again when the map
+  changes size until the map is moved: a stop added on a phone gives Directions' bar a
+  third row, and the start lay under it and the end under the credits.
 - **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
   can be on together: the words of one source are drawn over every source's marks and
   give way where they would overprint, and a press on a mark's words opens it as a press
@@ -359,7 +366,10 @@ entry below says so where it applies; in short:
   The Night (red) style draws them all in its reds, nearby places, food marks and
   repeaters' marks among them; saved places' names are light on dark there, as the map's
   own are, and the grey line's key is drawn in the same reds. A disc that stands for
-  several heard stations has their number in it.
+  several heard stations has their number in it. The repeater whose card is open is drawn
+  over heard stations, its callsign always written; a heard station's mark is edged in
+  ink, so that APRS's orange stands out on a walk's, on paper too; and several imported
+  files drawn at once are credited in one line.
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
