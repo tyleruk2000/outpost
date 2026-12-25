@@ -433,6 +433,15 @@ entry below says so where it applies; in short:
 - **A server that goes silent is noticed.** It says it is there every 20 seconds on the
   live stream, and a page that hears nothing for 45 seconds says it cannot reach Outpost
   (or opens the kept copies) and connects again.
+- **Opening away from home is quicker**: with the server's address not answering, the
+  app waits for it once, not twice (about 4.9 s instead of 8.9 s, 2.3 s on a second try).
+- **Keeping a map area on a phone** measures the part of the map above the sheet and
+  lowers the sheet so the box is seen; running out of room part way leaves the list
+  saying what is really stored; the browser's answer about clearing what is stored is
+  said beside the progress, not in a toast over Stop.
+- **The kept map** draws names and pins when lettering is missing, works out heights from
+  PNG terrain as well as WebP, has a one-row out-of-reach line, and keeps clear of the
+  notch on an iPhone held on its side.
 
 **Storage, backups and portable drives**
 
