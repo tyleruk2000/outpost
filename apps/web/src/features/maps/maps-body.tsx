@@ -84,6 +84,8 @@ export interface MapsBodyProps {
   docked: boolean;
   /** The card of what is in hand, else the resting card. */
   card: ReactNode;
+  /** On a wide screen with the panel open, the card of a tool that acts on the map (Measure, Print) is in the panel. */
+  cardInPanel: boolean;
   mapHasKeyboard: boolean;
   /** Places can be picked up: the map's menu offers to move the one under it. */
   placesMovable: boolean;
@@ -133,7 +135,7 @@ export interface MapsBodyProps {
 
 export function MapsBody(props: MapsBodyProps) {
   const { layers, sheet, hand, asks, isDesktop, side, phoneTask, inTask, phoneDirections, area, container, drop } = props;
-  const { mapStatus, mapError, styleInput, loadError, setLoadError, dockRoom, onClear, docked, card, mapHasKeyboard } = props;
+  const { mapStatus, mapError, styleInput, loadError, setLoadError, dockRoom, onClear, docked, card, cardInPanel, mapHasKeyboard } = props;
   const { placesMovable, sources, overview, markers, allTracks, savedDraft, movingMarker, saveDraft, saveMarker } = props;
   const { deleteMarker, credits, sunLine, terrainBounds, page, navigate, browse, phone, lists, greyLine, directions } = props;
   const { directionsHome, findLayers, keepMap, placeTask, drawing, measure, sight, sightOffline, sightFromMeasure } = props;
@@ -163,6 +165,10 @@ export function MapsBody(props: MapsBodyProps) {
     phone.sheetBody
   ) : tool === "sight" ? (
     <SightPanel sight={sight} format={format} mapReady={Boolean(engine)} engine={engine} onDone={leaveTool} onOpenOffline={sightOffline} />
+  ) : cardInPanel ? (
+    // Over the middle of the map it covered what it acts on: the page box's handles, the points being measured
+    // (outpost-22bx). In the panel, as Line of sight is, it leaves the map whole.
+    <div className="outpost-panel-card flex min-h-0 flex-1 flex-col">{card}</div>
   ) : (
     <>
       <DirectionsPanel
@@ -304,7 +310,7 @@ export function MapsBody(props: MapsBodyProps) {
           cards={
             <>
               <TrackRecording engine={engine} onShowTrack={(track) => openTrack(track, false)} />
-              {inTask ? null : card}
+              {inTask || cardInPanel ? null : card}
             </>
           }
           footer={

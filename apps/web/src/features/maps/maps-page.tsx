@@ -443,12 +443,15 @@ export default function MapsPage() {
     ...{ isDesktop, engine, format, navigate, keepMap, startPlace },
   });
   const card = handCard ?? restingCard;
+  /** On a wide screen with the panel open, Measure's and Print's cards are in the panel, clear of what they act on. */
+  const cardInPanel = isDesktop && panel.open && Boolean(handCard) && (tool === "measure" || tool === "print");
   /**
    * On a phone a card in hand, or a recording's open card, takes the lowered sheet's place at the foot: one thing at a time,
    * with the room it needs. Not for the page to print (it has the sheet), nor while the sheet is raised (a route named).
    */
   const docked =
-    (!isDesktop && Boolean(handCard || recordTool?.cardOpen) && detent === "peek" && tool !== "print") || (compact && Boolean(handCard));
+    (!isDesktop && Boolean(handCard || recordTool?.cardOpen) && detent === "peek" && tool !== "print") ||
+    (compact && Boolean(handCard) && !cardInPanel);
   // The map does not move for it: the room kept at the foot is what it was before the card came up.
   if (docked) inHand.current = true;
 
@@ -472,7 +475,7 @@ export default function MapsPage() {
   return (
     <MapsBody
       {...{ layers, sheet, hand, asks, isDesktop, side, phoneTask, inTask, phoneDirections, area, container, drop }}
-      {...{ mapStatus, mapError, styleInput, loadError, setLoadError, dockRoom, onClear, docked, card, mapHasKeyboard }}
+      {...{ mapStatus, mapError, styleInput, loadError, setLoadError, dockRoom, onClear, docked, card, cardInPanel, mapHasKeyboard }}
       {...{ placesMovable, sources, overview, markers, allTracks, savedDraft, movingMarker, saveDraft, saveMarker }}
       {...{ deleteMarker, credits, sunLine, terrainBounds, page, navigate, browse, phone, greyLine, directions }}
       {...{ directionsHome, findLayers, keepMap, placeTask, drawing, measure, sight, sightOffline, sightFromMeasure }}

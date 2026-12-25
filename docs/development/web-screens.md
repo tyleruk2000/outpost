@@ -299,7 +299,9 @@ own down the right of the map; the search box, what is said under it (a notice, 
 line's key) and the cards share the other lane, and the readout and credits are under both,
 so nothing lies over a button at any size (`maps-desktop-review.spec.ts` presses each with
 every key showing). On a compact wide screen what is said under the search box takes at
-most two fifths of the column and scrolls beyond that, so Layers and Tools stay in sight.
+most two fifths of the column and scrolls beyond that, so Layers and Tools stay in sight. A tool that
+acts on the map (Measure, Print) has its card in the panel beside it while the panel is open
+(`cardInPanel` in `maps-page.tsx`), as Line of sight and Directions have.
 
 **On a phone, everything over the map is one column** from the top of the map to the top
 of the sheet:

@@ -6,7 +6,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
-import { openLayers } from "./maps-phone";
+import { MAPS_PANEL, openLayers, takeUpTool } from "./maps-phone";
 import { mapAtRest } from "./settled";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`;
@@ -195,5 +195,48 @@ test.describe("Saving a place from the keyboard at 1440 by 900", () => {
     for (const marker of made.filter((one) => one.name === "Keyboard cairn")) {
       await page.evaluate((id) => fetch(`/api/maps/markers/${id}`, { method: "DELETE" }), marker.id);
     }
+  });
+});
+
+test.describe("Measure and Print at 1440 by 900", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  /** Whether a card lies anywhere over the map rather than in the panel beside it. */
+  const overMap = (page: Page, card: Locator) =>
+    card.evaluate((element) => {
+      const map = document.querySelector(".outpost-touch")!.getBoundingClientRect();
+      const box = element.getBoundingClientRect();
+      return box.right > map.left + 1 && box.left < map.right && box.bottom > map.top && box.top < map.bottom;
+    });
+
+  test("have their cards in the panel, leaving the map whole to act on (outpost-22bx)", async ({ page }) => {
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    const panel = page.locator(MAPS_PANEL);
+
+    await takeUpTool(page, "Measure a distance");
+    const measure = panel.locator(".outpost-map-card");
+    await expect(measure).toBeVisible();
+    expect(await overMap(page, measure)).toBe(false);
+    // Three points round the centre of the map, each a press on the map, none on a card.
+    const map = (await page.locator(".outpost-touch").boundingBox())!;
+    const centre = { x: map.x + map.width / 2, y: map.y + map.height / 2 };
+    for (const [dx, dy] of [
+      [-80, 120],
+      [60, 140],
+      [120, 40],
+    ] as const) {
+      await page.mouse.click(centre.x + dx, centre.y + dy);
+    }
+    await expect(measure).toContainText("2 legs");
+    await picture(page, "measure-in-panel");
+    await page.keyboard.press("Escape");
+    await expect(measure).toHaveCount(0);
+
+    await takeUpTool(page, "Print or save as PDF");
+    const print = panel.getByRole("region", { name: "Print or save as PDF" }).or(panel.locator(".outpost-map-card"));
+    await expect(print.first()).toBeVisible();
+    expect(await overMap(page, print.first())).toBe(false);
+    await picture(page, "print-in-panel");
   });
 });

@@ -99,7 +99,9 @@ the panel would leave the map too narrow for its buttons and readout, it starts 
 visit; the button at the start of the search box brings it back. The map's buttons are one
 column at its right, each with its name under its icon: **Layers** and **Tools** open popovers
 with the same lists as the phone's sheets (Offline maps is a page in Layers), then **Where I
-am**, **North up** while the map is turned, **Zoom in** and **Zoom out**. Links such as
+am**, **North up** while the map is turned, **Zoom in** and **Zoom out**. **Measure** and
+**Print**, like **Line of sight**, have their card in the panel while it shows, so the whole
+map is left for the points and the page's box. Links such as
 `/maps?tab=sun` open that page; `?tab=layers` and `?tab=offline` open the Layers popover.
 
 Right-click the map (press and hold on a touch screen) for **Save a place here**, **Measure

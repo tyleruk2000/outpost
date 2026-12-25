@@ -295,6 +295,21 @@
   }
 }
 
+/* A tool's card in the panel beside the map on a wide screen (maps-body.tsx, `cardInPanel`): part of the panel, not a
+   card floating in it. */
+.outpost-panel-card .outpost-map-card {
+  max-width: none;
+  flex: 1 1 auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--page);
+}
+.outpost-panel-card .outpost-map-card > :first-child {
+  border-radius: 0;
+  background: var(--page);
+}
+
 /*
  * On a tablet and a wide screen the same: a notice above the screen (a clock that is wrong, which a Raspberry Pi with
  * no clock of its own often has) takes its room from the map. Set as the window's height, the screen was pushed 53 px
