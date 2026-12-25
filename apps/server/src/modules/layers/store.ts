@@ -39,7 +39,7 @@ import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { foldName } from "../../core/geo/fold-name.ts";
 import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
-import { checkpointWhileApart, withCheckpointApart } from "../../core/wal-checkpoint.ts";
+import { betweenWrites, measureWait } from "../../core/wal-checkpoint.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
 import { kindLabel } from "./kinds.ts";
 import {
@@ -70,16 +70,6 @@ const DELETE_BATCH = 1_000;
  * the commit (outpost-g1h3); a Raspberry Pi's card is slower again. A turn sized by the clock is as short on either.
  */
 const REMOVE_TURN_MS = 20;
-/**
- * How much a set's reader may add to the log between two copies of it into the database by a worker, by an estimate:
- * `LOG_BYTES_PER_RECORD` for each record and its indexes, and twice the characters of its line and fields. When the log
- * grew past `journal_size_limit` (64 MB, db/client.ts), the next commit, cutting it back, spent 70 to 170 ms in the
- * system on a Mac (outpost-g1h3): 64 batches of 256 paths did that, 16 did not.
- */
-const LOG_BYTES_TO_CHECKPOINT = 16 * 2 ** 20;
-const LOG_BYTES_PER_RECORD = 4_096;
-/** Turns of a removal between two copies of the log by a worker: after 64 the log had grown past that limit, after 16 not. */
-const REMOVAL_TURNS_TO_CHECKPOINT = 16;
 /** Ids read at a time when looking for the mapped objects that name a set's Wikidata items (about 45 ms on a Mac). */
 const LINK_SLICE = 5_000;
 /** How long one page of a set's duplicate check works before it commits and lets the server's other requests through. */
@@ -496,14 +486,11 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
   const isHeldOwner = sqlite.prepare("SELECT 1 FROM reference_unpublished WHERE id = ?");
 
   const writeBatch = sqlite.transaction(
-    (owner: string, provider: string, retrievedAt: number, features: NewFeature[], figures: NewCountryFigure[]): number => {
-      // The characters of the records' lines and fields, for an estimate of what the batch adds to the log.
-      let text = 0;
+    (owner: string, provider: string, retrievedAt: number, features: NewFeature[], figures: NewCountryFigure[]): void => {
       for (const f of features) {
         const box = f.bbox;
         const geometry = f.geometry ? JSON.stringify(f.geometry) : null;
         const props = JSON.stringify(f.props);
-        text += (geometry?.length ?? 0) + props.length;
         const { lastInsertRowid } = insertFeature.run(
           owner,
           provider,
@@ -571,31 +558,29 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           retrievedAt,
         );
       }
-      return text;
     },
   );
 
   /** One turn of removing a pack's records (or those of one layer), with their historical details, in one transaction. */
   const removeTurn = sqlite.transaction((step: (limit: number) => number, limit: number) => step(limit));
   /**
-   * Removes in turns of about `REMOVE_TURN_MS` each, with the server's other requests let through between them, and the
-   * log copied into the database by a worker every `REMOVAL_TURNS_TO_CHECKPOINT` turns rather than by a commit here.
+   * Removes in turns of about `REMOVE_TURN_MS` each, with the server's other requests let through between them. The
+   * log is copied into the database by a worker, never by a commit here, and a turn that waited long for the disk is
+   * followed by a pause (core/wal-checkpoint.ts `betweenWrites`).
    */
-  const removeInTurns = (step: (limit: number) => number): Promise<number> =>
-    withCheckpointApart(sqlite, databaseFile, async () => {
-      let removed = 0;
-      let limit = 200;
-      for (let turn = 1; ; turn += 1) {
-        const started = performance.now();
-        const changes = removeTurn(step, limit);
-        removed += changes;
-        if (changes < limit) return removed;
-        const ms = Math.max(1, performance.now() - started);
-        limit = Math.max(20, Math.min(2_000, Math.round(limit * Math.min(2, Math.max(0.5, REMOVE_TURN_MS / ms)))));
-        if (turn % REMOVAL_TURNS_TO_CHECKPOINT === 0) await checkpointWhileApart(sqlite, databaseFile);
-        else await yieldToEventLoop();
-      }
-    });
+  const removeInTurns = async (step: (limit: number) => number): Promise<number> => {
+    let removed = 0;
+    let limit = 200;
+    for (;;) {
+      const started = performance.now();
+      const { value: changes, waitedMs } = measureWait(() => removeTurn(step, limit));
+      removed += changes;
+      if (changes < limit) return removed;
+      const ms = Math.max(1, performance.now() - started);
+      limit = Math.max(20, Math.min(2_000, Math.round(limit * Math.min(2, Math.max(0.5, REMOVE_TURN_MS / ms)))));
+      await betweenWrites(sqlite, waitedMs);
+    }
+  };
 
   function removeRowsNow(owner: string): number {
     forget();
@@ -899,10 +884,11 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     for (;;) {
       const rows = page.all(collectionId, after) as Candidate[];
       if (rows.length === 0) break;
-      after = rows[markPage(rows) - 1]!.id;
+      const marked = measureWait(() => markPage(rows));
+      after = rows[marked.value - 1]!.id;
       // What a view or a set's count showed before this page may have changed.
       forget();
-      await yieldToEventLoop();
+      await betweenWrites(sqlite, marked.waitedMs);
     }
     return found;
   }
@@ -919,20 +905,16 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       const problems: string[] = [];
       let skipped = 0;
       let count = 0;
-      let logged = 0;
       const flush = async () => {
         if (features.length === 0 && figures.length === 0) return;
-        const text = writeBatch(owner, provider, retrievedAt, features, figures);
+        const { waitedMs } = measureWait(() => writeBatch(owner, provider, retrievedAt, features, figures));
         forget();
         count += features.length + figures.length;
-        logged += (features.length + figures.length) * LOG_BYTES_PER_RECORD + 2 * text;
         features = [];
         figures = [];
-        // Read in with SQLite's own checkpoint off (layers/service.ts `ingest`): the log is copied now and then by a worker.
-        if (logged >= LOG_BYTES_TO_CHECKPOINT) {
-          logged = 0;
-          await checkpointWhileApart(sqlite, databaseFile);
-        } else await yieldToEventLoop();
+        // The log is copied into the database by a worker once it holds enough, the reading stopped meanwhile, and a
+        // batch or a copy that waited long for the disk is followed by a pause (core/wal-checkpoint.ts `betweenWrites`).
+        await betweenWrites(sqlite, waitedMs);
       };
       return {
         get count() {
@@ -1019,7 +1001,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
           })();
           for (const row of gone) owners.add(row.owner);
         }
-        await yieldToEventLoop();
+        await betweenWrites(sqlite);
       }
       forget();
       // Each set they are in is checked again, in the order of the sets' ids, as the one query listed them.
@@ -1059,7 +1041,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
             released += 1;
           }
         })();
-        await yieldToEventLoop();
+        await betweenWrites(sqlite);
       }
       if (released === 0) return 0;
       forget();

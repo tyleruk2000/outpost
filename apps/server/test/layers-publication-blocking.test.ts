@@ -11,7 +11,6 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { workerCheckpoints } from "../src/core/wal-checkpoint.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -84,7 +83,7 @@ async function importPack(server: TestApp, relPath: string, title: string): Prom
 }
 
 describe("a large set of nearby places", () => {
-  it("is made visible at once, by one row and not by rewriting its records, with the log copied by a worker", async () => {
+  it("is made visible at once, by one row and not by rewriting its records, with no checkpoint on the server's connection", async () => {
     app = await createTestApp();
     const root = app.ctx.services.storage.resolve(app.ctx.services.storage.getDefault().id, "");
     fs.mkdirSync(path.join(root, "imports"), { recursive: true });
@@ -114,10 +113,8 @@ describe("a large set of nearby places", () => {
     // which changed one row (the set taken out of reference_unpublished), not 6,000.
     expect(seen).toEqual([{ autocheckpoint: 0, written: 6_000, shown: 0, changes: 1 }]);
     expect(shown(id)).toBe(6_000);
-    const made = workerCheckpoints.last;
-    expect(made && "checkpointed" in made, JSON.stringify(made)).toBe(true);
-    // The server's own connection checkpoints by itself again afterwards.
-    expect(Number(app.ctx.sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(1000);
+    // Nor afterwards: a worker copies the log into the database (core/wal-checkpoint.ts, test/wal-checkpoint.test.ts).
+    expect(Number(app.ctx.sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(0);
   });
 
   it("is never seen half made: records held back when the server stopped are removed at start", async () => {

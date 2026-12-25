@@ -33,7 +33,6 @@ import { countryAt, createRegionIndex, type RegionIndex, regionNamed } from "../
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
-import { withCheckpointApart } from "../../core/wal-checkpoint.ts";
 import type { CollectionMeta } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
@@ -488,18 +487,16 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     };
     let result: ReadResult;
     try {
-      // Written with SQLite's own checkpoint off: the log is copied into the database by a worker every so many batches
-      // (store.sink), not by this thread as a batch commits, which on a Raspberry Pi's card waits for the card.
-      result = await withCheckpointApart(ctx.sqlite, databaseFile, async () => {
-        const read =
-          input.adapter === "import"
-            ? input.meta.format === "osm-pbf"
-              ? await adapters.get("osm-extract")!.read(context)
-              : await readImport(context, ctx, sink)
-            : await input.adapter.read(context);
-        await sink.flush();
-        return read;
-      });
+      // The server's connection makes no checkpoint: the log is copied into the database by a worker once it holds
+      // enough (store.sink, core/wal-checkpoint.ts), not by this thread as a batch commits, which on a Raspberry Pi's
+      // card waits for the card.
+      result =
+        input.adapter === "import"
+          ? input.meta.format === "osm-pbf"
+            ? await adapters.get("osm-extract")!.read(context)
+            : await readImport(context, ctx, sink)
+          : await input.adapter.read(context);
+      await sink.flush();
       if (sink.count === 0 && providerId !== "worldpop") {
         throw new PermanentJobError(
           `Nothing in the file could be used.${sink.problems.length > 0 ? ` The first reasons: ${sink.problems.slice(0, 3).join(" ")}` : ""}`,
@@ -620,7 +617,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     // each record's owner held the server's thread 1.2 s on a Mac for England's set, and removing the pack it replaced
     // in the same transaction about 30 s (outpost-g1h3). The replaced packs' records go below, in batches, as the packs
     // are removed. Any log the reading left is copied into the database by a worker (core/wal-checkpoint.ts).
-    await withCheckpointApart(ctx.sqlite, databaseFile, () => store.publish(owner, replaced));
+    store.publish(owner, replaced);
     if (placesOnly && !input.countryFile) await fs.promises.rm(input.filePath, { force: true });
     const duplicates = await store.findDuplicates(collection.id);
     for (const old of replaced) {

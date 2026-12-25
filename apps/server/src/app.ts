@@ -22,6 +22,7 @@ import { isBundled } from "./core/paths.ts";
 import { createPersonalRegistry } from "./core/personal.ts";
 import { checkRegistrationOrder } from "./core/registration-check.ts";
 import { sqliteWorkersExited } from "./core/sqlite-worker.ts";
+import { startCheckpointer } from "./core/wal-checkpoint.ts";
 import { journalWarning, openDatabase } from "./db/client.ts";
 import { registerAccess } from "./modules/access/index.ts";
 import { applyPendingRestore } from "./modules/backup/index.ts";
@@ -323,7 +324,14 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   ctx.jobs.setConcurrency("download", ctx.services.settings.get("downloads.concurrency"));
   ctx.jobs.setConcurrency("index", ctx.services.settings.get("indexing.concurrency"));
 
-  app.addHook("onReady", async () => ctx.jobs.start());
+  // Once the modules have done their work at start (records of a set cut off by a stop removed, say, with SQLite's own
+  // checkpoint as ever, the server answering nothing yet), the server's connection makes no checkpoint: a worker
+  // copies the log into the database (core/wal-checkpoint.ts, outpost-g1h3). Stopped before the connection closes.
+  let stopCheckpointer: (() => Promise<void>) | undefined;
+  app.addHook("onReady", async () => {
+    stopCheckpointer = startCheckpointer(sqlite, databaseFile, (message) => app.log.warn(message));
+    ctx.jobs.start();
+  });
   // Stopping, in order. Fastify stops accepting connections and answers anything new with
   // 503; then this hook runs, before it waits for the requests in flight. Streams that
   // would never end by themselves are told to (`ctx.stopping`), jobs are stopped the way
@@ -343,6 +351,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     clearTimeout(cut);
     await (jobsStopped ?? ctx.jobs.close());
     for (const close of ctx.onClose.reverse()) await close();
+    await stopCheckpointer?.();
     // Workers told to stop just now (a count, a measure) still have the database open on connections
     // of their own until they exit: closed after them, the server's is the last, and takes the -wal and -shm with it.
     // Not for long: a stop that hangs is worse than one that leaves those two files (core/stop.ts).
