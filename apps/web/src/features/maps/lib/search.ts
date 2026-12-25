@@ -127,6 +127,45 @@ export function coordinateDetail(coordinate: ParsedCoordinate): string {
   return `${COORDINATE_KINDS[coordinate.format]}${size} · ${formatDecimal(coordinate.lat, coordinate.lon, 5)}`;
 }
 
+/** The longest text the server searches for (its `q` is up to 200 characters). */
+export const MAX_SEARCH_LENGTH = 200;
+
+/** Two plain numbers and nothing else: "53.08, -4.06", "-4.06 53.08". */
+function numberPair(text: string): [number, number] | null {
+  const match = /^\s*([+-]?\d+(?:\.\d+)?)\s*[,;\s]\s*([+-]?\d+(?:\.\d+)?)\s*$/.exec(text.replace(/\u2212/g, "-"));
+  return match ? [Number(match[1]), Number(match[2])] : null;
+}
+
+/** What to say of two numbers that are not, or not likely, the position meant, and the reading the other way round. */
+export interface NumbersHint {
+  /** A line for the list: why the numbers as typed are not a position. */
+  note: string | null;
+  /** The numbers read the other way round, longitude first, when that is a position worth offering. */
+  swapped: LatLon | null;
+}
+
+/**
+ * Two numbers typed as a position (outpost-1f3k). "91, 0" is no position: latitude goes from -90 to 90, which is said,
+ * with "0, 91" offered. "-4.06, 53.08" is a point in the Indian Ocean: when the numbers as typed are over 1,000 km from
+ * the map and the other way round is a quarter of that or nearer, the other way round is offered as well, since
+ * longitude is often written first (GeoJSON, many GPS exports).
+ */
+export function numbersHint(query: string, coordinate: ParsedCoordinate | null, center: LatLon | null): NumbersHint {
+  const pair = numberPair(query);
+  if (!pair) return { note: null, swapped: null };
+  const [first, second] = pair;
+  const other = Math.abs(second) <= 90 && Math.abs(first) <= 180 && first !== second ? { lat: second, lon: first } : null;
+  if (!coordinate) {
+    if (Math.abs(first) > 90) return { note: `Latitude goes from −90 to 90, so ${first} cannot be one.`, swapped: other };
+    if (Math.abs(second) > 180) return { note: `Longitude goes from −180 to 180, so ${second} cannot be one.`, swapped: null };
+    return { note: null, swapped: null };
+  }
+  if (!other || !center || coordinate.format !== "decimal") return { note: null, swapped: null };
+  const asTyped = haversineMeters(center.lat, center.lon, coordinate.lat, coordinate.lon);
+  const turned = haversineMeters(center.lat, center.lon, other.lat, other.lon);
+  return { note: null, swapped: asTyped > 1_000_000 && turned < asTyped / 4 ? other : null };
+}
+
 export interface SearchInput {
   query: string;
   coordinate: ParsedCoordinate | null;
@@ -138,6 +177,8 @@ export interface SearchInput {
   center: LatLon | null;
   /** How many of the person's own places and routes to list. */
   ownLimit?: number;
+  /** The numbers typed, read the other way round (`numbersHint`): listed after the position as typed. */
+  swapped?: LatLon | null;
 }
 
 /**
@@ -175,6 +216,18 @@ export function buildSearchResults(input: SearchInput): SearchResult[] {
       coordinate,
     });
   });
+  if (input.swapped) {
+    const coordinate: ParsedCoordinate = { lat: input.swapped.lat, lon: input.swapped.lon, format: "decimal" };
+    typed.push({
+      kind: "coordinate",
+      key: "coordinate-swapped",
+      title: formatDecimal(coordinate.lat, coordinate.lon, 5),
+      detail: `The other way round, longitude first · ${coordinateDetail(coordinate)}`,
+      position: input.swapped,
+      distance: distanceTo(input.swapped),
+      coordinate,
+    });
+  }
   if (!postcodeFirst) results.push(...typed);
 
   // The person's own places and routes that match, nearest to the centre of the map first (the nearest of each kind kept

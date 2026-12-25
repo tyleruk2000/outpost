@@ -23,7 +23,7 @@ import { useDebounced } from "@/lib/use-debounced";
 import { keepFieldFocus, useDismiss } from "@/lib/use-dismiss";
 import { cn } from "@/lib/utils";
 import { usePlaceSearch } from "./data";
-import { buildSearchResults, type SearchResult } from "./lib/search";
+import { buildSearchResults, MAX_SEARCH_LENGTH, numbersHint, type SearchResult } from "./lib/search";
 import { mapSurface, PlaceMark } from "./ui";
 
 /**
@@ -89,21 +89,29 @@ export function SearchBox({
   // The centre is read when the query changes, not on every pan: the list must not reshuffle under the pointer.
   // biome-ignore lint/correctness/useExhaustiveDependencies: deliberately refreshed per query only
   const center = useMemo(() => getCenter(), [query]);
-  const search = usePlaceSearch(query, center ?? undefined);
+  // Longer than the server searches: not asked, and said plainly (its own refusal read "q: Too big: …").
+  const tooLong = query.length > MAX_SEARCH_LENGTH;
+  const search = usePlaceSearch(tooLong ? "" : query, center ?? undefined);
+  // A slow answer for older text must not be shown against newer text.
+  const answered = search.data && search.data.query === query ? search.data : null;
+  const hint = useMemo(
+    () => (answered ? numbersHint(query, answered.coordinate, center) : { note: null, swapped: null }),
+    [answered, query, center],
+  );
 
   const results = useMemo(
     () =>
       buildSearchResults({
         query,
-        // A slow answer for older text must not be shown against newer text.
-        coordinate: search.data && search.data.query === query ? search.data.coordinate : null,
+        coordinate: answered ? answered.coordinate : null,
         otherReadings: search.data?.otherReadings,
         places: search.data?.places ?? [],
         markers,
         tracks,
         center,
+        swapped: hint.swapped,
       }),
-    [query, search.data, markers, tracks, center],
+    [query, answered, search.data, markers, tracks, center, hint.swapped],
   );
 
   const navigate = useNavigate();
@@ -178,6 +186,10 @@ export function SearchBox({
       setOpen(false);
       return;
     }
+    if (event.key === "Enter" && trimmed.length > MAX_SEARCH_LENGTH) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Enter" && trimmed.length >= 2 && open && !rowsCurrent) {
       // The rows in sight (if any) are for older text: Enter must not choose one of them.
       event.preventDefault();
@@ -201,8 +213,8 @@ export function SearchBox({
     }
   };
 
-  const waiting = search.isFetching && query.length >= 2;
-  const nothing = !waiting && foundRows === 0;
+  const waiting = search.isFetching && query.length >= 2 && !tooLong;
+  const nothing = !waiting && foundRows === 0 && !tooLong && !hint.note;
   const shift = nearest ? 1 : 0;
 
   return (
@@ -269,6 +281,17 @@ export function SearchBox({
             {search.data?.notice && search.data.query === query ? (
               <p role="status" className="px-2.5 pt-1.5 pb-2 text-small text-ink-muted">
                 {search.data.notice}
+              </p>
+            ) : null}
+            {tooLong ? (
+              <p role="status" className="px-2.5 pt-1.5 pb-2 text-small text-ink-muted">
+                A search can be up to {MAX_SEARCH_LENGTH} characters; this is {query.length}. Try a place name, a position or a grid
+                reference.
+              </p>
+            ) : hint.note ? (
+              <p role="status" className="px-2.5 pt-1.5 pb-2 text-small text-ink-muted">
+                {hint.note}
+                {hint.swapped ? " The other way round, longitude first, it is a position:" : ""}
               </p>
             ) : null}
             <div id={listId} role="listbox" aria-label="Search results">

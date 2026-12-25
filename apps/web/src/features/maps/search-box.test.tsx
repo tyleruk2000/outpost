@@ -133,3 +133,49 @@ describe("Enter in the map's search box acts on the text as it stands (outpost-d
     expect(onChoose).not.toHaveBeenCalled();
   });
 });
+
+describe("what the map's search box says of text it cannot take as it is (outpost-1f3k)", () => {
+  it("says plainly that a search is up to 200 characters, and asks the server nothing for longer", async () => {
+    const user = userEvent.setup();
+    const server = fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    box();
+    const field = screen.getByRole("combobox", { name: "Search the map" });
+    field.focus();
+    await user.paste("a".repeat(400));
+    expect(await screen.findByText(/A search can be up to 200 characters; this is 400\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Too big/)).toBeNull();
+    expect(server.calls.filter((call) => call.includes("/api/maps/places"))).toEqual([]);
+  });
+
+  it("says latitude goes from -90 to 90, and offers the numbers the other way round", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    const { onChoose } = box();
+    await user.type(screen.getByRole("combobox", { name: "Search the map" }), "91, 0");
+    expect(await screen.findByText(/Latitude goes from −90 to 90, so 91 cannot be one\./)).toBeInTheDocument();
+    const swapped = await screen.findByRole("option", { name: /0\.00000, 91\.00000/ });
+    expect(swapped).toHaveTextContent(/longitude first/);
+    await user.click(swapped);
+    expect(onChoose).toHaveBeenCalledWith(expect.objectContaining({ kind: "coordinate", position: { lat: 0, lon: 91 } }));
+  });
+
+  it("offers the numbers the other way round when as typed they are far from the map and the other way near it", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    box();
+    await user.type(screen.getByRole("combobox", { name: "Search the map" }), "-4.06, 53.08");
+    const options = await screen.findAllByRole("option");
+    await waitFor(() => expect(screen.getAllByRole("option")[1]).toHaveTextContent(/53\.08000, -4\.06000/));
+    expect(options[0]).toHaveTextContent(/-4\.06000, 53\.08000/);
+    expect(screen.getAllByRole("option")[1]).toHaveTextContent(/longitude first/);
+  });
+
+  it("does not offer the other way round for a position near the map as typed", async () => {
+    const user = userEvent.setup();
+    fakeServer({ "GET /api/maps/places": ({ url }: { url: URL }) => answerFor(url) });
+    box();
+    await user.type(screen.getByRole("combobox", { name: "Search the map" }), "51.6, -0.2");
+    expect(await screen.findByRole("option", { name: /51\.60000, -0\.20000/ })).toBeInTheDocument();
+    expect(screen.queryByText(/longitude first/)).toBeNull();
+  });
+});
