@@ -273,3 +273,71 @@ describe("the card of a place found", () => {
     expect(screen.getByRole("button", { name: /^Copy coordinates 53\.08/ })).toBeInTheDocument();
   });
 });
+
+describe("Escape and a card on a wide screen (outpost-6og7)", () => {
+  /** A wide screen: the media queries of Maps' wide layout match. */
+  const wide = () =>
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  const pin = (over: Partial<ComponentProps<typeof PinCard>> = {}) => (
+    <PinCard title="Keswick" position={{ lat: 54.6, lon: -3.13 }} format="decimal" onSave={() => {}} onClose={() => {}} {...over} />
+  );
+
+  it("closes the card, and gives the keyboard back to the field it was opened from", async () => {
+    wide();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <div>
+        <input aria-label="Search the map" />
+      </div>,
+    );
+    screen.getByRole("textbox", { name: "Search the map" }).focus();
+    rerender(
+      <div>
+        <input aria-label="Search the map" />
+        {pin({ onClose, focusOnOpen: true })}
+      </div>,
+    );
+    expect(screen.getByRole("region", { name: "Keswick" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    rerender(
+      <div>
+        <input aria-label="Search the map" />
+      </div>,
+    );
+    expect(screen.getByRole("textbox", { name: "Search the map" })).toHaveFocus();
+  });
+
+  it("closes only the card on top, one at a time", async () => {
+    wide();
+    const first = vi.fn();
+    const second = vi.fn();
+    render(
+      <>
+        {pin({ title: "First", onClose: first })}
+        {pin({ title: "Second", onClose: second })}
+      </>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+  });
+
+  it("leaves Escape to a menu or a dialog that is open over it", async () => {
+    wide();
+    const onClose = vi.fn();
+    render(
+      <>
+        {pin({ onClose })}
+        <div role="menu" />
+      </>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

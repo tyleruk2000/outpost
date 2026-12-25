@@ -157,3 +157,20 @@ test.describe("Maps under a notice at 1440 by 900", () => {
     expect(sizes.credits, "the foot of the credits").toBeLessThanOrEqual(sizes.window);
   });
 });
+
+test.describe("Maps from the keyboard at 1440 by 900", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("Escape closes a found place's card and gives the keyboard back to the search box (outpost-6og7)", async ({ page }) => {
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    const search = page.getByRole("combobox", { name: "Search the map" });
+    await search.fill("53.075 -4.06");
+    await search.press("Enter");
+    const card = page.getByRole("region", { name: "Position" });
+    await expect(card).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(search).toBeFocused();
+  });
+});

@@ -21,7 +21,7 @@ import {
   Waypoints,
   X,
 } from "lucide-react";
-import { type MouseEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
@@ -30,9 +30,9 @@ import { copyText } from "@/lib/clipboard";
 import type { ContourReach } from "@/lib/map/contours";
 import { formatDistance, formatDistanceWithMiles, formatTrueBearing, type LatLon } from "@/lib/map/geo";
 import { MAP_STYLE_IDS, MAP_STYLES, type MapStyleId } from "@/lib/map/map-styles";
-import { cn } from "@/lib/utils";
+import { cn, isTypingTarget } from "@/lib/utils";
 import { useBackLayer } from "./back/use-back";
-import type { LocateState } from "./hooks";
+import { type LocateState, useIsDesktop } from "./hooks";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
 import { measure } from "./lib/measure";
 import { pressWord, touchScreen } from "./lib/press";
@@ -410,6 +410,53 @@ function ChoiceGroup({ tool }: { tool: MapTool }) {
  * A card that floats above the bottom of the map, for the tool or thing in hand. Where
  * it sits and how tall it may be are not its own business: see `MapFurniture`.
  */
+/** The cards open over the map on a wide screen, in the order they opened: Escape closes the one on top. */
+const openCards: symbol[] = [];
+
+/**
+ * On a wide screen, Escape closes the card on top, one at a time, as it puts down a tool and closes a menu; and a card
+ * closed with the keyboard in it (Escape, its Close, a button that put it away) gives the keyboard back to what had it
+ * when the card opened: the search box for a place found, the map for a place pressed on it (outpost-6og7). Escape is
+ * left to a dialog or a menu open over it, and to a field outside the card (the search box, with its list of
+ * suggestions). A phone has Back.
+ */
+function useCardKeys(
+  onClose: (() => void) | undefined,
+  card: RefObject<HTMLElement | null>,
+  /** Where the keyboard goes back to when nothing had it as the card opened (the search box blurs itself as it chooses). */
+  returnTo?: () => HTMLElement | null,
+) {
+  const wide = useIsDesktop();
+  // What had the keyboard as the card opened, before a card that takes it does.
+  const [opener] = useState(() => {
+    const now = typeof document === "undefined" ? null : document.activeElement;
+    return now instanceof HTMLElement && now !== document.body ? now : null;
+  });
+  const latest = useRef({ onClose, returnTo });
+  latest.current = { onClose, returnTo };
+  const closable = Boolean(onClose);
+  useEffect(() => {
+    if (!wide || !closable) return;
+    const self = Symbol("card");
+    openCards.push(self);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || openCards.at(-1) !== self) return;
+      if (document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"]')) return;
+      if (isTypingTarget(event.target) && !(event.target instanceof Node && card.current?.contains(event.target))) return;
+      event.preventDefault();
+      latest.current.onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      openCards.splice(openCards.indexOf(self), 1);
+      const now = document.activeElement;
+      const back = opener?.isConnected ? opener : latest.current.returnTo?.();
+      if ((!now || now === document.body) && back?.isConnected) back.focus({ preventScroll: true });
+    };
+  }, [wide, closable, opener, card]);
+}
+
 export function MapCard({
   title,
   titleHidden,
@@ -418,11 +465,14 @@ export function MapCard({
   closeLabel,
   action,
   focusOnOpen,
+  returnTo,
   labelled,
   children,
   className,
 }: {
   title: ReactNode;
+  /** On a wide screen, where the keyboard goes when the card closes, if nothing had it as the card opened. */
+  returnTo?: () => HTMLElement | null;
   /** Named by its title, as a region a screen reader can move to: the card of a thing (a saved place, a route). */
   labelled?: boolean;
   /**
@@ -447,6 +497,7 @@ export function MapCard({
   useBackLayer(onClose && back ? "card" : null, () => onClose?.());
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
+  useCardKeys(back ? onClose : undefined, card, returnTo);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card opens
   useEffect(() => {
     if (focusOnOpen) card.current?.focus({ preventScroll: true });
@@ -705,12 +756,15 @@ export function PinCard({
   sunOpen,
   closeLabel = "Remove this pin",
   focusOnOpen,
+  returnTo,
   back,
   onSave,
   onRoadRoute,
   onClose,
 }: {
   title: string;
+  /** See `MapCard`. */
+  returnTo?: () => HTMLElement | null;
   detail?: string;
   position: LatLon;
   format: ReadoutFormat;
@@ -731,7 +785,7 @@ export function PinCard({
   // on the copy line under it, and were otherwise said there and again as the title (outpost-1f3k).
   const heading = /^[-\d.,\s]+$/.test(title) ? "Position" : title;
   return (
-    <MapCard title={<span className="font-title">{heading}</span>} {...{ onClose, closeLabel, focusOnOpen, back }}>
+    <MapCard title={<span className="font-title">{heading}</span>} {...{ onClose, closeLabel, focusOnOpen, returnTo, back }}>
       {detail ? <p className="text-small text-ink-muted">{detail}</p> : null}
       {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
       <div className="mt-2 mb-1 flex flex-wrap gap-2">

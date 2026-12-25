@@ -114,6 +114,9 @@ same menu at the centre. While measuring, **Enter** adds the centre as the next 
 **Save a place** in hand, **Enter** saves the centre; while drawing a route, **Enter** adds a
 point there. The measuring and drawing cards have a button that does the same. A position, grid
 reference or locator typed in the search box opens a card for it, which takes the keyboard.
+On a wider screen **Escape** closes what is on top, one thing at a time (a menu, a popover,
+a tool, then a card), and the keyboard goes back to where it was: the search box for a place
+found there, the map for one pressed on it.
 
 The readout at the bottom gives the position of the cross at the centre of the map (with a
 mouse, of the pointer, marked "Pointer"). Choose its format: decimal degrees,

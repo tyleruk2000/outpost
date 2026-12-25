@@ -35,6 +35,10 @@ export const PrintTool = lazy(() => import("./print/print-tool"));
 /** On a phone, the card of an area being drawn on the map to keep offline: from the same module, fetched when asked for. */
 const DrawAreaCard = lazy(() => import("./panels/offline").then((module) => ({ default: module.DrawAreaCard })));
 
+/** Where the keyboard goes back to when a card closes: the search box for a place found there, else the map. */
+const searchField = () => document.querySelector<HTMLElement>('input[aria-label="Search the map"]');
+const mapCanvas = () => document.querySelector<HTMLElement>(".outpost-map .maplibregl-canvas");
+
 /** A found position that has not been saved. */
 export interface Pin {
   title: string;
@@ -199,6 +203,7 @@ export function handCardOf({
         format={format}
         sunOpen={pin.sun}
         focusOnOpen={pin.focus}
+        returnTo={pin.focus ? searchField : mapCanvas}
         onSave={() => startPlace(pin.position, /^[-\d.,\s]+$/.test(pin.title) ? "" : pin.title)}
         onRoadRoute={() =>
           startRoadRoute("to", {
