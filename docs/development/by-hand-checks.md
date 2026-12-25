@@ -1,10 +1,11 @@
 # Checks only a person can make
 
 What the tests, the Raspberry Pi and an automated reader could not try, as one list, by the
-device you need in your hand. Written 21 December 2026. Each line says what to do and what
-to look for; tick it, or write what happened beside it. What has and has not been tried,
-feature by feature, is in [testing-status.md](../testing-status.md); this page is only the
-part that waits for a person.
+device you need in your hand. Written 21 December 2026; the checks that were held only in
+tickets were added on 25 December. Each line says what to do and what to look for; tick
+it, or write what happened beside it. What has and has not been tried, feature by
+feature, is in [testing-status.md](../testing-status.md); this page is only the part that
+waits for a person.
 
 ## First, at the Raspberry Pi
 
@@ -20,6 +21,24 @@ part that waits for a person.
   was tried and says so; decoding has never been tried.
 - [ ] **Set the clock from a browser.** **Settings → Server status**: if the clock is said
   to be wrong, press the button that sets it, and check `date` on the Pi.
+- [ ] **Prometheus and Grafana.** With Outpost started with `--metrics`, add the scrape job
+  in [monitoring.md](../../deploy/pi/monitoring.md) to your own Prometheus, restart it, and
+  see the target `outpost` up. Import `deploy/pi/grafana-outpost.json` into Grafana and
+  check each panel shows figures (request times, jobs, storage, memory, temperature), not
+  "No data". `/metrics` has answered `curl`; no real Prometheus has scraped it.
+- [ ] **Memory for a small streets build.** Build the streets of one small country or
+  region under **Maps → Offline maps** and watch `docker stats outpost-valhalla-1`: note
+  the most memory it took. Only Great Britain's build has been measured (2.3 GB); the
+  screen says smaller areas take less without a figure.
+- [ ] **The two streets tests against the real image**, on the Pi:
+  `OUTPOST_TEST_VALHALLA=1 pnpm --filter @outpost/server exec vitest run test/streets-valhalla.test.ts`
+  and the same with `test/streets-valhalla-hills.test.ts`, with the `outpost-valhalla` image
+  built. Neither has been run against the real service; the hills test checks the five
+  assumptions listed in [street-routes-measurements.md](street-routes-measurements.md).
+- [ ] **Great Britain's streets rebuilt with hills**, once the restart above is done,
+  working on the Pi's own card or a USB disk (not the NAS, where the build failed). Record
+  the times, memory and size as the measurements page asks, and walk Leatherhead to Box Hill
+  with it.
 
 ## iPhone (Safari)
 
@@ -36,6 +55,58 @@ part that waits for a person.
 - [ ] **A range from a hilltop.** On the map, hold a hilltop, choose the radio range, and
   check the repeaters it lists against ones you know you can reach.
 - [ ] **Print or save a PDF** of an emergency plan's cards from the phone.
+- [ ] **The country list by finger.** On the map's Layers sheet, open the type-to-find
+  country field and scroll its list with a finger: it should scroll, not move the sheet or
+  the map. Tried only in Chromium.
+
+## A phone and a computer
+
+- [ ] **Walk every screen**, on a real phone (an iPhone in Safari leaves about 390 by 664)
+  and on a computer: each state (loading, empty, error, offline, a storage location away),
+  light and dark, larger text, and on a phone the sheet at every height with the browser's
+  bars. One area at a time, and file what is found: Maps (every tool and card, printing,
+  offline regions, layers, satellite, routes, places, Sun, line of sight); Prepare and
+  Tools (plans, supplies, weather, nuclear, power, compass, water, cooking, games,
+  encryption, chat); Settings, the set-up guide and a first run on an empty install; Notes,
+  Messages, Contacts and Kept; Storage, Manage and clean up, Downloads, Explore, Import and
+  Bring back changes; the Library and reader (documents, collections, books, PDFs, EPUB,
+  audiobooks, reference archives, Learning); Radio (propagation, coverage, plans,
+  frequencies, repeaters, log, Morse); Home, Search, How search works and Help.
+- [ ] **Play Fishing**, on a phone and a computer, at every pace. The Quick pace should stay
+  easy for common fish (a simulated first-timer landed 15 of 15 in 22 to 31 s each); big and
+  rare fish should be the challenge, and the giants on big-game tackle a long fight. Note
+  bite waits, fight lengths and losses that feel wrong. Nobody has played the long paces.
+- [ ] **Steading, Snake and chess on a phone.** Steading: is it quick enough, and can the
+  zoomed-out buttons be pressed with a finger? Snake: do swipes turn it reliably? Chess: how
+  long the computer takes to move, and how strong it feels, on an old phone (and on the Pi).
+- [ ] **Range and walk colours over satellite imagery.** Turn satellite imagery on, show a
+  radio range and a walking reach over hills, woods, towns and water, and say whether the
+  range's and the walk's colours can still be told from the picture under them.
+- [ ] **Range files in other apps.** Save a range as GPX and KML and open them in OsmAnd,
+  Google Earth and Gaia GPS: the point, the ground in sight with its holes, the outline and
+  the typical range should be where the map drew them. GDAL reads both
+  ([testing-status.md](../testing-status.md)); no map app has opened them.
+- [ ] **A real Calibre library.** Make the folder of a real Calibre library a storage
+  location and use **Library → Import from Calibre**: titles, authors, series, covers, and
+  books held only as MOBI or AZW3 left out and said so. Only made-up libraries have been
+  read.
+- [ ] **Wikipedia for twenty satellites.** On **Radio → Satellites**, press **Look up** for
+  twenty satellites of different kinds (weather, amateur, the station, old and new): is the
+  article the right satellite each time? Matching was spot-checked by hand only.
+
+## Outdoors and in the dark
+
+- [ ] **Night style with adapted eyes.** Once your eyes have adapted to a dark room (twenty
+  minutes or more), turn on the map's Night (red) style: can the reds of a range and a walk,
+  and the dimmed satellite imagery, be read without spoiling the eyes' adaptation? Worked
+  out from contrast figures only.
+- [ ] **High contrast in sunshine.** On a phone outdoors in bright sun, the map in High
+  contrast: can the roads, labels and the cross be read at arm's length?
+- [ ] **A sextant sight.** Take a sight of the sun with a real sextant, enter it in
+  **Tools → Celestial navigation**, and compare the line of position with where you stood.
+- [ ] **Irish Grid and ITM on the ground.** In Ireland or Northern Ireland, compare the
+  map's Irish Grid and ITM references with a printed OSi or OSNI map, or a GPS, at a few
+  marked points. Checked against OSi's worked examples and PROJ only.
 
 ## A printer
 
@@ -43,6 +114,31 @@ part that waits for a person.
   planned, print the journey's map page, and check the route, the place names and the scale
   bar can be read on paper. A sample made from real map data looked right on screen.
 - [ ] **A page with Arabic or Hebrew in a table**: columns should be right-aligned.
+- [ ] **Low ink.** Print a map page in the Low ink style on a real printer: are the
+  roads, contours and labels clear with little ink?
+- [ ] **Grab cards at 100%.** Print the A6 and the wallet grab cards with scaling off
+  (100%, not "fit to page"): measure them (the wallet card folds to 85.6 by 54 mm) and check
+  the cut marks line up.
+- [ ] **The household book's map of home and the meeting points**, printed at A4 and at
+  Letter with real map tiles installed, and looked at in light, dark and on a phone first:
+  the places should be on the map and named, and nothing cut off at either size. Tested only
+  with a stand-in for the map.
+
+## Radios
+
+- [ ] **A mesh radio.** Connect a Meshtastic radio under **Settings → Mesh radio**: messages
+  both ways, a radio's position on the map and the roll call (switched on for that radio
+  only), the radio's own TLS, and Mosquitto installed from apt on the Pi and on Windows.
+  Never tried with a real radio; MeshCore positions also wait on one.
+- [ ] **A LoRa APRS board with NOCALL.** Flash CA2RXU's LoRa_APRS_iGate, receive-only, with
+  the callsign left as NOCALL and `enableServer` on: does Outpost read stations from its
+  KISS port 8001, and does the board send nothing?
+- [ ] **An AIS decoder over UDP.** On another computer, run AIS-catcher sending NMEA by UDP
+  to Outpost's address, with the ship receiver set to **It sends to Outpost (UDP)** and, in
+  Docker, the port line in `compose.yaml` uncommented. Ships should appear; then try a
+  decoder on the same computer, which should be counted as from another address and
+  ignored ([heard-on-the-radio.md](../heard-on-the-radio.md)). Check also that 144.390 MHz
+  is still North America's APRS frequency.
 
 ## A USB drive
 
@@ -94,6 +190,13 @@ or left out.
   files. A check of the FM 21-76 filter quote against an official copy waits on the same.
 - [ ] **MeteoAlarm's members page**: the service names were read from a search engine's
   copy, not the page itself.
+- [ ] **NIOSH's *Cold Stress* card** (`cdc.gov`, which answered 403): if its terms allow,
+  it can be listed among the survival sources.
+- [ ] **The RNLI's sea safety advice**: its terms have not been examined.
+- [ ] **WFP's papers on prioritising rations** (403): not used for the ration calculator.
+- [ ] **Four NOAA tide stations**, 9415265, 9415423, 9415584 and 9416131: NOAA's metadata
+  service answered 403 every time, so they are left out of Tide times. Open each on
+  `tidesandcurrents.noaa.gov` and say whether they have harmonic constants.
 
 ## Decisions still open
 
@@ -104,3 +207,20 @@ or left out.
 - [ ] **A release key**, so Outpost can update itself from the app: "not now" on 19 December.
 - [ ] **Three fish** (inconnu, eastern Pacific bonito, yellowtail amberjack): the names are
   settled; which species and range each name covers is not.
+- [ ] **HTTPS on the Pi stays off.** The port is published but HTTPS has not been turned on,
+  so on a phone the browser gives no secure context (`window.isSecureContext`): it cannot
+  keep copies out of reach of the server, encrypt, use the live compass or find its own
+  position ([offline.md](../offline.md), [encryption.md](../encryption.md)). Accept that, or
+  turn it on for a test?
+- [ ] **`hotspot.sh`** has only been run with `--dry-run`. Try it on the Pi, or leave it
+  marked untested?
+- [ ] **MOBI and AZW3 books**: no reader for them in the browser is in the lockfile. Write
+  or add one, or keep saying "convert it to EPUB in Calibre"?
+- [ ] **Environment Canada's alerts** are read in English only. Show the French text too
+  (for a household that asks, or always beside the English)?
+- [ ] **The Moon** is out by up to 1.9 arcminutes against five USNO moments. Enough, or add
+  a fuller theory (ELP-2000/82 or Meeus's chapter 47 tables, with a source added)?
+- [ ] **Fishing's methods and baits** (about 420 fish) have no open source to check them
+  against. Keep them, labelled as judgement, or leave them out?
+- [ ] **Removing the built streets on the Pi** would test removal for real but deletes the
+  2.9 GB build, about an hour and a half to make again. Do it, and when?
