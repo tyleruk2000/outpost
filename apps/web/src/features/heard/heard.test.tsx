@@ -5,7 +5,10 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oneHouseholdOf } from "@/features/households/test-support";
+import { repeaterLayers } from "@/features/repeaters/map/layers";
+import { FALLBACK_THEME } from "@/lib/map/palette";
 import { HeardCard } from "./card";
+import { heardLayers } from "./heard";
 import HeardPage from "./heard-page";
 import { meshItem, stationItem } from "./items";
 import { computeRange, type RangeReport } from "./range";
@@ -115,6 +118,35 @@ describe("marks on the map", () => {
     expect(pathWords(station({ via: "WIDE1" }))).toMatch(/did not give its callsign/);
     expect(fromHome(home, { lat: 51.6, lon: -0.1 })).toMatch(/^11\.\d km 0° N from home$/);
     expect(fromHome(null, { lat: 51.6, lon: -0.1 })).toBeNull();
+  });
+});
+
+describe("several sources on the map at once", () => {
+  const layers = heardLayers(FALLBACK_THEME.light);
+  const layout = (id: string) => (layers.find((layer) => layer.id === id) as { layout?: Record<string, unknown> }).layout ?? {};
+
+  it("drops a count's words where they would run into other words, keeping its disc", () => {
+    for (const source of ["mesh", "aprs", "adsb", "ais"]) {
+      expect(layout(`o-heard-${source}-count-label`)["text-allow-overlap"]).toBe(false);
+      expect(layers.some((layer) => layer.id === `o-heard-${source}-count`)).toBe(true);
+    }
+  });
+
+  it("draws every source's words over every source's discs, so that one source's marks never cover another's words", () => {
+    const discs = layers.flatMap((layer, index) =>
+      layer.type === "circle" && /^o-heard-(mesh|aprs|adsb|ais|pinned)-/.test(layer.id) ? [index] : [],
+    );
+    const words = layers.flatMap((layer, index) =>
+      layer.type === "symbol" && /^o-heard-(mesh|aprs|adsb|ais|pinned)-/.test(layer.id) ? [index] : [],
+    );
+    expect(Math.min(...words)).toBeGreaterThan(Math.max(...discs));
+  });
+
+  it("has a repeater count's number take its place, so that the words of the layers under it give way", () => {
+    const cell = repeaterLayers(FALLBACK_THEME.light).find((layer) => layer.id === "o-repeaters-cell-label") as {
+      layout: Record<string, unknown>;
+    };
+    expect(cell.layout["text-ignore-placement"]).toBe(false);
   });
 });
 

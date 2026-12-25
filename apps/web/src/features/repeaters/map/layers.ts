@@ -48,8 +48,9 @@ export function repeaterLayers(theme: MapTheme): LayerSpecification[] {
         "text-font": [MAP_FONTS.medium] as string[],
         "text-field": ["get", "label"],
         "text-size": 11.5,
+        // Always written in its disc, and taking its place there, so that other words placed after it give way.
         "text-allow-overlap": true,
-        "text-ignore-placement": true,
+        "text-ignore-placement": false,
       },
       paint: { "text-color": theme.ink },
     },

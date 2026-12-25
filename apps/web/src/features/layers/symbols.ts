@@ -198,7 +198,9 @@ export function referenceLayers(theme: MapTheme): LayerSpecification[] {
       type: "symbol",
       source: REFERENCE_SOURCE,
       filter: ["==", ["get", "kind"], "cell"],
-      layout: { ...label, "text-field": ["get", "label"], "text-size": 11.5, "text-allow-overlap": true, "text-ignore-placement": true },
+      // Always written in its disc, and taking its place there, so that the words of layers placed after it give way (as
+      // a repeaters' count does).
+      layout: { ...label, "text-field": ["get", "label"], "text-size": 11.5, "text-allow-overlap": true, "text-ignore-placement": false },
       paint: { "text-color": theme.ink },
     },
     {

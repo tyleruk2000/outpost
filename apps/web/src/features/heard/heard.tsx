@@ -143,9 +143,12 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
       },
     },
   ];
-  for (const source of Object.keys(HEARD_SOURCES) as HeardSourceId[]) {
+  // Every source's discs first, then every source's words over them: drawn source by source, aircraft discs covered
+  // the words of APRS stations under them. A count's words give way where they would run into other words (its disc
+  // stays and still opens): written over one another at zoom 9 to 12, none could be read.
+  const sources = Object.keys(HEARD_SOURCES) as HeardSourceId[];
+  for (const source of sources) {
     const id = HEARD_SOURCES[source];
-    const [one, many] = COUNT_WORDS[source];
     layers.push(
       {
         id: `${id}-count`,
@@ -161,21 +164,6 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
         },
       },
       {
-        id: `${id}-count-label`,
-        type: "symbol",
-        source: id,
-        filter: ["has", "point_count"],
-        layout: {
-          "text-font": [MAP_FONTS.medium] as string[],
-          "text-field": ["concat", ["get", "point_count_abbreviated"], " ", ["case", ["==", ["get", "point_count"], 1], one, many]],
-          "text-size": 12,
-          "text-anchor": "top",
-          "text-offset": [0, 1.6],
-          "text-allow-overlap": true,
-        },
-        paint: { "text-color": theme.ink, "text-halo-color": theme.page, "text-halo-width": 1.6 },
-      },
-      {
         id: `${id}-point`,
         type: "circle",
         source: id,
@@ -189,25 +177,45 @@ export function heardLayers(theme: MapTheme): LayerSpecification[] {
           "circle-stroke-opacity": ["get", "fade"],
         },
       },
-      { id: `${id}-label`, type: "symbol", source: id, filter: ["!", ["has", "point_count"]], ...label(theme, 12) },
     );
   }
   // The household's own, on top: a larger mark ringed in ink, in its source's hue.
-  layers.push(
-    {
-      id: "o-heard-pinned-point",
-      type: "circle",
-      source: HEARD_PINNED,
-      paint: {
-        "circle-radius": 8,
-        "circle-color": ["match", ["get", "source"], "aprs", hues.aprs, "adsb", hues.adsb, "ais", hues.ais, hues.mesh],
-        "circle-opacity": ["get", "fade"],
-        "circle-stroke-color": theme.ink,
-        "circle-stroke-width": 2.5,
-      },
+  layers.push({
+    id: "o-heard-pinned-point",
+    type: "circle",
+    source: HEARD_PINNED,
+    paint: {
+      "circle-radius": 8,
+      "circle-color": ["match", ["get", "source"], "aprs", hues.aprs, "adsb", hues.adsb, "ais", hues.ais, hues.mesh],
+      "circle-opacity": ["get", "fade"],
+      "circle-stroke-color": theme.ink,
+      "circle-stroke-width": 2.5,
     },
-    { id: "o-heard-pinned-label", type: "symbol", source: HEARD_PINNED, ...label(theme, 13) },
-  );
+  });
+  for (const source of sources) {
+    const id = HEARD_SOURCES[source];
+    const [one, many] = COUNT_WORDS[source];
+    layers.push(
+      {
+        id: `${id}-count-label`,
+        type: "symbol",
+        source: id,
+        filter: ["has", "point_count"],
+        layout: {
+          "text-font": [MAP_FONTS.medium] as string[],
+          "text-field": ["concat", ["get", "point_count_abbreviated"], " ", ["case", ["==", ["get", "point_count"], 1], one, many]],
+          "text-size": 12,
+          "text-anchor": "top",
+          "text-offset": [0, 1.6],
+          "text-allow-overlap": false,
+        },
+        paint: { "text-color": theme.ink, "text-halo-color": theme.page, "text-halo-width": 1.6 },
+      },
+      { id: `${id}-label`, type: "symbol", source: id, filter: ["!", ["has", "point_count"]], ...label(theme, 12) },
+    );
+  }
+  // The household's own words last, so that they are placed first and the others give way to them.
+  layers.push({ id: "o-heard-pinned-label", type: "symbol", source: HEARD_PINNED, ...label(theme, 13) });
   return layers;
 }
 
