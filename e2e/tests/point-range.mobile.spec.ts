@@ -46,9 +46,10 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
 
     const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Estimated radio range" }) });
     // Folded to two lines once drawn, in the sheet's place, so the shading has the map; opened with one press. A 2 m
-    // handheld's reach unless told otherwise, and the folded line names it.
+    // handheld's reach unless told otherwise, and the folded line names it. The fixture's terrain runs out within 10 km
+    // of the point on some bearings, so the share is of the ground held there (outpost-cpo8).
     const folded = page.getByRole("region", { name: "Estimated radio range" });
-    await expect(folded).toContainText(/2 m handheld: .* in reach within 10 km/, { timeout: 20_000 });
+    await expect(folded).toContainText(/2 m handheld: .* of the ground held within 10 km in reach/, { timeout: 20_000 });
     expect((await folded.boundingBox())!.height, "the folded card").toBeLessThan(map.height * 0.25);
     await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
     await idle(page);
@@ -56,7 +57,7 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
     await picture(page, "dark", "radio-reach-phone-folded");
     await page.emulateMedia({ colorScheme: "light" });
     await folded.getByRole("button", { name: "Show the details" }).tap();
-    await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground within 10 km/)).toBeVisible();
+    await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground held within 10 km/)).toBeVisible();
     const key = card.getByRole("list", { name: "What the map shows" });
     await expect(key.getByTestId("reach-bar")).toBeVisible();
     await expect(key.getByRole("list", { name: "Strength, weakest first" })).toHaveText(/^Weak.*Good.*Strong/);
@@ -85,7 +86,7 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
     await radio.tap();
     await page.getByRole("option", { name: "Line of sight only" }).tap();
     await sight;
-    await expect(card.getByText(/^In sight: .* of the ground within 10 km/)).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText(/^In sight: .* of the ground held within 10 km/)).toBeVisible({ timeout: 20_000 });
     await expect(key).toContainText("In sight");
     await card.getByRole("button", { name: "Stop showing this range" }).tap();
     await expect(card).toHaveCount(0);
