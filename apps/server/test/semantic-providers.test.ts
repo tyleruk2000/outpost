@@ -38,7 +38,73 @@ async function embeddingServer(options: { fail?: boolean } = {}) {
   return { endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, calls };
 }
 
+/** A local server that answers every request with the same body, sent in pieces, and counts what it sent. */
+async function answeringWith(status: number, body: () => Iterable<string>) {
+  let sent = 0;
+  const server = http.createServer((request, response) => {
+    request.resume();
+    request.on("end", async () => {
+      response.statusCode = status;
+      response.setHeader("Content-Type", "application/json");
+      for (const piece of body()) {
+        if (response.destroyed) break;
+        sent += piece.length;
+        if (!response.write(piece)) await new Promise((resolve) => response.once("drain", resolve).once("close", resolve));
+      }
+      response.end();
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  return { endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, sent: () => sent };
+}
+
 describe("embedding providers", () => {
+  it("reads no more of an answer than the vectors asked for could take, and says so", async () => {
+    // 300 MB of one vector's worth of numbers: what was measured to take 700 MB of memory.
+    const huge = await answeringWith(200, function* () {
+      yield '{"data":[{"index":0,"embedding":[';
+      for (let piece = 0; piece < 300; piece += 1) yield `${"0.125,".repeat(174_762)}`;
+      yield "1]}]}";
+    });
+    const provider = openAiCompatibleProvider(huge.endpoint, "nomic-embed-text");
+    const checked = await provider.check();
+    expect(checked.ok === false && checked.reason).toMatch(/answer was larger than/);
+    expect(huge.sent()).toBeLessThan(100_000_000);
+
+    const failing = await answeringWith(500, function* () {
+      for (let piece = 0; piece < 300; piece += 1) yield "x".repeat(1_048_576);
+    });
+    await expect(openAiCompatibleProvider(failing.endpoint, "nomic-embed-text").embed(["boil water"], "passage")).rejects.toThrow(
+      /answered 500/,
+    );
+    expect(failing.sent()).toBeLessThan(100_000_000);
+  });
+
+  it("refuses vectors that are not all lists of numbers of one length", async () => {
+    for (const data of [
+      [
+        { index: 0, embedding: [1, "two", 3] },
+        { index: 1, embedding: [1, 2, 3] },
+      ],
+      [
+        { index: 0, embedding: [1, 2, 3] },
+        { index: 1, embedding: [1, 2] },
+      ],
+      [
+        { index: 0, embedding: [] },
+        { index: 1, embedding: [] },
+      ],
+      [
+        { index: 0, embedding: "1,2,3" },
+        { index: 1, embedding: [1, 2, 3] },
+      ],
+    ]) {
+      const server = await answeringWith(200, () => [JSON.stringify({ data })]);
+      await expect(openAiCompatibleProvider(server.endpoint, "m").embed(["a", "b"], "passage")).rejects.toThrow(/unexpected response/);
+    }
+  });
+
   it("talks to a local OpenAI-compatible server and normalises what comes back", async () => {
     const server = await embeddingServer();
     const provider = openAiCompatibleProvider(`${server.endpoint}/`, "nomic-embed-text");

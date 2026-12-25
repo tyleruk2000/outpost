@@ -40,6 +40,7 @@ import type { AnswerFailure, AnswerTestFailure, AnswerTestResult } from "@outpos
 import { AppError } from "../../core/errors.ts";
 import type { ModelServerAddress } from "../../core/model-server-address.ts";
 import { modelServerFetch } from "../../core/model-server-connect.ts";
+import { readLimited as readLimitedFrom } from "../../core/read-limited.ts";
 import type { GenerationRequest, GenerationStep, ModelProvider, ToolCallRequest } from "../retrieval/types.ts";
 
 export interface ModelTimeouts {
@@ -191,31 +192,8 @@ const MOST_BYTES = 256 * 1024;
 /** The longest single line accepted in the answer stream. A real server's are a few hundred bytes. */
 const LONGEST_LINE = 64 * 1024;
 
-/**
- * A reply's text, up to a limit. Outpost trusts the model server it was pointed at,
- * but an address can be wrong, and whatever is there should not be able to fill memory.
- */
-async function readLimited(response: Response, most = MOST_BYTES): Promise<string> {
-  if (!response.body) return "";
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let text = "";
-  let read = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done || !value) break;
-      read += value.byteLength;
-      text += decoder.decode(value, { stream: true });
-      if (read >= most) break;
-    }
-  } catch {
-    // Whatever arrived before the connection failed is all there is.
-  } finally {
-    reader.cancel().catch(() => {});
-  }
-  return text;
-}
+/** A reply's text, up to a limit (core/read-limited.ts): by default the most read of anything but an answer. */
+const readLimited = (response: Response, most = MOST_BYTES) => readLimitedFrom(response, most);
 
 /** Text from a server, made safe to put in a sentence: one line, no markup, not too long. */
 const quoteServer = (text: string) =>

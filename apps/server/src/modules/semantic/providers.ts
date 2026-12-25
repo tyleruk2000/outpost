@@ -11,9 +11,11 @@
  * server that speaks the OpenAI embeddings format, and word-count vectors for
  * demonstration.
  */
+import { formatBytes } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
 import { assertOwnNetwork, parseModelServerAddress } from "../../core/model-server-address.ts";
 import { modelServerFetch } from "../../core/model-server-connect.ts";
+import { readLimited } from "../../core/read-limited.ts";
 import type { Settings } from "../settings/service.ts";
 
 export interface EmbeddingProvider {
@@ -37,6 +39,15 @@ export function normalise(vector: Float32Array): Float32Array {
   if (length > 0) for (let index = 0; index < vector.length; index += 1) vector[index] = vector[index]! / length;
   return vector;
 }
+
+/** The most dimensions a vector may have. Embedding models in use have 256 to 4,096. */
+const MOST_DIMENSIONS = 8192;
+/** The most a number in an answer takes as text, with its comma: "-0.012345678901234567,". */
+const BYTES_PER_NUMBER = 24;
+/** Room in an answer for what is not vectors: the model's name, the usage counts. */
+const ANSWER_OVERHEAD = 64 * 1024;
+/** The most read of an error. */
+const ERROR_BYTES = 16 * 1024;
 
 /**
  * Any server that speaks the OpenAI embeddings API: Ollama, llama.cpp's server,
@@ -73,14 +84,37 @@ export function openAiCompatibleProvider(
       throw new AppError("upstream", `The embedding server at ${base} is not reachable. Check that it is running.`);
     }
     if (!response.ok) {
-      const detail = (await response.text()).slice(0, 300);
+      const detail = (await readLimited(response, ERROR_BYTES)).slice(0, 300);
       throw new AppError("upstream", `The embedding server answered ${response.status}. ${detail}`);
     }
-    const body = (await response.json()) as { data?: Array<{ index?: number; embedding: number[] }> };
-    if (!Array.isArray(body.data) || body.data.length !== texts.length) {
-      throw new AppError("upstream", "The embedding server returned an unexpected response.");
+    // No more than vectors of the largest size for these texts could take: an answer past it is not one.
+    const most = ANSWER_OVERHEAD + texts.length * MOST_DIMENSIONS * BYTES_PER_NUMBER;
+    const text = await readLimited(response, most);
+    if (Buffer.byteLength(text) >= most) {
+      throw new AppError(
+        "upstream",
+        `The embedding server's answer was larger than ${formatBytes(most)}, more than ${texts.length === 1 ? "one passage" : `${texts.length} passages`} could need, so it was not read. Check that the address is an embedding server's.`,
+      );
     }
-    return [...body.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).map((item) => normalise(Float32Array.from(item.embedding)));
+    const unexpected = () => new AppError("upstream", "The embedding server returned an unexpected response.");
+    let body: { data?: unknown };
+    try {
+      body = JSON.parse(text) as { data?: unknown };
+    } catch {
+      throw unexpected();
+    }
+    if (!Array.isArray(body.data) || body.data.length !== texts.length) throw unexpected();
+    const items = body.data as Array<{ index?: unknown; embedding?: unknown }>;
+    const length = Array.isArray(items[0]?.embedding) ? items[0].embedding.length : 0;
+    // Every vector a list of finite numbers, all of one length: anything else would be stored as noise.
+    const sound = (item: { embedding?: unknown }) =>
+      Array.isArray(item?.embedding) &&
+      item.embedding.length === length &&
+      item.embedding.every((value) => typeof value === "number" && Number.isFinite(value));
+    if (length === 0 || length > MOST_DIMENSIONS || !items.every(sound)) throw unexpected();
+    return [...items]
+      .sort((a, b) => (typeof a.index === "number" ? a.index : 0) - (typeof b.index === "number" ? b.index : 0))
+      .map((item) => normalise(Float32Array.from(item.embedding as number[])));
   }
   return {
     modelId: `openai-compatible:${model}`,
