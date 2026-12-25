@@ -250,6 +250,16 @@ export function MapFurniture({
       {/* Above the rest of the column: the search box's list of results drops over the tools and the cards under it (a
           card's title row is z 1), and a finger on the end of a result pressed "Show where I am" or a card instead. */}
       <div ref={head} className="relative z-[2] grid shrink-0 grid-cols-[minmax(0,1fr)] gap-[8px]">
+        {/* A veil from the top of the map to a little under the search box: a saved place's label drawn just under the
+            box, its mark hidden behind it, read as part of the box, and a mark poked out above it (outpost-1f3k). The
+            map's padding moves its camera, not where its labels are drawn, so it is covered here instead. */}
+        {covered ? null : (
+          <div
+            aria-hidden="true"
+            data-map-veil=""
+            className="pointer-events-none absolute -inset-x-[12px] -top-[12px] -bottom-[28px] -z-[1] bg-linear-to-b from-surface/90 from-70% to-transparent"
+          />
+        )}
         {search}
         {covered ? null : notice}
       </div>

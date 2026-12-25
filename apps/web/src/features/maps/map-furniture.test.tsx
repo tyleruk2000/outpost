@@ -125,6 +125,21 @@ describe("where things sit over the map", () => {
     expect(screen.getByRole("region", { name: "A card" }).parentElement).toHaveClass("outpost-furniture-cards");
   });
 
+  it("on a phone veils the map behind the search box and a little under it, so saved places' labels do not show through (outpost-1f3k)", () => {
+    const { container, rerender } = render(<MapFurniture phone covered={false} {...parts} />);
+    const veil = container.querySelector("[data-map-veil]");
+    expect(veil).not.toBeNull();
+    // Behind the search box, from the top edge of the map, fading out under the box; never in the way of a finger.
+    expect(veil).toHaveAttribute("aria-hidden", "true");
+    expect(veil).toHaveClass("pointer-events-none", "bg-linear-to-b");
+    expect(veil!.parentElement).toContainElement(screen.getByRole("textbox", { name: "Search the map" }));
+    // With the sheet at its full height there is no map to veil; a wide screen's box sits in a column of its own.
+    rerender(<MapFurniture phone covered {...parts} />);
+    expect(container.querySelector("[data-map-veil]")).toBeNull();
+    rerender(<MapFurniture phone={false} covered={false} {...parts} />);
+    expect(container.querySelector("[data-map-veil]")).toBeNull();
+  });
+
   it("on a phone with something in hand puts its card at the foot, edge to edge, under the credits and no higher than it may go", () => {
     const { container } = render(<MapFurniture phone covered={false} docked dockRoom={300} {...parts} />);
     const column = container.querySelector(".outpost-furniture")!;
