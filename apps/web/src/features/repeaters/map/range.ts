@@ -264,6 +264,52 @@ export function typicalOf(range: SightRange): number | null {
   return range.typicalMeters ?? typicalRangeMeters(range.bearings);
 }
 
+const stopsAtTerrain = new WeakMap<SightRange, boolean>();
+
+/**
+ * Whether the typical range (or a radio's usual reach, as `drawnRange` draws it) is where the terrain held runs out
+ * rather than where the ground stops being in sight or in reach: had the ground beyond been known, enough directions
+ * could have gone further to put it further out. Then it is only the least it could be, and is said and drawn so.
+ * Ground not known counts as out of reach (`SightRangeReach.typicalMeters`), so without this a reach over a small box
+ * of terrain "usually" ends at the box's edge.
+ */
+export function typicalStopsAtTerrain(range: SightRange): boolean {
+  const known = stopsAtTerrain.get(range);
+  if (known !== undefined) return known;
+  const answer = typicalStopsAtTerrainOf(range);
+  stopsAtTerrain.set(range, answer);
+  return answer;
+}
+
+function typicalStopsAtTerrainOf(range: SightRange): boolean {
+  if (range.coverage !== "partial" || range.bearings.length === 0) return false;
+  const typical = typicalOf(range);
+  if (typical === null) return false;
+  // The bearings still in sight, or in reach, at the last ground known on them.
+  const cut = range.bearings.filter((bearing) => bearing.limit === "terrain" && bearing.unknownFromMeters !== null);
+  if (cut.length === 0) return false;
+  const count = range.bearings.length;
+  // A radio's usual reach, as the server gives it now: the furthest distance at which half the directions are in reach.
+  // Further out, the directions cut short by the terrain could each have been in reach too.
+  const grid = isReachDrawn(range) && range.reach?.places !== undefined ? reachGrid(range) : null;
+  if (grid) {
+    const cutFrom = cut.map((bearing) => bearing.unknownFromMeters!);
+    for (let i = 0; i < grid.distances.length; i += 1) {
+      const meters = grid.distances[i]!;
+      if (meters <= typical) continue;
+      let could = cutFrom.filter((from) => from <= meters).length;
+      for (let b = 0; b < grid.bearingCount; b += 1) if (grid.level(b, i) > 0) could += 1;
+      if (could * 2 >= count) return true;
+    }
+    return false;
+  }
+  // The middle of the furthest on each bearing (`typicalRangeMeters`): the bearings cut short at or inside it could
+  // each have gone further, and with those beyond it be more than half.
+  const beyond = range.bearings.filter((bearing) => bearing.furthestMeters > typical).length;
+  const short = cut.filter((bearing) => bearing.furthestMeters <= typical).length;
+  return short > 0 && (beyond + short) * 2 > count;
+}
+
 /** What "typical" means, in one line under the answer. */
 export const TYPICAL_MEANS =
   "Typical is the middle of the furthest ground in sight over all 720 directions: half reach further, half not as far.";
@@ -381,12 +427,15 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
   const far = furthestOf(range);
   const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
   const typical = typicalOf(range) ?? 0;
+  const atLeast = typical > 0 && typicalStopsAtTerrain(range);
   const farWordsLong = far ? `furthest ${formatKm(far.meters)} to the ${compassWords(far.bearingDeg)}${gap}` : "";
   const furthest = !far
     ? null
-    : typical > 0
-      ? `Typical range about ${formatKm(typical)}; ${farWordsLong}.`
-      : `In most directions no ground is in sight; ${farWordsLong}.`;
+    : atLeast
+      ? `Typical range at least ${formatKm(typical)}, where the terrain held runs out; ${farWordsLong}.`
+      : typical > 0
+        ? `Typical range about ${formatKm(typical)}; ${farWordsLong}.`
+        : `In most directions no ground is in sight; ${farWordsLong}.`;
 
   const sentences: string[] = [];
   const cut = range.bearings.filter((bearing) => bearing.limit === "terrain").length;
@@ -405,7 +454,7 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
   const partial = range.coverage === "partial";
   const nearWords = near === null ? null : `${formatShare(near)} in sight within 10 km`;
   const farWords = far
-    ? `${typical > 0 ? `typical ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
+    ? `${atLeast ? `typical at least ${formatKm(typical)} (terrain runs out), ` : typical > 0 ? `typical ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
     : "nothing further in sight";
   return {
     coverage: range.coverage,
@@ -449,12 +498,15 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   const far = furthestOf(range);
   const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
   const typical = typicalOf(range) ?? 0;
+  const atLeast = typical > 0 && typicalStopsAtTerrain(range);
   const farWordsLong = far ? `furthest ${formatKm(far.meters)} to the ${compassWords(far.bearingDeg)}${gap}` : "";
   const furthest = !far
     ? null
-    : typical > 0
-      ? `Usually reaches about ${formatKm(typical)}; ${farWordsLong}.`
-      : `In most directions nothing is within reach; ${farWordsLong}.`;
+    : atLeast
+      ? `Usually reaches at least ${formatKm(typical)}, where the terrain held runs out; ${farWordsLong}.`
+      : typical > 0
+        ? `Usually reaches about ${formatKm(typical)}; ${farWordsLong}.`
+        : `In most directions nothing is within reach; ${farWordsLong}.`;
 
   // What the shading promises and where the surroundings came from: how to read all the rest.
   const promise = [reachPromiseWords(range.reach), reachSurroundingsWords(range.reach, into ? "the repeater's aerial" : "your aerial")]
@@ -476,7 +528,7 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   const partial = range.coverage === "partial";
   const nearWords = near === null ? null : `${formatShare(near)} in reach within 10 km`;
   const farWords = far
-    ? `${typical > 0 ? `usually ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
+    ? `${atLeast ? `usually at least ${formatKm(typical)} (terrain runs out), ` : typical > 0 ? `usually ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
     : "nothing further in reach";
   return {
     ...sight,
@@ -599,7 +651,8 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
     });
   }
   const typical = typicalOf(range);
-  if (typical && typical > 0) {
+  // Where the terrain held runs out first, the circle would mark the terrain's edge, not the radio's: the words say it.
+  if (typical && typical > 0 && !typicalStopsAtTerrain(range)) {
     features.push({
       type: "Feature",
       properties: { kind: "typical", name },

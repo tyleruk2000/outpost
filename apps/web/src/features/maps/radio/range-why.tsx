@@ -50,6 +50,7 @@ import {
   ringsFor,
   seenAt,
   typicalOf,
+  typicalStopsAtTerrain,
 } from "@/features/repeaters/map/range";
 import { REACH_RAMP_GRADIENT } from "@/features/repeaters/map/range-key";
 import { errorMessage } from "@/lib/api";
@@ -287,7 +288,8 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
   const ramp = useReachRamp();
   const max = discReach(view);
   const rings = ringsFor(rangeExtent(view));
-  const typical = typicalOf(view);
+  // No circle where the terrain held runs out first: it would be the terrain's edge, not the radio's (the card says so).
+  const typical = typicalStopsAtTerrain(view) ? null : typicalOf(view);
   const paths = useMemo(() => discPaths(range, grid, discReach(view)), [range, grid, view]);
   const reach = useMemo(() => (reached ? discReachPaths(view, ramp, discReach(view)) : null), [reached, view, ramp]);
   const radioName = reached && range.reach ? rangeRadio(range.reach.radio).name : null;

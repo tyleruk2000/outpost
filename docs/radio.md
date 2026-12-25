@@ -200,6 +200,12 @@ On the map:
   typical range even if one gap sees far. Where terrain runs out, the direction counts as
   far as terrain is held, so with partial terrain the typical range may be larger. The
   phone works it out the same way from terrain it kept.
+- **Where the terrain runs out first.** When enough directions are still in sight, or in
+  reach, at the last ground held that the circle would only mark where the terrain stops,
+  no circle is drawn. The card says "Usually reaches at least 5.5 km, where the terrain
+  held runs out" (or "Typical range at least …"), and the folded line "usually at least
+  5.5 km (terrain runs out)". The same goes for the disc of **Why this shape** and the
+  GPX and KML files.
 
 The same rings and circle appear in the disc of **Why this shape** (which reaches only as
 far as the last ring) and, with **Estimated radio range** ticked, on a printed map, in the

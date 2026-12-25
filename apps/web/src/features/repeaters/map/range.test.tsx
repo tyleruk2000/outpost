@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { rangeFileDescription } from "@/features/maps/radio/range-files";
+import { rangeFileDescription, rangeShapes } from "@/features/maps/radio/range-files";
 import { discPaths, discReach, discReachPaths, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
@@ -492,6 +492,42 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     expect(radioAssumptions(RANGE_RADIOS[0])).toBe(
       "145 MHz, 5 W, its own short aerial, held at the head; the same kind of set at both ends",
     );
+  });
+
+  it("where the terrain runs out before the radio does, says the usual reach is at least that far and draws no circle there", () => {
+    // Terrain to 5.5 km on more than half the bearings, still in reach there; out to 30 km on the rest, in reach to 12 km.
+    const cut = (bearing: number) => (bearing < 200 ? 5_500 : 30_000);
+    const answer = range("partial", {
+      seen: (_bearing, meters) => meters <= 900,
+      unknownFrom: cut,
+      reach: { radio: "uhf", level: reachLevel },
+    });
+    const view = drawnRange(answer);
+    expect(view.typicalMeters).toBeGreaterThan(5_000);
+    expect(view.typicalMeters).toBeLessThan(5_500);
+    const reading = readRange(view, "repeater");
+    expect(reading.furthest).toMatch(/^Usually reaches at least 5\.\d km, where the terrain held runs out; furthest 12 km to the /);
+    expect(reading.short).toMatch(/, usually at least 5\.\d km \(terrain runs out\), furthest 12 km .*, terrain partial$/);
+    const kinds = (one: SightRange) => rangeData(one).features.map((feature) => feature.properties.kind);
+    expect(kinds(view)).not.toContain("typical");
+    expect(kinds(view)).not.toContain("typical-label");
+    // The GPX and KML files leave the circle out as the map does.
+    expect(rangeShapes(view)?.typical).toBeNull();
+    // Line of sight over the same ground says the same of its typical range.
+    const sight = readRange(range("partial", { unknownFrom: cut }));
+    expect(sight.furthest).toMatch(/^Typical range at least 5\.\d km, where the terrain held runs out; furthest 18 km to the /);
+    expect(sight.short).toMatch(/typical at least 5\.\d km \(terrain runs out\)/);
+    expect(kinds(range("partial", { unknownFrom: cut }))).not.toContain("typical");
+    // Terrain that runs out well beyond where the radio stops changes nothing: the usual reach is the radio's own.
+    const far = drawnRange(
+      range("partial", {
+        seen: (_bearing, meters) => meters <= 900,
+        unknownFrom: () => 30_000,
+        reach: { radio: "uhf", level: reachLevel },
+      }),
+    );
+    expect(readRange(far).furthest).toMatch(/^Usually reaches about 12 km;/);
+    expect(rangeData(far).features.filter((feature) => feature.properties.kind === "typical-label")).toHaveLength(1);
   });
 
   it("in the why view, says what the reach says where the cross-section looks, never against the shading", () => {

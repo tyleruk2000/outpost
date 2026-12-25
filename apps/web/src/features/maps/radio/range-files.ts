@@ -25,6 +25,7 @@ import {
   reachPromiseWords,
   reachSurroundingsWords,
   typicalOf,
+  typicalStopsAtTerrain,
 } from "@/features/repeaters/map/range";
 import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
@@ -59,7 +60,11 @@ export function rangeShapes(range: SightRange): RangeShapes | null {
   if (rangeExtent(range) <= 0) return null;
   const outline = closed(range.bearings.map((bearing) => corner(range, bearing.bearingDeg, bearing.furthestMeters)));
   const typical = typicalOf(range);
-  return { outline, typical: typical && typical > 0 ? { meters: typical, ring: circle(range, typical) } : null };
+  // Not where the terrain held runs out first: the circle would be the terrain's edge (`typicalStopsAtTerrain`).
+  return {
+    outline,
+    typical: typical && typical > 0 && !typicalStopsAtTerrain(range) ? { meters: typical, ring: circle(range, typical) } : null,
+  };
 }
 
 /** The files and how many points the GPX's tracks hold, the ground in sight worked out once for both. */
