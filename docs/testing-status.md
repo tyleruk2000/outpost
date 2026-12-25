@@ -282,6 +282,9 @@ of what each feature does are in its own guide.
 - **GPX**: exported files have not been opened in another program (BaseCamp, OsmAnd, Organic Maps, Gaia
   GPS, Komoot, QGIS, GPXSee, gpx.studio, Google Earth, JOSM). No long national trail has been fetched to
   try the size limits.
+- **Range files (GPX and KML)**: read back by GDAL 3.13's `ogrinfo` in the web suite
+  (`range-files-ogr.test.ts`, skipped where GDAL is not installed): the point where it is, the ground
+  in sight, the outline and the typical range, none empty. Not opened in OsmAnd, Google Earth or Gaia.
 - **Finding a known route**: not tried with a route of thousands of ways from a real source, with real
   gaps or branches, from a phone, or over a slow connection; a found route's heights not seen on real
   terrain.
@@ -460,6 +463,7 @@ recorded" means nobody has written it down, not that it fails.
 | HTTPS with real `openssl` and `curl`; the streets service's script under `bash` | `openssl`, `curl`, `bash`: the programs | Every pull request (CI, strict) | 20 December 2026 | GitHub Actions, Linux x86-64 |
 | The web suite's live exchange with GnuPG | `gpg` on the path; required under strict mode | Every pull request (CI, strict) | Not recorded. The test that failed on Linux in the first CI run (20 December 2026) failed on libgcrypt 1.12.0's own fault (dev.gnupg.org T8094), not Outpost's: since 21 December (45933600) it starts gpg's agent afresh and imports again where gpg names that version, and it passed 20 of 20 runs in an `ubuntu:26.04` container; since 24 December (8ceeb5a2) its steps keep their order in a shuffled run. No CI run of it since is recorded. 25 December 2026, by hand: 43 of 43 (gpg 2.5.24, libgcrypt 1.12.4) | macOS, a developer's machine; the container by hand on 21 December |
 | The Raspberry Pi scripts (`deploy/pi/test/scripts.sh`, `run.sh`) | `pnpm check:pi` (bash; Docker if running), `pnpm check:pi:helpers` (Docker) | Every pull request (CI), and every night | 25 December 2026, `pnpm check:pi` by hand, 31 of 31 with Docker running (`check:pi:helpers` not run) | macOS, a developer's machine |
+| The web suite's reading of the range files with GDAL (2) | `ogrinfo` on the path (GDAL); optional, not required under strict mode | No | 25 December 2026, by hand: 2 of 2 with GDAL 3.13.3 (Homebrew's GDAL here would not start until a missing `simdjson` library was found for it) | macOS, a developer's machine |
 | P.533 on a real server (4) and against the ITU's reference cases (9) | `p533`: `node scripts/build-p533-engine.mjs` (Docker, git, the internet); required only by `OUTPOST_TEST_REQUIRE=p533` | No | Not recorded | |
 | Streets against a real Valhalla (3) | `valhalla`: `OUTPOST_TEST_VALHALLA=1` and the `outpost-valhalla` image | No | Not recorded | |
 | The worldwide repeater list at full size (1) | `scale`: `OUTPOST_SCALE=1` | No | Not recorded | |

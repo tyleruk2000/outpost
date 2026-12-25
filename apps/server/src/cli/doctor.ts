@@ -155,6 +155,16 @@ export function doctorChecks(env: Record<string, string | undefined> = process.e
       optional: false,
     },
     {
+      id: "ogrinfo",
+      gate: false,
+      what: "GDAL's ogrinfo (the web suite's reading of the range files, GPX and KML)",
+      present: runs("ogrinfo", ["--version"]),
+      without: "the web tests that open the exported range files with GDAL skip",
+      get: "install GDAL with this computer's package manager (brew install gdal, apt install gdal-bin)",
+      setUp: false,
+      optional: true,
+    },
+    {
       id: "packaged-app",
       gate: false,
       what: "the packaged app in dist/app, with the search-by-meaning model in it",
