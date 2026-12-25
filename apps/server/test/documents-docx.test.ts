@@ -21,14 +21,14 @@ const write = (name: string, bytes: Buffer) => {
 const noProgress = () => {};
 
 describe("reading a Word document", () => {
-  it("keeps headings, lists and tables, and leaves pictures out", async () => {
+  it("keeps headings, lists and tables, and a picture by its description", async () => {
     const result = await extractDocx(write("water.docx", await buildDocx()), noProgress);
     expect(result.meta).toEqual({ title: "Water notes", author: "Ada Moss", language: "en-GB" });
     expect(result.pageCount).toBeNull();
     expect(result.notes).toEqual([]);
     expect(result.sections).toEqual([
       { heading: "Water at the cabin", text: "Rain is collected from the roof." },
-      { heading: "Storing", text: "Keep the butt covered\nRinse it each spring" },
+      { heading: "Storing", text: "Keep the butt covered\nRinse it each spring\n\nA water butt" },
       {
         heading: "Treating",
         text: "Filter through cloth\nBoil for one minute\n\nMethod Time\nRolling boil 1 minute\nChlorine tablet 30 minutes",
@@ -168,7 +168,7 @@ describe("what is read of a Word document, small or large", () => {
     const result = await extractDocx(write("large.docx", await buildDocx()), noProgress);
     expect(result.sections).toEqual([
       { heading: "Water at the cabin", text: "Rain is collected from the roof." },
-      { heading: "Storing", text: "Keep the butt covered\nRinse it each spring" },
+      { heading: "Storing", text: "Keep the butt covered\nRinse it each spring\n\nA water butt" },
       {
         heading: "Treating",
         text: "Filter through cloth\nBoil for one minute\n\nMethod Time\nRolling boil 1 minute\nChlorine tablet 30 minutes",
@@ -189,6 +189,9 @@ describe("what is read of a Word document, small or large", () => {
 
 const R = (words: string, properties = "") =>
   `<w:r>${properties ? `<w:rPr>${properties}</w:rPr>` : ""}<w:t xml:space="preserve">${words}</w:t></w:r>`;
+/** A picture in a run, as Word places one, with the given attributes on its `wp:docPr`. */
+const drawing = (docPr: string, runProperties = "") =>
+  `<w:r>${runProperties}<w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:docPr id="1" name="Picture 1" ${docPr}/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId3"/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
 const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
 
 /** Documents that test how the two ways of reading agree, each with what both must give. */
@@ -199,7 +202,15 @@ const ALIKE: Record<string, { body: string; styles?: string; sections: Array<{ h
   },
   "fields, tabs and breaks": {
     body: `<w:p>${R("See ")}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> HYPERLINK "http://x" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${R("the link")}<w:r><w:fldChar w:fldCharType="end"/></w:r><w:fldSimple w:instr="PAGE">${R("7")}</w:fldSimple></w:p><w:p>${R("a")}<w:r><w:tab/><w:t>b</w:t><w:br/><w:t>c</w:t><w:cr/><w:t>d</w:t><w:noBreakHyphen/><w:t>e</w:t><w:br w:type="page"/><w:sym w:font="Wingdings" w:char="F04A"/><w:t>f</w:t></w:r></w:p>`,
-    sections: [{ text: "See the link\n\na b\ncd\u2011ef" }],
+    sections: [{ text: "See the link\n\na b\nc\nd\u2011e\nf" }],
+  },
+  "pictures by their descriptions (a drawing's, its title without one, an old picture's title; none when hidden)": {
+    body: `<w:p>${R("Before")}${drawing('descr="A water butt"')}${R("after")}</w:p><w:p>${drawing('descr=" " title="The roof"')}</w:p><w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:imagedata xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:o="urn:schemas-microsoft-com:office:office" r:id="rId3" o:title="An old map"/></v:shape></w:pict></w:r></w:p><w:p>${drawing('descr="HIDDENPICTURE"', "<w:rPr><w:vanish/></w:rPr>")}${R("end")}</w:p>`,
+    sections: [{ text: "Before A water butt after\n\nThe roof\n\nAn old map\n\nend" }],
+  },
+  "a page break or a column break inside a paragraph, and one on its own": {
+    body: `<w:p>${R("one")}<w:r><w:br w:type="page"/></w:r>${R("two")}<w:r><w:br w:type="column"/><w:t>three</w:t></w:r></w:p><w:p><w:r><w:br w:type="page"/></w:r></w:p><w:p>${R("four")}</w:p>`,
+    sections: [{ text: "one\ntwo\nthree\n\nfour" }],
   },
   "headings by name, by the style they are based on and by outline level; Title; hidden by a base style": {
     styles: `<w:style w:type="paragraph" w:styleId="MyHead"><w:name w:val="My Head"/><w:basedOn w:val="Kop1"/></w:style><w:style w:type="paragraph" w:styleId="Kop1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="Outlined"><w:name w:val="Outlined"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="H4"><w:name w:val="heading 4"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style><w:style w:type="character" w:styleId="Base"><w:name w:val="Base"/><w:rPr><w:vanish/></w:rPr></w:style><w:style w:type="character" w:styleId="Child"><w:name w:val="Child"/><w:basedOn w:val="Base"/></w:style>`,

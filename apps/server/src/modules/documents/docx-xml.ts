@@ -75,6 +75,8 @@ export function decodeEntities(text: string): string {
   return out + text.slice(at);
 }
 
+const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 const localName = (qualified: string) => qualified.slice(qualified.indexOf(":") + 1);
 const isSpace = (character: string) => character === " " || character === "\t" || character === "\n" || character === "\r";
 
@@ -355,24 +357,34 @@ class Hiding {
 
 /**
  * A part's XML as mammoth is given it: hidden runs taken out (mammoth does not know hidden
- * text) and symbols from symbol fonts (`w:sym`) left out, as Outpost's own reader leaves them.
+ * text), symbols from symbol fonts (`w:sym`) left out, as Outpost's own reader leaves them,
+ * a carriage return (`w:cr`), which mammoth does not read, made the line break it is, and an
+ * older picture's title, which it cannot read, put after the picture as words.
  */
 export function forMammoth(xml: string, styles: ReadonlyMap<string, DocxStyle>): string {
   const hiding = new Hiding(styles);
-  const cuts: Array<[number, number]> = [];
-  const cut = (start: number, end: number) => {
+  let vmlTitle = "";
+  const cuts: Array<[number, number, string]> = [];
+  const cut = (start: number, end: number, replacement = "") => {
     // A cut inside one already made (a run in a hidden run's text box) goes with it.
     while (cuts.length > 0 && cuts.at(-1)![0] >= start) cuts.pop();
-    cuts.push([start, end]);
+    cuts.push([start, end, replacement]);
   };
   const tokenizer = new XmlTokenizer({
     open(name, attributes, selfClosing, start, end) {
       hiding.open(name, attributes, start);
       if (name === "sym" && selfClosing) cut(start, end);
+      else if (name === "cr" && selfClosing) cut(start, end, "<w:br/>");
+      else if (name === "imagedata" && attributes.id && attributes.title?.trim() && !hiding.hidden) vmlTitle = attributes.title;
     },
     close(name, _start, end) {
       const run = hiding.close(name);
       if (run?.hidden) cut(run.start, end);
+      else if (name === "r" && vmlTitle) {
+        // mammoth knows no `o:` namespace, so never reads an older (VML) picture's title: its words follow the picture's run.
+        cut(end, end, `<w:r><w:t xml:space="preserve"> ${escapeXml(vmlTitle)} </w:t></w:r>`);
+      }
+      if (name === "r") vmlTitle = "";
     },
     text() {},
   });
@@ -381,8 +393,8 @@ export function forMammoth(xml: string, styles: ReadonlyMap<string, DocxStyle>):
   if (cuts.length === 0) return xml;
   let out = "";
   let at = 0;
-  for (const [start, end] of cuts) {
-    out += xml.slice(at, start);
+  for (const [start, end, replacement] of cuts) {
+    out += xml.slice(at, start) + replacement;
     at = end;
   }
   return out + xml.slice(at);
@@ -408,8 +420,8 @@ interface Paragraph {
 /**
  * The words of a document, its footnotes or its endnotes, read from its XML a piece at a
  * time: paragraphs, headings (from the paragraph's style) starting sections as an HTML page's
- * h1 to h3 do, list items as lines, a table's rows as lines with their cells side by side.
- * Deleted, moved-away and hidden text, equations and symbols are left out. Finished
+ * h1 to h3 do, list items as lines, a table's rows as lines with their cells side by side,
+ * a picture as its description. Deleted, moved-away and hidden text, equations and symbols are left out. Finished
  * paragraphs and rows go straight into the section's text; what it holds besides that text is
  * one entry per element open. Stops taking words at `mostChars`, structure counted.
  */
@@ -437,6 +449,8 @@ export class DocxTextReader {
   private inParagraphProperties = 0;
   private inRunProperties = 0;
   private inRowProperties = 0;
+  /** The description of the picture being read, until its image is found. */
+  private pictureWords = "";
 
   constructor(styles: ReadonlyMap<string, DocxStyle>, mostChars: number) {
     this.styles = styles;
@@ -517,7 +531,21 @@ export class DocxTextReader {
         if (this.inParagraphProperties === 0 && !this.hiding.hidden) this.add("\t");
         break;
       case "br":
-        if (!this.hiding.hidden && (attributes.type ?? "textWrapping") === "textWrapping") this.add("\n");
+      case "cr":
+        // A line break, a carriage return, or a page or column break: each ends a line, so the words either side stay apart.
+        if (!this.hiding.hidden && ["textWrapping", "page", "column"].includes(attributes.type ?? "textWrapping")) this.add("\n");
+        break;
+      case "docPr":
+        // A picture's description, else its title; read where the picture is, once its image is found (as mammoth reads it).
+        if (!this.hiding.hidden) this.pictureWords = attributes.descr?.trim() ? attributes.descr : (attributes.title ?? "");
+        break;
+      case "blip":
+        if (!this.hiding.hidden && this.pictureWords.trim()) this.add(` ${this.pictureWords} `);
+        this.pictureWords = "";
+        break;
+      case "imagedata":
+        // An older (VML) picture: its title.
+        if (!this.hiding.hidden && attributes.id && attributes.title?.trim()) this.add(` ${attributes.title} `);
         break;
       case "noBreakHyphen":
         if (!this.hiding.hidden) this.add("‑");

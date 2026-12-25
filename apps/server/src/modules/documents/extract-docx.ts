@@ -17,7 +17,8 @@
  * Either way the archive is read through Outpost's own zip reader (`zip.ts`), never
  * unpacked by anything else: it counts the entries, reads only the parts asked for, takes
  * each part's size from a budget before reading it, and accepts no more bytes than that.
- * Only XML parts are read, so a picture is never unpacked. Hidden text (`w:vanish`, directly
+ * Only XML parts are read, so a picture is never unpacked; it is read as its description
+ * (alt text), on both paths. Hidden text (`w:vanish`, directly
  * or by style), deleted text and moved-away text are not read on either path.
  */
 import { XMLParser } from "fast-xml-parser";
@@ -165,7 +166,7 @@ const isNoteLink = (element: Element) => element.tagName === "a" && /^#(footnote
  * ("[1]", a link to the note) and the link back from the note ("↑"). The notes' own words stay.
  * Word puts every table cell's words in a paragraph of their own, which as text would put a
  * blank line between the cells of a row: a cell's paragraphs become lines of the cell, so a
- * row reads as one line, as it does on the page.
+ * row reads as one line, as it does on the page. A picture becomes its description.
  */
 function tidyTree(node: Root | Element): void {
   node.children = node.children.filter(
@@ -175,6 +176,12 @@ function tidyTree(node: Root | Element): void {
         (isNoteLink(child) || (child.tagName === "sup" && child.children.every((inner) => inner.type === "element" && isNoteLink(inner))))
       ),
   ) as typeof node.children;
+  // A picture is read as its description (mammoth's `alt`), set apart from the words beside it.
+  node.children = node.children.map((child) => {
+    if (child.type !== "element" || child.tagName !== "img") return child;
+    const alt = String(child.properties?.alt ?? "").trim();
+    return { type: "text", value: alt ? ` ${alt} ` : "" };
+  }) as typeof node.children;
   for (const child of node.children) {
     if (child.type !== "element") continue;
     tidyTree(child);
@@ -202,6 +209,9 @@ const NO_MAIN =
 const HEADING_STYLE = (level: number) => `Outpost heading ${level}`;
 const STYLE_MAP = [
   ...Array.from({ length: SECTION_LEVELS }, (_, index) => `p[style-name='${HEADING_STYLE(index + 1)}'] => h${index + 1}:fresh`),
+  // mammoth writes nothing for a page or column break, which would join the words either side: a line break, as Outpost's own reader reads it.
+  "br[type='page'] => br",
+  "br[type='column'] => br",
   // mammoth's own rules for lists (its default style map, which is otherwise not used): items as lines.
   ...["unordered", "ordered"].flatMap((kind) =>
     Array.from({ length: 5 }, (_, depth) => {

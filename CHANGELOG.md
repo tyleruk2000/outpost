@@ -98,7 +98,9 @@ entry below says so where it applies; in short:
   and signal figures drawn as images that follow the theme. A book can be a folder of
   chapters with contents and previous and next links; chapters are found by search.
 - **Word documents.** Words, headings, lists and tables are read for search and shown as
-  text; pictures, hidden, deleted and moved-away text and comments are not. A document of
+  text, and a picture as its description (alt text); hidden, deleted and moved-away text
+  and comments are not. A carriage return, and a page or column break inside a
+  paragraph, end a line (both were dropped, joining the words either side). A document of
   up to 512 kB of XML a part is read with mammoth, measured at under 200 MB at that
   size; a larger one is read a piece at a time (under 200 MB measured), as text with its
   headings, and only its first 4 million characters are kept.
