@@ -349,7 +349,9 @@ entry below says so where it applies; in short:
   and fade where there is more to scroll to, as the column of buttons does. Print fits its
   box below the keys and, with its card in the panel, into the whole height of the map;
   a point's range is fitted below the keys too. Measure's button that forgets the points
-  is **Start again**, as in Directions and Line of sight.
+  is **Start again**, as in Directions and Line of sight. After a rename (a route just
+  saved in Directions, a name on a Details page) the keyboard goes back to **Rename**
+  once it is drawn again: on a slow device it could fall to the start of the page.
 - **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
   can be on together: the words of one source are drawn over every source's marks and
   give way where they would overprint, and a press on a mark's words opens it as a press
