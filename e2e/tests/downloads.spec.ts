@@ -4,7 +4,22 @@ test.describe("downloading from the catalogue", () => {
   test.describe.configure({ mode: "serial" });
 
   test.afterAll(async ({ request }) => {
-    await request.patch("/api/settings", { headers: { "X-Outpost-Request": "1" }, data: { "downloads.rateLimitKbps": 0 } });
+    const headers = { "X-Outpost-Request": "1" };
+    await request.patch("/api/settings", { headers, data: { "downloads.rateLimitKbps": 0 } });
+    // The field manual removed again, and its downloads forgotten, so that a second run finds it to download.
+    const { items } = (await (await request.get("/api/manage/items")).json()) as { items: Array<{ key: string; title: string }> };
+    const keys = items.filter((item) => item.title === "Field manual for testing").map((item) => item.key);
+    if (keys.length > 0) {
+      const removing = await request.post("/api/manage/remove", { headers, data: { keys, files: "delete" } });
+      expect(removing.ok(), await removing.text()).toBe(true);
+      const { job } = (await removing.json()) as { job: { id: string } };
+      await expect
+        .poll(async () => (await (await request.get(`/api/jobs/${job.id}`)).json()).job.state, { timeout: 30_000 })
+        .toBe("succeeded");
+    }
+    const { downloads } = (await (await request.get("/api/downloads")).json()) as { downloads: Array<{ id: string; title: string }> };
+    for (const download of downloads.filter((item) => item.title === "Field manual for testing"))
+      await request.delete(`/api/downloads/${download.id}`, { headers });
   });
 
   test("follows a download from Explore through the plan and its details to a checked file", { tag: "@smoke" }, async ({ page }) => {

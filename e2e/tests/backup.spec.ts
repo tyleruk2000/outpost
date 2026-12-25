@@ -15,6 +15,8 @@ test.describe("automatic backups", () => {
     tag: "@smoke",
   }, async ({ page }) => {
     const errors = watchForErrors(page);
+    // The server remembers the last backup made even after it is deleted: on a server this has run on before, it is named.
+    const { lastBackupAt } = await api<{ lastBackupAt: number | null }>(page, "GET", "/api/backup/schedule");
     await page.goto("/settings");
     const section = page.getByRole("region", { name: "Automatic backups" });
     const where = section.getByRole("combobox", { name: "Keep backups on" });
@@ -25,7 +27,9 @@ test.describe("automatic backups", () => {
 
     await where.click();
     await page.getByRole("option", { name: "Internal storage" }).click();
-    await expect(section.getByText(/^No backup has been made yet\. Next one /)).toBeVisible();
+    await expect(
+      section.getByText(lastBackupAt === null ? /^No backup has been made yet\. Next one / : /^Last backup .+\. Next one /),
+    ).toBeVisible();
     await expect(section.getByText(/Every day at 03:00, by the clock of the computer Outpost runs on/)).toBeVisible();
     await expect(section.getByText(/^None yet\./)).toBeVisible();
 

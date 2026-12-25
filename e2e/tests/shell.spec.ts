@@ -145,6 +145,14 @@ test.describe("request safety", () => {
 });
 
 test.describe("storage", () => {
+  // The location it adds is taken away again (its folder stays: nothing of a person's is deleted), and the next run
+  // makes a folder of another name, so that the same server can run it twice.
+  test.afterEach(async ({ page }) => {
+    const { locations } = await api<{ locations: Array<{ id: string; name: string }> }>(page, "GET", "/api/storage/locations");
+    for (const location of locations.filter((each) => each.name === "Field SSD"))
+      await api(page, "DELETE", `/api/storage/locations/${location.id}`);
+  });
+
   test("shows the internal location and adds an external one from the folder browser", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/storage");
     await expect(page.getByRole("heading", { name: "Internal storage" })).toBeVisible();
@@ -154,7 +162,7 @@ test.describe("storage", () => {
     const dialog = page.getByRole("dialog", { name: "Add a storage location" });
     await dialog.getByRole("list", { name: "Folders" }).getByRole("button").first().click();
     await dialog.getByRole("button", { name: "New folder" }).click();
-    await dialog.getByLabel("Name of the new folder").fill("field-ssd");
+    await dialog.getByLabel("Name of the new folder").fill(`field-ssd-${Date.now().toString(36)}`);
     await dialog.getByLabel("Name", { exact: true }).fill("Field SSD");
     await dialog.getByRole("button", { name: "Add location" }).click();
     await expect(page.getByRole("heading", { name: "Field SSD" })).toBeVisible();

@@ -13,6 +13,15 @@ test.afterAll(async () => {
 test.describe("saving a web page", () => {
   test.describe.configure({ mode: "serial" });
 
+  // The pages saved from the stand-in site are deleted again, so that a second run on the same server starts with none.
+  test.afterAll(async ({ request }) => {
+    const { documents } = (await (await request.get("/api/documents")).json()) as {
+      documents: Array<{ id: string; source: string | null }>;
+    };
+    for (const document of documents.filter((each) => each.source?.startsWith(SITE)))
+      await request.delete(`/api/documents/${document.id}`, { headers: { "X-Outpost-Request": "1" } });
+  });
+
   test("saves a page from an address, opens it, and finds it in search", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/library");

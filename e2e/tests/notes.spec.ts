@@ -3,6 +3,17 @@ import { api, clearPages, expect, test, watchForErrors } from "./fixtures";
 test.describe("notes", () => {
   test.describe.configure({ mode: "serial" });
 
+  // The page the first two write and trash: one left by a run before (on the same server) is deleted for good first,
+  // so that there is one of that name to find.
+  test.beforeAll(async ({ request }) => {
+    const headers = { "X-Outpost-Request": "1" };
+    const named = (notes: Array<{ id: string; title: string }>) => notes.filter((note) => note.title === "Stove maintenance");
+    for (const note of named((await (await request.get("/api/notes/tree")).json()).notes))
+      await request.delete(`/api/notes/${note.id}`, { headers });
+    for (const note of named((await (await request.get("/api/notes/trash")).json()).notes))
+      await request.delete(`/api/notes/${note.id}?permanent=1`, { headers });
+  });
+
   test("writes a page with Markdown shortcuts and the slash menu, and it is still there after a reload", { tag: "@smoke" }, async ({
     page,
   }) => {

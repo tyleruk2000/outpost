@@ -13,12 +13,14 @@ test.describe("tasks", () => {
   test.describe.configure({ mode: "serial" });
   let documentId = "";
   let jobId = "";
+  // A name of this run's own: the list of finished tasks keeps those of earlier runs on the same server.
+  const name = `Task page notes ${Date.now().toString(36)}`;
 
   test.beforeAll(async ({ request }) => {
     const upload = await request.post("/api/documents", {
       headers,
       multipart: {
-        file: { name: "Task page notes.pdf", mimeType: "application/pdf", buffer: buildPdf([["Rope", "A bowline makes a fixed loop."]]) },
+        file: { name: `${name}.pdf`, mimeType: "application/pdf", buffer: buildPdf([["Rope", "A bowline makes a fixed loop."]]) },
       },
     });
     expect(upload.ok()).toBe(true);
@@ -35,7 +37,7 @@ test.describe("tasks", () => {
   test("lists a task that ran apart from downloads, and its page tells how it went", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const { jobs } = await api(page, "GET", "/api/jobs?types=document.extract&limit=50");
-    const mine = jobs.find((job: { title: string }) => job.title.includes("Task page notes"));
+    const mine = jobs.find((job: { title: string }) => job.title.includes(name));
     expect(mine?.state).toBe("succeeded");
     jobId = mine.id;
 

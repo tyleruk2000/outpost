@@ -11,9 +11,13 @@ test.use({ viewport: { width: 390, height: 844 } });
 test.describe("Emergency plans on a phone", () => {
   // The saved place it picks is its own: left behind, it was counted by the Maps specs that come after.
   let hallId: string | undefined;
+  // And the rest of what it makes, so that the same server can run it again: a second contact of the same name is two
+  // rows in the picker.
+  const made: string[] = [];
   test.afterEach(async ({ page }) => {
     if (hallId) await api(page, "DELETE", `/api/maps/markers/${hallId}`).catch(() => undefined);
     hallId = undefined;
+    for (const url of made.splice(0)) await api(page, "DELETE", url).catch(() => undefined);
   });
 
   test("makes a power cut plan, links a contact and a place, compares supplies, uses it and makes the fridge sheet", {
@@ -25,11 +29,12 @@ test.describe("Emergency plans on a phone", () => {
     await page.goto("/");
     for (const plan of (await api(page, "GET", "/api/emergency-plans")).plans as Array<{ id: string }>)
       await api(page, "DELETE", `/api/emergency-plans/${plan.id}`);
-    await api(page, "POST", "/api/contacts", {
+    const { contact } = await api<{ contact: { id: string } }>(page, "POST", "/api/contacts", {
       kind: "person",
       name: { prefix: "", given: "Ελένη", additional: "", family: "Παπαδοπούλου", suffix: "" },
       phones: [{ value: "+44 7700 900461", label: "mobile" }],
     });
+    made.push(`/api/contacts/${contact.id}`);
     hallId = (
       await api<{ marker: { id: string } }>(page, "POST", "/api/maps/markers", {
         name: "Fellside village hall",
@@ -37,7 +42,12 @@ test.describe("Emergency plans on a phone", () => {
         lon: -2.96311,
       })
     ).marker.id;
-    await api(page, "POST", "/api/supplies/items", { name: "LED torch", category: "equipment", quantity: 2 });
+    const { item } = await api<{ item: { id: string } }>(page, "POST", "/api/supplies/items", {
+      name: "LED torch",
+      category: "equipment",
+      quantity: 2,
+    });
+    made.push(`/api/supplies/items/${item.id}`);
 
     // Reached from the More sheet, under Preparedness.
     await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" }).tap();
@@ -132,6 +142,7 @@ test.describe("Emergency plans on a phone", () => {
     await expect(status).toContainText("Added to the library");
     const link = status.getByRole("link", { name: /^Fridge sheet, Power cut, / });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
+    made.push(`/api/documents/${documentId}`);
     await expect
       .poll(async () => (await api(page, "GET", `/api/documents/${documentId}`)).document.extraction, { timeout: 30_000 })
       .toBe("done");

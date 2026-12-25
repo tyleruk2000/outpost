@@ -15,20 +15,25 @@ const useModel = (page: Page, model: string) => api(page, "PATCH", "/api/setting
 
 test.describe("answer from my library", () => {
   test.describe.configure({ mode: "serial" });
+  // The document the answers are drawn from: removed afterwards, so that a second run finds one, not two.
+  let documentId: string | undefined;
 
   test.afterAll(async ({ browser }) => {
-    // Leave the server as other suites expect it: answers off.
+    // Leave the server as other suites expect it: answers off, and the document gone.
     const page = await browser.newPage();
     await page.request.fetch("/api/settings", {
       method: "PATCH",
       headers: { "X-Outpost-Request": "1", "Content-Type": "application/json" },
       data: JSON.stringify({ "answers.enabled": false, "answers.model": "" }),
     });
+    if (documentId) await page.request.delete(`/api/documents/${documentId}`, { headers: { "X-Outpost-Request": "1" } });
     await page.close();
   });
 
   // The first three are a chain (the document, the set-up, the answer), so all three are in the smoke run.
   test("is not offered until a model server has been set up", { tag: "@smoke" }, async ({ page }) => {
+    // The stand-in counts for as long as the run: what matters is that nothing more was asked of it here.
+    const before = (await stats(page)).chats;
     const upload = await page.request.post("/api/documents", {
       headers: { "X-Outpost-Request": "1" },
       multipart: {
@@ -44,6 +49,7 @@ test.describe("answer from my library", () => {
     });
     expect(upload.ok()).toBe(true);
     const id = (await upload.json()).results[0].document.id;
+    documentId = id;
     await expect
       .poll(async () => (await (await page.request.get(`/api/documents/${id}`)).json()).document.extraction, { timeout: 20_000 })
       .toBe("done");
@@ -51,7 +57,7 @@ test.describe("answer from my library", () => {
     await page.goto(`/search?q=${encodeURIComponent("paraffin stove priming")}`);
     await expect(page.getByRole("link", { name: /Stove care for answers/ }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Answer from my library" })).toHaveCount(0);
-    expect((await stats(page)).chats).toBe(0);
+    expect((await stats(page)).chats).toBe(before);
   });
 
   test("can be set up by hand under More options: address, the server's own list of models, and a test that says what failed", {

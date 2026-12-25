@@ -1,6 +1,16 @@
-import { expect, test, watchForErrors } from "./fixtures";
+import { api, expect, test, watchForErrors } from "./fixtures";
 
 test.describe("HF propagation", () => {
+  // What these save is removed again, so that a second run on the same server finds one of each, not two.
+  test.afterEach(async ({ page }) => {
+    const { saved } = await api<{ saved: Array<{ id: string; name: string }> }>(page, "GET", "/api/radio/propagation/saved");
+    for (const one of saved.filter((each) => each.name === "London to Birmingham, 7.1 MHz"))
+      await api(page, "DELETE", `/api/radio/propagation/saved/${one.id}`);
+    const { antennas } = await api<{ antennas: Array<{ id: string; name: string }> }>(page, "GET", "/api/radio/profiles");
+    for (const one of antennas.filter((each) => each.name === "Garden dipole"))
+      await api(page, "DELETE", `/api/radio/profiles/antennas/${one.id}`);
+  });
+
   test("predicts the London to Birmingham path with the engine, and says where the figures come from", { tag: "@smoke" }, async ({
     page,
   }) => {
