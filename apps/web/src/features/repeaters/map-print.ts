@@ -1,17 +1,47 @@
 /**
- * The estimated radio ranges on a printed map (features/maps/map/overlay-screen.tsx, `MapOverlayPrint`): a point's as
- * well as the repeaters', both drawn by the repeaters' range layers. Read by the print dialog alone.
+ * Repeaters and the estimated radio ranges on a printed map (features/maps/map/overlay-screen.tsx, `MapOverlayPrint`):
+ * the repeaters' marks as the map shows them, and a point's range as well as the repeaters', both drawn by the
+ * repeaters' range layers. Read by the print dialog alone.
  */
 import { rangeRadio } from "@outpost/shared";
 import { mapOverlayPrint } from "@/features/maps/map/overlay-screen";
 import { shadeStyle } from "@/features/maps/map/shades";
+import { onScreenHere } from "@/features/maps/print/on-screen";
+import type { PrintContext } from "@/features/maps/print/overlays";
 import { paperShades } from "@/features/maps/print/range-paper";
 import { FALLBACK_THEME } from "@/lib/map/palette";
+import { plural } from "@/lib/utils";
+import { REPEATER_SOURCE } from "./map/layers";
 import { isIntoRepeater, isReachDrawn, rangesData, rangesShown, reachPromiseWords, reachSurroundingsWords } from "./map/range";
 import { repeatersOverlay } from "./map-overlay";
 
+/** The repeaters' marks on screen that are on the page, and the counts where they are too close to draw: not the ring round one that is open. */
+const repeatersHere = (context: PrintContext) =>
+  onScreenHere(context, REPEATER_SOURCE, (feature) => feature.properties?.kind === "point" || feature.properties?.kind === "cell");
+/** The zoom from which the map writes each repeater's frequency under its callsign (map/layers.ts). */
+const FREQUENCY_ZOOM = 10.5;
+
 export const repeatersPrint = mapOverlayPrint(repeatersOverlay, {
   print: [
+    {
+      // As the map on screen shows them: each repeater's band by its shape, with its callsign (and its frequency from closer in).
+      id: "repeaters",
+      label: "Repeaters",
+      unavailable: (context) => (repeatersHere(context).length === 0 ? "No repeaters are showing on the map here." : undefined),
+      hint: (context) => {
+        const count = repeatersHere(context).filter((feature) => feature.properties?.kind === "point").length;
+        return `${plural(count, "repeater")} as the map shows them now, each with its callsign${context.zoom >= FREQUENCY_ZOOM ? " and frequency" : ""}.`;
+      },
+      initially: (context) => repeatersHere(context).length > 0,
+      apply: (draft, context) => {
+        const features = repeatersHere(context);
+        draft.data[REPEATER_SOURCE] = { type: "FeatureCollection", features };
+        const counts = features.some((feature) => feature.properties?.kind === "cell");
+        draft.notes.push(
+          `Repeaters: the mark's shape is the band (circle 2 m, square 70 cm, triangle 6 m and 10 m, diamond 23 cm and up, a circle with a dot in it any other band), hollow where its list says it is off air, with its callsign${context.zoom >= FREQUENCY_ZOOM ? " and output frequency" : ""}.${counts ? " A number counts repeaters too close together to draw one by one." : ""}`,
+        );
+      },
+    },
     {
       // The estimated radio ranges on the map on screen (repeaters and a point): the shading, its edge, the grey rings
       // out to the first beyond the furthest ground in sight, and the typical-range circle, as drawn there.

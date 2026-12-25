@@ -39,6 +39,7 @@ export const LAYER_TOKENS: Record<ReferenceLayerId, string> = {
   "rights-of-way": "--chart-4",
 };
 
+/** The light theme's values (styles/tokens.css), for when the browser has none, and for paper. */
 const FALLBACK: Record<string, string> = {
   "--chart-1": "#00919f",
   "--chart-2": "#c8731a",
@@ -49,6 +50,13 @@ const FALLBACK: Record<string, string> = {
   "--ink-muted": "#5b6a72",
   "--ink-faint": "#9aa5ab",
 };
+
+/** The colours in the light theme, whatever the screen is set to: paper is always light (features/layers/map-print.ts). */
+export function paperLayerColours(): Record<ReferenceLayerId, string> {
+  const out = {} as Record<ReferenceLayerId, string>;
+  for (const [layer, token] of Object.entries(LAYER_TOKENS) as Array<[ReferenceLayerId, string]>) out[layer] = FALLBACK[token] ?? "#5b6a72";
+  return out;
+}
 
 /** The colours as the browser has them now, in hex, for the map (which reads no CSS variables). */
 export function layerColours(): Record<ReferenceLayerId, string> {

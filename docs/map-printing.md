@@ -14,11 +14,17 @@ device from the installed maps; nothing is sent anywhere until you choose **Add 
    scale in its bar at the top, these choices in its sheet at the foot, the box on the map
    between them, and ✕ in the bar to put it away.
 3. **Preview the page**. Give it a title, choose a **Map style** (**Low ink** saves ink), and
-   tick what to show: names, contour lines, hill shading, road numbers, routes, saved places,
-   **Magnetic north**, latitude and longitude lines, UTM grid lines, Maidenhead squares, the
-   grey line, an estimated radio range, and what was heard on the radio. The preview warns when the installed maps or terrain do not cover the page in
-   enough detail (1:25,000 needs zoom 13). An estimated radio range is printed in the light
-   map's green whatever the screen shows (the dark theme, the night style).
+   tick what to show: names, contour lines, hill shading, road numbers, drawn and recorded
+   routes, the route from Directions, saved places, **Magnetic north**, latitude and longitude
+   lines, UTM grid lines, Maidenhead squares, the grey line, repeaters, an estimated radio
+   range, reachable areas, nearby places (shelters, hospitals and the other layers), what was
+   heard on the radio, and households. What the map shows when you press it starts ticked,
+   and is printed as the map showed it then. The preview warns when the installed maps or
+   terrain do not cover the page in enough detail (1:25,000 needs zoom 13), and names anything
+   showing on the map that is not printed (population density, satellites overhead, celestial
+   lines of position). Paper is always light: the dark theme and the night style never reach
+   it, and the night style is not offered for paper. An estimated radio range is printed in
+   the light map's violet-to-red strength ramp.
 4. **Make the PDF**, then **Save as PDF**, **Add to library**, **Share** or **Print**.
 
 **Magnetic north** adds an arrow, the declination for the middle of the sheet that day with

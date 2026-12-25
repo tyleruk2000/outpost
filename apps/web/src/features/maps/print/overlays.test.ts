@@ -177,8 +177,11 @@ describe("what can be put on a printed map", () => {
     );
     expect(overlay("hillshade").unavailable!(far)).toBeUndefined();
 
-    expect(overlay("routes").unavailable!(context({ tracks: [elsewhere] }))).toBe("None of your routes crosses this area.");
-    expect(overlay("routes").unavailable!(context({ tracks: [] }))).toBe("You have no routes yet.");
+    expect(overlay("routes").unavailable!(context({ tracks: [elsewhere] }))).toBe(
+      "None of your drawn or recorded routes crosses this area.",
+    );
+    // Not "no routes": a route from Directions has a tick box of its own.
+    expect(overlay("routes").unavailable!(context({ tracks: [] }))).toBe("You have no drawn or recorded routes yet.");
     expect(overlay("places").unavailable!(context({ markers: [marker("out", 10, 10)] }))).toBe(
       "None of your saved places is in this area.",
     );
@@ -429,6 +432,118 @@ describe("the grey line on a printed page", () => {
     } finally {
       setMapMoment(null);
     }
+  });
+});
+
+/** A feature collection of points and lines, as an overlay source holds it on screen. */
+const collection = (...features: Array<{ properties: Record<string, unknown>; coordinates: number[] | number[][] }>) => ({
+  type: "FeatureCollection" as const,
+  features: features.map(({ properties, coordinates }) => ({
+    type: "Feature" as const,
+    properties,
+    geometry:
+      typeof coordinates[0] === "number"
+        ? { type: "Point" as const, coordinates: coordinates as number[] }
+        : { type: "LineString" as const, coordinates: coordinates as number[][] },
+  })),
+});
+const showing = (sources: Record<string, ReturnType<typeof collection>>): Partial<PrintContext> => ({
+  onScreen: (source) => sources[source] as never,
+});
+
+describe("what the map on screen shows, copied onto paper", () => {
+  it("prints the route from Directions, its line and its start, stops and end, with no leg picked out", () => {
+    // Saved from Directions: no drawn or recorded route at all.
+    const route = collection(
+      {
+        properties: { kind: "street", selected: true },
+        coordinates: [
+          [-3.11, 54.49],
+          [-3.1, 54.5],
+          [-3.09, 54.51],
+        ],
+      },
+      { properties: { kind: "point", role: "start", label: "Start" }, coordinates: [-3.11, 54.49] },
+      { properties: { kind: "point", role: "via", label: "Via 1" }, coordinates: [-3.1, 54.5] },
+      { properties: { kind: "point", role: "end", label: "End" }, coordinates: [-3.09, 54.51] },
+    );
+    const withRoute = context({ tracks: [], ...showing({ "o-road-route": route }) });
+    const entry = overlay("road-route");
+    expect(entry.label).toBe("Route from Directions");
+    expect(entry.unavailable!(withRoute)).toBeUndefined();
+    expect(overlayOn(entry, withRoute, nothing)).toBe(true);
+    const { style } = printStyle(withRoute, nothing, PRINT_OVERLAYS, base);
+    const drawn = data(style, "o-road-route");
+    expect(drawn.map((feature) => feature.properties.kind)).toEqual(["street", "point", "point", "point"]);
+    expect(drawn[0]!.properties.selected).toBe(false);
+    expect(layerIds(style)).toContain("o-road-route-street");
+
+    // Only its ends, before a route is found, or a route elsewhere: nothing to print, and said so.
+    const ends = collection({ properties: { kind: "point", role: "start", label: "Start" }, coordinates: [-3.1, 54.5] });
+    expect(entry.unavailable!(context(showing({ "o-road-route": ends })))).toBe("No route from Directions is showing on the map here.");
+    const far = collection({
+      properties: { kind: "street", selected: false },
+      coordinates: [
+        [10, 10],
+        [11, 11],
+      ],
+    });
+    expect(entry.unavailable!(context(showing({ "o-road-route": far })))).toBe("No route from Directions is showing on the map here.");
+    expect(data(printStyle(context(), nothing, PRINT_OVERLAYS, base).style, "o-road-route")).toEqual([]);
+  });
+
+  it("prints the repeaters on the page with their band key, without the ring round the one that is open", () => {
+    const repeaters = collection(
+      {
+        properties: { kind: "point", callsign: "GB3PR", detail: "GB3PR\n145.700", shape: "circle", offAir: false },
+        coordinates: [-3.1, 54.5],
+      },
+      { properties: { kind: "point", callsign: "GB3FAR", detail: "GB3FAR", shape: "square", offAir: false }, coordinates: [10, 10] },
+      { properties: { kind: "selected" }, coordinates: [-3.1, 54.5] },
+    );
+    const here = context(showing({ "o-repeaters": repeaters }));
+    const entry = overlay("repeaters");
+    expect(entry.label).toBe("Repeaters");
+    expect(overlayOn(entry, here, nothing)).toBe(true);
+    expect(entry.hint!(here)).toBe("1 repeater as the map shows them now, each with its callsign and frequency.");
+    const { style, notes } = printStyle(here, nothing, PRINT_OVERLAYS, base);
+    expect(data(style, "o-repeaters").map((feature) => feature.properties.callsign)).toEqual(["GB3PR"]);
+    expect(notes.join(" ")).toMatch(/^Repeaters: the mark's shape is the band \(circle 2 m, square 70 cm/);
+    expect(overlay("repeaters").unavailable!(context())).toBe("No repeaters are showing on the map here.");
+  });
+
+  it("prints nearby places in the light theme's colours whatever the screen shows, with a key in words", () => {
+    const places = collection(
+      // As the dark theme colours them on screen.
+      { properties: { kind: "point", layer: "shelters", colour: "#1f9aa8", letter: "", name: "Neuadd" }, coordinates: [-3.1, 54.5] },
+      { properties: { kind: "point", layer: "hospitals", colour: "#d76390", letter: "H", name: "Ysbyty" }, coordinates: [-3.105, 54.505] },
+      { properties: { kind: "selected" }, coordinates: [-3.1, 54.5] },
+    );
+    const here = context(showing({ "o-reference": places }));
+    const entry = overlay("reference");
+    expect(entry.label).toBe("Nearby places");
+    expect(overlayOn(entry, here, nothing)).toBe(true);
+    expect(entry.hint!(here)).toBe("Shelters and assembly points, hospitals: as the map shows them now, with a key.");
+    const { style, notes } = printStyle(here, nothing, PRINT_OVERLAYS, base);
+    expect(data(style, "o-reference").map((feature) => feature.properties.colour)).toEqual(["#00919f", "#d4517f"]);
+    expect(notes.join(" ")).toContain("Nearby places as the map showed them: Shelters and assembly points (teal), Hospitals (pink).");
+    expect(entry.unavailable!(context())).toBe("No nearby places or other layers are showing on the map here.");
+  });
+
+  it("prints households named at their homes", () => {
+    const homes = collection(
+      { properties: { kind: "place", current: true, label: "Tŷ Prawf" }, coordinates: [-3.1, 54.5] },
+      { properties: { kind: "here", current: false, label: "Fan\n3 h ago" }, coordinates: [-3.095, 54.502] },
+    );
+    const here = context(showing({ "o-households": homes }));
+    const entry = overlay("households");
+    expect(overlayOn(entry, here, nothing)).toBe(true);
+    expect(entry.hint!(here)).toBe("2 households, named at their home.");
+    const { style, notes } = printStyle(here, nothing, PRINT_OVERLAYS, base);
+    expect(data(style, "o-households").map((feature) => feature.properties.label)).toEqual(["Tŷ Prawf", "Fan\n3 h ago"]);
+    expect(layerIds(style)).toContain("o-households-label");
+    expect(notes.join(" ")).toMatch(/^Households: each named at its home; a ringed dot is where a portable household last said it was/);
+    expect(entry.unavailable!(context())).toBe("No household's home is marked on the map here.");
   });
 });
 

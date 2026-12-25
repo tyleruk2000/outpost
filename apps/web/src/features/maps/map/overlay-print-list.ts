@@ -4,7 +4,9 @@
  * fetched when it is first asked for.
  */
 import { heardPrint } from "@/features/heard/map-print";
+import { householdsPrint } from "@/features/households/map-print";
+import { referencePrint } from "@/features/layers/map-print";
 import { repeatersPrint } from "@/features/repeaters/map-print";
 import type { MapOverlayPrint } from "./overlay-screen";
 
-export const MAP_OVERLAY_PRINTS: readonly MapOverlayPrint[] = [repeatersPrint, heardPrint];
+export const MAP_OVERLAY_PRINTS: readonly MapOverlayPrint[] = [repeatersPrint, referencePrint, heardPrint, householdsPrint];

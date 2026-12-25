@@ -50,10 +50,12 @@ import { shadeStyle } from "../map/shades";
 import { locatorGrid, locatorLengthAt } from "../radio/locator-grid";
 import { locatorGridShown } from "../radio/use-locator-grid";
 import { REACH_LINE_WORDS, reachData, reachSentence, reachShown } from "../reach/reach-map";
+import { ROAD_ROUTE_SOURCE } from "../road-route/layers";
 import { reachTimeText } from "../road-route/street-words";
 import { formatWalkTime, walkShown } from "../walk/walk-map";
 import { WALK_PAPER_SOURCE, walkNotes, walkPaperLayers, walkPaperShade } from "../walk/walk-paper";
 import { readable } from "./coverage";
+import { onScreenHere } from "./on-screen";
 import { utmGrid, utmGridNote } from "./utm-grid";
 
 /** What an overlay may know about the page being made. */
@@ -75,7 +77,18 @@ export interface PrintContext {
   graticule: Graticule;
   /** How the map on screen is set: where the page starts from. */
   live: { hillshade: boolean; contours: boolean; hiddenTracks: readonly string[]; satellite?: boolean; roadNumbers?: boolean };
+  /**
+   * What one of the map's overlay sources holds on screen now (map/engine.ts, `overlayShown`): an overlay that prints
+   * what the map shows copies it from here, as the route from Directions, repeaters, nearby places and households do.
+   */
+  onScreen?: (source: OverlaySource) => FeatureCollection | undefined;
 }
+
+/** Directions' route on the map on screen, its lines and its points, where it crosses the page. */
+const roadRouteHere = (context: PrintContext) => {
+  const features = onScreenHere(context, ROAD_ROUTE_SOURCE);
+  return features.some((feature) => feature.geometry?.type === "LineString") ? features : [];
+};
 
 /** The style of the off-screen map before it is built: overlays add to it. */
 export interface PrintDraft {
@@ -194,9 +207,9 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
     label: "Routes and tracks",
     unavailable: (context) =>
       context.tracks.length === 0
-        ? "You have no routes yet."
+        ? "You have no drawn or recorded routes yet."
         : tracksHere(context).length === 0
-          ? "None of your routes crosses this area."
+          ? "None of your drawn or recorded routes crosses this area."
           : undefined,
     initially: (context) => tracksHere(context).some((track) => !context.live.hiddenTracks.includes(track.id)),
     // The routes showing on the map start ticked; one that is hidden there can still be added to the page.
@@ -210,6 +223,21 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       const data = tracksData(drawn, null);
       draft.data["o-tracks"] = data.lines;
       draft.data["o-track-ends"] = data.ends;
+    },
+  },
+  {
+    // The route Directions is showing (directions/, road-route/), as the map draws it: its line, its start, stops and end.
+    id: "road-route",
+    label: "Route from Directions",
+    unavailable: (context) => (roadRouteHere(context).length > 0 ? undefined : "No route from Directions is showing on the map here."),
+    hint: () => "As the map shows it now, with its start, any stops and its end.",
+    initially: (context) => roadRouteHere(context).length > 0,
+    apply: (draft, context) => {
+      // No leg picked out on paper: every part of the way is drawn alike.
+      draft.data[ROAD_ROUTE_SOURCE] = {
+        type: "FeatureCollection",
+        features: roadRouteHere(context).map((feature) => ({ ...feature, properties: { ...feature.properties, selected: false } })),
+      };
     },
   },
   {

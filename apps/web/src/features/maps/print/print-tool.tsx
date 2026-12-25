@@ -14,7 +14,7 @@
  *
  * Loaded when the tool is first taken up, so the rest of the maps screen does not carry it.
  */
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Segmented, Select } from "@/components/ui/misc";
 import { formatScale, ROUND_SCALES } from "@/lib/map/scale";
@@ -23,6 +23,7 @@ import { PAPER_IDS, PAPERS, paperName } from "@/lib/pdf/paper";
 import { cn } from "@/lib/utils";
 import type { ReadoutFormat } from "../lib/coords";
 import type { MapEngine } from "../map/engine";
+import type { OverlaySource } from "../map/overlays";
 import { MapCard } from "../map-chrome";
 import { sheetPad, TaskSheet } from "../task/frame";
 import { TaskBar } from "../task/task-bar";
@@ -108,6 +109,8 @@ export default function PrintTool({
   // On a phone its Back entry is made where the task is taken up (map-tasks.tsx), before this lazy part has arrived.
   // On a wide screen the box is fitted clear of the card; on a phone the map already keeps clear of the sheet.
   const card = useRef<HTMLDivElement>(null);
+  // Read when the page is laid out: what the map shows then is what the overlays that copy it put on paper.
+  const onScreen = useCallback((source: OverlaySource) => engine.overlayShown(source), [engine]);
   const print = usePrint({ engine, clearBottom: () => (phone ? 20 : (card.current?.offsetHeight ?? 0) + 20) });
 
   // The box it starts with was fitted to the whole map; once the card has its height (a frame on), make room for that too.
@@ -179,6 +182,7 @@ export default function PrintTool({
           resolution={print.prefs.resolution}
           onResolutionChange={(resolution) => print.setPrefs({ ...print.prefs, resolution })}
           onBack={() => print.setStep("area")}
+          onScreen={onScreen}
         />
       ) : null}
     </>

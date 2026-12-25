@@ -300,15 +300,19 @@ test("a listed overlay's tick boxes follow the map's own on a printed map", () =
       "satellite",
       "road-numbers",
       "routes",
+      "road-route",
       "places",
       "graticule",
       "utm-grid",
       "locator-grid",
       "grey-line",
+      "repeaters",
       "radio-range",
       "reach",
       "walk",
+      "reference",
       "heard",
+      "households",
     ]
   `);
 });

@@ -535,6 +535,11 @@ export class MapEngine {
     this.map.getSource<GeoJSONSource>(id)?.setData(data as never);
   }
 
+  /** What an overlay source holds now, as it was last set: "Print or save as PDF" puts the same marks on paper. */
+  overlayShown(id: OverlaySource): FeatureCollection | undefined {
+    return this.overlayData[id];
+  }
+
   private flushOverlays(): void {
     for (const [id, data] of Object.entries(this.overlayData)) this.map.getSource<GeoJSONSource>(id)?.setData(data as never);
     this.applyCountryLabels();

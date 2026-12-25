@@ -37,6 +37,7 @@ import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
 import { useStoredState } from "../hooks";
 import { imageryCredits } from "../imagery/use-satellite";
 import type { ReadoutFormat } from "../lib/coords";
+import type { OverlaySource } from "../map/overlays";
 import { creditsFor } from "../map-footer";
 import { coverageWarning, mapCoverage } from "./coverage";
 import { printedCredits } from "./credits";
@@ -56,6 +57,13 @@ import { mapFileName, mapLibraryTitle, mapViewPath, mapWords, withMapWords } fro
 import { overlayOn, PRINT_OVERLAYS, type PrintContext, type PrintSelection, partsOn, printStyle } from "./overlays";
 import { planNote, type RasterPlan, type Resolution } from "./pieces";
 import { SheetView } from "./sheet-view";
+
+/** What the map on screen may show that no tick box puts on paper, by the overlay source it is drawn from: said in the dialog when showing. */
+const NOT_PRINTED: ReadonlyArray<readonly [OverlaySource, string]> = [
+  ["o-population", "population density"],
+  ["o-satellites", "satellites overhead"],
+  ["o-celnav", "lines of position and the fix"],
+];
 
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 /** Magnetic north at the middle of the box today, and how far it moves in a year; null outside the model's years. */
@@ -148,6 +156,7 @@ export function PrintDialog({
   resolution,
   onResolutionChange,
   onBack,
+  onScreen,
 }: {
   /** The page as the box on the map was drawn for it, with the strip under the map at its usual height. */
   geometry: PageGeometry;
@@ -162,6 +171,8 @@ export function PrintDialog({
   onResolutionChange: (resolution: Resolution) => void;
   /** Back to the map, to change the area or the paper. */
   onBack: () => void;
+  /** What one of the map's overlay sources holds on screen now, for the overlays that print what the map shows. */
+  onScreen?: PrintContext["onScreen"];
 }) {
   const overview = useMapOverview();
   const markers = useMarkers();
@@ -212,8 +223,9 @@ export function PrintDialog({
         satellite: style.satellite ?? false,
         roadNumbers: style.roadNumbers ?? false,
       },
+      onScreen,
     };
-  }, [overview.data, markers.data, tracks.data, lines, chosenBox, zoom, style, chosenTicks, hiddenTracks]);
+  }, [overview.data, markers.data, tracks.data, lines, chosenBox, zoom, style, chosenTicks, hiddenTracks, onScreen]);
 
   const [selection, setSelection] = useState<PrintSelection>({ overlays: {}, parts: {} });
   // A page that shows one route is most likely a page about that route.
@@ -428,6 +440,8 @@ export function PrintDialog({
   // The browser's own print is offered beside the file, and said to have failed where it does nothing (lib/printing.ts).
   const printing = usePrinting();
   const summary = `${paperName(geometry.paper, geometry.orientation)}, ${formatScale(scale)}, ${formatBboxSize(bbox)}`;
+  /** What the map on screen shows that will not be on paper, said under the tick boxes. */
+  const leftOff = onScreen ? NOT_PRINTED.filter(([source]) => (onScreen(source)?.features.length ?? 0) > 0).map(([, words]) => words) : [];
   /** What making room for the notes did to the page, said before it is made. */
   const roomNote = [
     shortenedBy > 0
@@ -626,6 +640,11 @@ export function PrintDialog({
                   </div>
                 </li>
               </ul>
+              {leftOff.length > 0 ? (
+                <p className="pt-2 text-small text-ink-muted">
+                  Showing on the map but not printed: {leftOff.join(", ").replace(/, ([^,]*)$/, " and $1")}.
+                </p>
+              ) : null}
             </fieldset>
 
             <div className="grid gap-1.5">
