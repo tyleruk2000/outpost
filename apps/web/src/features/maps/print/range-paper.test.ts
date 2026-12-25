@@ -69,6 +69,16 @@ describe("the range on paper", () => {
     expect(paint).toHaveBeenCalledTimes(2);
   });
 
+  it("with a point's range on the page, paints only it, as the map does", () => {
+    const repeater = { at: { lat: 54.5, lon: -2.5 } } as SightRange;
+    const point = { at: { lat: 54.6, lon: -2.5 } } as SightRange;
+    const paint = vi.fn((_range: SightRange, colour: string) => picture(colour));
+    const shades = paperShades([{ range: repeater }, { range: point, point: true }], "#13905a", null, paint);
+    expect(shades).toHaveLength(1);
+    expect(paint).toHaveBeenCalledTimes(1);
+    expect(paint).toHaveBeenCalledWith(point, "#13905a", 1536, null);
+  });
+
   it("leaves out a range with nothing in sight", () => {
     expect(paperShades([{ range: {} as SightRange }], "#13905a", null, () => null)).toEqual([]);
   });

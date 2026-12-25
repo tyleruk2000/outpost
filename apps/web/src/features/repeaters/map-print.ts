@@ -65,16 +65,23 @@ export const repeatersPrint = mapOverlayPrint(repeatersOverlay, {
         // A point's range with a radio chosen, or a repeater's on 2 m or 70 cm, is a reach graded by strength; any other, line of sight.
         const ranges = rangesShown();
         const reaches = ranges.filter(({ range }) => isReachDrawn(range));
-        if (reaches.length < ranges.length)
+        // Beside a point's range only the point's is shaded (`shadedOf`): the repeaters' are their edges and circles.
+        const outlined = ranges.some((one) => one.point);
+        const sightOnly = ranges.filter(({ range }) => !isReachDrawn(range));
+        if (sightOnly.length > 0)
           draft.notes.push(
-            "Estimated radio range: line of sight only, over the terrain held. Shaded ground is in sight; the dashed circle is the typical range, the middle of the furthest ground in sight over every direction; the grey rings give the distance.",
+            outlined && sightOnly.every((one) => !one.point)
+              ? "Estimated radio range: line of sight only, over the terrain held. Beside the range from a point a repeater's is drawn as its edge and its dashed circle only, named: the dashed circle is the typical range, the middle of the furthest ground in sight over every direction."
+              : "Estimated radio range: line of sight only, over the terrain held. Shaded ground is in sight; the dashed circle is the typical range, the middle of the furthest ground in sight over every direction; the grey rings give the distance.",
           );
         // A repeater's range is a handheld's reach into it, said apart from a point's reach to a set of its own kind.
         const intoRepeaters = reaches.filter(({ range }) => isIntoRepeater(range));
         if (intoRepeaters.length > 0) {
           const handhelds = [...new Set(intoRepeaters.map(({ range }) => rangeRadio(range.reach!.radio).name))].join(" or ");
           draft.notes.push(
-            `Estimated repeater range: where a ${handhelds} should get into the repeater, from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater.${intoRepeaters.length > 1 ? " Where reaches overlap, the colour is the strongest of them." : ""} Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Being indoors or in a car and a poor aerial take some away. The dashed circle is the usual reach, how far out at least half of all directions are still within reach; the grey rings give the distance.`,
+            outlined
+              ? `Estimated repeater range: where a ${handhelds} should get into the repeater, from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater. Beside the range from a point it is drawn as its edge and its dashed circle only, named, so that the point's shading reads alone. The dashed circle is the usual reach, how far out at least half of all directions are still within reach.`
+              : `Estimated repeater range: where a ${handhelds} should get into the repeater, from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater.${intoRepeaters.length > 1 ? " Where reaches overlap, the colour is the strongest of them." : ""} Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Being indoors or in a car and a poor aerial take some away. The dashed circle is the usual reach, how far out at least half of all directions are still within reach; the grey rings give the distance.`,
           );
         }
         for (const name of new Set(

@@ -78,6 +78,7 @@ import {
   readRange,
   repeaterBandName,
   repeaterRadio,
+  type ShownRange,
   SURROUNDINGS_CHOICES,
   SURROUNDINGS_HINT,
   setRangesShown,
@@ -243,7 +244,11 @@ export function useRepeaterRange({
         range ? [{ range: drawnRange(range), name: callsigns[index] ?? "" }] : [],
     );
   }, [outlines, names]);
-  const drawn = useMemo(() => (extra ? [...repeatersDrawn, extra] : repeatersDrawn), [repeatersDrawn, extra]);
+  // A point's range is marked as one: while it is drawn, only it is shaded (`shadedOf`), and each circle is named.
+  const drawn = useMemo(
+    (): ShownRange[] => (extra ? [...repeatersDrawn, { ...extra, point: true }] : repeatersDrawn),
+    [repeatersDrawn, extra],
+  );
   useEffect(() => {
     engine?.setOverlay(RANGE_SOURCE, drawn.length > 0 ? rangesData(drawn) : EMPTY);
     setRangesShown(engine ? drawn : []);
@@ -415,6 +420,7 @@ export function useRepeaterRange({
         names={repeatersDrawn.map((one) => one.name)}
         reach={repeatersDrawn.some((one) => isReachDrawn(one.range))}
         typical={repeatersDrawn.some((one) => (typicalOf(one.range) ?? 0) > 0 && !typicalStopsAtTerrain(one.range))}
+        outlined={Boolean(extra)}
         onHide={hideAll}
       />
     ) : null;
@@ -430,11 +436,14 @@ function ShownRangesNotice({
   names,
   reach,
   typical,
+  outlined,
   onHide,
 }: {
   names: readonly string[];
   reach: boolean;
   typical: boolean;
+  /** A point's range is drawn as well: only it is shaded, and these are their edges and circles (`shadedOf`). */
+  outlined: boolean;
   onHide: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -474,7 +483,12 @@ function ShownRangesNotice({
           <RangeKey typical={typical} reach={reach} />
           <p className="text-micro text-ink-muted">
             {reach ? "Where a handheld should get into each repeater." : "The ground in sight of each repeater."}
-            {many && reach ? " Where their reaches overlap, the colour is the strongest of them." : ""} Press a repeater for its own.
+            {outlined
+              ? " Beside the range from a point they are drawn as outlines only, so that its colours read alone."
+              : many && reach
+                ? " Where their reaches overlap, the colour is the strongest of them."
+                : ""}{" "}
+            Press a repeater for its own.
           </p>
         </div>
       ) : null}

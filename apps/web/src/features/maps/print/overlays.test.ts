@@ -357,7 +357,7 @@ describe("an estimated radio range on a printed page", () => {
     const shown = drawnRange(answer);
     // A repeater's range beside it stays line of sight.
     setRangesShown([
-      { range: shown, name: "Scafell Pike" },
+      { range: shown, name: "Scafell Pike", point: true },
       { range: rangeFixture("terrain", {}, { lat: 54.6, lon: -3.0 }), name: "QZ3RNG" },
     ]);
     try {
@@ -366,9 +366,9 @@ describe("an estimated radio range on a printed page", () => {
         data(style, "o-range")
           .filter((feature) => feature.properties.kind === kind && feature.properties.name === "Scafell Pike")
           .map((feature) => feature.properties.label);
-      // The rings out to the first beyond the furthest reach, and the usual reach.
+      // The rings out to the first beyond the furthest reach, and the usual reach, named for whose it is beside another.
       expect(labels("ring-label")).toEqual(["10 km", "25 km", "50 km"]);
-      expect(labels("typical-label")).toEqual(["Usual reach 12 km"]);
+      expect(labels("typical-label")).toEqual(["From Scafell Pike: usual reach 12 km"]);
       expect(notes.filter((note) => note.startsWith("Estimated radio range: line of sight only"))).toHaveLength(1);
       const reach = notes.find((note) => note.startsWith("Estimated radio range of a 70 cm handheld:"));
       expect(reach).toMatch(

@@ -112,7 +112,11 @@ would reach, shaded by strength, a dashed magenta circle at the usual reach, gre
 distances ("Usually reaches about 4 km; furthest 31 km to the north-east"). The usual reach is
 how far out at least half of all directions are still within reach; the furthest is one
 direction, often a single hilltop. With **Line of sight only** the circle is the typical range,
-as it was: the middle of the furthest ground in sight over every direction. The card is two lines, the radio and the answer in a few words, so the map stays
+as it was: the middle of the furthest ground in sight over every direction. While repeaters'
+ranges are on the map as well, only the point's range is shaded, so that its colours mean what
+its key says; the repeaters' are left as their edges and dashed circles, and each circle is
+labelled with whose it is ("GB3XX: usual reach 8 km", "From here: usual reach 4 km"). A printed
+page does the same. The card is two lines, the radio and the answer in a few words, so the map stays
 clear; **Show the details** opens it out. Under **Heights and details** choose the **Radio**,
 and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
 look along one direction** shows the ground along any bearing.

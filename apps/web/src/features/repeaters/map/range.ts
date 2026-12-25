@@ -610,12 +610,46 @@ const circle = (range: SightRange, meters: number, steps = 180): Array<[number, 
  * The rings, their distances, the typical-range circle and its distance, and (with no terrain) the plain circle of
  * the smooth-Earth horizon, as map data.
  */
-/** `name` (a repeater's callsign) goes with each range's features, so that what is drawn can be told apart; it is not written on the map. */
-export function rangesData(ranges: Array<{ range: SightRange; name?: string }>): FeatureCollection {
-  return { type: "FeatureCollection", features: ranges.flatMap(({ range, name }) => rangeData(range, name).features) };
+/**
+ * `name` (a repeater's callsign) goes with each range's features, so that what is drawn can be told apart. With more
+ * than one range drawn, each typical-range circle is labelled with whose it is ("GB3XX: usual reach 8 km", "From
+ * here: …" for a point's), so that the circles can be told apart; one alone is named by its card.
+ */
+export function rangesData(ranges: ReadonlyArray<ShownRange>): FeatureCollection {
+  const named = ranges.length > 1;
+  return {
+    type: "FeatureCollection",
+    features: ranges.flatMap((one) => rangeData(one.range, one.name, named ? ownerOf(one) : undefined).features),
+  };
 }
 
-export function rangeData(range: SightRange | undefined, name = ""): FeatureCollection {
+/** A range as it is drawn with others: a repeater's (named by its callsign), or a point's (`point`). */
+export interface ShownRange {
+  range: SightRange;
+  name?: string;
+  /** The last answer, kept faded while other heights are worked out. */
+  dim?: boolean;
+  /** The estimated range from a point, not a repeater's. */
+  point?: boolean;
+}
+
+/** Whose a range is, on its circle's label: a repeater's callsign, or "From here" (or "From" a place) for a point's. */
+function ownerOf(one: ShownRange): string | undefined {
+  if (!one.point) return one.name || undefined;
+  return !one.name || one.name === "Estimated range" ? "From here" : `From ${one.name}`;
+}
+
+/**
+ * Which of the ranges drawn together are shaded. A point's range is its own question, a set's reach to one of its own
+ * kind, coloured on the same ramp as the repeaters' reaches into them: laid over theirs the two blended into colours
+ * that match no step of the key, and the point's card describes only its own. So while a point's range is drawn only
+ * it is shaded, and the repeaters' are left as their edges and circles. Otherwise all are.
+ */
+export function shadedOf<T extends ShownRange>(drawn: readonly T[]): readonly T[] {
+  return drawn.some((one) => one.point) ? drawn.filter((one) => one.point) : drawn;
+}
+
+export function rangeData(range: SightRange | undefined, name = "", owner?: string): FeatureCollection {
   if (!range) return { type: "FeatureCollection", features: [] };
   const features: FeatureCollection["features"] = [];
   if (range.coverage === "none") {
@@ -662,7 +696,13 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
     const bottom = destinationPoint(range.at, 180, typical);
     features.push({
       type: "Feature",
-      properties: { kind: "typical-label", name, label: `${reachViews.has(range) ? "Usual reach" : "Typical"} ${formatKm(typical)}` },
+      properties: {
+        kind: "typical-label",
+        name,
+        label: owner
+          ? `${owner}: ${reachViews.has(range) ? "usual reach" : "typical"} ${formatKm(typical)}`
+          : `${reachViews.has(range) ? "Usual reach" : "Typical"} ${formatKm(typical)}`,
+      },
       geometry: { type: "Point", coordinates: [bottom.lon, bottom.lat] },
     });
   }
@@ -671,14 +711,14 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
 
 // ── What is shown, for a printed page ──────────────────────────────────────
 
-let shown: Array<{ range: SightRange; name?: string }> = [];
+let shown: ShownRange[] = [];
 
 /** The ranges drawn on the map on screen now, kept for "Print or save as PDF" (print/overlays.ts). */
-export function setRangesShown(ranges: Array<{ range: SightRange; name?: string }>): void {
+export function setRangesShown(ranges: ShownRange[]): void {
   shown = ranges;
 }
 
-export function rangesShown(): Array<{ range: SightRange; name?: string }> {
+export function rangesShown(): ShownRange[] {
   return shown;
 }
 
@@ -1085,14 +1125,16 @@ export function strongestShade(
 /**
  * The pictures for ranges drawn together: line of sight and each point's reach a picture of its own, as `rangeShade`
  * paints them, and the reaches into repeaters (`isIntoRepeater`) one picture with the strongest at each place
- * (`strongestShade`). `pixels` is told which range a picture is for, the first such for the reaches into repeaters.
+ * (`strongestShade`); with a point's range among them, that one only (`shadedOf`). `pixels` is told which range a picture is for, the first such for the reaches into repeaters.
  */
-export function shadesOf<T extends { range: SightRange }>(
-  drawn: readonly T[],
+export function shadesOf<T extends ShownRange>(
+  all: readonly T[],
   colour: string,
   ramp: readonly string[] | null,
   pixels: (one: T, together: number) => number,
 ): Array<{ of: T[]; picture: ShadePicture }> {
+  // With a point's range among them, only it (`shadedOf`).
+  const drawn = shadedOf(all);
   const together = drawn.filter(({ range }) => isReachDrawn(range) && isIntoRepeater(range));
   const pictures: Array<{ of: T[]; picture: ShadePicture }> = [];
   if (together.length > 0) {

@@ -30,6 +30,7 @@ import {
   rangeFitBounds,
   rangeLayers,
   rangeShade,
+  rangesData,
   reachMarginAt,
   reachMarginField,
   reachPromiseWords,
@@ -1105,6 +1106,31 @@ describe("several reaches drawn as one picture", () => {
     const point = drawnRange(range("terrain", { reach: { radio: "vhf", margin: falling } }, { lat: 57.5, lon: -3.4 }));
     const pictures = shadesOf([{ range: west }, { range: sight }, { range: east }, { range: point }], "#13905a", RAMP, () => 200);
     expect(pictures.map(({ of }) => of.map((one) => one.range))).toEqual([[west, east], [sight], [point]]);
+  });
+
+  it("with a point's range on the map, shades only it: the repeaters' ranges are left as outlines, each circle named", () => {
+    const point = drawnRange(range("terrain", { reach: { radio: "vhf", margin: falling } }, { lat: 57.5, lon: -3.4 }));
+    const drawn = [
+      { range: west, name: "QZ3WST" },
+      { range: east, name: "QZ3EST" },
+      { range: point, name: "Estimated range", point: true },
+    ];
+    const pictures = shadesOf(drawn, "#13905a", RAMP, () => 200);
+    expect(pictures.map(({ of }) => of.map((one) => one.range))).toEqual([[point]]);
+    // Their edges and circles stay, each circle named for whose it is, so that three are told apart.
+    const features = rangesData(drawn).features;
+    expect(new Set(features.filter((one) => one.properties.kind === "seen-edge").map((one) => one.properties.name))).toEqual(
+      new Set(["QZ3WST", "QZ3EST", "Estimated range"]),
+    );
+    expect(features.filter((one) => one.properties.kind === "typical-label").map((one) => one.properties.label)).toEqual([
+      expect.stringMatching(/^QZ3WST: usual reach \d+(\.\d)? km$/),
+      expect.stringMatching(/^QZ3EST: usual reach \d+(\.\d)? km$/),
+      expect.stringMatching(/^From here: usual reach \d+(\.\d)? km$/),
+    ]);
+    // One range alone is named by its card: its circle says only what it is.
+    expect(
+      rangesData([{ range: west, name: "QZ3WST" }]).features.find((one) => one.properties.kind === "typical-label")?.properties.label,
+    ).toMatch(/^Usual reach /);
   });
 });
 

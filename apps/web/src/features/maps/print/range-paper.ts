@@ -5,7 +5,15 @@
  * same; kept for each answer, so ticking boxes in the print dialog does not paint it again.
  */
 import type { SightRange } from "@outpost/shared";
-import { isIntoRepeater, isReachDrawn, RANGE_SHADE_OPACITY, rangeShade, strongestShade } from "@/features/repeaters/map/range";
+import {
+  isIntoRepeater,
+  isReachDrawn,
+  RANGE_SHADE_OPACITY,
+  rangeShade,
+  type ShownRange,
+  shadedOf,
+  strongestShade,
+} from "@/features/repeaters/map/range";
 import { canShade, keepShade, releaseShade, type Shade, type ShadePicture } from "../map/shades";
 
 const painted = new WeakMap<SightRange, { colours: string; shade: Shade | null }>();
@@ -41,12 +49,14 @@ export function encodeShadeNow(picture: ShadePicture): ArrayBuffer | null {
  * the light theme), at the opacity the light map uses, ready for the print style.
  */
 export function paperShades(
-  ranges: ReadonlyArray<{ range: SightRange }>,
+  all: ReadonlyArray<ShownRange>,
   colour: string,
   ramp: readonly string[] | null = null,
   paint = rangeShade,
   paintTogether = strongestShade,
 ): Shade[] {
+  // With a point's range on the page, only it is shaded, as on the map (`shadedOf`).
+  const ranges = shadedOf(all);
   const colours = [colour, ...(ramp ?? [])].join();
   // Several repeaters' reaches are one picture on paper as on screen, the strongest at each place.
   const together = ranges.filter(({ range }) => isReachDrawn(range) && isIntoRepeater(range)).map(({ range }) => range);
