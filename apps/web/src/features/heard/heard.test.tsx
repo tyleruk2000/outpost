@@ -8,7 +8,7 @@ import { oneHouseholdOf } from "@/features/households/test-support";
 import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { FALLBACK_THEME } from "@/lib/map/palette";
 import { HeardCard } from "./card";
-import { heardLayers } from "./heard";
+import { HeardGroup, heardLayers } from "./heard";
 import HeardPage from "./heard-page";
 import { meshItem, stationItem } from "./items";
 import { computeRange, type RangeReport } from "./range";
@@ -147,6 +147,18 @@ describe("several sources on the map at once", () => {
       layout: Record<string, unknown>;
     };
     expect(cell.layout["text-ignore-placement"]).toBe(false);
+  });
+});
+
+describe("the group in Layers", () => {
+  it("names each source's switch by the source alone, however many it has on the map, and gives the count as its description", () => {
+    const source = (count: number | null, on: boolean) => ({ id: "aprs" as const, label: "APRS", count, on, onChange: () => {} });
+    const { rerender } = render(<HeardGroup sources={[source(null, false)]} />);
+    expect(screen.getByRole("switch", { name: "APRS" })).not.toHaveAccessibleDescription();
+    rerender(<HeardGroup sources={[source(300, true)]} />);
+    const on = screen.getByRole("switch", { name: "APRS" });
+    expect(on).toHaveAccessibleName("APRS");
+    expect(on).toHaveAccessibleDescription("300 on the map");
   });
 });
 

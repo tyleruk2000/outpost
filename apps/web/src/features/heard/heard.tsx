@@ -267,15 +267,30 @@ const SWATCH: Record<HeardSourceId, string> = {
 
 function SourceRow({ source }: { source: HeardSource }) {
   const id = useId();
+  const countId = useId();
   return (
     <li className="py-2.5">
       <div className="flex items-center gap-3">
         <span aria-hidden className={cn("size-3 shrink-0 rounded-full", SWATCH[source.id])} />
-        <label htmlFor={id} className="min-w-0 flex-1 text-small font-medium text-ink">
-          {source.label}
-          {source.count !== null ? <span className="ml-1.5 font-normal text-ink-muted tabular">{source.count}</span> : null}
-        </label>
-        <Switch id={id} checked={source.on} onCheckedChange={source.onChange} />
+        {/* The count beside the name, not in it: in the label it made the switch "APRS300" once on, and another name
+            each time the count changed. It is the switch's description instead. */}
+        <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+          <label htmlFor={id} className="min-w-0 text-small font-medium text-ink">
+            {source.label}
+          </label>
+          {source.count !== null ? (
+            <span className="text-small text-ink-muted tabular">
+              <span aria-hidden>{source.count}</span>
+              <span id={countId} className="sr-only">{`${source.count} on the map`}</span>
+            </span>
+          ) : null}
+        </span>
+        <Switch
+          id={id}
+          checked={source.on}
+          onCheckedChange={source.onChange}
+          aria-describedby={source.count !== null ? countId : undefined}
+        />
       </div>
       {source.below ? <div className="mt-2">{source.below}</div> : null}
     </li>
