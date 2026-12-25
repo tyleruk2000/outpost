@@ -47,6 +47,9 @@ export function FindLayersBar({
     if (wasOpen.current && !cardOpen) reopen();
     wasOpen.current = cardOpen;
   }, [cardOpen, reopen]);
+  // Where the rows of these words were scrolled to, so that a card closed gives them back where they were, not at the
+  // top (outpost-x0q9). Other words are another list, from the top.
+  const scrolled = useRef({ text: "", top: 0 });
   const found = useLayerSearch(find.active ? find.text : "", { layers: installed }, near);
   const typed = find.text.trim().length >= 2;
   const hits = found.data?.hits ?? [];
@@ -102,6 +105,10 @@ export function FindLayersBar({
       closeLabel="Stop finding in layers"
       onClose={onClose}
       rows={rows}
+      rowsScrollTop={scrolled.current.text === find.text ? scrolled.current.top : 0}
+      onRowsScroll={(top) => {
+        scrolled.current = { text: find.text, top };
+      }}
     />
   );
 }

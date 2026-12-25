@@ -5,7 +5,7 @@
  */
 import type { LayerSearchHit } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
@@ -135,6 +135,36 @@ describe("Find in layers on a phone", () => {
     expect(screen.getByRole("searchbox", { name: "Find in layers" })).toHaveValue("pharmacy");
     const again = await screen.findByRole("list", { name: /^Found in the layers/ });
     expect(within(again).getAllByRole("button")).toHaveLength(2);
+  });
+
+  it("gives the rows back where they were scrolled to, and new words from the top", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ query: "pharmacy", hits: HITS })),
+    );
+    const onOpen = vi.fn();
+    const { rerender } = render(wrap(<Finding onOpen={onOpen} />));
+    await userEvent.click(screen.getByRole("button", { name: "Take it up" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find in layers" }), "pharmacy");
+    const list = await screen.findByRole("list", { name: /^Found in the layers/ });
+    const box = () => screen.getByRole("list", { name: /^Found in the layers/ }).parentElement!;
+    // Scrolled down the rows, as a finger does, before one is chosen.
+    box().scrollTop = 180;
+    fireEvent.scroll(box());
+    await userEvent.click(within(list).getAllByRole("button")[1]!);
+    rerender(wrap(<Finding onOpen={onOpen} cardOpen />));
+    expect(screen.queryByRole("list")).toBeNull();
+    rerender(wrap(<Finding onOpen={onOpen} />));
+    await screen.findByRole("list", { name: /^Found in the layers/ });
+    expect(box().scrollTop).toBe(180);
+
+    // Other words, typed while a card is open, are another list: from the top.
+    await userEvent.click(within(screen.getByRole("list", { name: /^Found in the layers/ })).getAllByRole("button")[0]!);
+    rerender(wrap(<Finding onOpen={onOpen} cardOpen />));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find in layers" }), "s");
+    rerender(wrap(<Finding onOpen={onOpen} />));
+    await screen.findByRole("list", { name: /^Found in the layers/ });
+    expect(box().scrollTop).toBe(0);
   });
 
   it("starts from what was typed in the search bar, by its last row", async () => {

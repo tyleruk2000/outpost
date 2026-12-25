@@ -5,7 +5,7 @@
  * the task's sheet then shows what was chosen.
  */
 import { Search, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { TaskBarShell } from "./frame";
 import { BarClose } from "./task-bar";
@@ -21,6 +21,8 @@ export function SuggestBar({
   onClose,
   below,
   rows,
+  rowsScrollTop,
+  onRowsScroll,
   autoFocus = true,
 }: {
   /** The task's name, its heading for a screen reader: the field's name when left out. */
@@ -38,9 +40,18 @@ export function SuggestBar({
   below?: ReactNode;
   /** The rows under the bar, or null when there are none to show. */
   rows: ReactNode | null;
+  /** Where the rows were scrolled to when they last went: they come back there (`onRowsScroll` says where that is). */
+  rowsScrollTop?: number;
+  onRowsScroll?: (top: number) => void;
   autoFocus?: boolean;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const rowsBox = useRef<HTMLDivElement>(null);
+  const shown = rows !== null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: as the rows come back, not as they scroll
+  useLayoutEffect(() => {
+    if (shown && rowsScrollTop && rowsBox.current) rowsBox.current.scrollTop = rowsScrollTop;
+  }, [shown]);
   const id = useId();
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the task is taken up
   useEffect(() => {
@@ -93,7 +104,13 @@ export function SuggestBar({
       {rows ? (
         // Over the map, under the bar: the page's own surface, so the rows read as a list and not as part of the spine.
         <div data-suggest-rows="" className="absolute inset-x-0 top-full border-b border-border bg-page text-ink shadow-float">
-          <div className="scroll-quiet max-h-[min(60dvh,28rem)] overflow-y-auto">{rows}</div>
+          <div
+            ref={rowsBox}
+            onScroll={onRowsScroll ? (event) => onRowsScroll(event.currentTarget.scrollTop) : undefined}
+            className="scroll-quiet max-h-[min(60dvh,28rem)] overflow-y-auto"
+          >
+            {rows}
+          </div>
         </div>
       ) : null}
     </TaskBarShell>
