@@ -17,7 +17,10 @@ test("the tabs of Manage and clean up, and the links beside headings, are a fing
   }
 
   await page.goto("/storage");
-  expect((await size(page.getByRole("link", { name: "Free up space" }))).height).toBeGreaterThanOrEqual(44);
+  // The link beside the heading "What is taking the space": a location that is almost full has a link of the same name in
+  // its note, in the line of words, which is not this one (outpost-mwcy).
+  const taking = page.getByRole("heading", { name: "What is taking the space", exact: true }).locator("xpath=ancestor::section[1]");
+  expect((await size(taking.getByRole("link", { name: "Free up space", exact: true }))).height).toBeGreaterThanOrEqual(44);
 
   await page.goto("/explore");
   expect((await size(page.getByRole("link", { name: "Manage what is downloaded" }))).height).toBeGreaterThanOrEqual(44);
