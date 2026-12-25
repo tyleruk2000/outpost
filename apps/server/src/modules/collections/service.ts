@@ -82,6 +82,14 @@ export interface MovedFrom {
 }
 
 type Listener<A extends unknown[]> = (...args: A) => void | Promise<void>;
+/** A removal's listener may say something the person should hear about it, in a sentence (`RemovedCollection.notes`). */
+type RemovedListener = (collection: CollectionRow, options: { deleteFiles: boolean }) => undefined | string | Promise<undefined | string>;
+
+/** What removing a collection did that the person should be told. */
+export interface RemovedCollection {
+  /** Sentences from the modules that served it: when its space will be free, say. */
+  notes: string[];
+}
 
 export interface CollectionsService {
   /** Records a file or folder that is already in place, and tells `onInstalled` listeners. */
@@ -93,7 +101,7 @@ export interface CollectionsService {
    * Removes Outpost's record and, only when `deleteFiles` is true, the file itself.
    * `onRemoved` listeners run first so that anything serving the file can let go of it.
    */
-  remove(id: string, options: { deleteFiles: boolean }): Promise<void>;
+  remove(id: string, options: { deleteFiles: boolean }): Promise<RemovedCollection>;
   /** True while the collection is being moved or checked, when it must not be removed. */
   isBusy(id: string): boolean;
   /** Absolute path of the collection's file or folder. Throws if its location is not connected. */
@@ -103,7 +111,7 @@ export interface CollectionsService {
   /** Queues a job that moves the collection to another storage location. */
   move(id: string, targetLocationId: string): Promise<JobRow>;
   onInstalled(listener: Listener<[collection: CollectionRow]>): void;
-  onRemoved(listener: Listener<[collection: CollectionRow, options: { deleteFiles: boolean }]>): void;
+  onRemoved(listener: RemovedListener): void;
   /** Called after the row points at the new place and before the original is deleted. */
   onMoved(listener: Listener<[collection: CollectionRow, from: MovedFrom]>): void;
   /**
@@ -131,7 +139,7 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
   const { db } = ctx;
   const { storage, search } = ctx.services;
   const installedListeners: Array<Listener<[CollectionRow]>> = [];
-  const removedListeners: Array<Listener<[CollectionRow, { deleteFiles: boolean }]>> = [];
+  const removedListeners: RemovedListener[] = [];
   const movedListeners: Array<Listener<[CollectionRow, MovedFrom]>> = [];
   const updateChecks: Array<(collection: CollectionRow) => boolean> = [];
 
@@ -292,12 +300,21 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
         }
         absolute = (await resolveTarget(row.locationId, row.relPath)).absolute;
       }
-      await notify("removed", removedListeners, row, options);
+      const notes: string[] = [];
+      for (const listener of removedListeners) {
+        try {
+          const note = await listener(row, options);
+          if (note && !notes.includes(note)) notes.push(note);
+        } catch (error) {
+          ctx.log.error({ err: error, hook: "removed" }, "collection listener failed");
+        }
+      }
       // The one place a collection's file is deleted: the person asked for exactly this.
       if (absolute) await fs.promises.rm(absolute, { recursive: true, force: true });
       db.delete(collections).where(eq(collections.id, id)).run();
       search.remove(SEARCH_KIND, id);
       announce(id);
+      return { notes };
     },
 
     isBusy(id) {

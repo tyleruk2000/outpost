@@ -165,6 +165,7 @@ function summarise(result: CleanupResult): string {
   if (failed > 0) parts.push(`${things(failed, "item")} could not be removed.`);
   if (result.stopped) parts.push(`Stopped before reaching ${things(result.notReached, "more item")}.`);
   if (parts.length === 0) parts.push("There was nothing to remove.");
+  parts.push(...(result.notes ?? []));
   return parts.join(" ");
 }
 
@@ -428,8 +429,12 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       run.progress({ current: done, total, message: `Removing ${entry.item.title}` });
       const outcome = await removeEntry(ctx, inventory, entry, policy);
       done += entry.item.sizeBytes;
-      if (outcome.outcome === "removed") add(result.removed, outcome.bytes);
-      else if (outcome.outcome === "forgotten") {
+      if (outcome.outcome === "removed") {
+        add(result.removed, outcome.bytes);
+        const notes = result.notes ?? [];
+        for (const note of outcome.notes ?? []) if (!notes.includes(note)) notes.push(note);
+        if (notes.length > 0) result.notes = notes;
+      } else if (outcome.outcome === "forgotten") {
         add(result.forgotten, outcome.bytes);
         noteLeft(result, outcome.file);
       } else if (outcome.outcome === "left") {

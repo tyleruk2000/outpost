@@ -2,6 +2,7 @@ import type { CatalogEntryDto } from "@outpost/shared";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
+import { toast } from "sonner";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { collection, entry, fakeServer, installBrowserStubs, location, renderScreen } from "../downloads/test-support";
 import CollectionPage from "./collection-page";
@@ -250,6 +251,19 @@ describe("removing a collection", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete collection and files" }));
     await waitFor(() => expect(server.calls).toContain("DELETE /api/collections/c1?deleteFiles=true"));
     expect(await screen.findByText("The library")).toBeInTheDocument();
+  });
+
+  it("passes on what the server says about when the space is freed", async () => {
+    const said = vi.spyOn(toast, "success");
+    const note = "Its space is freed once Kiwix lets go of the file, which it does when it restarts.";
+    serve(collection(), { "DELETE /api/collections/c1": { ok: true, deletedFiles: true, note } });
+    page();
+    await userEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Delete the files too/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete collection and files" }));
+    await waitFor(() => expect(said).toHaveBeenCalledWith(expect.stringContaining(`and deleted its files. ${note}`)));
+    said.mockRestore();
   });
 
   it("keeps the files when asked to", async () => {

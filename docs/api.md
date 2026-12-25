@@ -540,7 +540,7 @@ Types: `collections.ts`, `kiwix.ts`.
 | --- | --- |
 | `GET /api/collections` | `kind` (`zim`, `map`, `terrain`, `places`, `file`, `model`, `dataset`). |
 | `GET /api/collections/:id` | `{ collection }`. |
-| `DELETE /api/collections/:id` | `deleteFiles` **required** (body or query): `true` deletes the file, `false` only the record. |
+| `DELETE /api/collections/:id` | `deleteFiles` **required** (body or query): `true` deletes the file, `false` only the record. `DeleteCollectionResponse`: `{ ok, deletedFiles, note? }`; `note` says when the space is freed if Kiwix in another container may still hold the file. A kiwix-serve Outpost runs is restarted first. |
 | `POST /api/collections/:id/verify` | Checksum check as a job; result `CollectionVerifyResult`. |
 | `POST /api/collections/:id/move` | `{ locationId }`, as a job. |
 | `GET /api/collections/:id/chapters` | A book's contents (`BookContentsResponse`). |

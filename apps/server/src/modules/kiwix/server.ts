@@ -26,6 +26,13 @@ export interface KiwixConnection {
   problem(): string | undefined;
   /** Asks a kiwix-serve Outpost runs itself to load its library again (SIGHUP). One in another container cannot be asked this way. */
   reload(): boolean;
+  /**
+   * Stops a kiwix-serve Outpost runs itself and starts it again, once it has exited: kiwix-serve 3.8 keeps an
+   * archive it has opened open after it leaves the library, so a deleted archive's space is freed only when the
+   * process ends (seen on a Raspberry Pi, 20 December 2026). False for one in another container, which Outpost
+   * cannot restart.
+   */
+  restart(): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -50,6 +57,8 @@ export function createKiwixConnection(options: {
   let base = options.url;
   let child: ChildProcess | undefined;
   let stopping = false;
+  /** Stopped on purpose by `restart`, which starts it again itself. */
+  let restarting = false;
   let restarts = 0;
   let lastProblem: string | undefined;
   let lastCheck = { at: 0, up: false };
@@ -64,23 +73,24 @@ export function createKiwixConnection(options: {
     }
     const port = await freePort();
     base = `http://127.0.0.1:${port}`;
-    child = spawn(
+    const spawned = spawn(
       options.bin,
       ["--port", String(port), "--address", "127.0.0.1", "--library", "--monitorLibrary", "--nodatealiases", libraryPath],
       { stdio: ["ignore", "ignore", "pipe"] },
     );
+    child = spawned;
     let stderr = "";
-    child.stderr?.on("data", (chunk: Buffer) => {
+    spawned.stderr?.on("data", (chunk: Buffer) => {
       stderr = (stderr + chunk.toString()).slice(-2000);
     });
-    child.on("error", (error) => {
+    spawned.on("error", (error) => {
       lastProblem = `kiwix-serve could not be started: ${error.message}`;
       log.error({ err: error }, "kiwix-serve failed to start");
     });
-    child.on("exit", (code) => {
-      child = undefined;
+    spawned.on("exit", (code) => {
+      if (child === spawned) child = undefined;
       lastCheck = { at: 0, up: false };
-      if (stopping) return;
+      if (stopping || restarting) return;
       restarts += 1;
       lastProblem = `kiwix-serve stopped (code ${code}). ${stderr.trim().split("\n").at(-1) ?? ""}`.trim();
       log.warn({ code, restarts }, "kiwix-serve exited; restarting");
@@ -91,6 +101,17 @@ export function createKiwixConnection(options: {
   }
 
   if (mode === "managed") void start();
+
+  /** Ends the process, by SIGTERM and after three seconds SIGKILL, and waits for it to have gone. */
+  async function end(running: ChildProcess): Promise<void> {
+    if (running.exitCode !== null || running.signalCode !== null) return;
+    const exited = new Promise<void>((resolve) => running.once("exit", () => resolve()));
+    const wait = (ms: number) => new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref());
+    running.kill("SIGTERM");
+    if (await Promise.race([exited.then(() => true), wait(3000)])) return;
+    running.kill("SIGKILL");
+    await Promise.race([exited, wait(2000)]);
+  }
 
   return {
     mode,
@@ -127,6 +148,17 @@ export function createKiwixConnection(options: {
     reload() {
       // kiwix-serve 3.8 loads its library files again within a second of SIGHUP, with or without --monitorLibrary.
       return child?.kill("SIGHUP") ?? false;
+    },
+    async restart() {
+      if (mode !== "managed" || stopping) return false;
+      restarting = true;
+      try {
+        if (child) await end(child);
+        await start();
+      } finally {
+        restarting = false;
+      }
+      return true;
     },
     async close() {
       stopping = true;

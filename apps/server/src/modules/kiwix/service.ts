@@ -98,6 +98,10 @@ export interface Kiwix {
  * Starts the reference collections: the connection to kiwix-serve, the library file, the search source. The order
  * is the one things were always done in, and the order of `ctx.onClose` with it (it runs backwards).
  */
+/** Told when a removed archive's file is deleted while a kiwix-serve Outpost cannot restart may still hold it open. */
+export const KIWIX_HOLDS_SPACE =
+  "Its space is freed once Kiwix lets go of the file, which it does when it restarts: with Docker Compose, docker compose restart kiwix. Until then the drive may show it as still used.";
+
 export async function createKiwix(ctx: AppContext, secret: string): Promise<Kiwix> {
   const { config, log } = ctx;
   const { collections, storage, search } = ctx.services;
@@ -138,7 +142,7 @@ export async function createKiwix(ctx: AppContext, secret: string): Promise<Kiwi
     const fresh = collections.get(row.id);
     if (fresh) state.lists?.warm(fresh);
   });
-  collections.onRemoved(async (row) => {
+  collections.onRemoved(async (row, options) => {
     // Runs before the file is deleted, so kiwix-serve lets go of it first.
     if (row.kind !== "zim") return;
     // Documents already added from it are the library's own and stay; only the adding stops.
@@ -149,6 +153,14 @@ export async function createKiwix(ctx: AppContext, secret: string): Promise<Kiwi
     reference.saveRoutesSoon();
     const remaining = zimCollections().filter((other) => other.id !== row.id && servable(other));
     if (await writeLibrary(config.kiwix.libraryPath, remaining.map(toLibraryBook))) libraryWritten();
+    if (!options.deleteFiles) return;
+    // kiwix-serve 3.8 keeps an archive it has opened open once it has left the library, SIGHUP or not: on a Pi a
+    // minute after removal it still held the deleted file, so none of its space was free. Only its ending lets go.
+    if (await connection.restart()) {
+      log.info({ collection: row.id }, "kiwix-serve restarted so that the removed archive's space is freed");
+      return;
+    }
+    if (connection.mode === "external") return KIWIX_HOLDS_SPACE;
   });
   collections.onMoved(async (row) => {
     if (row.kind === "zim") await sync();

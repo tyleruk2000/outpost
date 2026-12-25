@@ -247,6 +247,18 @@ It starts only after `outpost` is healthy.
 `OUTPOST_KIWIX_BIN` points at a missing file or a build for the wrong processor. The
 message ends with the program's last line.
 
+### A reference collection was removed with its file, but the space is not free
+
+kiwix-serve keeps an archive it has opened open after it leaves the library, so the
+deleted file's space comes back only when kiwix-serve stops (on a network share the file
+may stay listed until then). A kiwix-serve Outpost runs itself (`OUTPOST_KIWIX_BIN`) is
+restarted when an archive is removed with its file. One in another container is not
+Outpost's to restart; the removal says so. Restart it when convenient:
+
+```bash
+docker compose restart kiwix
+```
+
 ### A collection is installed but cannot be read
 
 - Every `/storage/...` mount of `outpost` must be repeated, read-only at the same path,

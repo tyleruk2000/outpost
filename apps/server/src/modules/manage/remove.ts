@@ -29,7 +29,7 @@ export interface RemovePolicy {
 }
 
 export type RemoveOutcome =
-  | { outcome: "removed"; bytes: number }
+  | { outcome: "removed"; bytes: number; notes?: string[] }
   | { outcome: "forgotten"; bytes: number; file: NamedFile }
   | { outcome: "left"; file: NamedFile; reason: string }
   | { outcome: "failed"; reason: string };
@@ -77,13 +77,15 @@ export async function removeEntry(ctx: AppContext, inventory: Inventory, entry: 
     return { outcome: "left", file, reason: location ? storage.unavailableMessage(location, away) : away };
   }
   const deleteFiles = plan === "remove";
+  const notes: string[] = [];
 
   try {
     if (entry.collection && collections.get(entry.collection.id)) {
       // With its files, this also removes a document that is the same file.
-      await collections.remove(entry.collection.id, { deleteFiles }).catch((error) => {
+      const removed = await collections.remove(entry.collection.id, { deleteFiles }).catch((error) => {
         if (!isNotFound(error)) throw error;
       });
+      if (removed) notes.push(...removed.notes);
     }
     for (const document of entry.documents) {
       // A document can sit on another location than the item it belongs to.
@@ -101,5 +103,7 @@ export async function removeEntry(ctx: AppContext, inventory: Inventory, entry: 
   } catch (error) {
     return { outcome: "failed", reason: messageOf(error) };
   }
-  return deleteFiles ? { outcome: "removed", bytes: entry.item.sizeBytes } : { outcome: "forgotten", bytes: entry.item.sizeBytes, file };
+  return deleteFiles
+    ? { outcome: "removed", bytes: entry.item.sizeBytes, ...(notes.length > 0 ? { notes } : {}) }
+    : { outcome: "forgotten", bytes: entry.item.sizeBytes, file };
 }

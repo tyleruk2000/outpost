@@ -449,10 +449,11 @@ describe("removing a selection", () => {
     let jobId = "";
     let calls = 0;
     vi.spyOn(collections, "remove").mockImplementation(async (id, options) => {
-      await original(id, options);
+      const removed = await original(id, options);
       calls += 1;
       // The person presses Stop while the first item is being removed.
       if (calls === 1) w.app.ctx.jobs.cancel(jobId);
+      return removed;
     });
     const started = await w.app.api("POST", "/api/manage/remove", { keys });
     jobId = started.body.job.id;

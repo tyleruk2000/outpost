@@ -238,6 +238,8 @@ export interface CleanupResult extends Record<string, unknown> {
   failedMore: number;
   /** Not reached before it was stopped. */
   notReached: number;
+  /** What the person should hear about what was removed (when a reference collection's space will be free, say); in `message` too. */
+  notes?: string[];
   /** One sentence for the job list. */
   message: string;
   /** For "derived": what each step did. */

@@ -3,6 +3,7 @@ import {
   type CollectionDto,
   type CollectionJobResponse,
   type DeleteCollectionRequest,
+  type DeleteCollectionResponse,
   formatBytes,
   type MoveCollectionRequest,
 } from "@outpost/shared";
@@ -182,14 +183,19 @@ export function RemoveCollectionDialog({
 
   const remove = useMutation({
     mutationFn: (deleteFiles: boolean) =>
-      api.delete<{ ok: true; deletedFiles: boolean }>(`/api/collections/${collection.id}`, {
+      api.delete<DeleteCollectionResponse>(`/api/collections/${collection.id}`, {
         deleteFiles,
       } satisfies DeleteCollectionRequest),
     onSuccess: (result) => {
       toast.success(
-        result.deletedFiles
-          ? `Removed “${collection.title}” and deleted its files.`
-          : `Removed “${collection.title}” from Outpost. Its files were left in place.`,
+        [
+          result.deletedFiles
+            ? `Removed “${collection.title}” and deleted its files.`
+            : `Removed “${collection.title}” from Outpost. Its files were left in place.`,
+          result.note,
+        ]
+          .filter(Boolean)
+          .join(" "),
       );
       void client.invalidateQueries({ queryKey: ["collections"] });
       void client.invalidateQueries({ queryKey: ["catalog"] });

@@ -127,7 +127,11 @@ entry below says so where it applies; in short:
   the collection is removed. An archive already on a storage location can be registered,
   and a collection updated to a newer version. A collection is called ready only when
   Kiwix is serving it; when it is not, the reader says so and Outpost asks Kiwix to load
-  its library again.
+  its library again. Removed with its file, an archive's space was not freed while Kiwix
+  ran, as kiwix-serve keeps an archive it has opened open (seen on a Pi with an archive on
+  a NAS): a kiwix-serve Outpost runs itself is now restarted, a second or two without
+  reference pages; one in another container, as with Docker Compose, cannot be, and the
+  removal says its space is freed when Kiwix restarts (`docker compose restart kiwix`).
 - **Highlights on reference pages**, with a note, from the reader: listed for the page
   and the collection, found by search, copied to Notes, and kept when a collection is
   updated or removed and added again. A passage whose words are gone from the page stays

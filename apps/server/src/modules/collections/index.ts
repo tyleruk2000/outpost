@@ -1,4 +1,4 @@
-import type { DeleteCollectionRequest, MoveCollectionRequest } from "@outpost/shared";
+import type { DeleteCollectionRequest, DeleteCollectionResponse, MoveCollectionRequest } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -72,8 +72,9 @@ export async function registerCollections(app: FastifyInstance, ctx: AppContext)
 
   app.delete<{ Params: { id: string } }>("/api/collections/:id", async (request) => {
     const deleteFiles = readDeleteFiles(request.body, request.query);
-    await service.remove(request.params.id, { deleteFiles });
-    return { ok: true, deletedFiles: deleteFiles };
+    const { notes } = await service.remove(request.params.id, { deleteFiles });
+    const reply: DeleteCollectionResponse = { ok: true, deletedFiles: deleteFiles, ...(notes.length > 0 ? { note: notes.join(" ") } : {}) };
+    return reply;
   });
 
   app.post<{ Params: { id: string } }>("/api/collections/:id/verify", async (request) => {

@@ -88,6 +88,13 @@ export interface DeleteCollectionRequest {
   deleteFiles: boolean;
 }
 
+export interface DeleteCollectionResponse {
+  ok: true;
+  deletedFiles: boolean;
+  /** Something the person should hear about the removal: when its space will be free, say. Absent when there is nothing to add. */
+  note?: string;
+}
+
 export interface MoveCollectionRequest {
   locationId: string;
 }

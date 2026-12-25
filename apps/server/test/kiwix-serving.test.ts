@@ -202,7 +202,14 @@ const library = args.at(-1);
 const mtime = () => { try { return Math.floor(fs.statSync(library).mtimeMs / 1000); } catch { return 0; } };
 let ids = [];
 let hups = 0;
-const load = () => { ids = [...fs.readFileSync(library, "utf8").matchAll(/<book id="([^"]+)"/g)].map((m) => m[1]); };
+// As kiwix-serve 3.8 does: an archive once opened stays open, whatever the library says later.
+const opened = new Map();
+const load = () => {
+  ids = [...fs.readFileSync(library, "utf8").matchAll(/<book id="([^"]+)"/g)].map((m) => m[1]);
+  for (const [, file] of fs.readFileSync(library, "utf8").matchAll(/path="([^"]+)"/g)) {
+    if (!opened.has(file)) { try { opened.set(file, fs.openSync(file, "r")); } catch {} }
+  }
+};
 let stamp = mtime();
 load();
 let must = false;
@@ -219,6 +226,7 @@ http.createServer((request, response) => {
   }
   if (request.url === "/test/forget") { ids = []; return response.end("forgotten"); }
   if (request.url === "/test/hups") return response.end(String(hups));
+  if (request.url === "/test/pid") return response.end(String(process.pid));
   response.statusCode = 404;
   response.end("nope");
 }).listen(port, "127.0.0.1");
@@ -245,4 +253,56 @@ describe("a kiwix-serve Outpost runs itself", () => {
     await waitFor(ready, 8000);
     expect(Number(await (await fetch(`${base()}/test/hups`)).text())).toBeGreaterThan(0);
   }, 20_000);
+  it("is restarted when an archive is removed with its file, so that the file's space is freed", async () => {
+    Object.assign(servingTimings, { catalogueFreshMs: 0, reloadGraceMs: 0, reloadEveryMs: 0 });
+    const dir = tempDir("outpost-fake-kiwix-");
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const bin = path.join(dir, "kiwix-serve");
+    fs.writeFileSync(bin, FAKE_KIWIX_SERVE, { mode: 0o755 });
+    const { app, id } = await withBook({ OUTPOST_KIWIX_BIN: bin });
+    const base = () => app.ctx.services.kiwix.connection.baseUrl()!;
+    await waitFor(async () => (await app.api("GET", `/api/kiwix/books/${id}`)).body.book.ready === true, 8000);
+    const before = Number(await (await fetch(`${base()}/test/pid`)).text());
+
+    const removed = await app.api("DELETE", `/api/collections/${id}`, { deleteFiles: true });
+    expect(removed.status).toBe(200);
+    // Nothing to tell: the process that held the file is gone, so its space is free.
+    expect(removed.body).toEqual({ ok: true, deletedFiles: true });
+    expect(() => process.kill(before, 0)).toThrow();
+    await waitFor(async () => app.ctx.services.kiwix.connection.isUp(), 8000);
+    expect(Number(await (await fetch(`${base()}/test/pid`)).text())).not.toBe(before);
+  }, 20_000);
+
+  it("is left running when an archive is removed and its file kept", async () => {
+    Object.assign(servingTimings, { catalogueFreshMs: 0, reloadGraceMs: 0, reloadEveryMs: 0 });
+    const dir = tempDir("outpost-fake-kiwix-");
+    cleanups.push(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const bin = path.join(dir, "kiwix-serve");
+    fs.writeFileSync(bin, FAKE_KIWIX_SERVE, { mode: 0o755 });
+    const { app, id } = await withBook({ OUTPOST_KIWIX_BIN: bin });
+    const base = () => app.ctx.services.kiwix.connection.baseUrl()!;
+    await waitFor(async () => (await app.api("GET", `/api/kiwix/books/${id}`)).body.book.ready === true, 8000);
+    const before = Number(await (await fetch(`${base()}/test/pid`)).text());
+    expect((await app.api("DELETE", `/api/collections/${id}`, { deleteFiles: false })).body).toEqual({ ok: true, deletedFiles: false });
+    expect(Number(await (await fetch(`${base()}/test/pid`)).text())).toBe(before);
+  }, 20_000);
+});
+
+describe("a kiwix-serve in another container", () => {
+  it("cannot be restarted by Outpost, so removing an archive with its file says when its space is freed", async () => {
+    Object.assign(servingTimings, { catalogueFreshMs: 0, reloadGraceMs: 0 });
+    const kiwix = await fakeKiwix();
+    kiwix.state.served = [UUID];
+    const { app, id } = await withBook({ OUTPOST_KIWIX_URL: kiwix.url });
+    const { body } = await app.api("DELETE", `/api/collections/${id}`, { deleteFiles: true });
+    expect(body).toMatchObject({ ok: true, deletedFiles: true });
+    expect(body.note).toMatch(/freed once Kiwix lets go of the file.*docker compose restart kiwix/);
+  });
+
+  it("says nothing more when the file is kept", async () => {
+    const kiwix = await fakeKiwix();
+    kiwix.state.served = [UUID];
+    const { app, id } = await withBook({ OUTPOST_KIWIX_URL: kiwix.url });
+    expect((await app.api("DELETE", `/api/collections/${id}`, { deleteFiles: false })).body).toEqual({ ok: true, deletedFiles: false });
+  });
 });
