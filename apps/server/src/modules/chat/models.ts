@@ -209,6 +209,6 @@ export async function lookForOllama(
     found: false,
     address: null,
     models: [],
-    message: `Nothing answered at ${usual}, which is where Ollama listens. If it is installed, start it and look again. If your model server is somewhere else, enter its address in Settings.`,
+    message: `Nothing answered at ${usual}, which is where Ollama listens. If it is installed, start it and look again.`,
   };
 }

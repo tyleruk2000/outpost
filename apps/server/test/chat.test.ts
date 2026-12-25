@@ -948,6 +948,8 @@ describe("the model server", () => {
     const missing = (await app.api("POST", "/api/chat/look-for-ollama")).body as ChatLookResult;
     expect(missing).toMatchObject({ found: false, address: null, models: [] });
     expect(missing.message).toMatch(/Nothing answered at 127\.0\.0\.1:9, which is where Ollama listens/);
+    // Where to enter another address depends on the screen asking (it may be Settings itself): the app says it.
+    expect(missing.message).not.toMatch(/Settings/);
   });
 });
 

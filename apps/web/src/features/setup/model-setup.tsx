@@ -23,6 +23,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Radar } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { type ReactNode, useState } from "react";
+import { Link } from "react-router";
 import { Notice } from "@/components/page";
 import { GuideLink } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
@@ -101,15 +102,21 @@ function Step({ number, title, done, children }: { number: number; title: ReactN
   );
 }
 
+/** Where the address of a model server is entered. */
+const SETTINGS_ANSWERS = "/settings#answers-title";
+
 export function ModelSetup({
   start,
   onReady,
+  inSettings = false,
   className,
 }: {
   /** A model server that is already known (the one in Settings), to begin at the second step. */
   start?: ModelSetupLook;
   /** Called when the model answered and answers were switched on. */
   onReady?: (result: ModelSetupTry) => void;
+  /** Shown in Settings, where the address of a model server elsewhere is entered just below. */
+  inSettings?: boolean;
   className?: string;
 }) {
   const client = useQueryClient();
@@ -166,6 +173,20 @@ export function ModelSetup({
           ) : found && !found.found ? (
             <Notice tone="info" className="mt-3" title="Ollama was not found">
               <p>{found.message}</p>
+              <p className="mt-1.5">
+                If your model server is somewhere else, enter its address{" "}
+                {inSettings ? (
+                  "below, under More options: Server address."
+                ) : (
+                  <>
+                    in{" "}
+                    <Link to={SETTINGS_ANSWERS} className="text-primary underline decoration-1 underline-offset-2 hover:decoration-2">
+                      Settings, under Answers from your library
+                    </Link>
+                    : More options, Server address.
+                  </>
+                )}
+              </p>
               <p className="mt-1.5">
                 If it is not installed yet, <GuideLink part="get-ollama">the guide has the steps</GuideLink>. The model to get first is{" "}
                 <span className="font-mono text-[0.8125rem]">{STARTING_MODEL.name}</span> ({STARTING_MODEL.download}).

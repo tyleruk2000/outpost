@@ -239,6 +239,11 @@ describe("Answers from your library, in Settings: the first level", () => {
     expect(notice).toHaveTextContent("Ollama was not found");
     expect(notice).toHaveTextContent("Nothing answered at 127.0.0.1:11434");
     expect(notice).toHaveTextContent("The model to get first is lfm3:1.7b (1.7 GB).");
+    // Already in Settings: it is not sent there, but to the field below.
+    expect(notice).toHaveTextContent(
+      "If your model server is somewhere else, enter its address below, under More options: Server address.",
+    );
+    expect(notice).not.toHaveTextContent(/in Settings/);
     expect(within(notice).getByRole("link", { name: "the guide has the steps" })).toHaveAttribute(
       "href",
       "/help/search-and-answers#get-ollama",

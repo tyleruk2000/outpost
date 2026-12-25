@@ -179,7 +179,7 @@ export function AnswersSection({
               <Notice tone="warning" icon={<CircleAlert aria-hidden />} title="This model is not on the model server">
                 The model server {whereWords(data)} is running, but it no longer has <ModelName>{model}</ModelName>. Choose one it has.
               </Notice>
-              <ModelSetup key={`${endpoint}|${listed?.length}`} start={known} onReady={setTried} />
+              <ModelSetup key={`${endpoint}|${listed?.length}`} start={known} onReady={setTried} inSettings />
             </>
           ) : null}
 
@@ -189,7 +189,7 @@ export function AnswersSection({
                 Outpost does not come with this program. You install one, called Ollama, once: about 2 GB to download, which needs the
                 internet. After that, what you ask stays on this computer or your own network.
               </p>
-              <ModelSetup key={known ? "known" : "new"} start={known} onReady={setTried} />
+              <ModelSetup key={known ? "known" : "new"} start={known} onReady={setTried} inSettings />
             </>
           ) : (
             <p className="text-small text-ink-muted">

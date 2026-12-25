@@ -88,6 +88,26 @@ describe("Chat before a model server is set up", () => {
     expect(invalidated).toHaveBeenCalledWith({ queryKey: ["answers"] });
   });
 
+  it("says where in Settings a model server somewhere else is entered, when Ollama was not found", async () => {
+    serve({
+      found: false,
+      address: null,
+      models: [],
+      recommended: null,
+      message: "Nothing answered at 127.0.0.1:11434, which is where Ollama listens. If it is installed, start it and look again.",
+    });
+    show(status());
+    await userEvent.click(screen.getByRole("button", { name: "Look for Ollama on this computer" }));
+    const notice = await screen.findByRole("status");
+    expect(notice).toHaveTextContent(
+      "If your model server is somewhere else, enter its address in Settings, under Answers from your library: More options, Server address.",
+    );
+    expect(screen.getByRole("link", { name: "Settings, under Answers from your library" })).toHaveAttribute(
+      "href",
+      "/settings#answers-title",
+    );
+  });
+
   it("says why when the address in Settings is one Outpost will not use", () => {
     serve({ found: false, address: null, models: [], recommended: null, message: "" });
     const reason = "The model server's address, models.example.com, is on the internet, not on this computer or your own network.";
