@@ -4,7 +4,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { ArrowLeft, Copy, Move, Route as RouteIcon, Search, Star, Trash2, Undo2 } from "lucide-react";
 import { type RefObject, useEffect, useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState, Notice } from "@/components/page";
+import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { Skeleton, Switch } from "@/components/ui/misc";
 import { FirstUseGuide } from "@/features/help/first-use";
 import { KeepPlacesRow } from "@/features/kept/keep-controls";
 import { ShareCodeButton } from "@/features/qr/share-code";
+import { errorMessage } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { formatDistance } from "@/lib/map/geo";
 import { iconOf, isDrawn, PLACE_ICON_NAMES } from "@/lib/map/place-icons";
@@ -333,9 +334,20 @@ export function PlacesList({
   }
   if (markers.isError) {
     return (
-      <div className="p-4">
-        <ErrorState error={markers.error} onRetry={() => markers.refetch()} />
-      </div>
+      // In the words the Maps list uses for the same failure (browse/maps-list.tsx), not the screen-wide "This could not be
+      // loaded" (outpost-1f3k), with the server's reason under it.
+      <Notice
+        tone="danger"
+        title="Your saved places could not be read."
+        className="m-4"
+        action={
+          <Button size="sm" onClick={() => void markers.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        {errorMessage(markers.error)}
+      </Notice>
     );
   }
 

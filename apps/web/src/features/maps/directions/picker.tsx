@@ -336,7 +336,7 @@ export function DirectionsPicker({
               aria-controls={rows.some((row) => row.after) ? `${listId} ${listId}-saved` : listId}
               aria-autocomplete="list"
               aria-activedescendant={rows[active] && highlighted ? `${listId}-${active}` : undefined}
-              placeholder={forStart ? "Postcode, place or grid ref" : "Place, postcode or grid ref"}
+              placeholder="Place, postcode or grid ref"
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={onKeyDown}

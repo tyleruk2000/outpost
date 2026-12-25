@@ -25,6 +25,21 @@ const marker = (id: string, name: string, extra: Partial<MarkerDto> = {}): Marke
 });
 const loaded = (markers: MarkerDto[]) => ({ data: markers, isPending: false, isError: false }) as UseQueryResult<MarkerDto[]>;
 
+describe("the list of saved places, unread (outpost-1f3k)", () => {
+  it("says so in the Maps list's words, with the server's own as the detail and a way to try again", async () => {
+    const refetch = vi.fn();
+    const failed = { isPending: false, isError: true, error: new Error("boom"), refetch } as unknown as UseQueryResult<MarkerDto[]>;
+    render(<PlacesList markers={failed} onOpen={() => {}} onToggleFavourite={() => {}} onMove={() => {}} onAdd={() => {}} canAddOnMap />, {
+      wrapper: MemoryRouter,
+    });
+    expect(screen.getByText("Your saved places could not be read.")).toBeInTheDocument();
+    expect(screen.queryByText("This could not be loaded")).toBeNull();
+    expect(screen.getByText("boom")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalled();
+  });
+});
+
 describe("the list of saved places", () => {
   const places = [marker("m1", "Esk Hause shelter"), marker("m2", "Styhead Tarn", { isFavorite: true })];
 

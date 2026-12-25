@@ -135,6 +135,17 @@ describe("Directions at the head of the wide panel", () => {
     expect(planned).toHaveLength(1);
   });
 
+  it("words From's and To's fields the same, in the order of the map's own search (outpost-1f3k)", async () => {
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^From: / }));
+    const from = screen.getByRole("combobox", { name: /^From: / });
+    expect(from).toHaveAttribute("placeholder", "Place, postcode or grid ref");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    expect(screen.getByRole("combobox", { name: /^To: / })).toHaveAttribute("placeholder", "Place, postcode or grid ref");
+  });
+
   it("renames a route just saved from its Saved as line, in place of the retired name field", async () => {
     serve();
     show();
