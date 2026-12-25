@@ -193,7 +193,8 @@ export function ImportMapFilesDialog({
                           {outcome.result.outlines ? <Fact label="Outlines">{plural(outcome.result.outlines, "outline")}</Fact> : null}
                           {outcome.result.moreTracks?.length ? (
                             <Fact label="Also made">
-                              {plural(outcome.result.moreTracks.length, "more route", "more routes")}, one for each folder:{" "}
+                              {plural(outcome.result.moreTracks.length, "more route", "more routes")}
+                              {/\.km[lz]$/i.test(outcome.file.name) ? ", one for each folder" : ""}:{" "}
                               {outcome.result.moreTracks.map((track) => track.name).join(", ")}
                             </Fact>
                           ) : null}

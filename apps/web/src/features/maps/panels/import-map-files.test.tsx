@@ -91,6 +91,30 @@ describe("importing map files", () => {
     expect(previewMapFile.mock.calls.map(([chosen]) => chosen.name)).toEqual(["climb.gpx", "pt.geojson"]);
   });
 
+  it("says a file Outpost wrote made its routes, and folders only for KML (outpost-b77z)", async () => {
+    const route = (id: string, name: string) => ({
+      id,
+      name,
+      description: "",
+      color: "teal" as const,
+      sourceFilename: null,
+      distanceMeters: 1000,
+      ascentMeters: null,
+      pointCount: 2,
+      bounds: null,
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    previewMapFile.mockResolvedValue({ ...gpx, routes: 2, places: 0 });
+    importMapFile.mockResolvedValue({ track: route("a", "Drawn route"), moreTracks: [route("b", "Timed walk")], markers: [], outlines: 0 });
+    render(<ImportMapFilesDialog files={[file("outpost-map-export.gpx")]} onClose={() => {}} onShow={() => {}} />);
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText(/2 new routes of 1 line/);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Import" }));
+    expect(await within(dialog).findByText(/1 more route: Timed walk/)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/one for each folder/)).not.toBeInTheDocument();
+  });
+
   it("offers nothing to import when no file can be read", async () => {
     previewMapFile.mockRejectedValue(new Error("Outpost cannot read that kind of file as a map."));
     render(<ImportMapFilesDialog files={[file("route.gpx")]} onClose={() => {}} onShow={() => {}} />);
