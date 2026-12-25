@@ -28,7 +28,7 @@ import type {
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, notFound } from "../../core/errors.ts";
-import { pathExists, safeFileName } from "../../core/fs-safe.ts";
+import { entryExists, safeFileName } from "../../core/fs-safe.ts";
 import { extensionOf, formatForExt, SNIFF_BYTES } from "../../core/ingest/file-types.ts";
 import { INCOMING_DIR, readHead } from "../../core/ingest/staging.ts";
 import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
@@ -107,7 +107,8 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
     const base = safeFileName(title, "Audiobook").slice(0, 80).trim() || "Audiobook";
     for (let copy = 1; copy <= 50; copy += 1) {
       const relPath = `collections/audiobooks/${copy === 1 ? base : `${base} (${copy})`}`;
-      if (!(await pathExists(storage.resolve(locationId, relPath)))) return relPath;
+      // Whatever is there, a link whose target has gone included, is a name in use.
+      if (!(await entryExists(storage.resolve(locationId, relPath)))) return relPath;
     }
     throw new PermanentJobError(`There are already many audiobooks called "${title}". Remove some of them and try again.`);
   }
@@ -182,10 +183,19 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
 
       progress(`Filing ${ordered.length} chapters`);
       const relPath = await freeFolder(payload.locationId, facts.title);
-      bookFolder = await storage.resolveChecked(payload.locationId, relPath);
-      await fs.promises.mkdir(path.dirname(bookFolder), { recursive: true });
+      const folder = await storage.resolveChecked(payload.locationId, relPath);
+      await fs.promises.mkdir(path.dirname(folder), { recursive: true });
       // Not recursive: the folder must be new, so nothing already there is written into.
-      await fs.promises.mkdir(bookFolder);
+      try {
+        await fs.promises.mkdir(folder);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        throw new PermanentJobError(
+          `A folder called "${path.posix.basename(relPath)}" appeared in the audiobooks folder while this book was being added, so it was left as it is. Try adding the book again.`,
+        );
+      }
+      // Only now Outpost's own: what was already there is never removed if adding fails.
+      bookFolder = folder;
       const width = Math.max(3, String(ordered.length).length);
       const chapters = [];
       const seconds: Record<string, number> = {};

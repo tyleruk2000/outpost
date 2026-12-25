@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { AudiobookDto, JobDto } from "@outpost/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { bookFacts, matchLibrivox, orderChapters } from "../src/modules/audiobooks/assemble.ts";
 import type { ShelfBook } from "../src/modules/audiobooks/shelf.ts";
 import { readAudioFacts } from "../src/modules/documents/audio-tags.ts";
@@ -337,6 +337,44 @@ describe("an audiobook added from a zip", () => {
 });
 
 describe("what is refused", () => {
+  it("never removes a link a person keeps where the book's folder would go, broken or not", async () => {
+    app = await createTestApp();
+    const shelf = path.join(locationPath(), "collections", "audiobooks");
+    fs.mkdirSync(shelf, { recursive: true });
+    // A link whose target has moved away: a name in use, though nothing is at the end of it.
+    fs.symlinkSync("Old copy (moved)", path.join(shelf, "Typed title"));
+    const job = await addAudiobook([{ name: "Chapter 1.ogg", content: oggVorbis(1, { artist: "Writer" }) }], { title: "Typed title" });
+    expect(job.state, JSON.stringify(job)).toBe("succeeded");
+    expect(fs.readlinkSync(path.join(shelf, "Typed title"))).toBe("Old copy (moved)");
+    const book = await getBook((job.result as { collectionId: string }).collectionId);
+    expect(book.title).toBe("Typed title");
+    expect(fs.readdirSync(path.join(shelf, "Typed title (2)"))).toHaveLength(1);
+  });
+
+  it("leaves a folder that appears where the book was to go, and says so in words", async () => {
+    app = await createTestApp();
+    const shelf = path.join(locationPath(), "collections", "audiobooks");
+    const kept = path.join(shelf, "Typed title");
+    // Something made the folder between Outpost choosing the name and making it.
+    const mkdir = fs.promises.mkdir;
+    const spy = vi.spyOn(fs.promises, "mkdir").mockImplementation(async (target, options) => {
+      if (String(target) === kept && options === undefined) {
+        await mkdir(kept, { recursive: true });
+        fs.writeFileSync(path.join(kept, "mine.txt"), "a person's file");
+      }
+      return mkdir(target, options as fs.MakeDirectoryOptions);
+    });
+    try {
+      const job = await addAudiobook([{ name: "Chapter 1.ogg", content: oggVorbis(1, { artist: "Writer" }) }], { title: "Typed title" });
+      expect(job.state).toBe("failed");
+      expect(job.error).toMatch(/A folder called "Typed title" appeared/);
+      expect(job.error).not.toContain(app.dir);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(fs.readFileSync(path.join(kept, "mine.txt"), "utf8")).toBe("a person's file");
+  });
+
   it("refuses a zip whose names climb out of the folder, and writes nothing outside it", async () => {
     app = await createTestApp();
     const zip = rawZip([
