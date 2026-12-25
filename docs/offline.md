@@ -143,6 +143,10 @@ outline. With terrain kept, contours, hill shading, the height readout and **Est
 radio range from the centre** work out of reach (the range only over ground the phone
 holds). Line of sight, walk reach, the relay planner and route heights need the server.
 
+A kept area holds the lettering its own map names use. A saved place, route or area
+named in other letters (another alphabet, an arrow or a sign) is still drawn out of
+reach, with the letters the phone does not hold left out of its label.
+
 When the server's maps change, "On this phone" offers **Fetch again**. The old copy
 stays whole until every new tile has arrived.
 

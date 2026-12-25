@@ -13,6 +13,7 @@
  */
 
 import { answerFromKept } from "./kept-terrain";
+import { isLetteringPath, letteringFor } from "./lettering";
 import {
   DOWN_FOR_MS,
   handlingOf,
@@ -150,6 +151,9 @@ async function keptThing(request: Request): Promise<Response> {
   const noTile = async () => (tile && (await anAreaIsKept()) ? new Response(null, { status: 204 }) : undefined);
 
   if (!copy) {
+    // Lettering a kept area does not hold: never waited on for long, as the map waits for it before drawing names and pins.
+    if (isLetteringPath(new URL(request.url).pathname))
+      return letteringFor(request, (asked) => fromServer(asked, NETWORK_TIMEOUT_MS), believedDown());
     if (believedDown()) {
       const empty = await noTile();
       if (empty) return empty;
