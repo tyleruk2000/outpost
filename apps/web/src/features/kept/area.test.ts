@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { areaPositions, continueArea, dismissAreaWork, startArea, stopArea } from "./area";
 import { type FakeCacheStorage, installFakeCaches } from "./fake-caches";
-import { forgetKeptSnapshot, getKept } from "./store";
+import { forgetKeptSnapshot, getKept, putKept } from "./store";
 
 const bbox: [number, number, number, number] = [-3.4, 54.3, -2.8, 54.7];
 const size: MapAreaSize = {
@@ -217,6 +217,21 @@ describe("carrying on an area that was not finished", () => {
     await vi.waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
     expect(server.tilesAsked).toBe(9);
     expect(await getKept("area", area.id)).toMatchObject({ complete: true, tiles: 15 });
+  });
+
+  it("counts what was stored after the last record, as when the tab closed before it could say so (outpost-4re0)", async () => {
+    server.answersLeft = 6;
+    const area = await startArea({ title: "The fells", bbox, size });
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
+    dismissAreaWork(area.id);
+    // The record a tab closed part of the way leaves: the one written at the start, before any tile was counted.
+    const first = await getKept("area", area.id);
+    await putKept({ ...first!, tiles: 0, done: 0, bytes: 0 });
+
+    server.answersLeft = Number.POSITIVE_INFINITY;
+    await continueArea(area.id);
+    await vi.waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
+    expect((await getKept("area", area.id))?.bytes).toBe(await bytesKept(area.id));
   });
 });
 

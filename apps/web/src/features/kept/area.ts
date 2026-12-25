@@ -283,13 +283,17 @@ async function runArea(start: KeptArea, earlier: KeptArea | false): Promise<void
   const cache = await openKept("area", start.id);
   // What is already here from an earlier run is not asked for twice, unless this is a fresh copy.
   // A fresh copy asks for everything, and leaves what is here in place until its replacement has arrived.
+  // Each is counted as it is stored: the record may be older than the last tiles (a tab closed between records).
   const have = new Map<string, number>();
-  if (!again) for (const request of await cache.keys()) have.set(new URL(request.url).pathname, 0);
+  if (!again) {
+    for (const request of await cache.keys())
+      have.set(new URL(request.url).pathname, (await (await cache.match(request))?.blob())?.size ?? 0);
+  }
   /** For a fresh copy: every address written by this run. Anything else in the cache is the earlier copy's. */
   const fresh = new Set<string>();
   const ranges = new Set<number>(BASE_GLYPH_RANGES);
   let stored = 0;
-  let bytes = again ? 0 : start.bytes;
+  let bytes = [...have.values()].reduce((sum, size) => sum + size, 0);
   let next = 0;
   /** Tiles written by this run, newest last: the first to go when the browser has no room left even for the record. */
   const written: Array<{ path: string; size: number }> = [];

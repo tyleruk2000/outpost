@@ -462,7 +462,8 @@ entry below says so where it applies; in short:
   app waits for it once, not twice (about 4.9 s instead of 8.9 s, 2.3 s on a second try).
 - **Keeping a map area on a phone** measures the part of the map above the sheet and
   lowers the sheet so the box is seen; running out of room part way leaves the list
-  saying what is really stored; the browser's answer about clearing what is stored is
+  saying what is really stored, and carrying on counts every tile already stored, those a
+  closed tab had not yet recorded among them; the browser's answer about clearing what is stored is
   said beside the progress, not in a toast over Stop.
 - **The kept map** draws names and pins when lettering is missing, works out heights from
   PNG terrain as well as WebP, has a one-row out-of-reach line, and keeps clear of the
