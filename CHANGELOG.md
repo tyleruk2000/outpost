@@ -220,7 +220,11 @@ entry below says so where it applies; in short:
 - **Offline maps, managed place by place.** Each place lists what it holds (the map and
   its detail, hills and heights, routes, nearby places by kind) with how much, how old
   and where; each kind is added or removed on its own, and **Remove…** says what goes and
-  how it comes back. A set held for part of a country is said to be for that part.
+  how it comes back. A set held for part of a country is said to be for that part, and a
+  map of an area kept inside a country is named for the area, failed or not ("Map: In
+  part"). Each download is named for what it fetches and shown once, its figure moving as
+  the bytes come; a source gone quiet, or one answering with an error, is said to be, with
+  what to do. Check size says where there is not room, with the figures, before Download.
 - **Finding places** offline from GeoNames; for Great Britain from OS Open Names, with
   postcodes however typed; and by street name from OpenStreetMap, read from a country's
   source file. Street names only: no list holds house numbers, and a whole address finds
