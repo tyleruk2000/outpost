@@ -72,11 +72,46 @@ export interface TerrainExtent {
   maxzoom: number;
   bounds: readonly [number, number, number, number];
   /**
-   * The boxes held and the finest zoom of each, when there are several: a place is then read from the finest zoom held
-   * there, not from `maxzoom`, so that terrain kept with less detail in one place is still read where finer terrain is
-   * held in another. A place in none of them is read as without `parts`.
+   * Each set of terrain held, when there are several: its box and the zooms it holds (`minzoom` is the whole's when not
+   * given). A place is read from the sets whose boxes hold it, the most detailed first, each from the zoom nearest the
+   * detail asked for that the set holds, so that what one set holds never changes how another is read: a set kept with
+   * less detail is read from its own finest zoom, and a set holding only fine zooms (an import of zoom 12 alone) is read
+   * at those, not at coarser zooms that only another set has. With several, a place in none of their boxes has no
+   * terrain, as a place outside `bounds` has none, so that what is known of a place does not depend on what else is held.
    */
-  parts?: ReadonlyArray<{ bounds: readonly [number, number, number, number]; maxzoom: number }>;
+  parts?: ReadonlyArray<TerrainPart>;
+}
+
+/** One set of terrain held: the box it covers and the zooms it holds. */
+export interface TerrainPart {
+  bounds: readonly [number, number, number, number];
+  minzoom?: number;
+  maxzoom: number;
+}
+
+/** Zooms there can be tiles at. */
+const ZOOMS = 25;
+
+/**
+ * The zooms to read a place from, in the order tried, for the sets that hold it: the most detailed set first, and
+ * within each set the zoom nearest `wanted` that it holds (no finer than it has, and no coarser than its coarsest),
+ * then its finer zooms (a tile missing there may be held finer), then its coarser ones, but only so far: a pixel a
+ * kilometre wide says nothing useful about the height of a point on a hillside. Exported for the tests.
+ */
+export function zoomOrder(sets: ReadonlyArray<{ minzoom: number; maxzoom: number }>, wanted: number): number[] {
+  const order: number[] = [];
+  const add = (z: number) => {
+    if (z >= 0 && z < ZOOMS && !order.includes(z)) order.push(z);
+  };
+  const finestFirst = [...sets].sort((a, b) => b.maxzoom - a.maxzoom || b.minzoom - a.minzoom);
+  for (const { minzoom, maxzoom } of finestFirst) {
+    const start = Math.min(maxzoom, Math.max(minzoom, wanted));
+    add(start);
+    for (let z = start + 1; z <= maxzoom; z += 1) add(z);
+    const lowest = Math.max(minzoom, Math.min(start - 2, COARSEST_USEFUL_ZOOM));
+    for (let z = start - 1; z >= lowest; z -= 1) add(z);
+  }
+  return order;
 }
 
 /** Width in metres of one cell of a terrain tile at a zoom and latitude. Outpost's terrain has tiles 512 cells across. */
@@ -139,24 +174,44 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
     if (!terrain || count === 0) return { heights, cells };
     const [west, south, east, north] = terrain.bounds;
 
-    // Tiles fine enough that a pixel is about half the spacing, and no finer than there are.
+    // Tiles fine enough that a pixel is about half the spacing.
     const middle = latAt(count >> 1);
     const wanted = Math.ceil(Math.log2(terrainCellMeters(0, middle) / Math.max(1, spacingMeters / 2)));
-    // Where the detailed tile is missing a coarser one is used, but only so far: a pixel
-    // a kilometre wide says nothing useful about the height of a point on a hillside.
-    const zoomsFrom = (finest: number) => {
-      const start = Math.min(finest, Math.max(terrain.minzoom, wanted));
-      return { start, lowest: Math.max(terrain.minzoom, Math.min(start - 2, COARSEST_USEFUL_ZOOM)) };
-    };
-    const everywhere = zoomsFrom(terrain.maxzoom);
-    // Held with different detail in different places: each place from the finest zoom held there.
-    const parts = terrain.parts && new Set(terrain.parts.map((part) => part.maxzoom)).size > 1 ? terrain.parts : null;
-    const zoomsAt = (lon: number, lat: number) => {
-      if (!parts) return everywhere;
-      let finest = -1;
-      for (const { bounds, maxzoom } of parts)
-        if (maxzoom > finest && lon >= bounds[0] && lon <= bounds[2] && lat >= bounds[1] && lat <= bounds[3]) finest = maxzoom;
-      return finest < 0 || finest === terrain.maxzoom ? everywhere : zoomsFrom(finest);
+    const everywhere = zoomOrder([terrain], wanted);
+    // Held as several sets: each place from the sets whose boxes hold it (`zoomOrder`), and a place in none of them is
+    // not read, as a place outside `bounds` is not, so that what is known of a place is the same whatever else is held.
+    const parts = (terrain.parts ?? []).map((part) => ({
+      bounds: part.bounds,
+      minzoom: part.minzoom ?? terrain.minzoom,
+      maxzoom: part.maxzoom,
+    }));
+    const several = parts.length > 1;
+    // Where every set holds the same zooms, a place in any of them is read in the same order.
+    const alike = parts.every((part) => part.minzoom === terrain.minzoom && part.maxzoom === terrain.maxzoom);
+    const nowhere: number[] = [];
+    /**
+     * The order for each combination of sets that hold a place, keyed by which of them do: as a number, one bit a set,
+     * since a viewshed asks for 800,000 places; as text past the 52 sets a number holds exactly.
+     */
+    const orders = new Map<number | string, number[]>();
+    const holds = (bounds: readonly [number, number, number, number], lon: number, lat: number) =>
+      lon >= bounds[0] && lon <= bounds[2] && lat >= bounds[1] && lat <= bounds[3];
+    const zoomsAt = (lon: number, lat: number): number[] => {
+      if (!several) return everywhere;
+      let key: number | string = 0;
+      for (let index = 0; index < parts.length; index += 1) {
+        const held = holds(parts[index]!.bounds, lon, lat);
+        if (parts.length <= 52) {
+          if (held) key = (key as number) + 2 ** index;
+        } else key = `${key}${held ? 1 : 0}`;
+      }
+      let order = orders.get(key);
+      if (!order) {
+        const holding = parts.filter((part) => holds(part.bounds, lon, lat));
+        order = holding.length === 0 ? nowhere : alike ? everywhere : zoomOrder(holding, wanted);
+        orders.set(key, order);
+      }
+      return order;
     };
 
     /** Decoded tiles, least recently used first; null for a tile that is not there. */
@@ -183,12 +238,12 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
       }
       return tile;
     };
-    // The tile the last position fell on: compared as numbers, since most positions fall on the same tile as the one
-    // before, and making its key for each of a viewshed's 800,000 positions was a tenth of the time it took.
-    let lastZ = -1;
-    let lastX = -1;
-    let lastY = -1;
-    let lastTile: HeightTile | null = null;
+    // The tile the last position fell on at each zoom: compared as numbers, since most positions fall on the same tile
+    // as the one before, and making its key for each of a viewshed's 800,000 positions was a tenth of the time it took.
+    // Kept for every zoom, not only the last, so that a zoom tried and not found costs no key either.
+    const lastX = new Float64Array(ZOOMS).fill(-1);
+    const lastY = new Float64Array(ZOOMS).fill(-1);
+    const lastTile: Array<HeightTile | null> = new Array(ZOOMS).fill(null);
 
     for (let index = 0; index < count; index += 1) {
       const lon = lonAt(index);
@@ -197,13 +252,14 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
       const worldX = (lon + 180) / 360;
       const worldY = (1 - Math.log(Math.tan(lat * DEG) + 1 / Math.cos(lat * DEG)) / Math.PI) / 2;
       // The detailed tile may not exist here (another region, kept or downloaded with less detail).
-      const { start: startZoom, lowest: lowestZoom } = zoomsAt(lon, lat);
-      for (let z = startZoom; z >= lowestZoom; z -= 1) {
+      const order = zoomsAt(lon, lat);
+      for (let step = 0; step < order.length; step += 1) {
+        const z = order[step]!;
         const scale = 2 ** z;
         const x = Math.min(scale - 1, Math.floor(worldX * scale));
         const y = Math.min(scale - 1, Math.floor(worldY * scale));
         let tile: HeightTile | null;
-        if (z === lastZ && x === lastX && y === lastY) tile = lastTile;
+        if (x === lastX[z] && y === lastY[z]) tile = lastTile[z] ?? null;
         else {
           const key = `${z}/${x}/${y}`;
           const cached = cache.get(key);
@@ -212,10 +268,9 @@ export function createTileSampler(source: TileHeightSource): ElevationSampler {
             cache.set(key, cached);
             tile = cached;
           } else tile = await load(key, z, x, y);
-          lastZ = z;
-          lastX = x;
-          lastY = y;
-          lastTile = tile;
+          lastX[z] = x;
+          lastY[z] = y;
+          lastTile[z] = tile;
         }
         if (!tile) continue;
         const height = interpolate(tile, worldX * scale - x, worldY * scale - y);
