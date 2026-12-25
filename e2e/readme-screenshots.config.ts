@@ -101,8 +101,10 @@ if (inherited && fs.existsSync(inherited)) {
   );
 }
 
-// The same guard the suite uses: no server here may reach the port a real Ollama listens on.
+// The same guards the suite uses: no server here may reach the port a real Ollama listens on, nor anything off this
+// computer (tools/no-outbound.mjs).
 process.env.OUTPOST_E2E_OLLAMA_ATTEMPTS = path.join(work, "ollama-attempts.txt");
+process.env.OUTPOST_E2E_OUTBOUND_ATTEMPTS = path.join(work, "outbound-attempts.txt");
 
 // A made-up home network for "Devices on this network": the stand-in's, never a real one.
 const networkStandIn = path.join(work, "network-stand-in.json");
@@ -170,7 +172,10 @@ export default defineConfig({
         OUTPOST_DATA_DIR: path.join(work, "data"),
         OUTPOST_STORAGE_ROOTS: path.join(work, "storage"),
         OUTPOST_LOG_LEVEL: "warn",
-        NODE_OPTIONS: `--import=${path.join(import.meta.dirname, "tools/no-ollama.mjs")}`,
+        NODE_OPTIONS: [
+          `--import=${path.join(import.meta.dirname, "tools/no-ollama.mjs")}`,
+          `--import=${path.join(import.meta.dirname, "tools/no-outbound.mjs")}`,
+        ].join(" "),
         OUTPOST_OLLAMA_ADDRESSES: "http://127.0.0.1:9/v1",
         // The two stand-ins below are ignored by a start without this.
         OUTPOST_ALLOW_TEST_STAND_INS: "true",

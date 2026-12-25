@@ -27,6 +27,7 @@ export const test = base.extend<{ sealed: OfflineGuard }>({
       await use(guard);
       expect(guard.external, "the app tried to reach the internet").toEqual([]);
       expect(ollamaAttempts(), "the server under test tried to reach the address a real Ollama listens on").toEqual([]);
+      expect(outboundAttempts(), "the server under test tried to reach something other than this computer").toEqual([]);
     },
     { auto: true },
   ],
@@ -40,6 +41,18 @@ export { expect };
  */
 export function ollamaAttempts(): string[] {
   const file = process.env.OUTPOST_E2E_OLLAMA_ATTEMPTS;
+  if (!file || !fs.existsSync(file)) return [];
+  const made = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
+  fs.rmSync(file, { force: true });
+  return made;
+}
+
+/**
+ * Hosts the servers under test tried to reach off this computer, since this was last asked. They were refused before
+ * anything left (see tools/no-outbound.mjs); none should be tried.
+ */
+export function outboundAttempts(): string[] {
+  const file = process.env.OUTPOST_E2E_OUTBOUND_ATTEMPTS;
   if (!file || !fs.existsSync(file)) return [];
   const made = fs.readFileSync(file, "utf8").split("\n").filter(Boolean);
   fs.rmSync(file, { force: true });

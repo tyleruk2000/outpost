@@ -65,7 +65,14 @@ if (work !== inherited) {
 // refuses the port Ollama listens on and writes the attempt down (tools/no-ollama.mjs), and is told
 // that "where Ollama listens" is a port nothing uses. A test fails if anything was written (fixtures.ts).
 process.env.OUTPOST_E2E_OLLAMA_ATTEMPTS = path.join(work, "ollama-attempts.txt");
-process.env.OUTPOST_E2E_SERVER_NODE_OPTIONS = `--import=${path.join(import.meta.dirname, "tools/no-ollama.mjs")}`;
+// Nor anything else off this computer: the server's settings name the real map and terrain hosts by default. A second
+// guard refuses every connection and name lookup that is not to loopback and writes the host down
+// (tools/no-outbound.mjs); a test fails if anything was written (fixtures.ts).
+process.env.OUTPOST_E2E_OUTBOUND_ATTEMPTS = path.join(work, "outbound-attempts.txt");
+process.env.OUTPOST_E2E_SERVER_NODE_OPTIONS = [
+  `--import=${path.join(import.meta.dirname, "tools/no-ollama.mjs")}`,
+  `--import=${path.join(import.meta.dirname, "tools/no-outbound.mjs")}`,
+].join(" ");
 process.env.OUTPOST_OLLAMA_ADDRESSES = "http://127.0.0.1:9/v1";
 
 function server(name: string, port: number, env: Record<string, string>) {

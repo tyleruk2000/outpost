@@ -13,6 +13,17 @@ off; and fetch nothing from the internet without a press.
 
 - **The browser loads nothing from the internet.** The content security policy is
   `default-src 'self'`; fonts, map glyphs and sprites are local. Links out are plain links.
+- **The tests reach nothing outside, from the browser or the server.** The end-to-end
+  suite aborts every request the page makes off the server under test (`e2e/tests/fixtures.ts`).
+  The server is guarded too (`apps/server/test/outbound-guard.ts`), in every server test
+  process (`test/no-outbound.ts`, and `createTestApp`) and in every server the end-to-end
+  suite starts (`e2e/tools/no-outbound.mjs`, by `node --import`): a connection, a name
+  lookup or a datagram to anything but loopback is refused before it leaves, the refusal
+  names the host, and the test that tried it fails. A test points a source at a local
+  stand-in instead; a stand-in's own lookup may answer a made-up name with 127.0.0.1. Only
+  the test harnesses load the guard, so a real server cannot have it on and behaves as it
+  always did. Before it, a run that left **Map** ticked for a country fetched about 6 MB
+  from the real map and terrain hosts (25 December 2026).
 - **Every outbound request has a time limit.** Through `core/http.ts` (connect 15 s,
   headers 30 s, body 60 s) or a call site's own; the embedding server call now has 120 s
   even when a search passes its own signal.

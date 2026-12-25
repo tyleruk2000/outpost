@@ -18,6 +18,7 @@ import { createQueryFetcher } from "../src/modules/layers/query-fetcher.ts";
 import type { ReferenceMeta } from "../src/modules/layers/types.ts";
 import { buildPbf, buildTiff } from "./fixtures/layers/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { takeOutboundAttempts } from "./no-outbound.ts";
 import { threadMs } from "./thread-time.ts";
 
 let app: TestApp;
@@ -830,6 +831,10 @@ describe("downloading through the download manager from an Overpass server", () 
     // Asked for nothing in particular, a source of the whole world gives the whole world.
     const world = await app.api("POST", "/api/reference/estimate", { provider: "natural-earth", scope: {}, layers: ["boundaries"] });
     expect(world.status).not.toBe(400);
+    // The file's size is asked of its publisher, which a test may not reach: refused before anything left
+    // (outbound-guard.ts), and said as the internet out of reach, naming the host.
+    expect(world.body.error?.message ?? "").toMatch(/could not reach raw\.githubusercontent\.com/);
+    expect(takeOutboundAttempts()).toEqual(["raw.githubusercontent.com"]);
   });
 
   it("will not start from an estimate it did not make", async () => {

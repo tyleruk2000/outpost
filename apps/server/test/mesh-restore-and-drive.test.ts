@@ -87,19 +87,20 @@ describe("the mesh set-up and a restore", () => {
   it("keeps this machine's own set-up, which its passwords file goes with", async () => {
     const dir = tempDir("outpost-review2-mesh-own-");
     const app = await createTestApp({}, dir, { voacapData: false });
-    setMesh(app, "192.0.2.10");
+    setMesh(app, "127.0.0.10", 9);
     const backup = await app.app.inject({ method: "GET", url: "/api/backup/download", headers: { host: "localhost" } });
     expect(backup.statusCode).toBe(200);
     // Set up again after the backup: the set-up in use now is the one kept.
-    setMesh(app, "192.0.2.20");
+    setMesh(app, "127.0.0.20", 9);
     await app.close();
-    // Not connected to anything: 192.0.2.0/24 is for documentation, and the row is never applied before the restart.
+    // After the restart the kept set-up is applied and the link tries to connect: to a port on this computer that
+    // nothing listens on, so that nothing leaves it (an address kept for documentation, 192.0.2.20, was tried before).
     const restored = await restoreInto(dir, backup.rawPayload);
     opened.push(async () => {
       await restored.close();
       fs.rmSync(dir, { recursive: true, force: true });
     });
-    expect(meshRow(restored)?.meshtastic?.client?.host).toBe("192.0.2.20");
+    expect(meshRow(restored)?.meshtastic?.client?.host).toBe("127.0.0.20");
   }, 60_000);
 });
 

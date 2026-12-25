@@ -4,8 +4,9 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts", "src/**/*.test.ts"],
     // No test may reach a real Ollama on this machine: connections to its port are refused, and fail the test.
+    // Nor anything but this computer: other connections, name lookups and datagrams are refused, and fail the test.
     // The folders a test file made with tempDir are removed when it ends (test/temp.ts).
-    setupFiles: ["./test/no-ollama.ts", "./test/temp-setup.ts"],
+    setupFiles: ["./test/no-ollama.ts", "./test/no-outbound.ts", "./test/temp-setup.ts"],
     // A temporary directory for the run, and a failure if a test left anything in it (test/global-temp.ts).
     globalSetup: ["./test/global-temp.ts"],
     // After vitest's own report: which gates were closed and how many tests each skipped (test/gates.ts).

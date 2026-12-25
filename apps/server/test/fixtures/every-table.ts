@@ -28,6 +28,9 @@ export function valueFor(app: TestApp, table: string, columnName: string): unkno
   // Kept for a weather place: tidied away at start when there is none.
   if (table === "weather_cache" && columnName === "place_id") return valueFor(app, "weather_places", "id");
   if (table === "collections" && columnName === "meta") return JSON.stringify({ reference: { provider: "import" } });
+  // A receiver is connected to as soon as a server starts with it: one on this computer, where nothing listens on its
+  // port, so that no test reaches out for a made-up name (test/outbound-guard.ts).
+  if (table === "heard_receivers" && columnName === "host") return "127.0.0.1";
   const column = configs.get(table)!.columns.find((candidate) => candidate.name === columnName)!;
   const enumValues = (column as { enumValues?: string[] }).enumValues;
   if (enumValues && enumValues.length > 0) return enumValues[0];

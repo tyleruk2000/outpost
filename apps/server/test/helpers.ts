@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { type BuiltApp, buildApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
 import { type FreeSpaceStandIn, standInForFreeSpace } from "../src/core/free-space.ts";
+import { guardOutbound } from "./outbound-guard.ts";
 import { tempDir } from "./temp.ts";
 import { seedVoacapData } from "./voacap-data.ts";
 
@@ -31,7 +32,8 @@ export interface TestApp extends BuiltApp {
 export const TEST_FREE_BYTES = 1e12;
 
 /**
- * A complete server on a throwaway data directory. Nothing touches the real one.
+ * A complete server on a throwaway data directory. Nothing touches the real one, and it can reach nothing but this
+ * computer: a connection or a name looked up elsewhere is refused before it leaves (outbound-guard.ts).
  *
  * VOACAP's coefficients are put in its data directory from the tests' copy, when this
  * computer has one (`voacap-data.ts`); `{ voacapData: false }` starts it without them.
@@ -47,6 +49,8 @@ export async function createTestApp(
   existingDir?: string,
   options: { voacapData?: boolean; freeBytes?: number | FreeSpaceStandIn } = {},
 ): Promise<TestApp> {
+  // A server under test reaches nothing but this computer, however the test was started (outbound-guard.ts).
+  guardOutbound();
   const dir = existingDir ?? tempDir("outpost-test-");
   const config = loadConfig({
     NODE_ENV: "test",

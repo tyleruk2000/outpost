@@ -603,7 +603,9 @@ For anyone who ran a build made before this release.
   `OUTPOST_ALLOW_REMOTE_ERASE=true`.
 - **No telemetry, and no outbound request unless a person asks.** Wikidata and Overpass
   show the client name they are sent and wait for the person to agree. A test fails when
-  the server asks a host the security and offline guides do not both name.
+  the server asks a host the security and offline guides do not both name. A server under
+  test, in the server's tests and in the end-to-end suite, can reach nothing but its own
+  computer: anything else is refused before it leaves, and fails the test.
 - **Protections for the browser**: cross-site request protection, a Host allow-list and
   a strict Content Security Policy.
 - **Downloads** refuse private addresses unless allowed, never reach a link-local

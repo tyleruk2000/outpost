@@ -1990,6 +1990,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   **Retry** fetches it again.
 - A test fails when the server asks a host that `docs/security.md` and `docs/offline.md`
   do not both name.
+- **A server under test can reach nothing but this computer** (outpost-47jp). The
+  end-to-end suite's offline guard watched only the browser, and the server's settings name
+  the real map and terrain hosts by default: a review run that left Map ticked fetched about
+  4 MB from build.protomaps.com and 2 MB from download.mapterhorn.com. Every server test
+  process and every server the end-to-end suite starts now refuses any connection, name
+  lookup or datagram that is not to loopback before it leaves, in words naming the host,
+  and the test that tried it fails (`apps/server/test/outbound-guard.ts`). Only the test
+  harnesses load it.
 
 ### Who is told what is asking
 
