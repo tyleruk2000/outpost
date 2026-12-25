@@ -11,7 +11,7 @@
  * model); a power plan's battery bank; the household book's page of repeaters (a page of its
  * PDF, drawn by pdf.js); Directions at the head of the map's panel saying a country has no roads
  * yet, then a drive with its directions, its route card (also a PDF page) and the page of the
- * task that read a country's roads; Offline maps with its places and the Add a place sheet;
+ * task that read a country's roads; Offline maps with its places and the Keep a map sheet;
  * Reachable from here, 30 minutes' drive; a page of notes (dark); Fishing, a fish just landed at
  * a made-up lake, played through with the keyboard. On a phone: Messages. Only what the README shows is
  * photographed: a picture nothing names is not made (docs/screenshots holds exactly these).
@@ -1035,7 +1035,7 @@ test("the README's pictures", async ({ browser }) => {
     await phone.close();
   }
 
-  // ── Offline maps: the places held, the made-up test map put away first; and Add a place, at What for ──
+  // ── Offline maps: the places held, the made-up test map put away first; and Keep a map, at What for ──
   {
     const { context: maps, page: m } = await open(browser);
     await m.goto("/");
@@ -1047,8 +1047,8 @@ test("the README's pictures", async ({ browser }) => {
     await shot(m, "offline-maps", { clip: { x: 256, y: 24, width: DESKTOP.width - 256, height: 520 } });
     // Tall enough that the sheet shows all of What for without scrolling.
     await m.setViewportSize({ width: DESKTOP.width, height: 1100 });
-    await m.getByRole("button", { name: "Add a place" }).first().click();
-    const add = m.getByRole("dialog", { name: "Add a place" });
+    await m.getByRole("button", { name: "Keep a map of…" }).first().click();
+    const add = m.getByRole("dialog", { name: "Keep a map" });
     await add.getByLabel("Country, region or town").fill("Ireland");
     await add
       .getByRole("list", { name: "Places found" })
