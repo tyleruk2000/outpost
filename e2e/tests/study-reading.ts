@@ -17,6 +17,7 @@ import { lampRoomBook } from "./epub";
 import { expect } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { buildPdf } from "./pdf";
+import { laidOut, motionOver } from "./settled";
 
 const headers = { "X-Outpost-Request": "1" };
 const BOOK = "field-library_en_2026-11";
@@ -334,8 +335,8 @@ export interface ScreenReport {
 
 const SHELL = ["header.bg-spine", 'nav[aria-label="Main"]', 'aside[aria-label="Main"]'];
 
-/** Waits for a screen to settle: its heading drawn, nothing still loading. */
-async function settle(page: Page): Promise<string> {
+/** Waits for a screen to settle: its heading drawn, nothing still loading, and laid out. */
+export async function settle(page: Page): Promise<string> {
   const heading = async () =>
     (
       (await page
@@ -349,12 +350,12 @@ async function settle(page: Page): Promise<string> {
     .not.toBe("")
     .catch(() => undefined);
   await page
-    .locator("[aria-busy='true']")
+    .locator("[aria-busy='true'], .skeleton")
     .first()
     .waitFor({ state: "detached", timeout: 8_000 })
     .catch(() => undefined);
-  // Kept: no signal says when a screen has finished filling in; not replaced, as these runs (10 to 15 minutes each) were not made to prove a change.
-  await page.waitForTimeout(500);
+  // Filled in: what came has been laid out, in its fonts, and stays put.
+  await laidOut(page);
   return heading();
 }
 
@@ -403,8 +404,8 @@ export async function walk(page: Page, name: string, address: string, size: stri
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
-    // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the new theme is let reach every colour first.
-    await page.waitForTimeout(150);
+    // The new theme reaches every colour: any change of colour that is drawn as a transition has ended.
+    await motionOver(page);
     axe.push(...(await accessibilityFindings(page, address, theme)));
     if (out) await page.screenshot({ path: path.join(out, `${size}-${name}-${theme}.png`), fullPage: true });
   }
@@ -412,14 +413,12 @@ export async function walk(page: Page, name: string, address: string, size: stri
   const layout = (await page.evaluate(auditLayout, { shell: SHELL, minTarget })).filter((finding) => !finding.shell);
   // The app's own largest text size (Settings, Text size: Largest), then 200%.
   await page.evaluate(() => document.documentElement.style.setProperty("font-size", "150%", "important"));
-  // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the larger text is let lay out first.
-  await page.waitForTimeout(300);
+  await laidOut(page);
   const wide150 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const past150 = wide150 > 0 ? await pastTheEdge(page) : [];
   if (out) await page.screenshot({ path: path.join(out, `${size}-${name}-150.png`), fullPage: true });
   await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
-  // Kept: not replaced, as these runs (10 to 15 minutes each) were not made to prove a change; the larger text is let lay out first.
-  await page.waitForTimeout(300);
+  await laidOut(page);
   const wide200 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   const past200 = wide200 > 0 ? await pastTheEdge(page) : [];
   if (out) await page.screenshot({ path: path.join(out, `${size}-${name}-200.png`), fullPage: true });

@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { accessibilityFindings } from "./a11y";
 import { expect, test } from "./fixtures";
+import { laidOut } from "./settled";
 import { seed } from "./study-reading";
 
 const FACES = ["serif", "sans"] as const;
@@ -47,8 +48,8 @@ for (const viewport of [
               await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
               await page.goto(address);
               await page.locator(body).first().waitFor({ timeout: 15_000 });
-              // Kept: no signal says when the screen has laid out in the chosen face and size; not replaced, as this run (up to 15 minutes) was not made to prove a change.
-              await page.waitForTimeout(400);
+              // Laid out in the chosen face and size: its fonts loaded, and the page the same size two frames running.
+              await laidOut(page);
               const label = `${viewport.width}-${name}-${face}-${size}-${theme}`;
               const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
               if (wide > 0) found.push(`${label}: ${wide} px wider than the screen`);

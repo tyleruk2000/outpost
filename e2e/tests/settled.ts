@@ -73,3 +73,33 @@ export async function steady(target: Locator, timeout = 10_000): Promise<void> {
     )
     .toBe(true);
 }
+
+/**
+ * Waits until the page has laid itself out: the fonts it asked for are loaded, and the page's size and the box of
+ * each of `boxes` (the page's main region by default) are the same two frames running, so that whatever a screen
+ * measures and draws again (a ResizeObserver, a layout effect) has had its turn; then no CSS movement is under way.
+ * For after something that changes the layout at once (a text size, a face, a theme), or once a screen has filled in.
+ */
+export async function laidOut(page: Page, boxes = "#content, main", timeout = 15_000): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async (selector) => {
+          await document.fonts.ready;
+          const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+          const measure = () =>
+            JSON.stringify([
+              document.documentElement.scrollWidth,
+              document.documentElement.scrollHeight,
+              [...document.querySelectorAll(selector)].map((element) => element.getBoundingClientRect()),
+            ]);
+          const before = measure();
+          await frame();
+          await frame();
+          return before === measure();
+        }, boxes),
+      { timeout, intervals: [50, 100, 250] },
+    )
+    .toBe(true);
+  await motionOver(page);
+}
