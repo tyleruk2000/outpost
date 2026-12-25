@@ -890,7 +890,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     },
 
     async layers() {
-      const credits = new Map<string, { provider: string; text: string; url: string | null }>();
+      const credits = new Map<string, ReferenceLayersResponse["credits"][number]>();
       for (const { meta, row } of installedPacks()) {
         const provider = PROVIDERS.find((entry) => entry.id === meta.provider);
         if (meta.provider === "osm" || meta.provider === "osm-extract") {
@@ -902,7 +902,12 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
         } else if (meta.provider === "worldpop") {
           credits.set("worldpop", { provider: "worldpop", text: "Population: WorldPop, CC BY 4.0", url: "https://www.worldpop.org" });
         } else if (meta.provider === "import") {
-          credits.set(`import:${row.id}`, { provider: "import", text: importCredit(row), url: meta.sourceUrl });
+          credits.set(`import:${row.id}`, {
+            provider: "import",
+            text: importCredit(row),
+            url: meta.sourceUrl,
+            layers: store.countsOf(row.id).layers,
+          });
         } else if (meta.provider === "ea-flood-zones") {
           credits.set("ea-flood-zones", {
             provider: "ea-flood-zones",

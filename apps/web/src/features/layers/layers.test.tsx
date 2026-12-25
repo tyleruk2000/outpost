@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { FeatureCard } from "./feature-card";
 import { LayersPanel, populationClasses } from "./layers-panel";
 import { layerColours, nearestReference, PROVENANCE_LETTER, populationData, referenceData, shadeOf } from "./symbols";
-import type { LayerChoice } from "./use-reference-layers";
+import { type LayerChoice, referenceCredits } from "./use-reference-layers";
 
 const wrap = (node: ReactNode) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -398,6 +398,32 @@ const historical: ReferenceFeatureDetail = {
   hasGeometry: false,
 };
 
+describe("the map's credits for the layers drawn", () => {
+  const summary = (credits: ReferenceLayersResponse["credits"]): ReferenceLayersResponse => ({
+    layers: (["shelters", "hospitals"] as const).map((id) => ({
+      id,
+      count: 3,
+      countries: ["GB"],
+      providers: [{ id: "import", name: "A file you import", count: 3 }],
+      kinds: [],
+      provenance: [],
+    })) as never,
+    population: [],
+    credits,
+  });
+
+  it("credits an imported file only while one of its own layers is drawn", () => {
+    const held = summary([
+      { provider: "import", text: "Shelters: publisher and licence as stated in the file", url: null, layers: ["shelters"] },
+      { provider: "import", text: "Hospitals: publisher and licence as stated in the file", url: null, layers: ["hospitals"] },
+    ]);
+    expect(referenceCredits(held, ["shelters"], false).map((credit) => credit.parts[0]!.text)).toEqual([
+      "Shelters: publisher and licence as stated in the file",
+    ]);
+    expect(referenceCredits(held, [], false)).toEqual([]);
+  });
+});
+
 describe("the record's card", () => {
   it("says a historical record is history, which kind of record it is, and opens its source document", () => {
     render(wrap(<FeatureCard query={query(historical)} alsoHere={[]} onOpen={vi.fn()} onClose={vi.fn()} />));
@@ -407,6 +433,13 @@ describe("the record's card", () => {
     expect(screen.getByRole("link", { name: /Open The scanned list/ })).toHaveAttribute("href", "/library/documents/doc1");
     expect(screen.getByRole("link", { name: /The document at its archive/ })).toHaveAttribute("href", "https://example.org/doc.pdf");
     expect(screen.getByText("Source, dates, licence and accuracy")).toBeVisible();
+    // A file the person imported was imported, not fetched, and says whose it is in the file.
+    expect(
+      screen.getByText(
+        /^From a file you imported: A person transcribing, Public domain \(US Government work\), imported 16 Nov(ember)? 2026\./,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/fetched/)).toBeNull();
     // History is not somewhere to go: no Directions.
     expect(screen.queryByRole("button", { name: "Directions" })).toBeNull();
   });

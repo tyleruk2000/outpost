@@ -189,6 +189,8 @@ describe("imports a person brings", () => {
     expect(layers.body.credits).toContainEqual(
       expect.objectContaining({ provider: "import", text: "Rest centres: publisher and licence as stated in the file" }),
     );
+    // With the layers its records are in, so that the map credits an import only while one of its own layers is drawn.
+    expect(layers.body.credits).toContainEqual(expect.objectContaining({ provider: "import", layers: ["shelters"] }));
   });
 
   it("imports historical records only with what section 6 requires, keeps the three kinds apart, and links the source document", async () => {

@@ -7,7 +7,13 @@
  * Nothing here is particular to the Maps screen; another screen with a map (the nuclear
  * preparedness workspace) can mount it the same way.
  */
-import { type FeatureProvenance, REFERENCE_LAYERS, type ReferenceFilter, type ReferenceLayerId } from "@outpost/shared";
+import {
+  type FeatureProvenance,
+  REFERENCE_LAYERS,
+  type ReferenceFilter,
+  type ReferenceLayerId,
+  type ReferenceLayersResponse,
+} from "@outpost/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import type { MapEngine } from "@/features/maps/map/engine";
@@ -76,6 +82,37 @@ export interface ReferenceLayersOnMap {
   summaryReady: boolean;
   /** Each layer's colour, as its marks are drawn on the map. */
   colours: Record<ReferenceLayerId, string>;
+}
+
+/**
+ * The map's credits for the reference layers drawn: only the sources of what is drawn (Natural Earth is credited by the
+ * map itself already). An imported file is credited only while one of its own layers is drawn: every import was credited
+ * whenever any imported layer was, packs of layers switched off among them, a line a file across the map (outpost-x0q9).
+ */
+export function referenceCredits(
+  summary: ReferenceLayersResponse | undefined,
+  drawn: readonly ReferenceLayerId[],
+  populationOn: boolean,
+): Credit[] {
+  if (drawn.length === 0 && !populationOn) return [];
+  const drawing = new Set(
+    (summary?.layers ?? []).filter((layer) => drawn.includes(layer.id)).flatMap((layer) => layer.providers.map((provider) => provider.id)),
+  );
+  return (summary?.credits ?? [])
+    .filter((credit) => credit.provider !== "natural-earth")
+    .filter((credit) =>
+      credit.provider === "worldpop"
+        ? populationOn
+        : credit.provider === "osm"
+          ? drawing.has("osm") || drawing.has("osm-extract")
+          : credit.provider === "import" && credit.layers
+            ? credit.layers.some((layer) => drawn.includes(layer))
+            : drawing.has(credit.provider),
+    )
+    .map((credit) => ({
+      key: `reference-${credit.provider}-${credit.text}`,
+      parts: [{ text: credit.text, ...(credit.url ? { href: credit.url } : {}) }],
+    }));
 }
 
 export function useReferenceLayers({
@@ -257,28 +294,7 @@ export function useReferenceLayers({
     window.history.replaceState(window.history.state, "", `${location.pathname}${rest ? `?${rest}` : ""}`);
   }, [engine, linkedId, location.key, location.search, location.pathname, selectedId, detail.data, detail.isError, show]);
 
-  const credits = useMemo<Credit[]>(() => {
-    if (drawn.length === 0 && !populationOn) return [];
-    // Only the sources of what is drawn; Natural Earth is credited by the map itself already.
-    const drawing = new Set(
-      (summary.data?.layers ?? [])
-        .filter((layer) => drawn.includes(layer.id))
-        .flatMap((layer) => layer.providers.map((provider) => provider.id)),
-    );
-    return (summary.data?.credits ?? [])
-      .filter((credit) => credit.provider !== "natural-earth")
-      .filter((credit) =>
-        credit.provider === "worldpop"
-          ? populationOn
-          : credit.provider === "osm"
-            ? drawing.has("osm") || drawing.has("osm-extract")
-            : drawing.has(credit.provider),
-      )
-      .map((credit) => ({
-        key: `reference-${credit.provider}-${credit.text}`,
-        parts: [{ text: credit.text, ...(credit.url ? { href: credit.url } : {}) }],
-      }));
-  }, [summary.data, drawn, populationOn]);
+  const credits = useMemo<Credit[]>(() => referenceCredits(summary.data, drawn, populationOn), [summary.data, drawn, populationOn]);
 
   const card =
     selectedId !== null && (browsing || linkedId !== null) ? (

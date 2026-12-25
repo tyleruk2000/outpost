@@ -455,7 +455,11 @@ export interface PopulationSetDto {
 export interface ReferenceLayersResponse {
   layers: ReferenceLayerSummary[];
   population: PopulationSetDto[];
-  credits: Array<{ provider: string; text: string; url: string | null }>;
+  /**
+   * The map's credit for each source held. An imported file's names the layers its records are in (`layers`), so that it
+   * is credited only while one of them is drawn.
+   */
+  credits: Array<{ provider: string; text: string; url: string | null; layers?: ReferenceLayerId[] }>;
 }
 
 export interface ReferenceFilter {

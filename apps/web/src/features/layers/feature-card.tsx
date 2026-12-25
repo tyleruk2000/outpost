@@ -142,7 +142,10 @@ function Body({ feature, actions }: { feature: ReferenceFeatureDetail; actions?:
       )}
       {feature.food ? <FoodFacts food={feature.food} source={feature.source} /> : null}
       <p className="mt-2 border-t border-border pt-2 text-small text-ink-muted">
-        {feature.source.providerName}, {feature.source.license}, fetched {formatDate(feature.source.retrievedAt)}.{" "}
+        {/* A file the person imported was imported, not fetched, and its publisher is the one the file gives (outpost-x0q9). */}
+        {feature.source.provider === "import"
+          ? `From a file you imported: ${[feature.source.publisher, feature.source.license].filter(Boolean).join(", ")}, imported ${formatDate(feature.source.retrievedAt)}.`
+          : `${feature.source.providerName}, ${feature.source.license}, fetched ${formatDate(feature.source.retrievedAt)}.`}{" "}
         {feature.source.sourceUrl ? (
           <a
             href={feature.source.sourceUrl}

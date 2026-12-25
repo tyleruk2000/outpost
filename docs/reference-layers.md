@@ -100,6 +100,10 @@ The same holds inside one file: a place listed twice, the same in every way (or 
 id twice), is drawn and found once. Two rows of one name a little apart are both kept, as
 they may be two buildings.
 
+An imported file's record says so on its card ("From a file you imported: its publisher, its
+licence, imported on the day"), and the map credits the file, with the publisher and licence
+it gives, only while one of its own layers is drawn.
+
 A database where an earlier Outpost hid a second file's rows as "the same" as the first
 file's, line for line, is put right in the background when the server starts.
 
