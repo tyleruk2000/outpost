@@ -24,6 +24,8 @@ export function HeightFigure({ reading }: { reading: GroundHeight }) {
   if (reading.state !== "known") return null;
   return (
     <span data-ground-height title={heightNote(reading.cellMeters)} className="whitespace-nowrap">
+      {/* Read apart from the coordinates: with only the dot, hidden, a name ran "-4.07000228 m" (outpost-6dsx). */}
+      <span className="sr-only">, height</span>{" "}
       <span aria-hidden className="text-ink-faint">
         {" · "}
       </span>

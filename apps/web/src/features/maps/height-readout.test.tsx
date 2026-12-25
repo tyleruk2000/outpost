@@ -77,7 +77,9 @@ describe("the height in the readout", () => {
     await waitFor(() => expect(asked).toHaveBeenLastCalledWith("/api/maps/height", { at: "54.6109,-3.5001" }, expect.anything()));
     await waitFor(() => expect(figure()).toHaveTextContent("· 312 m"));
     // In the same line as the coordinates.
-    expect(figure()!.parentElement).toHaveTextContent("54.61094, -3.50013 · 312 m");
+    expect(figure()!.parentElement).toHaveTextContent(/54\.61094, -3\.50013.* · 312 m/);
+    // Said apart from them: the dot is not read, and the figure ran into the coordinates ("-3.50013312 m") (outpost-6dsx).
+    expect(screen.getByRole("button", { name: /^Copy these coordinates/ })).toHaveAccessibleName(/-3\.50013, height 312 m$/);
     expect(figure()).toHaveAttribute(
       "title",
       expect.stringMatching(/not a surveyed spot height\. Above mean sea level, as the terrain data gives it\./),

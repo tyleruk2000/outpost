@@ -116,7 +116,7 @@ function CoordinateReadout({
           className="group flex min-h-9 min-w-0 flex-1 items-center gap-2 px-2.5 text-left focus-visible:-outline-offset-2 max-md:min-h-[44px] md:pointer-coarse:min-h-[44px]"
         >
           {/* Named by what it shows, after what pressing it does: what is read out (and what voice control is told) is what is seen. */}
-          <span className="sr-only">Copy these coordinates: </span>
+          <span className="sr-only">Copy these coordinates:</span>{" "}
           <span className="grid">
             <span ref={source} className="text-micro leading-tight text-ink-muted" />{" "}
             <span className="tabular font-mono text-[0.8125rem] leading-tight text-ink">
