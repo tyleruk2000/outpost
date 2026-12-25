@@ -11,7 +11,7 @@
  * several on its own; a set of one kind is removed whole. Both ask first.
  */
 import { formatBytes, type MapDataPlace } from "@outpost/shared";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Joined } from "@/components/page";
@@ -245,7 +245,9 @@ function KindRow({
   const ref = useRef<HTMLLIElement>(null);
   // Lit from its first drawing where it is arrived at, not a moment after.
   const [lit, setLit] = useState(marked);
-  useEffect(() => {
+  // As the row is drawn, in the same commit: a passive effect gave the keyboard to it a moment after the row was there,
+  // which a press or a screen reader could come between.
+  useLayoutEffect(() => {
     if (!marked) return;
     const element = ref.current;
     element?.scrollIntoView?.({ block: "center" });
