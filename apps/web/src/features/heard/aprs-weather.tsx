@@ -17,7 +17,7 @@ import { useAddReading } from "@/features/weather/data";
 import { formatDateTime, timeAgo } from "@/lib/utils";
 import { useStations } from "./data";
 import { weatherParts } from "./items";
-import { ListenOnly } from "./licence";
+import { HeardLicenceLine } from "./licence";
 import { displayName, fromHome, metersFromHome } from "./words";
 
 export function AprsWeather() {
@@ -37,7 +37,7 @@ export function AprsWeather() {
         Readings sent by amateur weather stations over APRS, as your own receiver heard them. Their calibration is not known: treat them as
         a neighbour's thermometer, not an official observation.
       </p>
-      <ListenOnly source="aprs" />
+      <HeardLicenceLine source="aprs" />
       {list.length > 0 ? <HomeAsOf home={found} /> : null}
       {list.length === 0 ? (
         <EmptyState compact level={3} title="No APRS weather station heard">

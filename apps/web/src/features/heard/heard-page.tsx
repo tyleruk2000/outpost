@@ -18,7 +18,7 @@ import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { cn, formatNumber, plural, timeAgo } from "@/lib/utils";
 import { useClear, useReceivers, useRemoveStation, useStations } from "./data";
 import { AircraftGuide, AprsGuide, BoardsGuide, ShipsGuide } from "./guides";
-import { ListenOnly } from "./licence";
+import { HeardLicenceLine } from "./licence";
 import { PowerCut } from "./power-cut";
 import { RangeView } from "./range-view";
 import {
@@ -337,7 +337,7 @@ export default function HeardPage() {
         description="APRS stations, aircraft and ships that your own receivers heard, from a decoder on the network. Nothing comes from the internet."
       />
       <div className="grid gap-3">
-        <ListenOnly />
+        <HeardLicenceLine />
         <Notice tone="info">{UNTRIED}</Notice>
         {!current.isPending && !current.isError && !home ? <NoHome /> : null}
         <HomeAsOf home={found} />
@@ -370,7 +370,7 @@ export default function HeardPage() {
           </TabsList>
           {RECEIVER_KINDS.map((kind) => (
             <TabsContent key={kind} value={kind} className="mt-3">
-              <ListenOnly source={kind} />
+              <HeardLicenceLine source={kind} />
               <div className="mt-3">
                 <StationList source={kind} home={home} />
               </div>

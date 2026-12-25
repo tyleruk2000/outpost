@@ -311,7 +311,12 @@ describe("the screen", () => {
       const note = block.parentElement?.nextElementSibling?.textContent ?? "";
       expect(note).toMatch(/^(Tried|Untried)/);
     }
-    expect(screen.getAllByText(/Listening only\./).length).toBeGreaterThan(0);
+    // The one licence line every radio screen has (packages/shared/src/radio-licence.ts), not one of this screen's own.
+    expect(screen.queryByText(/Listening only\./)).not.toBeInTheDocument();
+    const lines = [...document.querySelectorAll("[data-licence-line]")].map((line) => line.getAttribute("data-licence-line"));
+    // The page's own (aircraft and ships among what it hears), then the APRS tab's.
+    expect(lines.slice(0, 2)).toEqual(["listen-restricted", "listen"]);
+    expect(screen.getAllByText(/the law limits what may be listened to and passed on/).length).toBeGreaterThan(0);
   });
 
   it("names an empty list in its own words, APRS in capitals", async () => {

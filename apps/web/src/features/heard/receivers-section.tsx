@@ -18,7 +18,7 @@ import { Select, Skeleton, Switch } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useReceivers, useRemoveReceiver, useSaveReceiver } from "./data";
-import { ListenOnly } from "./licence";
+import { HeardLicenceLine } from "./licence";
 import { PiDecoders } from "./pi-decoders";
 import { PowerCut } from "./power-cut";
 import { KIND_NAMES, lastPacketWords, stateWords, UNTRIED } from "./words";
@@ -269,7 +269,7 @@ export function ReceiversSettingsSection() {
         </>
       }
     >
-      <ListenOnly />
+      <HeardLicenceLine />
       <p className="text-small text-ink-muted">{UNTRIED}</p>
       {receivers.isPending ? (
         <div className="grid gap-2" aria-busy>
