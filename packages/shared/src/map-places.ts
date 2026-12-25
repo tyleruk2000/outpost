@@ -93,14 +93,18 @@ export function isMapItemStale(item: MapDataItem, now = Date.now()): boolean {
 /** One bundle from its items: the most pressing state, real progress, the oldest day. */
 export function mapBundleOf(kind: MapDataBundleKind, given: MapDataItem[]): MapDataBundle {
   const items = given.filter((item) => !isMapItemSuperseded(item, given));
-  const states = items.map((item) => STATE_OF[item.state]);
+  // A map held stays Ready while its hills and heights or place names come, wait or fail: the map works, and those are
+  // said on their own lines (and in the line over the places, by their own names). The map itself on its way still counts.
+  const mapHeld = kind === "map" && items.some((item) => item.kind === "map" && STATE_OF[item.state] === "ready");
+  const counted = mapHeld ? items.filter((item) => item.kind === "map" || STATE_OF[item.state] === "ready") : items;
+  const states = counted.map((item) => STATE_OF[item.state]);
   // A failed copy beside one under way is the same thing being fetched again: the one under way is what counts.
   const found = ORDER.find((each) => states.includes(each)) ?? "none";
   // Map is the map itself: place names or hills held without one (street names read with a country's routes, say) do
   // not make it ready. They are still its items, listed under it, and what is on its way still shows.
   const state =
     kind === "map" && found === "ready" && !items.some((item) => item.kind === "map" && STATE_OF[item.state] === "ready") ? "none" : found;
-  const moving = items.filter((item) => STATE_OF[item.state] === state && item.progress);
+  const moving = counted.filter((item) => STATE_OF[item.state] === state && item.progress);
   const current = moving.reduce((sum, item) => sum + (item.progress?.current ?? 0), 0);
   const total = moving.reduce((sum, item) => sum + (item.progress?.total ?? 0), 0);
   const dates = items
@@ -123,7 +127,7 @@ export function mapBundleOf(kind: MapDataBundleKind, given: MapDataItem[]): MapD
     sizeBytes,
     fraction: ["downloading", "paused", "building", "moving"].includes(state) && total > 0 ? Math.min(1, current / total) : null,
     dataDate: dates[0] ?? null,
-    reason: state === "failed" ? (items.find((item) => STATE_OF[item.state] === "failed")?.reason ?? null) : null,
+    reason: state === "failed" ? (counted.find((item) => STATE_OF[item.state] === "failed")?.reason ?? null) : null,
   };
 }
 

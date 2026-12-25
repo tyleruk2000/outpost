@@ -24,7 +24,17 @@ Nearby places: Add"); on a wider screen the same rows line up as a table. **Add*
 starts Keep a map for that place with that ticked; an area drawn on the map offers a map and
 its nearby places (no routes), and World basics the world's. A row opens to what is behind each word:
 the day the data is from, where it is kept, the source file, and progress with Pause and
-Cancel.
+Cancel. One download is shown once, with one Pause and one Cancel, where it is for two things
+(routes and nearby places read from one source file); the other line says it is in the same
+download. **Cancel** asks first where it would stop both, or a download part done, and says
+that the part downloaded is kept under Downloads and tasks, where **Retry** carries on from it.
+
+A country whose maps are all of areas inside it (a view kept with **Add this view**, a
+ready-made area such as the Lake District) says **Map: In part**, not as if the whole
+country's map were held; its detail and its hills and heights name the area they are for
+("Detail held for Llyn valley"), and so do **Change detail…** and **Remove…**. A map held
+stays **Ready** while hills and heights or place names for it download or fail: those are
+said on their own lines.
 
 Every row, whatever it holds, says where it stands in the same words: **Not added**,
 **Waiting**, **Downloading 1.0 of 2.3 GB, 19 min left**, **Building**, **Ready, from 17 Nov
@@ -32,8 +42,8 @@ Every row, whatever it holds, says where it stands in the same words: **Not adde
 Its **…** menu has the same actions in the same order: **Update**, **Move…**, **Remove…**,
 **Details**.
 
-Above the rows, a line follows anything downloading ("United Kingdom routes: 1.0 of 2.3 GB,
-19 min") and leads to it; another says how many places are over a year old, with **Check for
+Above the rows, a line follows anything downloading, by its own name ("United Kingdom routes:
+1.0 of 2.3 GB, 19 min", "Llyn valley hills and heights: 0.4 of 1.7 MB"), and leads to it; another says how many places are over a year old, with **Check for
 updates**. Below them: whether walking and cycling is set up, what is kept on this phone, and
 **Sources and licences**.
 

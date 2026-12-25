@@ -6,7 +6,17 @@
  * (Road route, Reach, the map's first card, Storage, quick search, the Layers tab) leads here; the
  * layers' data is nearby places, added under Keep a map › Nearby places › Which kinds.
  */
-import { type Bbox, type MapDataBundleKind, type MapDataPlace, type MapDataResponse, REFERENCE_LAYER_INFO } from "@outpost/shared";
+import {
+  type Bbox,
+  type DownloadDto,
+  MAP_BUNDLE_OF,
+  type MapDataBundleKind,
+  type MapDataItem,
+  type MapDataPlace,
+  type MapDataResponse,
+  mapBundleOf,
+  REFERENCE_LAYER_INFO,
+} from "@outpost/shared";
 import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -24,14 +34,15 @@ import { useActiveJobs } from "@/lib/queries";
 import { plural } from "@/lib/utils";
 import { useMapOverview } from "../data";
 import { AddMapData, type AddStart, bundlesOfKinds, startOfPlace } from "./add-map-data";
+import { areaNameOf } from "./map-detail";
 import { type Holder, holdersOf } from "./nearby-kinds";
 import { lineKey } from "./nearby-list";
-import { isUnderWay, touchSize } from "./pattern";
-import { downloadOf, KeptHereRow, PlaceHeader, PlaceRow, type RowContext } from "./place-row";
+import { touchSize } from "./pattern";
+import { KeptHereRow, PlaceHeader, PlaceRow, type RowContext, withLiveFraction } from "./place-row";
 import { RemovePlaceDialog } from "./remove-dialog";
 import { PlaceUpdatesDialog } from "./update-dialog";
 import { useMapData } from "./use-map-data";
-import { BUNDLE_NAMES, bundleStateText, offlineSummary, placesIn, stalePlacesLine } from "./words";
+import { BUNDLE_NAMES, bundleStateText, namesText, offlineSummary, placesIn, stalePlacesLine } from "./words";
 
 const link = "text-primary underline decoration-1 underline-offset-2";
 
@@ -94,37 +105,65 @@ function Sources() {
   );
 }
 
+const UNDER_WAY_ITEM: MapDataItem["state"][] = ["waiting", "downloading", "paused", "processing", "moving"];
+
+/**
+ * What one thing on its way is called in the line over the places: a map or its hills and heights by the area they are
+ * of ("Llyn valley hills and heights", "United Kingdom map"); anything else by the place and what it is for, a download
+ * that is two of them once ("United Kingdom routes and nearby places").
+ */
+export function underWayName(place: MapDataPlace, items: MapDataItem[]): string {
+  const [first] = items;
+  if (items.length === 1 && first && (first.kind === "map" || first.kind === "terrain"))
+    return `${areaNameOf(first.title)} ${first.kind === "terrain" ? "hills and heights" : "map"}`;
+  const bundles = [...new Set(items.map((item) => MAP_BUNDLE_OF[item.kind]).filter((kind) => kind !== null))];
+  return `${place.name} ${namesText(bundles.map((kind) => BUNDLE_NAMES[kind].toLowerCase()))}`;
+}
+
 /** The top line while anything is on its way: "United Kingdom routes: 1.0 of 2.3 GB, 19 min ›". */
 function UnderWay({ places, context }: { places: MapDataPlace[]; context: RowContext }) {
-  const moving = places.flatMap((place) =>
-    place.bundles.filter(isUnderWay).map((bundle) => ({ place, bundle, download: downloadOf(place, bundle, context.downloads) })),
-  );
+  // Each thing on its way by its own name, not its bundle's: hills and heights coming for a map held are not "the map".
   // One download for two bundles (routes and nearby places from one file) is said once.
-  const seen = new Set<string>();
-  const lines = moving.filter(({ download, place, bundle }) => {
-    const key = download?.id ?? `${place.key}:${bundle.kind}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const lines: Array<{ place: MapDataPlace; items: MapDataItem[]; download: DownloadDto | null }> = [];
+  const at = new Map<string, number>();
+  for (const place of places) {
+    for (const item of place.items) {
+      if (!UNDER_WAY_ITEM.includes(item.state) || MAP_BUNDLE_OF[item.kind] === null) continue;
+      const key = item.downloadId ?? item.taskId ?? `${place.key}:${item.key}`;
+      const known = at.get(key);
+      if (known !== undefined) {
+        lines[known]!.items.push(item);
+        continue;
+      }
+      at.set(key, lines.length);
+      const download = item.downloadId
+        ? (context.downloads.find((each) => each.id === item.downloadId && each.state !== "failed") ?? null)
+        : null;
+      lines.push({ place, items: [item], download });
+    }
+  }
   if (lines.length === 0) return null;
   const [first, ...rest] = lines;
   const to = first!.download ? `/downloads/${first!.download.id}` : "/downloads";
-  const what = `${first!.place.name} ${BUNDLE_NAMES[first!.bundle.kind].toLowerCase()}`;
+  const what = underWayName(first!.place, first!.items);
+  const bundle = withLiveFraction(first!.place, mapBundleOf(MAP_BUNDLE_OF[first!.items[0]!.kind]!, first!.items), context.downloads);
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small">
-      <span aria-hidden className="inline-block size-2 shrink-0 rounded-full bg-lamp" />
-      <Link to={to} className="inline-flex min-h-11 items-center gap-1 text-ink hover:underline md:min-h-6">
-        <span className="tabular">
-          {what}: {bundleStateText(first!.bundle, first!.download).replace(/^Downloading /, "")}
-        </span>
-        <ChevronRight aria-hidden className="size-4 text-ink-muted" />
-      </Link>
-      {rest.length > 0 ? (
-        <Link to="/downloads" className={`${link} inline-flex min-h-11 items-center md:min-h-6`}>
-          and {plural(rest.length, "more")}
+    // The dot stays with the words when they wrap, rather than on a line of its own on a phone.
+    <p className="flex items-start gap-x-2 text-small">
+      <span aria-hidden className="mt-[0.4em] inline-block size-2 shrink-0 rounded-full bg-lamp md:mt-[0.45em]" />
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <Link to={to} className="inline-flex min-h-11 min-w-0 items-center gap-1 text-ink hover:underline md:min-h-6">
+          <span className="tabular min-w-0">
+            {what}: {bundleStateText(bundle, first!.download).replace(/^Downloading /, "")}
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" />
         </Link>
-      ) : null}
+        {rest.length > 0 ? (
+          <Link to="/downloads" className={`${link} inline-flex min-h-11 items-center md:min-h-6`}>
+            and {plural(rest.length, "more")}
+          </Link>
+        ) : null}
+      </span>
     </p>
   );
 }

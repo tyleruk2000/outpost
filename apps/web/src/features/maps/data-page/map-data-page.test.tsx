@@ -262,7 +262,7 @@ describe("Offline maps", () => {
     await user.click(await screen.findByRole("button", { name: /^France/ }));
     const details = screen.getByRole("region", { name: "France in detail" });
     expect(details).toHaveTextContent(/Over a year old, from 1 Jun 2025/);
-    expect(details).toHaveTextContent(/Kept on Internal storage/);
+    expect(details).toHaveTextContent(/3\.00 GB on Internal storage/);
     expect(details).toHaveTextContent(/Source file/);
   });
 
@@ -555,6 +555,166 @@ describe("Offline maps", () => {
  * source file, a drawn area asked of an Overpass server, the Food Standards Agency's shops for a drawn area, a file the
  * person imported. Only a set for the whole place makes a kind "Held"; the rest are listed under it, each removable.
  */
+describe("areas kept inside a country, and what is on its way", () => {
+  const region = (id: string, name: string, maxZoom: number) => ({
+    id,
+    regionId: null,
+    name,
+    tileType: "vector",
+    bounds: [-4.2, 52.8, -3.8, 53.1],
+    minZoom: 0,
+    maxZoom,
+    sizeBytes: 56_900,
+    sourceBuild: null,
+    installedAt: 1,
+    locationId: "loc1",
+    locationName: "Internal storage",
+    available: true,
+    status: "installed",
+  });
+
+  it("says a country holding only areas' maps is held in part, and names the area its detail and hills are for", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("GB", "United Kingdom", {
+            map: [
+              item({ key: "lake", collectionId: "lake", title: "Lake area", sizeBytes: 40_000 }),
+              item({ key: "llyn", collectionId: "llyn", title: "Llyn valley", sizeBytes: 56_900 }),
+            ],
+            terrain: [
+              item({ key: "llyn-t", kind: "terrain", collectionId: "llyn-t", title: "Llyn valley (terrain)", sizeBytes: 1_690_000 }),
+            ],
+          }),
+        ],
+      }),
+      {
+        "GET /api/maps/overview": {
+          regions: [region("lake", "Lake area", 12), region("llyn", "Llyn valley", 15)],
+          places: [],
+          counts: { markers: 0, tracks: 0, places: 0 },
+        },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const rows = await screen.findByRole("list", { name: "Places" });
+    const uk = rows.querySelector('[data-place="country:GB"]') as HTMLElement;
+    const mark = uk.querySelector('[data-pattern="state"]') as HTMLElement;
+    expect(mark.dataset.state).toBe("partly");
+    expect(mark).toHaveTextContent("In part");
+    await user.click(within(uk).getByRole("button", { name: /^United Kingdom/ }));
+    const details = screen.getByRole("region", { name: "United Kingdom in detail" });
+    expect(details).toHaveTextContent(/Held in part only/);
+    expect(await within(details).findByText(/Detail held for Llyn valley:/)).toBeInTheDocument();
+    expect(details).toHaveTextContent("Hills and heights for Llyn valley: Held, 1.69 MB, on Internal storage.");
+    expect(within(details).getByRole("button", { name: "Change detail of Llyn valley…" })).toBeInTheDocument();
+    expect(within(details).getByRole("button", { name: "Remove hills and heights for Llyn valley…" })).toBeInTheDocument();
+    await user.click(within(details).getByRole("button", { name: "Change detail of Llyn valley…" }));
+    expect(await screen.findByRole("alertdialog", { name: "Change the detail of Llyn valley's map?" })).toBeInTheDocument();
+  });
+
+  it("keeps the country's own map Ready while an area's hills come, names them in the line above, and counts their bytes as they come", async () => {
+    serve(
+      mapData({
+        summary: { totalBytes: 3_000_000_000, locations: [], active: 2 },
+        countries: [
+          country("GB", "United Kingdom", {
+            map: [item({ regionId: "country-gb" })],
+            // The answer was read as they started: nothing yet, by its own figures.
+            terrain: [
+              item({
+                key: "download:t1",
+                kind: "terrain",
+                title: "Llyn valley (terrain)",
+                state: "downloading",
+                downloadId: "t1",
+                collectionId: null,
+                progress: { current: 0, total: 1_700_000, unit: "bytes", message: null, step: null },
+              }),
+            ],
+            roads: [
+              item({
+                key: "download:r1:roads",
+                kind: "roads",
+                title: "United Kingdom",
+                state: "downloading",
+                downloadId: "r1",
+                collectionId: null,
+                progress: { current: 0, total: 370, unit: "bytes", message: null, step: null },
+              }),
+            ],
+          }),
+        ],
+      }),
+      {
+        "GET /api/downloads": {
+          downloads: [
+            download({
+              id: "t1",
+              kind: "terrain",
+              title: "Terrain: Llyn valley",
+              receivedBytes: 900_000,
+              totalBytes: 1_700_000,
+              etaSeconds: 30,
+            }),
+            download({ id: "r1", kind: "extract", title: "United Kingdom: routes", receivedBytes: 120, totalBytes: 370, etaSeconds: 32 }),
+          ],
+        },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const rows = await screen.findByRole("list", { name: "Places" });
+    expect(await screen.findByText(/Llyn valley hills and heights: 0\.9 of 1\.7 MB, under a minute left/)).toBeInTheDocument();
+    expect(screen.queryByText(/United Kingdom map:/)).toBeNull();
+    const uk = rows.querySelector('[data-place="country:GB"]') as HTMLElement;
+    const marks = [...uk.querySelectorAll<HTMLElement>('[data-pattern="state"]')];
+    expect(marks[0]!.dataset.state).toBe("ready");
+    // The routes' mark from the download as it is, not the 0% the answer had when it began.
+    await waitFor(() => expect(marks[1]).toHaveTextContent("32%"));
+  });
+
+  it("shows one download read for routes and nearby places once, and asks before Cancel stops both", async () => {
+    const user = userEvent.setup();
+    const progress = { current: 0, total: 370, unit: "bytes", message: null, step: null };
+    const shared = { state: "downloading" as const, downloadId: "r1", collectionId: null, progress, title: "Monaco" };
+    serve(
+      mapData({
+        summary: { totalBytes: 0, locations: [], active: 1 },
+        countries: [
+          country("MC", "Monaco", {
+            roads: [item({ key: "download:r1:roads", kind: "roads", ...shared })],
+            places: [item({ key: "download:r1:places", kind: "places", layers: ["hospitals"], ...shared })],
+          }),
+        ],
+      }),
+      {
+        "GET /api/downloads": {
+          downloads: [
+            download({ id: "r1", kind: "extract", title: "Monaco: routes and nearby places", receivedBytes: 120, totalBytes: 370 }),
+          ],
+        },
+        "POST /api/downloads/r1/cancel": { download: download({ id: "r1", state: "cancelled" }) },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    expect(await screen.findByText(/Monaco routes and nearby places: 120 of 370 bytes/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Monaco/ }));
+    const details = screen.getByRole("region", { name: "Monaco in detail" });
+    expect(within(details).getAllByRole("button", { name: /^Pause / })).toHaveLength(1);
+    expect(within(details).getAllByRole("button", { name: /^Cancel / })).toHaveLength(1);
+    expect(details).toHaveTextContent(/in the same download as Routes, above\./);
+    await user.click(within(details).getByRole("button", { name: /^Cancel / }));
+    const ask = await screen.findByRole("alertdialog", { name: "Cancel the download of Monaco's routes and nearby places?" });
+    expect(ask).toHaveTextContent(
+      /120 bytes of it is downloaded\. It is one download: cancelling it stops routes and nearby places at once\./,
+    );
+    expect(postedTimes("/api/downloads/r1/cancel")).toBe(0);
+    await user.click(within(ask).getByRole("button", { name: "Cancel the download" }));
+    await waitFor(() => expect(postedTimes("/api/downloads/r1/cancel")).toBe(1));
+  });
+});
+
 describe("nearby places held for less than the whole place", () => {
   const calledWith = (method: string, path: string) =>
     (fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } }).mock.calls.some(

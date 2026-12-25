@@ -192,10 +192,19 @@ describe("places from the rows", () => {
   });
 
   it("never takes a failed map of an area for a copy of the country's map held beside it", () => {
-    const failed = item({ key: "download:llyn", kind: "map", title: "Llyn valley", state: "failed", downloadId: "llyn", reason: "HTTP 500" });
+    const failed = item({
+      key: "download:llyn",
+      kind: "map",
+      title: "Llyn valley",
+      state: "failed",
+      downloadId: "llyn",
+      reason: "HTTP 500",
+    });
     const [uk] = mapPlacesOf(
       {
-        countries: [country("GB", "United Kingdom", [item({ key: "uk", kind: "map", title: "United Kingdom", regionId: "country-gb" }), failed])],
+        countries: [
+          country("GB", "United Kingdom", [item({ key: "uk", kind: "map", title: "United Kingdom", regionId: "country-gb" }), failed]),
+        ],
         world: [],
         other: [],
       },
@@ -205,6 +214,21 @@ describe("places from the rows", () => {
     // A failed copy of the same area, made good by a later one, is still hidden.
     const again = item({ key: "llyn", kind: "map", title: "Llyn valley" });
     expect(mapBundleOf("map", [failed, again]).items).toEqual(["llyn"]);
+  });
+
+  it("leaves a map held at Ready while its hills and heights or place names are on their way or have failed", () => {
+    const map = item({ key: "map", kind: "map", title: "Llyn valley" });
+    for (const state of ["downloading", "waiting", "paused", "failed"] as const) {
+      const hills = item({ key: "hills", kind: "terrain", title: "Llyn valley (terrain)", state, downloadId: "h" });
+      expect(mapBundleOf("map", [map, hills]), state).toMatchObject({ state: "ready", fraction: null, reason: null });
+      expect(mapBundleOf("map", [map, { ...hills, kind: "names" }]).state, state).toBe("ready");
+    }
+    // The map itself on its way, or failed, is still said.
+    expect(mapBundleOf("map", [map, item({ key: "more", kind: "map", state: "waiting", downloadId: "m" })]).state).toBe("waiting");
+    expect(
+      mapBundleOf("map", [item({ key: "m", kind: "map", state: "downloading" }), item({ key: "t", kind: "terrain", state: "downloading" })])
+        .state,
+    ).toBe("downloading");
   });
 
   it("never counts a set made once as over a year old", () => {

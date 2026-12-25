@@ -28,7 +28,7 @@ import { MoveItemsDialog } from "@/features/manage/item-dialogs";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { detailLabel } from "../lib/detail";
-import { MapDetail } from "./map-detail";
+import { MapDetail, mapHeldInPart } from "./map-detail";
 import { heldKindsText, nearbyHeldInPart } from "./nearby-kinds";
 import { NearbyKindsList } from "./nearby-list";
 import { isUnderWay, MapDataMenu, MapDataProgress, StateMark, touchSize } from "./pattern";
@@ -41,6 +41,7 @@ import {
   isHere,
   isStreetNames,
   KIND_NAMES,
+  namesText,
   notKeptLine,
   overAYearOld,
   readyFacts,
@@ -130,8 +131,85 @@ export function downloadOf(place: MapDataPlace, bundle: MapDataBundle, downloads
   return downloads.find((download) => ids.includes(download.id) && download.state !== "failed") ?? null;
 }
 
+/**
+ * A bundle on its way, its fraction from the downloads as they are now: the answer of /api/maps/data is read again when
+ * a download's state changes, not as its bytes come, so its own figure stays where the download began (0%) until then.
+ */
+export function withLiveFraction(place: MapDataPlace, bundle: MapDataBundle, downloads: DownloadDto[]): MapDataBundle {
+  if (bundle.state !== "downloading" && bundle.state !== "paused") return bundle;
+  const ids = [
+    ...new Set(
+      place.items
+        .filter((item) => bundle.items.includes(item.key) && item.downloadId && item.state === bundle.state)
+        .map((item) => item.downloadId!),
+    ),
+  ];
+  const live = ids.map((id) => downloads.find((download) => download.id === id));
+  if (ids.length === 0 || live.some((download) => !download?.totalBytes)) return bundle;
+  const total = live.reduce((sum, download) => sum + (download!.totalBytes ?? 0), 0);
+  const current = live.reduce((sum, download) => sum + download!.receivedBytes, 0);
+  return { ...bundle, fraction: Math.min(1, current / total) };
+}
+
+/** Under way in a place's details: which line shows each download's progress and buttons (the first that has it). */
+interface Shown {
+  /** The item key whose line shows the download, by download id. */
+  shownBy: Map<string, string>;
+  /** What that line is called ("Routes"), by download id. */
+  shownUnder: Map<string, string>;
+  /** Cancel's question, where it asks, by download id. */
+  question: Map<string, { title: string; description: string }>;
+}
+
+/**
+ * One download, one set of progress and buttons: routes and nearby places read from one source file (and the file
+ * itself, where kept) say it once, under the first of them. Cancel asks first where it stops more than one thing, or
+ * would stop a download part done: it says what stops, and where the part downloaded is kept.
+ */
+export function shownDownloads(place: MapDataPlace, downloads: DownloadDto[]): Shown {
+  const shown: Shown = { shownBy: new Map(), shownUnder: new Map(), question: new Map() };
+  const lines: Array<{ item: MapDataItem; under: string }> = [
+    ...place.bundles.flatMap((bundle) =>
+      place.items.filter((item) => bundle.items.includes(item.key)).map((item) => ({ item, under: BUNDLE_NAMES[bundle.kind] })),
+    ),
+    ...(place.sourceFile ? [{ item: place.sourceFile, under: "Source file" }] : []),
+  ];
+  for (const { item, under } of lines) {
+    const id = item.downloadId;
+    if (!id || shown.shownBy.has(id)) continue;
+    shown.shownBy.set(id, item.key);
+    shown.shownUnder.set(id, under);
+    const download = downloads.find((each) => each.id === id);
+    const what = [...new Set(lines.filter((line) => line.item.downloadId === id).map((line) => line.under.toLowerCase()))];
+    if (!download || (what.length < 2 && download.receivedBytes === 0)) continue;
+    const things = what.length > 1 ? `${place.name}'s ${namesText(what)}` : itemTitle(item);
+    shown.question.set(id, {
+      title: `Cancel the download of ${things}?`,
+      description: [
+        download.receivedBytes > 0 ? `${formatBytes(download.receivedBytes)} of it is downloaded.` : null,
+        what.length > 1 ? `It is one download: cancelling it stops ${namesText(what)} at once.` : null,
+        `${place.name} then no longer lists it here. The part downloaded is kept under Downloads and tasks, where Retry carries on from it.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+  }
+  return shown;
+}
+
 /** Where one thing stands, in words, with real progress while something is happening to it. */
-export function ItemState({ item, context, title }: { item: MapDataItem; context: RowContext; title?: string | null }) {
+export function ItemState({
+  item,
+  context,
+  title,
+  shown,
+}: {
+  item: MapDataItem;
+  context: RowContext;
+  title?: string | null;
+  /** In a place's details: where its download is shown, if on another line, and Cancel's question. */
+  shown?: Shown;
+}) {
   const download = item.downloadId ? context.downloads.find((each) => each.id === item.downloadId) : undefined;
   const job = item.taskId ? context.jobs.find((each) => each.id === item.taskId) : undefined;
   const region = context.regions.find((each) => each.id === item.collectionId);
@@ -140,12 +218,22 @@ export function ItemState({ item, context, title }: { item: MapDataItem; context
   const heading = title ? <span className="font-medium text-ink">{title}</span> : null;
 
   if (download && (item.state === "downloading" || item.state === "paused" || item.state === "waiting" || item.state === "failed")) {
+    const owner = shown?.shownBy.get(download.id);
+    if (owner && owner !== item.key) {
+      return (
+        <p className="text-small text-ink-muted">
+          {heading}
+          {heading ? ": " : null}
+          in the same download as {shown?.shownUnder.get(download.id) ?? "the line above"}, above.
+        </p>
+      );
+    }
     return (
       <div className="grid gap-1">
         {heading ? <p className="text-small">{heading}</p> : null}
         {item.state === "waiting" && line ? <p className="text-small text-ink-muted">{line}</p> : null}
         <DownloadProgress download={download} />
-        <DownloadControls download={download} className="-ml-2" />
+        <DownloadControls download={download} className="-ml-2" confirmCancel={shown?.question.get(download.id) ?? null} />
       </div>
     );
   }
@@ -301,7 +389,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   const [moving, setMoving] = useState(false);
   const detailsId = useId();
   const now = context.now ?? Date.now();
-  const byKind = new Map(place.bundles.map((bundle) => [bundle.kind, bundle]));
+  const byKind = new Map(place.bundles.map((bundle) => [bundle.kind, withLiveFraction(place, bundle, context.downloads)]));
   const note = placeNote(place, context.home);
   const canUpdate = place.items.some(updatableHere);
   const toMove = place.items.filter(movable);
@@ -310,6 +398,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   // A drawn area or the world's basics offer only what they can have: a map and nearby places, no routes or walking and cycling.
   const offered = (kind: MapDataBundleKind) => place.type === "country" || kind === "map" || kind === "nearby";
   const nearbyInPart = nearbyHeldInPart(place);
+  const mapInPart = mapHeldInPart(place);
   const kinds = heldKindsText(place);
   const kindCount = heldKindsText(place, true);
   return (
@@ -383,7 +472,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
                 name={BUNDLE_NAMES[kind]}
                 place={place.name}
                 onAdd={() => context.onAdd(place, kind)}
-                partly={kind === "nearby" && nearbyInPart}
+                partly={kind === "nearby" ? nearbyInPart : kind === "map" && mapInPart}
                 now={now}
               />
             </span>
@@ -415,13 +504,13 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
 }
 
 /** One thing in a bundle's details; where the bundle holds two of the same kind (two maps), each with its own Remove…. */
-function ItemLine({ item, context, alone }: { item: MapDataItem; context: RowContext; alone: boolean }) {
+function ItemLine({ item, context, alone, shown }: { item: MapDataItem; context: RowContext; alone: boolean; shown: Shown }) {
   const [removing, setRemoving] = useState(false);
-  if (alone) return <ItemState item={item} context={context} title={itemTitle(item)} />;
+  if (alone) return <ItemState item={item} context={context} title={itemTitle(item)} shown={shown} />;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
       <div className="min-w-0">
-        <ItemState item={item} context={context} title={itemTitle(item)} />
+        <ItemState item={item} context={context} title={itemTitle(item)} shown={shown} />
       </div>
       <Button
         size="sm"
@@ -437,7 +526,17 @@ function ItemLine({ item, context, alone }: { item: MapDataItem; context: RowCon
   );
 }
 
-function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle: MapDataBundle; context: RowContext }) {
+function BundleDetail({
+  place,
+  bundle,
+  context,
+  shown,
+}: {
+  place: MapDataPlace;
+  bundle: MapDataBundle;
+  context: RowContext;
+  shown: Shown;
+}) {
   const items = place.items.filter((item) => bundle.items.includes(item.key));
   const download = downloadOf(place, bundle, context.downloads);
   // Two of one kind (two maps, or two copies of hills and heights): each can be removed on its own. Street names from
@@ -474,14 +573,15 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
           <MapDataProgress bundle={bundle} label={`${BUNDLE_NAMES[bundle.kind]} for ${place.name}`} />
         ) : (
           <p className="tabular text-small text-ink">
-            {bundle.kind === "nearby" && bundle.state === "ready" && nearbyHeldInPart(place)
+            {bundle.state === "ready" &&
+            (bundle.kind === "nearby" ? nearbyHeldInPart(place) : bundle.kind === "map" && mapHeldInPart(place))
               ? bundleStateText(bundle, download, context.now).replace(/^Ready/, "Held in part only")
               : bundleStateText(bundle, download, context.now)}
           </p>
         )}
         {bundle.kind === "map" && bundle.state !== "none" ? <MapDetail place={place} regions={context.regions} /> : null}
         {items.map((item) => (
-          <ItemLine key={item.key} item={item} context={context} alone={!twice(item)} />
+          <ItemLine key={item.key} item={item} context={context} alone={!twice(item)} shown={shown} />
         ))}
         {offerStreets ? (
           <p className="text-small text-ink-muted">
@@ -514,17 +614,24 @@ function PlaceDetails({ id, place, context }: { id: string; place: MapDataPlace;
   const file = place.sourceFile;
   const map = place.items.find((item) => item.kind === "map" && item.collectionId);
   const region = map ? context.regions.find((each) => each.id === map.collectionId) : undefined;
+  const shown = shownDownloads(place, context.downloads);
   return (
     <section id={id} aria-label={`${place.name} in detail`} className="mb-3 grid gap-4 rounded-panel bg-surface px-4 py-4">
       {place.bundles.map((bundle) => (
-        <BundleDetail key={bundle.kind} place={place} bundle={bundle} context={context} />
+        <BundleDetail
+          key={bundle.kind}
+          place={place}
+          bundle={withLiveFraction(place, bundle, context.downloads)}
+          context={context}
+          shown={shown}
+        />
       ))}
       {place.type === "country" ? (
         <div className="grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-6">
           <h4 className="text-small font-semibold text-ink">Source file</h4>
           <div className="grid gap-2">
             {file ? (
-              <ItemState item={file} context={context} title={file.title} />
+              <ItemState item={file} context={context} title={file.title} shown={shown} />
             ) : (
               <p className="text-small text-ink-muted">{notKeptLine(place.lastRead)}</p>
             )}
@@ -537,8 +644,14 @@ function PlaceDetails({ id, place, context }: { id: string; place: MapDataPlace;
       <p className="text-small text-ink-muted">
         <Joined
           parts={[
-            place.locations.length > 0 ? `Kept on ${place.locations.join(" and ")}` : null,
-            place.sizeBytes > 0 ? formatBytes(place.sizeBytes) : null,
+            // "228 kB on Internal storage", as the screen's own line says it: not "Kept on" under a source file "Not kept".
+            place.sizeBytes > 0 && place.locations.length > 0
+              ? `${formatBytes(place.sizeBytes)} on ${namesText(place.locations)}`
+              : place.locations.length > 0
+                ? `On ${namesText(place.locations)}`
+                : place.sizeBytes > 0
+                  ? formatBytes(place.sizeBytes)
+                  : null,
             place.stale > 0 ? `${place.stale} over a year old` : null,
           ]}
         />

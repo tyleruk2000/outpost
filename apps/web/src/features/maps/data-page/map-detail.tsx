@@ -20,6 +20,31 @@ import { RemoveDialog } from "./remove-dialog";
 import { useAddTerrain, useChangeDetail } from "./use-map-data";
 import { isHere, namesText } from "./words";
 
+/** An area's own name: a map and its hills and heights are one area ("Llyn valley" and "Llyn valley (terrain)"). */
+export const areaNameOf = (title: string) => title.replace(/\s*\(terrain\)$/i, "").trim();
+
+const fold = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+/**
+ * A map that is the whole of its place's: any for a drawn area or the world's basics; for a country, its own (Keep a
+ * map's ready-made `country-gb`, or one named for the country), never a view kept or a ready-made area inside it.
+ */
+export function isWholeMap(place: Pick<MapDataPlace, "type" | "country" | "name">, item: Pick<MapDataItem, "regionId" | "title">): boolean {
+  if (place.type !== "country") return true;
+  return item.regionId === `country-${place.country?.toLowerCase()}` || fold(areaNameOf(item.title)) === fold(place.name);
+}
+
+/** A country whose maps held are all of areas inside it: its Map is said "In part", not as if all of it were held. */
+export function mapHeldInPart(place: MapDataPlace): boolean {
+  const maps = place.items.filter((item) => item.kind === "map" && item.state === "ready" && isHere(item));
+  return place.type === "country" && maps.length > 0 && !maps.some((item) => isWholeMap(place, item));
+}
+
 /** The detail levels a held map can be changed to: Keep a map's four, and the one held where it is not among them. */
 export function detailOptions(held: number): number[] {
   return [...new Set([...detailChoices(undefined), held])].sort((a, b) => a - b);
@@ -56,12 +81,13 @@ export function changeDetailWords(input: {
 }
 
 function ChangeDetail({
-  place,
+  name,
   region,
   open,
   onOpenChange,
 }: {
-  place: MapDataPlace;
+  /** What the map is of: the place, or the area inside it where that is all that is held ("Llyn valley"). */
+  name: string;
   region: InstalledRegion;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -84,7 +110,7 @@ function ChangeDetail({
         }
         onOpenChange(next);
       }}
-      title={`Change the detail of ${place.name}'s map?`}
+      title={`Change the detail of ${name}'s map?`}
       description={`Held now: ${detailLabel(region.maxZoom)}, ${formatBytes(region.sizeBytes)}, on ${region.locationName}. Choose another detail, then check its size: nothing is downloaded until you confirm.`}
       confirmVariant="primary"
       confirmLabel={sized ? `Download · ${formatBytes(sized.bytes)}` : "Check size"}
@@ -109,7 +135,7 @@ function ChangeDetail({
           {
             onSuccess: () => {
               onOpenChange(false);
-              toast.success(`Downloading ${place.name}'s map at ${detailLabel(zoom)}. Progress is shown on Offline maps.`);
+              toast.success(`Downloading ${name}'s map at ${detailLabel(zoom)}.`);
             },
             onError: (error) => setFailed(errorMessage(error)),
           },
@@ -117,7 +143,7 @@ function ChangeDetail({
       }}
     >
       <ChoiceList
-        label={`Detail of ${place.name}'s map`}
+        label={`Detail of ${name}'s map`}
         value={to}
         onChange={(value) => {
           setTo(value);
@@ -133,7 +159,7 @@ function ChangeDetail({
       {sized && zoom !== null ? (
         <p className="mt-2 text-small text-ink" aria-live="polite">
           {changeDetailWords({
-            place: place.name,
+            place: name,
             held: { maxZoom: region.maxZoom, sizeBytes: region.sizeBytes, locationName: region.locationName },
             to: zoom,
             sizeBytes: sized.bytes,
@@ -153,12 +179,12 @@ function ChangeDetail({
 }
 
 function AddHills({
-  place,
+  name,
   region,
   open,
   onOpenChange,
 }: {
-  place: MapDataPlace;
+  name: string;
   region: InstalledRegion;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -177,7 +203,7 @@ function AddHills({
         }
         onOpenChange(next);
       }}
-      title={`Add hills and heights for ${place.name}?`}
+      title={`Add hills and heights for ${name}?`}
       description="Hill shading, contour lines and heights, for the area of the map held. Nothing is downloaded until you confirm."
       confirmVariant="primary"
       confirmLabel={size ? `Download · ${formatBytes(size.bytes)}` : "Check size"}
@@ -203,7 +229,7 @@ function AddHills({
         add.mutate(region.id, {
           onSuccess: () => {
             onOpenChange(false);
-            toast.success(`Downloading hills and heights for ${place.name}. Progress is shown on Offline maps.`);
+            toast.success(`Downloading hills and heights for ${name}.`);
           },
           onError: (error) => setFailed(errorMessage(error)),
         });
@@ -223,41 +249,60 @@ function AddHills({
   );
 }
 
-/** The detail held and the hills and heights, with their changes: in the Map part of an opened row. */
+/**
+ * The detail held and the hills and heights, with their changes: in the Map part of an opened row. A country holding maps
+ * only of areas inside it says which area each line and button is for ("Detail held for Llyn valley"): what it changes is
+ * that area's map and hills, never the country's.
+ */
 export function MapDetail({ place, regions }: { place: MapDataPlace; regions: InstalledRegion[] }) {
   const [dialog, setDialog] = useState<"detail" | "hills" | "remove-hills" | null>(null);
   const here = (kind: MapDataItem["kind"]) => place.items.filter((item) => item.kind === kind && item.collectionId && isHere(item));
   const regionOf = (item: MapDataItem) => regions.find((region) => region.id === item.collectionId);
-  // The most detailed map held, where there are two.
+  // The place's own map before an area's; of those, the most detailed, where there are two.
   const map = here("map")
-    .map((item) => ({ item, region: regionOf(item) }))
+    .map((item) => ({ item, region: regionOf(item), whole: isWholeMap(place, item) }))
     .filter(
-      (each): each is { item: MapDataItem; region: InstalledRegion } => each.region !== undefined && each.region.tileType === "vector",
+      (each): each is { item: MapDataItem; region: InstalledRegion; whole: boolean } =>
+        each.region !== undefined && each.region.tileType === "vector",
     )
-    .sort((a, b) => b.region.maxZoom - a.region.maxZoom)[0];
+    .sort((a, b) => Number(b.whole) - Number(a.whole) || b.region.maxZoom - a.region.maxZoom)[0];
   if (!map) return null;
-  const hills = here("terrain")[0] ?? null;
+  const name = map.whole ? place.name : areaNameOf(map.item.title);
+  const of = map.whole ? "" : ` for ${name}`;
+  // The hills and heights of that map: of the same area by name, or the same ready-made area.
+  const sameArea = (item: MapDataItem) =>
+    fold(areaNameOf(item.title)) === fold(areaNameOf(map.item.title)) || (item.regionId !== null && item.regionId === map.item.regionId);
+  const hills = here("terrain").find(sameArea) ?? null;
+  const hillsComing =
+    !hills && place.items.some((item) => item.kind === "terrain" && item.downloadId && item.state !== "failed" && sameArea(item));
   // The world's overview is drawn at less detail everywhere: its detail is not changed from here.
   const changeable = place.type !== "world" && map.item.state === "ready";
   return (
     <div className="grid gap-2" data-part="map-detail">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <p className="min-w-0 text-small text-ink">
-          <span className="font-medium">Detail held: </span>
+          <span className="font-medium">Detail held{of}: </span>
           {detailLine(map.region.maxZoom)}
         </p>
         {changeable ? (
-          <Button size="sm" className={touchSize} onClick={() => setDialog("detail")}>
+          <Button
+            size="sm"
+            className={touchSize}
+            onClick={() => setDialog("detail")}
+            aria-label={map.whole ? undefined : `Change detail of ${name}…`}
+          >
             Change detail…
           </Button>
         ) : null}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <p className="min-w-0 text-small text-ink">
-          <span className="font-medium">Hills and heights: </span>
+          <span className="font-medium">Hills and heights{of}: </span>
           {hills
             ? `Held${hills.sizeBytes ? `, ${formatBytes(hills.sizeBytes)}` : ""}${hills.locationName ? `, on ${hills.locationName}` : ""}.`
-            : "Not held. Hill shading, contour lines and heights."}
+            : hillsComing
+              ? "On their way, below."
+              : "Not held. Hill shading, contour lines and heights."}
         </p>
         {hills ? (
           <Button
@@ -265,23 +310,18 @@ export function MapDetail({ place, regions }: { place: MapDataPlace; regions: In
             variant="ghost"
             className={`text-danger ${touchSize}`}
             onClick={() => setDialog("remove-hills")}
-            aria-label={`Remove hills and heights for ${place.name}…`}
+            aria-label={`Remove hills and heights for ${name}…`}
           >
             Remove…
           </Button>
-        ) : changeable ? (
-          <Button size="sm" className={touchSize} onClick={() => setDialog("hills")} aria-label={`Add hills and heights for ${place.name}`}>
+        ) : changeable && !hillsComing ? (
+          <Button size="sm" className={touchSize} onClick={() => setDialog("hills")} aria-label={`Add hills and heights for ${name}`}>
             Add
           </Button>
         ) : null}
       </div>
-      <ChangeDetail
-        place={place}
-        region={map.region}
-        open={dialog === "detail"}
-        onOpenChange={(open) => setDialog(open ? "detail" : null)}
-      />
-      <AddHills place={place} region={map.region} open={dialog === "hills"} onOpenChange={(open) => setDialog(open ? "hills" : null)} />
+      <ChangeDetail name={name} region={map.region} open={dialog === "detail"} onOpenChange={(open) => setDialog(open ? "detail" : null)} />
+      <AddHills name={name} region={map.region} open={dialog === "hills"} onOpenChange={(open) => setDialog(open ? "hills" : null)} />
       {hills ? (
         <RemoveDialog item={hills} open={dialog === "remove-hills"} onOpenChange={(open) => setDialog(open ? "remove-hills" : null)} />
       ) : null}

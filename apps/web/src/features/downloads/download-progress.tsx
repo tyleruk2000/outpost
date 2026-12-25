@@ -42,9 +42,22 @@ export function DownloadProgress({
   );
 }
 
-/** Pause, resume, cancel or retry: whichever the download's state allows. */
-export function DownloadControls({ download, className }: { download: DownloadDto; className?: string }) {
+/**
+ * Pause, resume, cancel or retry: whichever the download's state allows. `confirmCancel`: Cancel asks first, in these
+ * words (Offline maps, where one download can be the routes and the nearby places of a country at once).
+ */
+export function DownloadControls({
+  download,
+  className,
+  confirmCancel,
+}: {
+  download: DownloadDto;
+  className?: string;
+  confirmCancel?: { title: string; description: string } | null;
+}) {
   const action = useDownloadAction(download.id);
+  const [asking, setAsking] = useState(false);
+  const cancelButton = useRef<HTMLButtonElement>(null);
   const busy = action.isPending ? action.variables : undefined;
   const { state } = download;
   const active = state === "queued" || state === "running" || state === "verifying" || state === "paused";
@@ -86,10 +99,12 @@ export function DownloadControls({ download, className }: { download: DownloadDt
       ) : null}
       {active ? (
         <Button
+          ref={cancelButton}
           variant="ghost"
           size="sm"
           loading={busy === "cancel"}
           onClick={(event) => {
+            if (confirmCancel) return setAsking(true);
             // The row goes to History, and this button with it.
             focusAfterRemoval(event.currentTarget);
             action.mutate("cancel");
@@ -98,6 +113,21 @@ export function DownloadControls({ download, className }: { download: DownloadDt
         >
           {busy === "cancel" ? null : <X />} Cancel
         </Button>
+      ) : null}
+      {confirmCancel ? (
+        <ConfirmDialog
+          open={asking}
+          onOpenChange={setAsking}
+          title={confirmCancel.title}
+          description={confirmCancel.description}
+          confirmLabel="Cancel the download"
+          cancelLabel="Keep downloading"
+          loading={busy === "cancel"}
+          onConfirm={() => {
+            focusAfterRemoval(cancelButton.current);
+            action.mutate("cancel", { onSettled: () => setAsking(false) });
+          }}
+        />
       ) : null}
     </div>
   );
