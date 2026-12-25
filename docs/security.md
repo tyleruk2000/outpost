@@ -68,6 +68,47 @@ public internet and must not be exposed to it.
   ending `.local`, `.lan`, `.home`, `.internal` or `.home.arpa`. Any other dotted name must
   be listed.
 - **kiwix-serve is never exposed**: reached only through Outpost's proxy.
+- **`/metrics`** ([Prometheus and Grafana](device.md#prometheus-and-grafana)) is off unless
+  Outpost was started with `OUTPOST_METRICS=true` (`install.sh --metrics`). Then it gives
+  anyone who can reach it, without the household PIN, Outpost's figures: its version,
+  uptime, request times by route (the route's pattern, never the address asked for),
+  jobs by state, download speed, each storage location's name, size, free space and
+  whether it is there, the database's size, the last backup's age, memory and
+  temperature. No titles, no text and no paths beyond the locations' names. It answers
+  only a connection from this computer or a private, link-local or overlay address
+  (10/8, 172.16/12, 192.168/16, 169.254/16, 100.64/10, 127/8, fc00::/7, fe80::/10, ::1),
+  and every address an `X-Forwarded-For`, `X-Real-IP` or `Forwarded` header names must be
+  one of those too. It is a `GET` and changes nothing. In Docker the published port
+  decides who reaches it, as for the rest of Outpost.
+- **The clock helper** (`deploy/pi/set-clock.sh`, run as root by `outpost-clock.service`
+  when `outpost-clock.path` sees a file `request` in the `clock` folder of Outpost's data
+  volume; `install.sh` adds it unless given `--no-clock`) opens no port. It trusts nothing
+  in that folder, which the container can write: the folder must be a real folder, the
+  request a plain file of which only the first 100 bytes and one line are read, the id
+  letters and digits, the amount a whole number of milliseconds of at most a hundred
+  years. It reads and writes the folder as the folder's owner, never as root, and
+  replaces `result` rather than following a link. All it can do is move the clock by up
+  to a hundred years, and only Outpost asks it to: Outpost accepts a request to set the
+  clock from this computer, or from any device when started with
+  `OUTPOST_ALLOW_REMOTE_CLOCK=true` (`install.sh --clock-from-network`). In Docker a
+  browser on the Pi does not count as this computer, so without that option no browser
+  can. Whoever can reach Outpost with that option on can move every device's sense of
+  the time (check-ins, backups' ages, sun times).
+- **The decoder helper** (`deploy/pi/decoders.sh`, run as root by
+  `outpost-decoders.service` when `outpost-decoders.path` sees a `request` in the
+  `decoders` folder; added only with `install.sh --decoders`) opens no port itself and
+  treats that folder as the clock helper treats its own: one line of at most 200 bytes,
+  each word from a fixed list (`start`, `stop`, `refresh`; `direwolf`, `readsb`,
+  `ais-catcher`) or a device it listed itself. It writes `status.json` (what is installed
+  and running, the sound devices and SDRs plugged in, each running decoder's last 20 log
+  lines). Outpost asks it only for a request from this computer (`core/setting-right.ts`).
+  The decoders it starts run as the `outpost-decoder` user (sound and USB, nothing of
+  Outpost's) and do listen on the network, on every address of the Pi unless a firewall
+  says otherwise: Dire Wolf's KISS port 8001 (it takes frames to send as well, but has no
+  audio output, no PTT and no beacon, so it cannot key a radio), readsb's SBS port 30003
+  and the other ports its `--net` opens by default (some take messages in, so a device on
+  the network could add aircraft that are not there), and AIS-catcher's port 10110. What
+  they give is what the radio heard, which anyone with a receiver could hear too.
 
 ### The household PIN
 
