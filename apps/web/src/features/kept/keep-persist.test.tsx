@@ -29,6 +29,7 @@ const overview = { regions: [], places: [], counts: { markers: 0, tracks: 0, pla
 const size = { map: { tiles: 40, bytes: 80e3, minZoom: 0, maxZoom: 14 }, terrain: null, totalBytes: 80e3 } as unknown as MapAreaSize;
 const engine = {
   getBounds: () => [-3.2, 54.3, -3.0, 54.7],
+  getViewBoxes: () => [[-3.2, 54.3, -3.0, 54.7]],
   getClearBounds: () => [-3.2, 54.3, -3.0, 54.7],
   setBox: vi.fn(),
   fitBounds: vi.fn(),

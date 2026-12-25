@@ -144,6 +144,7 @@ describe("keeping the part of the map in view on a phone (outpost-pyb1)", () => 
       // The whole canvas, most of it under the Layers sheet.
       getBounds: () => [-3.2, 54.3, -3.0, 54.7],
       // The part of the map the sheet leaves clear once lowered to half.
+      getViewBoxes: () => [[-3.2, 54.6, -3.0, 54.7]],
       getClearBounds: () => [-3.2, 54.6, -3.0, 54.7],
       setBox,
       fitBounds: vi.fn(),
