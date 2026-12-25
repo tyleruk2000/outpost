@@ -213,6 +213,7 @@ export function PhoneTasks({
         held={reference.installed.length > 0}
         ready={reference.summaryReady}
         nearHome={Boolean(directionsHome)}
+        searching={findLayers.rowsOpen && findLayers.text.trim().length >= 2}
       />
     </TaskFrameProvider>
   ) : phoneTask === "place" ? (

@@ -196,6 +196,11 @@ describe("Find in layers on a phone", () => {
     expect(screen.getByRole("region", { name: "Find in layers" })).toHaveTextContent(
       /nearest home first\. Nothing is asked of the internet\./,
     );
+    // While rows for what was typed are under the bar, the opening words are not still asking for something to be typed
+    // (outpost-6dsx): the sheet says to choose one.
+    rerender(wrap(<FindLayersSheet card={null} held ready nearHome searching />));
+    expect(screen.getByRole("region", { name: "Find in layers" })).not.toHaveTextContent(/Type a name/);
+    expect(screen.getByRole("region", { name: "Find in layers" })).toHaveTextContent("Choose a row above to see its record on the map.");
     rerender(wrap(<FindLayersSheet card={null} held={false} ready nearHome={false} />));
     expect(screen.getByText("No layer data on this device yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Map data" })).toHaveAttribute("href", "/maps/data?get=places");

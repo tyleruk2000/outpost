@@ -119,6 +119,7 @@ export function FindLayersSheet({
   held,
   ready,
   nearHome,
+  searching = false,
 }: {
   /** The chosen record's card, once one is chosen. */
   card: ReactNode | null;
@@ -126,6 +127,8 @@ export function FindLayersSheet({
   held: boolean;
   ready: boolean;
   nearHome: boolean;
+  /** Rows for what was typed are under the bar: the words that ask for something to be typed give way (outpost-6dsx). */
+  searching?: boolean;
 }) {
   if (card) {
     return <FoundCard card={card} />;
@@ -137,6 +140,8 @@ export function FindLayersSheet({
           <p className="text-small text-ink-muted" role="status">
             Reading what is held…
           </p>
+        ) : held && searching ? (
+          <p className="text-small text-ink-muted">Choose a row above to see its record on the map.</p>
         ) : held ? (
           <p className="text-small text-ink-muted">
             Type a name or a kind in the bar (a hospital, a pharmacy, a shelter, an airport): what is held on this device is found, nearest{" "}
