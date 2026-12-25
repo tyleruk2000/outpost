@@ -29,6 +29,7 @@ import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import type { JobRow } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
+import { writesHeldBack } from "../../core/wal-checkpoint.ts";
 import { WrittenRecord } from "../../core/written.ts";
 import { downloads } from "../../db/schema.ts";
 import { createHttpFetcher } from "./http-fetcher.ts";
@@ -139,7 +140,9 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
     // A transfer gone quiet, or a file being installed, is told to the browser every few seconds; its row is written
     // only when its figures have moved. On a Raspberry Pi's card each write while a set of places was installed was
     // one more wait for the card (outpost-g1h3).
-    if (row.receivedBytes === state.receivedBytes && row.totalBytes === state.totalBytes) rows.announce(row);
+    // Nor while a worker copies the last of the database's log (core/wal-checkpoint.ts): the browser is told what is
+    // held in memory, and the row is written at the next flush.
+    if ((row.receivedBytes === state.receivedBytes && row.totalBytes === state.totalBytes) || writesHeldBack()) rows.announce(row);
     else write(id, { receivedBytes: state.receivedBytes, totalBytes: state.totalBytes });
   }
 

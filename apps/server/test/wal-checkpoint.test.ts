@@ -2,12 +2,15 @@
  * The server's connection makes no checkpoint once it is up: a worker copies the write-ahead log into the database
  * (core/wal-checkpoint.ts, outpost-g1h3). On a Raspberry Pi the server's thread was found syncing the database file
  * itself while a country's places were checked for duplicates after their install, and the log grew to 2.6 GB because
- * the small writes made while a worker copied it meant it was never used from its start again.
+ * the small writes made while a worker copied it meant it was never used from its start again. With copies taking
+ * seconds, a job's progress every half second kept it from being used from its start again during a 44-minute
+ * duplicate check; and the safety net, SQLite's own checkpoint on the server's connection, then held its thread 50 s.
  */
 import fs from "node:fs";
 import path from "node:path";
+import type Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { checkpointerState, checkpointTuning, logPages } from "../src/core/wal-checkpoint.ts";
+import { betweenWrites, checkpointerState, checkpointTuning, logPages, writesHeldBack } from "../src/core/wal-checkpoint.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp | undefined;
@@ -85,7 +88,7 @@ describe("the database's write-ahead log", () => {
       return exec(source);
     }) as typeof sqlite.exec;
     // Whether SQLite's own checkpoint was ever on, and the longest the log grew, looked at every few milliseconds;
-    // and, as a job's progress and the downloads' rows do on a Pi while a worker copies, a small write now and then.
+    // and, as a job's progress and the downloads' figures are on a Pi while a worker copies, a small write now and then.
     const autocheckpoint = new Set<number>();
     let longest = 0;
     const note = sqlite.prepare(
@@ -94,7 +97,8 @@ describe("the database's write-ahead log", () => {
     const watch = setInterval(() => {
       autocheckpoint.add(Number(pragma("wal_autocheckpoint", { simple: true })));
       longest = Math.max(longest, logPages(file)?.pages ?? 0);
-      note.run(String(Date.now()));
+      // Kept for later, as they are, while the server's writes are held back for the last of a copy.
+      if (!writesHeldBack()) note.run(String(Date.now()));
     }, 2);
     const madeBefore = checkpointerState(sqlite)!.made;
     try {
@@ -110,40 +114,135 @@ describe("the database's write-ahead log", () => {
     }
     expect(asked).toEqual([]);
     expect([...autocheckpoint]).toEqual([0]);
-    expect(checkpointerState(sqlite)).toMatchObject({ fallback: null });
+    expect(checkpointerState(sqlite)).toMatchObject({ warnings: 0 });
     expect(checkpointerState(sqlite)!.made).toBeGreaterThan(madeBefore);
     // Used from its start again after each copy: before, the writes made during the copies kept it growing, to over
     // 20,000 pages at this size.
     expect(longest).toBeLessThan(4 * checkpointTuning.frames);
   }, 120_000);
 
-  it("is let be copied by SQLite's own checkpoint should it grow past its limit, and by the worker again once it is used from its start", async () => {
-    // No copy by size or by quiet: the log only grows, as it would if a worker could never copy all of it.
+  /** Records anything asked of the server's connection that copies the log, and what its own checkpoint was set to. */
+  function watchConnection(sqlite: Database.Database) {
+    const asked: string[] = [];
+    const autocheckpoint = new Set<number>();
+    const pragma = sqlite.pragma.bind(sqlite);
+    const exec = sqlite.exec.bind(sqlite);
+    sqlite.pragma = ((source: string, options?: { simple?: boolean }) => {
+      if (/wal_checkpoint|optimize|wal_autocheckpoint\s*=/i.test(source)) asked.push(source);
+      return pragma(source, options);
+    }) as typeof sqlite.pragma;
+    sqlite.exec = ((source: string) => {
+      if (/checkpoint|vacuum/i.test(source)) asked.push(source);
+      return exec(source);
+    }) as typeof sqlite.exec;
+    const timer = setInterval(() => autocheckpoint.add(Number(pragma("wal_autocheckpoint", { simple: true }))), 5);
+    return {
+      asked,
+      autocheckpoint,
+      stop() {
+        clearInterval(timer);
+        sqlite.pragma = pragma;
+        sqlite.exec = exec;
+      },
+    };
+  }
+
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("is used from its start again when copies are slow and a job's progress is written between, its writes held back for the last of each copy", async () => {
+    // As on a Raspberry Pi's card: each copy ends long after it began, more written meanwhile by the job's progress
+    // (every half second) than the next copy can finish before more comes. Before, the log was never used from its
+    // start again and only grew.
+    checkpointTuning.frames = 64;
+    checkpointTuning.quietMs = 1e9;
+    checkpointTuning.passDelayMs = 600;
+    app = await createTestApp();
+    const { sqlite } = app.ctx;
+    const file = path.join(app.ctx.config.dataDir, "outpost.db");
+    const watching = watchConnection(sqlite);
+    let longest = 0;
+    let restarts = 0;
+    let before = 0;
+    const watch = setInterval(() => {
+      const pages = logPages(file)?.pages ?? 0;
+      if (pages < before) restarts += 1;
+      before = pages;
+      // What the server's start left in it is not this test's.
+      if (restarts > 0) longest = Math.max(longest, pages);
+    }, 2);
+    const row = sqlite.prepare(
+      "INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    );
+    let n = 0;
+    const turn = sqlite.transaction(() => {
+      for (let i = 0; i < 10; i += 1) row.run(`test.turn.${n++ % 500}`, "x".repeat(3_000));
+    });
+    app.ctx.jobs.register("test.long-writer", {
+      queue: "import",
+      access: "anyone",
+      run: async (run) => {
+        // Progress told by a timer, as a download's or a hash's is, whether or not the turns are waiting.
+        let told = 0;
+        const telling = setInterval(() => {
+          told += 1;
+          run.progress({ current: told, message: "Checking for duplicates" });
+        }, 50);
+        try {
+          for (const until = Date.now() + 6_000; Date.now() < until; ) {
+            turn();
+            await betweenWrites(sqlite);
+          }
+        } finally {
+          clearInterval(telling);
+        }
+        return {};
+      },
+    });
+    try {
+      app.ctx.jobs.enqueue("test.long-writer", {}, { title: "Writing in turns" });
+      await app.ctx.jobs.whenIdle(30_000);
+    } finally {
+      clearInterval(watch);
+      watching.stop();
+    }
+    expect(watching.asked).toEqual([]);
+    expect([...watching.autocheckpoint]).toEqual([0]);
+    expect(checkpointerState(sqlite)!.holds).toBeGreaterThan(0);
+    expect(restarts).toBeGreaterThan(1);
+    expect(longest).toBeLessThan(4 * checkpointTuning.frames);
+  }, 60_000);
+
+  it("is copied by a worker, never by SQLite's own checkpoint on the server's connection, should it grow past its limit", async () => {
+    // No copy by size or by quiet: the log only grows, as it did on the Pi, until it passes its limit.
     checkpointTuning.frames = 1e9;
     checkpointTuning.quietMs = 1e9;
     checkpointTuning.hardFrames = 300;
+    checkpointTuning.truncateFrom = 300;
     checkpointTuning.tickMs = 10;
     app = await createTestApp();
     const { sqlite } = app.ctx;
     const file = path.join(app.ctx.config.dataDir, "outpost.db");
-    expect(Number(sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(0);
+    const watching = watchConnection(sqlite);
     const note = sqlite.prepare("INSERT INTO library_meta (key, value) VALUES (?, ?)");
-    const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
     let n = 0;
-    while ((logPages(file)?.pages ?? 0) < 400) {
-      note.run(`test.grow.${n++}`, "x".repeat(3_000));
-      if (n % 50 === 0) await wait(1);
+    try {
+      expect(Number(sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(0);
+      while ((logPages(file)?.pages ?? 0) < 400) {
+        note.run(`test.grow.${n++}`, "x".repeat(3_000));
+        if (n % 50 === 0) await wait(1);
+      }
+      // Said, and copied by the worker; being long, cut back to nothing while the server's writes were held back.
+      for (let tries = 0; (logPages(file)?.pages ?? 0) >= 300 && tries < 500; tries += 1) await wait(10);
+      expect(checkpointerState(sqlite)).toMatchObject({ warnings: 1 });
+      expect(checkpointerState(sqlite)!.holds).toBeGreaterThan(0);
+      // Cut back, not left at the 400 pages it held for the server's next write to cut back.
+      expect(fs.statSync(`${file}-wal`).size).toBeLessThan(100 * 4_096);
+      note.run(`test.grow.${n++}`, "x");
+      expect(logPages(file)!.pages).toBeLessThan(100);
+    } finally {
+      watching.stop();
     }
-    await wait(50);
-    expect(checkpointerState(sqlite)).toMatchObject({ fallback: "growing" });
-    expect(Number(sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(1000);
-    // SQLite's own copies it once it holds 1,000 pages; the next write uses it from its start.
-    while ((logPages(file)?.pages ?? 0) >= 300) {
-      note.run(`test.grow.${n++}`, "x".repeat(3_000));
-      if (n % 50 === 0) await wait(1);
-    }
-    await wait(50);
-    expect(checkpointerState(sqlite)).toMatchObject({ fallback: null });
-    expect(Number(sqlite.pragma("wal_autocheckpoint", { simple: true }))).toBe(0);
+    expect(watching.asked).toEqual([]);
+    expect([...watching.autocheckpoint]).toEqual([0]);
   }, 60_000);
 });

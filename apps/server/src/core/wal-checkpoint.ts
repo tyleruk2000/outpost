@@ -21,9 +21,23 @@
  * The log is used again from its start (it does not grow) only by the first write after a checkpoint that copied all
  * of it. A write made while a worker copied (a job's progress, say) meant the copy was never all of it, and on the Pi
  * the log grew to 2.6 GB while England's places were read in (outpost-g1h3). The worker therefore copies again, at
- * once, what was written while it copied, until nothing more was. Should the log still grow past `hardFrames`, or
- * the worker fail three times running, SQLite's own checkpoint is let make it on the server's connection until the
- * log is used from its start again (or a worker succeeds): a log that grows without end is worse than a pause.
+ * once, what was written while it copied, until nothing more was.
+ *
+ * On the Pi that was not enough: each copy took seconds (the sync after it waits for the card), a job's progress is
+ * written every half second and the duplicate check wrote its marks between, so every pass found more than the last
+ * and the log was only ever all copied at moments a write had already followed. It was never used from its start
+ * again during a 44-minute duplicate check, and stood at 39,828 pages when removal began (outpost-g1h3). So when four
+ * passes do not catch up, the worker asks the server's thread to hold back its own writes (`writesHeldBack`): the
+ * request is taken between two turns of the event loop, when no write of this thread is under way; long work then
+ * waits in `betweenWrites`, a job's progress and a download's figures are kept to be written after; and the worker
+ * copies the rest with nothing new coming, and lets them go on. That takes no lock a writer needs, so a write made
+ * all the same (a person's, say) is never kept waiting: the copy merely does not catch up, and is tried again. A log
+ * longer than `journal_size_limit` is cut back to nothing then (TRUNCATE), which copies nothing more and holds the
+ * write lock only for that, rather than left for the server's next write to cut back itself.
+ *
+ * Should the log still grow past `hardFrames`, the warning says so and a copy is made at once, as above. SQLite's own
+ * checkpoint is never let make it on the server's connection again: as removal began on the Pi it did, and held the
+ * server's thread 50 s syncing 155 MB into the database. A worker that keeps failing is said once, and tried again.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -32,12 +46,13 @@ import type Database from "better-sqlite3";
 import { yieldToEventLoop } from "./event-loop.ts";
 import { workerUrl } from "./paths.ts";
 import { endWhenLoaded, SQLITE_LOADED } from "./sqlite-worker.ts";
+import { HOLD } from "./wal-hold.ts";
 
 /** How the checkpointer decides; changed only by tests, before the server starts. */
 export const checkpointTuning = {
   /** Pages in the log not yet copied that start a copy: 16 MiB of 4 KiB pages, a quarter of `journal_size_limit`. */
   frames: 4_096,
-  /** Pages in the log, copied or not, past which it is taken not to be used from its start again (see above). */
+  /** Pages in the log, copied or not, past which it is taken not to be used from its start again: said, and copied at once. */
   hardFrames: 32_768,
   /** A remainder smaller than `frames` is copied once the log has not changed for this long. */
   quietMs: 10_000,
@@ -48,13 +63,21 @@ export const checkpointTuning = {
   /** The pause, as a share of that wait, and at most. */
   paceShare: 0.5,
   paceMaxMs: 2_000,
+  /** How long the worker waits for the server to hold back its writes, and the longest they are held back. */
+  holdWaitMs: 5_000,
+  holdMaxMs: 120_000,
+  /** Pages from which a log all copied is cut back to nothing; 0 for `journal_size_limit`'s. */
+  truncateFrom: 0,
+  /** For tests: how long each copy takes beyond its own work, as the sync after it does on a Raspberry Pi's card. */
+  passDelayMs: 0,
 };
 
-/** SQLite's own default, put back on the server's connection when a worker cannot make the checkpoint. */
-const SQLITE_AUTOCHECKPOINT = 1_000;
-const FAILURES_BEFORE_FALLBACK = 3;
+const FAILURES_BEFORE_WARNING = 3;
 
-type Outcome = { log: number; checkpointed: number; passes: number } | { error: string } | null;
+type Outcome =
+  | { log: number; checkpointed: number; passes: number; whole: boolean; held: boolean; truncated: boolean }
+  | { error: string }
+  | null;
 let last: Outcome = null;
 /** What the last checkpoint made in a worker did: pages in the log and pages copied, or why it was not made. For tests and measurement. */
 export const workerCheckpoints = {
@@ -71,13 +94,17 @@ interface Checkpointer {
   next: Promise<void> | null;
   stopped: boolean;
   failures: number;
-  /** SQLite's own checkpoint is on again for now (see above), and why. */
-  fallback: "failing" | "growing" | null;
-  /** The log's pages when it was found growing: fewer later means it has been used from its start again. */
-  grownTo: number;
+  /** The log is past `hardFrames`, and this has been said; or the worker has failed that often, and this has been said. */
+  warnedLong: boolean;
+  warnedFailing: boolean;
   pending: number;
   pendingSince: number;
   made: number;
+  /** How many times the server's writes were held back for a copy to finish, and how many warnings were given. */
+  holds: number;
+  warnings: number;
+  /** A log this long or longer is cut back to nothing once copied: `journal_size_limit`, in pages. */
+  truncateFrom: number;
   /**
    * Until when no copy is started for the log's size: the last could not copy all of it (a reader still needs what is
    * left, or the worker failed), and another at once would do no better.
@@ -86,6 +113,24 @@ interface Checkpointer {
   warn: (message: string) => void;
 }
 const checkpointers = new WeakMap<Database.Database, Checkpointer>();
+
+/** The server's own writes held back while a worker copies the last of the log, and what waits for them to go on. */
+let holding = 0;
+let resume: Array<() => void> = [];
+
+/**
+ * Whether the server's writes are held back now, for a moment, while a worker copies the last of the log. What can
+ * wait (a job's progress, a download's figures) is kept for later rather than written; long work waits in
+ * `betweenWrites`. A write made all the same is never refused nor kept waiting: it only means the copy may not finish.
+ */
+export function writesHeldBack(): boolean {
+  return holding > 0;
+}
+
+/** Resolves once the server's writes are no longer held back (at once when they are not). */
+export function whenWritesGoOn(): Promise<void> {
+  return holding === 0 ? Promise.resolve() : new Promise((resolve) => resume.push(resolve));
+}
 
 /**
  * The log's pages, and those not yet copied into the database, from the wal-index header (https://sqlite.org/walformat.html:
@@ -120,6 +165,8 @@ export function startCheckpointer(
   if (file === ":memory:" || checkpointers.has(sqlite)) return async () => {};
   if (String(sqlite.pragma("journal_mode", { simple: true })) !== "wal" || logPages(file) === null) return async () => {};
   sqlite.pragma("wal_autocheckpoint = 0");
+  const limit = Number(sqlite.pragma("journal_size_limit", { simple: true }));
+  const pageSize = Number(sqlite.pragma("page_size", { simple: true })) || 4_096;
   const checkpointer: Checkpointer = {
     sqlite,
     file,
@@ -128,11 +175,14 @@ export function startCheckpointer(
     next: null,
     stopped: false,
     failures: 0,
-    fallback: null,
-    grownTo: 0,
+    warnedLong: false,
+    warnedFailing: false,
     pending: 0,
     pendingSince: Date.now(),
     made: 0,
+    holds: 0,
+    warnings: 0,
+    truncateFrom: limit >= 0 ? Math.max(1, Math.ceil(limit / pageSize)) : 2 ** 31 - 1,
     heldOffUntil: 0,
     warn,
   };
@@ -147,10 +197,10 @@ export function startCheckpointer(
   };
 }
 
-/** For tests: whether the server's connection has its checkpoints made apart, how many have been made, and whether SQLite's own is on again. */
-export function checkpointerState(sqlite: Database.Database): { made: number; fallback: string | null } | null {
+/** For tests: whether the server's connection has its checkpoints made apart; how many were made, held its writes back, or were warned of. */
+export function checkpointerState(sqlite: Database.Database): { made: number; holds: number; warnings: number } | null {
   const checkpointer = checkpointers.get(sqlite);
-  return checkpointer ? { made: checkpointer.made, fallback: checkpointer.fallback } : null;
+  return checkpointer ? { made: checkpointer.made, holds: checkpointer.holds, warnings: checkpointer.warnings } : null;
 }
 
 function tick(checkpointer: Checkpointer): void {
@@ -162,24 +212,24 @@ function tick(checkpointer: Checkpointer): void {
     checkpointer.pending = log.pending;
     checkpointer.pendingSince = now;
   }
-  const { sqlite } = checkpointer;
-  if (checkpointer.fallback === "growing" && log.pages < checkpointer.grownTo && sqlite.open) {
-    // Used from its start again: the worker makes the checkpoints once more.
-    sqlite.pragma("wal_autocheckpoint = 0");
-    checkpointer.fallback = null;
-  } else if (checkpointer.fallback === null && log.pages >= checkpointTuning.hardFrames && sqlite.open) {
+  // Grown long all the same (written to by what does not stop at `betweenWrites`, or a reader long in the way): said
+  // once, and copied now whatever held copies off. Still by the worker, the server's writes held back for its last
+  // part: SQLite's own checkpoint, let make it on this thread, held the server's thread 50 s on a Raspberry Pi as a
+  // set of places began to be removed, syncing 155 MB into the database (outpost-g1h3).
+  const long = log.pages >= checkpointTuning.hardFrames;
+  if (long && !checkpointer.warnedLong) {
+    checkpointer.warnedLong = true;
+    checkpointer.warnings += 1;
     checkpointer.warn(
-      `The database's write-ahead log holds ${log.pages} pages and is not being used from its start again; SQLite's own checkpoint makes the next copy.`,
+      `The database's write-ahead log holds ${log.pages} pages and has not been used from its start again; a worker copies it, the server's own writes held back for the last of it.`,
     );
-    sqlite.pragma(`wal_autocheckpoint = ${SQLITE_AUTOCHECKPOINT}`);
-    checkpointer.fallback = "growing";
-    checkpointer.grownTo = log.pages;
-  }
+  } else if (!long) checkpointer.warnedLong = false;
   const quiet = log.pending > 0 && now - checkpointer.pendingSince >= checkpointTuning.quietMs;
-  if (quiet || (log.pending >= checkpointTuning.frames && now >= checkpointer.heldOffUntil)) {
+  const due = log.pending >= checkpointTuning.frames && now >= checkpointer.heldOffUntil;
+  if (quiet || due || (long && !checkpointer.running)) {
     // Not again for a quiet log until it has been quiet as long once more.
     checkpointer.pendingSince = now;
-    void checkpointNow(sqlite);
+    void checkpointNow(checkpointer.sqlite);
   }
 }
 
@@ -205,23 +255,22 @@ export function checkpointNow(sqlite: Database.Database): Promise<void> {
 function run(checkpointer: Checkpointer): Promise<void> {
   const made = (async () => {
     try {
-      last = await checkpointInWorker(checkpointer.file);
-      checkpointer.heldOffUntil = last.checkpointed < last.log ? Date.now() + checkpointTuning.quietMs : 0;
+      const outcome = await checkpointInWorker(checkpointer);
+      last = outcome;
+      // So much left that a reader must still need it (not one caught reading for a moment): not again by size for a
+      // while, as another at once would do no better. Otherwise again as soon as the log is long enough once more.
+      checkpointer.heldOffUntil = outcome.log - outcome.checkpointed >= checkpointTuning.frames ? Date.now() + checkpointTuning.quietMs : 0;
       checkpointer.failures = 0;
-      if (checkpointer.fallback === "failing" && checkpointer.sqlite.open) {
-        checkpointer.sqlite.pragma("wal_autocheckpoint = 0");
-        checkpointer.fallback = null;
-      }
+      checkpointer.warnedFailing = false;
     } catch (error) {
       last = { error: error instanceof Error ? error.message : String(error) };
       checkpointer.failures += 1;
       checkpointer.heldOffUntil = Date.now() + checkpointTuning.quietMs;
-      if (checkpointer.failures >= FAILURES_BEFORE_FALLBACK && checkpointer.fallback === null && checkpointer.sqlite.open) {
-        checkpointer.warn(
-          `The database's log could not be copied in a worker (${last.error}); SQLite's own checkpoint makes the copies for now.`,
-        );
-        checkpointer.sqlite.pragma(`wal_autocheckpoint = ${SQLITE_AUTOCHECKPOINT}`);
-        checkpointer.fallback = "failing";
+      if (checkpointer.failures >= FAILURES_BEFORE_WARNING && !checkpointer.warnedFailing) {
+        // Still never made on the server's thread: the log grows until a worker can copy it, which the warning says.
+        checkpointer.warnedFailing = true;
+        checkpointer.warnings += 1;
+        checkpointer.warn(`The database's log could not be copied in a worker (${last.error}); it is tried again every few seconds.`);
       }
     } finally {
       checkpointer.made += 1;
@@ -254,6 +303,11 @@ const paceFor = (ms: number) =>
  */
 export async function betweenWrites(sqlite: Database.Database, waitedMs = 0): Promise<void> {
   let pause = paceFor(waitedMs);
+  if (holding > 0) {
+    const started = performance.now();
+    await whenWritesGoOn();
+    pause = Math.max(pause, paceFor(performance.now() - started));
+  }
   const checkpointer = checkpointers.get(sqlite);
   if (
     checkpointer &&
@@ -269,10 +323,42 @@ export async function betweenWrites(sqlite: Database.Database, waitedMs = 0): Pr
   else await yieldToEventLoop();
 }
 
-function checkpointInWorker(file: string): Promise<{ log: number; checkpointed: number; passes: number }> {
+type WorkerAnswer =
+  | { ok: true; log: number; checkpointed: number; passes: number; whole: boolean; held: boolean; truncated: boolean }
+  | { ok: false; message: string }
+  | { hold: true }
+  | typeof SQLITE_LOADED;
+
+function checkpointInWorker(
+  checkpointer: Checkpointer,
+): Promise<{ log: number; checkpointed: number; passes: number; whole: boolean; held: boolean; truncated: boolean }> {
+  const { file } = checkpointer;
+  const hold = new Int32Array(new SharedArrayBuffer(4));
+  let holdTimer: NodeJS.Timeout | undefined;
+  let holds = false;
+  /** The server's writes go on: the worker is told, and what waited for them goes on in turn. */
+  const release = () => {
+    clearTimeout(holdTimer);
+    Atomics.store(hold, 0, HOLD.released);
+    Atomics.notify(hold, 0);
+    if (!holds) return;
+    holds = false;
+    holding -= 1;
+    if (holding === 0) {
+      const waiting = resume;
+      resume = [];
+      for (const go of waiting) go();
+    }
+  };
   return new Promise((resolve, reject) => {
     const worker = new Worker(workerUrl(new URL("./wal-checkpoint.worker.ts", import.meta.url), "wal-checkpoint"), {
-      workerData: { file },
+      workerData: {
+        file,
+        hold,
+        holdWaitMs: checkpointTuning.holdWaitMs,
+        truncateFrom: checkpointTuning.truncateFrom || checkpointer.truncateFrom,
+        passDelayMs: checkpointTuning.passDelayMs,
+      },
     });
     // Never while better-sqlite3 loads in it, which would abort the server (sqlite-worker.ts).
     const end = endWhenLoaded(worker, file);
@@ -280,22 +366,37 @@ function checkpointInWorker(file: string): Promise<{ log: number; checkpointed: 
     const settle = (finish: () => void) => {
       if (settled) return;
       settled = true;
+      release();
       end();
       finish();
     };
-    worker.on(
-      "message",
-      (
-        message: { ok: true; log: number; checkpointed: number; passes: number } | { ok: false; message: string } | typeof SQLITE_LOADED,
-      ) => {
-        if (message === SQLITE_LOADED) return;
-        settle(() =>
-          message.ok
-            ? resolve({ log: message.log, checkpointed: message.checkpointed, passes: message.passes })
-            : reject(new Error(message.message)),
-        );
-      },
-    );
+    worker.on("message", (message: WorkerAnswer) => {
+      if (message === SQLITE_LOADED) return;
+      if ("hold" in message) {
+        // Handled between two turns of the event loop, so no write of this thread's is under way: from now on, until
+        // released, none of the long work's turns nor any progress is written. Only if the worker still asks.
+        if (settled || checkpointer.stopped || Atomics.compareExchange(hold, 0, HOLD.asked, HOLD.held) !== HOLD.asked) return;
+        holds = true;
+        holding += 1;
+        checkpointer.holds += 1;
+        Atomics.notify(hold, 0);
+        holdTimer = setTimeout(release, checkpointTuning.holdMaxMs);
+        holdTimer.unref();
+        return;
+      }
+      settle(() =>
+        message.ok
+          ? resolve({
+              log: message.log,
+              checkpointed: message.checkpointed,
+              passes: message.passes,
+              whole: message.whole,
+              held: message.held,
+              truncated: message.truncated,
+            })
+          : reject(new Error(message.message)),
+      );
+    });
     worker.once("error", (error) => settle(() => reject(error)));
     worker.once("exit", (code) => settle(() => reject(new Error(`The checkpoint worker stopped unexpectedly (${code}).`))));
   });

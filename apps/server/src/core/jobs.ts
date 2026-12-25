@@ -19,6 +19,7 @@ import type { EventBus } from "./events.ts";
 import { newId } from "./ids.ts";
 import type { RequestOrigin } from "./local.ts";
 import { HEAVY_JOB_TYPES, lowMemoryBytes, MEMORY_RECHECK_MS, type MemoryReading, memorySource } from "./memory.ts";
+import { writesHeldBack } from "./wal-checkpoint.ts";
 
 /** How a queued job waiting for memory begins its message; the message is cleared when it starts. */
 export const MEMORY_WAIT_PREFIX = "Waiting for memory: ";
@@ -1028,7 +1029,9 @@ export class JobQueue {
       progress: (update) => {
         if (ended) return;
         pending = { ...pending, ...update };
-        if (Date.now() - lastWrite >= PROGRESS_WRITE_INTERVAL_MS) flush();
+        // Kept, not written, while a worker copies the last of the database's log (core/wal-checkpoint.ts): written
+        // with the next once the server's writes go on. A job's end is written all the same.
+        if (Date.now() - lastWrite >= PROGRESS_WRITE_INTERVAL_MS && !writesHeldBack()) flush();
       },
       log: this.log.child({ job: job.id, type: job.type }),
     };
