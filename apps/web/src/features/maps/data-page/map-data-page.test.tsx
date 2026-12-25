@@ -2015,7 +2015,9 @@ describe("Keep a map", () => {
   const sized = (bytes: number) => ({
     estimateId: "e",
     provider: "osm-extract",
-    items: [{ key: "a", title: "a", layers: [], bytes, exact: true, basis: "", records: null, host: "download.geofabrik.de", replaces: null }],
+    items: [
+      { key: "a", title: "a", layers: [], bytes, exact: true, basis: "", records: null, host: "download.geofabrik.de", replaces: null },
+    ],
     totalBytes: bytes,
     databaseBytes: 0,
     notes: [],
@@ -2046,7 +2048,10 @@ describe("Keep a map", () => {
       "POST /api/reference/estimate": sized(4_900_000),
       "POST /api/maps/data/add": {
         status: 507,
-        error: { code: "insufficient_space", message: '"Internal storage" does not have enough free space for this: 4.90 MB would be needed.' },
+        error: {
+          code: "insufficient_space",
+          message: '"Internal storage" does not have enough free space for this: 4.90 MB would be needed.',
+        },
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=DE&kinds=roads");

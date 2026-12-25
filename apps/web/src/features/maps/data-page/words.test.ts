@@ -54,7 +54,7 @@ describe("the words of Map data", () => {
       kept: false,
     });
     expect(line).toMatch(/^Not kept: read and deleted .+ \(2\.29 GB\)$/);
-    expect(notKeptLine(null)).toBe("Not kept. Routes and nearby places are read from it.");
+    expect(notKeptLine(null)).toBe("Not kept.");
   });
 
   it("marks data over a year old, and nothing younger", () => {

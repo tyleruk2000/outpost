@@ -33,6 +33,7 @@ import { ImportDialog } from "@/features/layers/dataset-manager";
 import { useActiveJobs } from "@/lib/queries";
 import { plural } from "@/lib/utils";
 import { useMapOverview } from "../data";
+import { areaNameAt } from "../panels/offline";
 import { AddMapData, type AddStart, bundlesOfKinds, startOfPlace } from "./add-map-data";
 import { areaNameOf } from "./map-detail";
 import { type Holder, holdersOf } from "./nearby-kinds";
@@ -274,7 +275,7 @@ export default function MapDataPage() {
     if (params.get("add") || params.get("names")) {
       const area =
         bbox.length === 4 && bbox.every(Number.isFinite)
-          ? { name: (params.get("name") ?? "").trim() || "My area", bbox: bbox as Bbox }
+          ? { name: (params.get("name") ?? "").trim() || areaNameAt(bbox as Bbox), bbox: bbox as Bbox }
           : undefined;
       setAdding({
         ...(countries.length > 0 ? { countries } : {}),

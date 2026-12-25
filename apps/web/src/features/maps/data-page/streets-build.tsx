@@ -43,11 +43,15 @@ export function estimateLines(estimate: StreetsEstimate): string[] {
   ];
 }
 
-/** The cost line of the tick: built here, from the source file, which is downloaded first where not held. */
-export function walkCostLine(name: string, fileBytes: number | null, held: boolean): string {
-  if (held)
-    return "Built on this device from the kept source file: nothing to download. About an hour on a Raspberry Pi 5 for a large country.";
-  return `Needs ${name}'s source file${fileBytes ? `, ${formatBytes(fileBytes)}` : ""}: downloaded and kept first, then built on this device (about an hour on a Raspberry Pi 5 for a large country).`;
+/**
+ * The cost line of the tick: built here, from the source file, which is downloaded first where not held. `ticked`: the
+ * build's own figures for this place are said under the tick, so the rough time for a large country is not said beside
+ * them ("about an hour" over "This takes about 1 minute").
+ */
+export function walkCostLine(name: string, fileBytes: number | null, held: boolean, ticked = false): string {
+  const rough = ticked ? "" : " About an hour on a Raspberry Pi 5 for a large country.";
+  if (held) return `Built on this device from the kept source file: nothing to download.${rough}`;
+  return `Needs ${name}'s source file${fileBytes ? `, ${formatBytes(fileBytes)}` : ""}: downloaded and kept first, then built on this device.${rough}`;
 }
 
 /** Where a build works: Outpost's own disk, or another location to spare an SD card. */

@@ -358,11 +358,14 @@ browser, with routes and places, for when it cannot reach the server. See
 
 ## What is not included
 
-- **Routing on foot or by bicycle**, and live navigation of any kind. Planned road
-  directions (main roads, junctions and signs) are in [road-routes.md](road-routes.md).
+- **Live navigation** of any kind. Planned road directions (main roads, junctions and
+  signs) are in [road-routes.md](road-routes.md); walking and cycling routes need the
+  optional add-on, above.
 - **Surveyed contours**, crags, scree and spot heights.
 - **Recording in the background**: only while the screen is on and Outpost is in front.
-- **Radio coverage**: line of sight and range are geometry, not signal predictions.
+- **Measured radio coverage**: line of sight is geometry, and the radio range is an
+  estimate from published models, not yet checked against real contacts (see
+  [map-sun-and-radio.md](map-sun-and-radio.md#estimated-radio-range-from-a-point)).
 - **A place's time zone, moonrise and moonset.**
 
 ## If map labels are missing

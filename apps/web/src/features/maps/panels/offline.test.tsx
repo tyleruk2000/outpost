@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { viewBoxes } from "@/lib/map/geo";
 import { fakeServer, renderScreen } from "../../downloads/test-support";
 import type { MapEngine } from "../map/engine";
-import { OfflinePanel } from "./offline";
+import { addAreaLink, areaNameAt, OfflinePanel } from "./offline";
 
 const region = (over: Partial<InstalledRegion>): InstalledRegion => ({
   id: "r1",
@@ -62,5 +62,15 @@ describe("Offline maps for a view across the 180° meridian", () => {
   it("still adds a view on one side of it", () => {
     panel([177, -19, 179.5, -16], [region({})]);
     expect(screen.getByRole("button", { name: "Keep a map of this view" })).toBeEnabled();
+  });
+});
+
+describe("the name an area kept arrives with", () => {
+  it("says where it is, so that two are told apart, rather than each This view", () => {
+    expect(areaNameAt([-4.2, 52.8, -3.8, 53.1])).toBe("Area at 52.95° N, 4.00° W");
+    expect(areaNameAt([150, -34, 151.4, -33.6])).toBe("Area at 33.80° S, 150.70° E");
+    expect(addAreaLink([-4.2, 52.8, -3.8, 53.1])).toBe(
+      `/maps/data?add=1&bbox=-4.2,52.8,-3.8,53.1&name=${encodeURIComponent("Area at 52.95° N, 4.00° W")}`,
+    );
   });
 });

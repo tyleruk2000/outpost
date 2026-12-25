@@ -670,6 +670,11 @@ describe("walking and cycling in Keep a map", () => {
   it("says the source file is downloaded and kept first where none is held", () => {
     expect(walkCostLine("France", 4_900_000_000, false)).toMatch(/^Needs France's source file, 4\.9\d? GB: downloaded and kept first/);
     expect(walkCostLine("France", null, true)).toMatch(/from the kept source file: nothing to download/);
+    // Ticked, the build's own figures for the place follow: the rough time for a large country is not said beside them.
+    expect(walkCostLine("France", null, true)).toMatch(/About an hour on a Raspberry Pi 5 for a large country\.$/);
+    expect(walkCostLine("Monaco", 370, false, true)).toBe(
+      "Needs Monaco's source file, 370 bytes: downloaded and kept first, then built on this device.",
+    );
   });
 
   it("where the service is not installed, says it is an optional add-on and how to turn it on", async () => {

@@ -1318,7 +1318,7 @@ function Flow({
       return (
         <>
           {BUNDLE_DETAILS.walk}
-          <span className="block">{walkCostLine(title, fileBytes || null, walkHeld)}</span>
+          <span className="block">{walkCostLine(title, fileBytes || null, walkHeld, ticks.has("walk"))}</span>
         </>
       );
     if (bundle === "imagery" && first?.type === "world")

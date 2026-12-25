@@ -25,7 +25,17 @@ import { PanelHeading, PanelLoading } from "../ui";
 export type OfflineIntent = { type: "add"; presetId?: string; draw?: boolean } | { type: "imagery" } | null;
 
 /** Keep a map, on Offline maps, for an area of the map. */
-export function addAreaLink(bbox: Bbox, name = "This area"): string {
+/**
+ * The name an area kept or drawn arrives with, until the person gives one: where it is ("Area at 52.95° N, 4.00° W"),
+ * so that two are told apart on Offline maps, rather than each "This view" and "This view (terrain)".
+ */
+export function areaNameAt(bbox: Bbox): string {
+  const lat = (bbox[1] + bbox[3]) / 2;
+  const lon = (bbox[0] + bbox[2]) / 2;
+  return `Area at ${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? "E" : "W"}`;
+}
+
+export function addAreaLink(bbox: Bbox, name = areaNameAt(bbox)): string {
   const box = bbox.map((value) => Number(value.toFixed(5))).join(",");
   return `/maps/data?add=1&bbox=${box}&name=${encodeURIComponent(name)}`;
 }
@@ -278,7 +288,7 @@ export function OfflinePanel({
           <Button
             variant={nothingYet && !onKeep ? "primary" : "secondary"}
             disabled={!canAddView}
-            onClick={() => area && navigate(addAreaLink(area, "This view"))}
+            onClick={() => area && navigate(addAreaLink(area))}
           >
             <Scan /> Keep a map of this view
           </Button>

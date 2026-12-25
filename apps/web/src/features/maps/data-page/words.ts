@@ -138,7 +138,8 @@ export function stateLine(item: MapDataItem): string | null {
 /** The country file row when none is kept. */
 export function notKeptLine(lastRead: CountryFileRead | null): string {
   if (lastRead && !lastRead.kept) return `Not kept: read and deleted ${formatDate(lastRead.readAt)} (${formatBytes(lastRead.bytes)})`;
-  return "Not kept. Routes and nearby places are read from it.";
+  // What it is for is said under it ("Routes and nearby places are read from it"): not twice.
+  return "Not kept.";
 }
 
 // ── Age, updates and the older of two country files ──
