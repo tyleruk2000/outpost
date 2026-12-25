@@ -256,4 +256,20 @@ describe("the card of a place found", () => {
     await userEvent.click(screen.getByRole("button", { name: "Directions to here" }));
     expect(onRoadRoute).toHaveBeenCalledTimes(1);
   });
+
+  it("titled Position when found by its coordinates, which it then shows once, to copy (outpost-1f3k)", () => {
+    render(
+      <PinCard
+        title="53.08000, -4.06000"
+        detail="Coordinates · grid reference SH 6095 5435"
+        position={{ lat: 53.08, lon: -4.06 }}
+        format="decimal"
+        onSave={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Position" })).toBeInTheDocument();
+    expect(screen.getAllByText(/53\.08/)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /^Copy coordinates 53\.08/ })).toBeInTheDocument();
+  });
 });

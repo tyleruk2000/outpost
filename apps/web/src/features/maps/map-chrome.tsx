@@ -727,8 +727,11 @@ export function PinCard({
   onClose: () => void;
 }) {
   const coordinates = formatPosition(position.lat, position.lon, format).text;
+  // A pin with no name of its own (a position typed, a point pressed) is titled for what it is: its coordinates are
+  // on the copy line under it, and were otherwise said there and again as the title (outpost-1f3k).
+  const heading = /^[-\d.,\s]+$/.test(title) ? "Position" : title;
   return (
-    <MapCard title={<span className="font-title">{title}</span>} {...{ onClose, closeLabel, focusOnOpen, back }}>
+    <MapCard title={<span className="font-title">{heading}</span>} {...{ onClose, closeLabel, focusOnOpen, back }}>
       {detail ? <p className="text-small text-ink-muted">{detail}</p> : null}
       {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
       <div className="mt-2 mb-1 flex flex-wrap gap-2">
