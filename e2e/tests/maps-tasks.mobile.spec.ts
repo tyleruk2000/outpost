@@ -376,6 +376,9 @@ for (const setUp of SET_UPS) {
       const kept = taskSheet(page, "Task spec spring, renamed");
       await expect(kept.getByText(/^Moved \d+ m from where it was saved\./)).toBeVisible();
       await kept.getByRole("button", { name: "Undo move" }).tap();
+      // The message the cancelled move left ("… is in its form, not saved") is put away first, as before each step here:
+      // the mouse that dragged the map stays where it let go, and a message under it is held open as a hover holds it.
+      await hideMessages(page);
       await taskBar(page).getByRole("button", { name: "Stop changing “Task spec spring, renamed”" }).tap();
       await expect(taskBar(page)).toHaveCount(0);
 
