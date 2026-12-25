@@ -531,6 +531,36 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     expect(rangeData(far).features.filter((feature) => feature.properties.kind === "typical-label")).toHaveLength(1);
   });
 
+  it("says a share within 10 km is of the ground held when the terrain runs out sooner, so its parts never disagree (outpost-cpo8)", () => {
+    // In reach as far as the terrain goes, and the terrain held to 2 km all round: as a range read short of its terrain
+    // was answered, "all in reach within 10 km" beside "furthest 2 km".
+    const short = drawnRange(range("partial", { seen: () => true, unknownFrom: () => 2_050, reach: { radio: "vhf", level: () => 3 } }));
+    const reading = readRange(short, "repeater");
+    expect(reading.short).toMatch(
+      /^2 m handheld: all of the ground held within 10 km in reach, usually at least 2 km \(terrain runs out\), furthest 2 km \S+, terrain partial$/,
+    );
+    expect(reading.title).toBe(
+      "Within reach of a 2 m handheld: all of the ground held within 10 km (all at good or strong), all of the ground held within 25 km.",
+    );
+    const sight = readRange(range("partial", { seen: () => true, unknownFrom: () => 2_050 }));
+    expect(sight.short).toMatch(
+      /^All of the ground held within 10 km in sight, typical at least 2 km \(terrain runs out\), furthest 2 km /,
+    );
+    expect(sight.title).toBe("In sight: all of the ground held within 10 km, all of the ground held within 25 km.");
+
+    // Whatever the distance the terrain runs out at, a share said of all the ground within 10 km comes only with terrain
+    // held beyond 10 km on every bearing, and then "all" in reach within 10 km has the furthest at 10 km or more.
+    for (const cutAt of [1_000, 2_050, 5_500, 9_950, 10_050, 18_000, 30_000]) {
+      for (const reach of [undefined, { radio: "vhf" as const, level: () => 3 as const }]) {
+        const one = readRange(drawnRange(range("partial", { seen: () => true, unknownFrom: () => cutAt, ...(reach ? { reach } : {}) })));
+        const sharesAll = /(^|: )all (in sight|in reach) within 10 km/i.test(one.short);
+        const held = /held within 10 km/.test(one.short);
+        expect(held, `${cutAt} m: ${one.short}`).toBe(cutAt <= 10_000);
+        if (sharesAll) expect(Number(/furthest (\d+) km/.exec(one.short)?.[1]), `${cutAt} m: ${one.short}`).toBeGreaterThanOrEqual(10);
+      }
+    }
+  });
+
   it("in the why view, says what the reach says where the cross-section looks, never against the shading", () => {
     const answer = reached();
     // 3 km north: hidden from the aerial (in sight only to 900 m), but within good reach.

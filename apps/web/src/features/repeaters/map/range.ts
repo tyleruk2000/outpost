@@ -237,6 +237,32 @@ export function shareWithin(range: SightRange, meters: number): number | null {
   return range.shares.find((share) => share.withinMeters === meters)?.share ?? null;
 }
 
+/**
+ * Whether terrain is held out to `meters` on every bearing. A share within a distance is of the ground known there
+ * (`SightRange.shares`): where the terrain runs out sooner on some bearing it is a share of the ground held, not of all
+ * the ground within that distance, and is said so (`sharesWords`, `nearShareWords`). Otherwise "all in reach within 10 km" could stand
+ * beside "furthest 2 km", the terrain having run out at 2 km (outpost-cpo8).
+ */
+export function heldAllRound(range: SightRange, meters: number): boolean {
+  return range.bearings.every((bearing) => bearing.unknownFromMeters === null || bearing.unknownFromMeters > meters);
+}
+
+/** "held " where the terrain runs out within `meters` on some bearing (`heldAllRound`), for "of the ground held within". */
+const heldWord = (range: SightRange, meters: number) => (heldAllRound(range, meters) ? "" : "held ");
+
+/** The shares near and further out, for a title: "all of the ground within 10 km, 52% within 25 km". */
+function sharesWords(range: SightRange, near: string, mid: string, nearAfter = ""): string {
+  const midWords = heldAllRound(range, 25_000) ? `${mid} within 25 km` : `${mid} of the ground held within 25 km`;
+  return `${near} of the ground ${heldWord(range, 10_000)}within 10 km${nearAfter}, ${midWords}`;
+}
+
+/** The share near, for the short line: "all in reach within 10 km", or "all of the ground held within 10 km in reach". */
+function nearShareWords(range: SightRange, share: number, verb: "in sight" | "in reach"): string {
+  return heldAllRound(range, 10_000)
+    ? `${formatShare(share)} ${verb} within 10 km`
+    : `${formatShare(share)} of the ground held within 10 km ${verb}`;
+}
+
 /** The furthest ground in sight: how far, in which direction, and how wide the opening it is seen through. */
 export function furthestOf(range: SightRange): { meters: number; bearingDeg: number; widthDeg: number } | null {
   const { bearings } = range;
@@ -423,7 +449,7 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
   const title =
     near === null && mid === null
       ? "No terrain is held around here to say what is in sight."
-      : `In sight: ${said(near)} of the ground within 10 km, ${said(mid)} within 25 km.`;
+      : `In sight: ${sharesWords(range, said(near), said(mid))}.`;
   const far = furthestOf(range);
   const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
   const typical = typicalOf(range) ?? 0;
@@ -452,7 +478,7 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
       `On ${capped} ${capped === 1 ? "bearing" : "bearings"} ground is still in sight at ${max}, where the estimate stops looking.`,
     );
   const partial = range.coverage === "partial";
-  const nearWords = near === null ? null : `${formatShare(near)} in sight within 10 km`;
+  const nearWords = near === null ? null : nearShareWords(range, near, "in sight");
   const farWords = far
     ? `${atLeast ? `typical at least ${formatKm(typical)} (terrain runs out), ` : typical > 0 ? `typical ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
     : "nothing further in sight";
@@ -493,8 +519,8 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
     near === null && mid === null
       ? "No terrain is held around here to say what is within reach."
       : into
-        ? `A ${radio.name} should get into it from ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`
-        : `Within reach of a ${radio.name}: ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`;
+        ? `A ${radio.name} should get into it from ${sharesWords(range, said(near), said(mid), good)}.`
+        : `Within reach of a ${radio.name}: ${sharesWords(range, said(near), said(mid), good)}.`;
   const far = furthestOf(range);
   const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
   const typical = typicalOf(range) ?? 0;
@@ -526,7 +552,7 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   if (capped > 0)
     sentences.push(`On ${capped} ${capped === 1 ? "bearing" : "bearings"} ${reaches} at ${max}, where the estimate stops looking.`);
   const partial = range.coverage === "partial";
-  const nearWords = near === null ? null : `${formatShare(near)} in reach within 10 km`;
+  const nearWords = near === null ? null : nearShareWords(range, near, "in reach");
   const farWords = far
     ? `${atLeast ? `usually at least ${formatKm(typical)} (terrain runs out), ` : typical > 0 ? `usually ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
     : "nothing further in reach";
