@@ -499,6 +499,23 @@ describe("live events", () => {
     expect(collections).toHaveBeenCalledTimes(2);
   });
 
+  it("asks again whether an archive's files are in the library when the library's documents change (outpost-mkw0)", async () => {
+    const checked = vi.fn(async () => "files");
+    const listed = vi.fn(async () => "documents of the archive");
+    const books = vi.fn(async () => "books");
+    mountReads([
+      [["links", "archive", "c1", "guide.pdf"], checked],
+      [["kiwix", "documents", "c1", "list", ""], listed],
+      [["kiwix", "books"], books],
+    ]);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    act(() => FakeEventSource.all[0]!.emit("documents.changed"));
+    await act(() => vi.advanceTimersByTimeAsync(600));
+    expect(checked).toHaveBeenCalledTimes(2);
+    expect(listed).toHaveBeenCalledTimes(2);
+    expect(books).toHaveBeenCalledTimes(1);
+  });
+
   it("patches a running job's progress into the active list without fetching it, and fetches when its state changes", async () => {
     const job = (state: string, current: number) => ({ id: "j", state, progress: { current } });
     let served = [job("running", 1)];

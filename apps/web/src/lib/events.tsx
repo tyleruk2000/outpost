@@ -48,7 +48,8 @@ const invalidations: Record<ServerEventType, string[][]> = {
   "settings.changed": [["settings"], ["answers"], ["chat"]],
   // A conversation was added to, renamed or removed, here or on another device.
   "chat.changed": [["chat"]],
-  "documents.changed": [["documents"], ["search"], ["storage"], ["manage"]],
+  // Also which of an archive's or a page's files are in the library ("In your library"), and an archive's list of them.
+  "documents.changed": [["documents"], ["search"], ["storage"], ["manage"], ["links"], ["kiwix", "documents"]],
   // A save of a page's text alone says so, and then the tree of pages is not fetched again (see `onNoteSaved`).
   "notes.changed": [["notes"], ["search"]],
   // A passage was marked in a document, or its note changed (features/library/highlights).
