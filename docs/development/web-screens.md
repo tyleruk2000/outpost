@@ -294,7 +294,12 @@ secret (a one-time pad) gets none of these buttons.
 
 One component decides where things sit over the map (`features/maps/map-furniture.tsx`);
 a new tool uses its pieces. Wide screens: search top left, controls top right, the card
-in hand at the foot with the readout, scale and credits.
+in hand at the foot with the readout, scale and credits. The controls have a lane of their
+own down the right of the map; the search box, what is said under it (a notice, the grey
+line's key) and the cards share the other lane, and the readout and credits are under both,
+so nothing lies over a button at any size (`maps-desktop-review.spec.ts` presses each with
+every key showing). On a compact wide screen what is said under the search box takes at
+most two fifths of the column and scrolls beyond that, so Layers and Tools stay in sight.
 
 **On a phone, everything over the map is one column** from the top of the map to the top
 of the sheet:

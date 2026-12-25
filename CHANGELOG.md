@@ -294,6 +294,8 @@ entry below says so where it applies; in short:
   route, Save a place) has a bar and sheet of its own. **Back** closes the last thing
   opened rather than leaving Maps, and a place or route being changed is asked about
   before anything puts it away. Downloading an area is **Keep a map of…** everywhere.
+  On a wide screen the map's buttons have a lane of their own: no key, card or notice
+  lies over them at any size (the grey line's key covered Layers at 1024 by 768).
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,

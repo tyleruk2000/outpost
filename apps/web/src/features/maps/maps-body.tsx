@@ -291,12 +291,13 @@ export function MapsBody(props: MapsBodyProps) {
             )
           }
           notice={
-            // On a phone the grey line's legend is one of the things in the column, under the search box, so that
-            // nothing lies over it; on a wide screen it is laid over the map (below).
-            mapNotice || (!isDesktop && greyLine.legend) ? (
+            // The grey line's key is one of the things under the search box, on every screen: laid over the map at a
+            // fixed place, it covered the column of buttons on a narrow map, Layers among them, so it could not be
+            // switched off with a mouse, and it is remembered (outpost-oqir).
+            mapNotice || greyLine.legend ? (
               <>
                 {mapNotice}
-                {isDesktop ? null : greyLine.legend}
+                {greyLine.legend}
               </>
             ) : undefined
           }
@@ -313,8 +314,6 @@ export function MapsBody(props: MapsBodyProps) {
             />
           }
         />
-
-        {isDesktop ? greyLine.legend : null}
 
         {contextMenu && area.current ? (
           <ContextMenu

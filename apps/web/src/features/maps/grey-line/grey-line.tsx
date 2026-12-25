@@ -237,11 +237,7 @@ export function GreyLineLegend({
  * The grey line's state on the Maps screen: switched on or off, kept drawn for the moment
  * shown, and the legend to put over the map while it is on.
  */
-export function useGreyLine(
-  engine: MapEngine | null,
-  /** "over": laid over the map under the search box (a wide screen). "flow": one of the things in the phone's column, which places it. */
-  placed: "over" | "flow" = "over",
-): { on: boolean; setOn: (on: boolean) => void; legend: ReactNode } {
+export function useGreyLine(engine: MapEngine | null): { on: boolean; setOn: (on: boolean) => void; legend: ReactNode } {
   const [on, setOn] = useStoredFlag(KEY);
   const [chosen, setChosen] = useMapMoment();
   const now = useMinute(on && chosen === null);
@@ -258,7 +254,8 @@ export function useGreyLine(
       at={at}
       isNow={chosen === null}
       onChoose={setChosen}
-      className={placed === "flow" ? "w-full" : "absolute top-[4.25rem] left-3 z-10 w-[min(24rem,calc(100%-1.5rem))]"}
+      // One of the things under the search box (map-furniture.tsx places them), never laid over the map on its own.
+      className="w-full md:max-w-[24rem]"
     />
   ) : null;
   return { on, setOn, legend };

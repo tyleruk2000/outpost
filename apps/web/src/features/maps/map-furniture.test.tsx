@@ -220,14 +220,24 @@ describe("where things sit over the map", () => {
     expect(screen.queryByText("Credits")).not.toBeInTheDocument();
   });
 
-  it("on a wide screen keeps search and controls at the top and the card with the readout at the foot", () => {
-    const { container } = render(<MapFurniture phone={false} covered={false} {...parts} />);
+  it("on a wide screen gives the controls a lane of their own, the search box, notices and cards the other, the readout the foot", () => {
+    const { container } = render(
+      <MapFurniture phone={false} covered={false} {...parts} notice={<section aria-label="Grey line">The key</section>} />,
+    );
     expect(container.querySelector(".outpost-furniture")).toBeNull();
-    expect(screen.getByText("Tools").parentElement).toBe(screen.getByLabelText("Search the map").parentElement);
-    // The cards are in a block of their own above the readout, which shares out the height between the search box and the foot.
+    const tools = screen.getByText("Tools");
+    // The column of controls is beside the lane of everything else, never under it: a key or a card laid over the map at
+    // a place of its own covered Layers on a narrow map, and the grey line could not be switched off (outpost-oqir).
+    const lane = screen.getByLabelText("Search the map").parentElement?.parentElement;
+    expect(lane).toHaveClass("flex-1", "min-w-0");
+    expect(tools.parentElement).toBe(lane?.parentElement);
+    expect(lane).toContainElement(screen.getByRole("region", { name: "Grey line" }));
+    expect(lane).toContainElement(screen.getByRole("region", { name: "A card" }));
+    expect(lane).not.toContainElement(tools);
+    // The cards share out the height under the search box and what is said under it, each scrolling inside itself.
     const cards = screen.getByRole("region", { name: "A card" }).parentElement;
     expect(cards).toHaveClass("min-h-0", "shrink");
-    expect(screen.getByText("Credits").parentElement).toBe(cards?.parentElement);
-    expect(cards?.parentElement).toHaveClass("top-[4.25rem]", "bottom-2.5");
+    // The readout and the credits are under both lanes.
+    expect(screen.getByText("Credits").parentElement).toBe(lane?.parentElement?.parentElement);
   });
 });

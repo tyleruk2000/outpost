@@ -214,21 +214,27 @@ export function MapFurniture({
 
   if (!phone) {
     return (
-      <>
-        {/* It ends above the line of credits at the foot, so that the column of tools never runs over them or off the map. */}
-        {/* Over the cards below it, so that the search box's list of results is never under one. */}
-        <div className="pointer-events-none absolute inset-x-3 top-3 bottom-9 z-[11] flex items-start gap-2">
-          {search}
+      // Two lanes over the map and the foot under both. The column of buttons has the right-hand lane to itself, from
+      // the top of the map to the foot; the search box, what is said under it (a notice, the grey line's key) and the
+      // cards have the rest. Laid over the map each at a place of its own, a key or a card on a narrow map lay over the
+      // buttons, and Layers could not be pressed to put it away (outpost-oqir).
+      <div className="pointer-events-none absolute inset-x-3 top-3 bottom-2.5 z-10 flex flex-col gap-2">
+        <div className="flex min-h-0 flex-1 items-start gap-2">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 self-stretch">
+            {/* Over what is under it, so that the search box's list of results is never under a key or a card. */}
+            <div className="relative z-[1] flex min-w-0 shrink-0">{search}</div>
+            {notice ? (
+              <div className="scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto">{notice}</div>
+            ) : null}
+            {/* Two cards at once (a recording's and a tool's) share the height there is, and each scrolls inside itself. */}
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-2">
+              <div className="flex min-h-0 w-full shrink flex-col items-center justify-end gap-2 empty:hidden">{cards}</div>
+            </div>
+          </div>
           {tools}
         </div>
-        {notice ? <div className="absolute inset-x-3 top-[4.25rem] z-10 flex justify-center">{notice}</div> : null}
-        {/* Below the search box and above the foot: two cards at once (a recording's and a tool's) used to run up off the
-            top of the map, under the search box. Now they share the height there is, and each scrolls inside itself. */}
-        <div className="pointer-events-none absolute inset-x-3 top-[4.25rem] bottom-2.5 z-10 flex flex-col items-center justify-end gap-2">
-          <div className="flex min-h-0 w-full shrink flex-col items-center justify-end gap-2 empty:hidden">{cards}</div>
-          {footer}
-        </div>
-      </>
+        {footer}
+      </div>
     );
   }
 
@@ -261,7 +267,7 @@ export function MapFurniture({
           />
         )}
         {search}
-        {covered ? null : notice}
+        {covered || !notice ? null : <div className="outpost-furniture-notice grid gap-[8px]">{notice}</div>}
       </div>
       {covered ? null : docked ? (
         <>

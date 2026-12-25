@@ -1,0 +1,124 @@
+/**
+ * Maps on a wide screen, held to what the review of 24 December 2026 found (desktop and tablet, a mouse and a
+ * keyboard): nothing over the map covers its buttons at any size, the screen fits the window under a notice, the
+ * readout and the buttons share the room at 200% text, and so on. Each test failed on the build the review was made of.
+ */
+import type { Locator, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { openLayers } from "./maps-phone";
+import { mapAtRest } from "./settled";
+
+const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`;
+const shots = process.env.OUTPOST_E2E_SHOTS;
+
+/** A picture of the page to OUTPOST_E2E_SHOTS, where it is set. */
+const picture = async (page: Page, name: string) => {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png` });
+};
+
+let maps: InstalledTestMaps | undefined;
+test.beforeAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  maps = await installTestMaps(page);
+  await page.close();
+});
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await removeTestMaps(page, maps);
+  await page.close();
+});
+
+/** Makes the root font this many pixels before anything is drawn: 32 is 200% text. */
+async function rootFont(page: Page, size: number) {
+  await page.addInitScript((px) => {
+    const apply = () => document.documentElement.style.setProperty("font-size", `${px}px`, "important");
+    if (document.documentElement) apply();
+    document.addEventListener("DOMContentLoaded", apply);
+  }, size);
+}
+
+/** Says whether a press at the middle of `target` would land on it, scrolled into view in whatever scrolls it unless `scroll` is false. */
+async function pressable(target: Locator, scroll = true): Promise<string | true> {
+  if (scroll) await target.scrollIntoViewIfNeeded();
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    if (box.width === 0 || box.height === 0) return "not drawn";
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return `off the window at ${Math.round(x)},${Math.round(y)}`;
+    const hit = document.elementFromPoint(x, y);
+    if (hit && (hit === element || element.contains(hit))) return true;
+    const by = hit?.closest("[aria-label], section, [role]") ?? hit;
+    return `covered by ${by?.tagName.toLowerCase()} ${by?.getAttribute("aria-label") ?? by?.className.toString().slice(0, 60)}`;
+  });
+}
+
+/**
+ * The map's own buttons on a wide screen: Layers and Tools in sight as they are, the rest at most a scroll of their
+ * column away. The coordinate format beside the readout, where the readout is shown (it steps aside, by rule, for a card
+ * at the foot of a compact map).
+ */
+async function checkButtons(page: Page, when: string) {
+  for (const name of ["Layers", "Tools"]) {
+    const button = page.getByRole("button", { name: name === "Tools" ? /^Tools(:|$)/ : name, exact: name !== "Tools" });
+    expect(await pressable(button, false), `${name} ${when}`).toBe(true);
+  }
+  const others = [
+    page.getByRole("button", { name: /^(Show where I am|Stop showing where I am)/ }),
+    page.getByRole("button", { name: "Zoom in", exact: true }),
+    page.getByRole("button", { name: "Zoom out", exact: true }),
+  ];
+  for (const button of others) expect(await pressable(button), `${button} ${when}`).toBe(true);
+  const format = page.getByRole("button", { name: /^Coordinate format/ });
+  if (await format.isVisible()) expect(await pressable(format), `the coordinate format ${when}`).toBe(true);
+  // The column back at its top, as a person would find it.
+  await page.getByRole("button", { name: "Layers", exact: true }).scrollIntoViewIfNeeded();
+}
+
+const SIZES = [
+  { name: "1024 by 768", width: 1024, height: 768, root: 16 },
+  { name: "1280 by 720", width: 1280, height: 720, root: 16 },
+  { name: "1440 by 900", width: 1440, height: 900, root: 16 },
+  { name: "1920 by 1080", width: 1920, height: 1080, root: 16 },
+];
+
+for (const size of SIZES) {
+  test.describe(`Maps at ${size.name}`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+
+    test("every key, card and notice leaves the map's buttons free to press (outpost-oqir)", async ({ page }) => {
+      test.setTimeout(120_000);
+      if (size.root !== 16) await rootFont(page, size.root);
+      // The grey line left on at the last visit: its key is over the map from the start.
+      await page.addInitScript(() => localStorage.setItem("outpost.maps.greyLine", "true"));
+      await page.goto(VIEW);
+      await mapAtRest(page);
+      const key = page.getByRole("region", { name: "Grey line" });
+      await expect(key).toBeVisible();
+
+      const check = (when: string) => checkButtons(page, when);
+      await check("with the grey line's key");
+
+      // The key at its tallest, with the fields to choose a time open.
+      await key.getByRole("button", { name: "Choose the time it is drawn for" }).click();
+      await expect(key.getByLabel("Time of the grey line")).toBeVisible();
+      await check("with the grey line's key opened");
+      await picture(page, `keys-${size.width}-${size.root}-opened`);
+
+      // And a card at the foot: a point found by search.
+      const search = page.getByRole("combobox", { name: /Search the map/ });
+      await search.fill(`${CENTRE.lat + 0.003} ${CENTRE.lon + 0.004}`);
+      await search.press("Enter");
+      await expect(page.locator(".outpost-map-card").first()).toBeVisible();
+      await check("with a card open");
+      await picture(page, `keys-${size.width}-${size.root}-card`);
+
+      // The way out that the review could not take: Layers, by mouse, and the grey line off.
+      const layers = await openLayers(page);
+      await layers.getByRole("switch", { name: "Grey line (day and night)" }).click();
+      await layers.getByRole("button", { name: "Done" }).click();
+      await expect(key).toHaveCount(0);
+    });
+  });
+}

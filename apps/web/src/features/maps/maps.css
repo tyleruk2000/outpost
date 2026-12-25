@@ -242,6 +242,13 @@
 .outpost-furniture-cards {
   max-height: max(calc(60cqh - 1rem), min(100cqh, 6rem));
 }
+/* On a compact wide screen the column of named buttons is under what is said under the search box (a notice, the grey
+   line's key): that may take two fifths of the column and scrolls beyond it, so that Layers and Tools stay in sight
+   with the key at its tallest (outpost-oqir). */
+[data-compact] .outpost-furniture-notice {
+  max-height: 40cqh;
+  overflow-y: auto;
+}
 /* Giving way, first to last. How much there is room for is measured (map-furniture.tsx) and said in `data-room`:
    the coordinates of the centre and the scale go first, then the line of sun times under them. The coordinates
    are still in the Sun tab, and those of any point under a long press; the sun times are one touch away. */

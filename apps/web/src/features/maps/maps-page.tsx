@@ -149,7 +149,7 @@ export default function MapsPage() {
   const [locatorGrid, setLocatorGrid] = useLocatorGrid(engine);
   const [magneticLines, setMagneticLines] = useMagneticLines(engine);
   const [utmGridOn, setUtmGrid] = useUtmGrid(engine);
-  const greyLine = useGreyLine(engine, isDesktop ? "over" : "flow");
+  const greyLine = useGreyLine(engine);
   const satellite = useSatellite({ engine, imagery: sources.data?.imagery, onGetImagery: () => openOffline({ type: "imagery" }) });
   const sight = useSight({ engine, active: tool === "sight", markers: markers.data ?? [], start: sightStart });
 
