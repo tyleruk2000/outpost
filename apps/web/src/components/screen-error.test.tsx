@@ -47,3 +47,23 @@ describe("a screen that fails", () => {
     expect(isMissingPart(new TypeError("x is undefined"))).toBe(false);
   });
 });
+
+describe("the app failing outside any screen", () => {
+  it("says so in Outpost's words with a reload and a way home, not the router's bare error page", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { createMemoryRouter, RouterProvider } = await import("react-router");
+    const { RouteFailed } = await import("./screen-error");
+    const missing = (): never => {
+      throw new TypeError("Failed to fetch dynamically imported module: /assets/out-of-reach-app-NEW.js");
+    };
+    const router = createMemoryRouter([{ path: "*", Component: missing, errorElement: <RouteFailed /> }]);
+    render(<RouterProvider router={router} />);
+    expect(screen.getByRole("heading", { name: "This screen could not be loaded" })).toBeInTheDocument();
+    expect(screen.queryByText(/Unexpected Application Error/)).not.toBeInTheDocument();
+    const reload = vi.fn();
+    vi.spyOn(window, "location", "get").mockReturnValue({ ...window.location, reload });
+    await userEvent.click(screen.getByRole("button", { name: "Reload" }));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(screen.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/");
+  });
+});

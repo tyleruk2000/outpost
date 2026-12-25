@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { Toaster } from "sonner";
 import { App } from "./app";
+import { RouteFailed } from "./components/screen-error";
 import { TooltipProvider } from "./components/ui/misc";
 import { registerServiceWorker } from "./features/kept/register";
 import { ErrorAnnouncer } from "./lib/notify";
@@ -84,7 +85,8 @@ function ThemedToaster() {
 // A data router, so that a screen with changes not saved can ask before it is left (components/leave-guard.tsx).
 // It has one route that matches every address and draws the app, whose own <Routes> (app.tsx) choose the screen
 // exactly as they did under BrowserRouter: no route, lazy load or address changed.
-const router = createBrowserRouter([{ path: "*", element: <App /> }]);
+// A failure outside any screen (which has its own boundary in the shell) gets Outpost's words and a reload, not the router's own page.
+const router = createBrowserRouter([{ path: "*", element: <App />, errorElement: <RouteFailed /> }]);
 
 // Keeps the app itself on this device, so it opens when the server is out of reach (HTTPS and the packaged app only).
 registerServiceWorker();

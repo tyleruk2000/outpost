@@ -8,19 +8,14 @@
  */
 import { RefreshCw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode, useEffect, useRef } from "react";
-import { Link } from "react-router";
+import { Link, useRouteError } from "react-router";
 import { useServerConnection } from "@/lib/events";
+import { isMissingPart } from "@/lib/missing-part";
 import { useServerDown } from "./connection-notice";
 import { Page } from "./page";
 import { Button } from "./ui/button";
 
-/** Whether `error` is a part of the app that could not be fetched, rather than a fault in it. */
-export function isMissingPart(error: unknown): boolean {
-  const message = error instanceof Error ? `${error.name} ${error.message}` : String(error);
-  return /dynamically imported module|Importing a module script failed|error loading dynamically imported|ChunkLoadError|Unable to preload CSS/i.test(
-    message,
-  );
-}
+export { isMissingPart };
 
 export function ScreenFailed({ error }: { error: unknown }) {
   const missing = isMissingPart(error);
@@ -82,4 +77,18 @@ export class ScreenErrorBoundary extends Component<{ path: string; children: Rea
   override render() {
     return this.state.error === undefined ? this.props.children : <ScreenFailed error={this.state.error} />;
   }
+}
+
+/**
+ * The router's own last resort, for a failure outside any screen (the shell, or the kept app swapped in for
+ * it): the same words and ways out as a screen that failed, instead of the router's bare error page.
+ */
+export function RouteFailed() {
+  const error = useRouteError();
+  useEffect(() => console.error("The app failed while it was being shown", error), [error]);
+  return (
+    <div className="min-h-dvh bg-page">
+      <ScreenFailed error={error} />
+    </div>
+  );
 }

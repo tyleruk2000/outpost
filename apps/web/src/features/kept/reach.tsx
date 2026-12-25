@@ -10,11 +10,26 @@
  * the server answers. The switch to the kept copies happens on the next move to
  * another screen, and switches back by itself when the server answers again.
  */
-import { WifiOff } from "lucide-react";
-import { createContext, lazy, type ReactNode, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { RefreshCw, WifiOff } from "lucide-react";
+import {
+  Component,
+  createContext,
+  type ErrorInfo,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation } from "react-router";
 import { toast } from "sonner";
+import { Page } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { useServerConnection, useServerEvent } from "@/lib/events";
+import { isMissingPart } from "@/lib/missing-part";
 import { checkAreas } from "./area";
 import { DEVICE } from "./device";
 import { refreshKept } from "./keep";
@@ -23,7 +38,7 @@ import { sentWords } from "./outbox-list";
 import { canOpenOutOfReach, tellWorkerReach } from "./register";
 import { keepingSupported, listKept } from "./store";
 
-const OutOfReachApp = lazy(() => import("./out-of-reach-app"));
+const loadOutOfReachApp = () => import("./out-of-reach-app");
 
 /** How long a question to the server may go unanswered before it counts as out of reach. */
 export const PROBE_TIMEOUT_MS = 4_000;
@@ -46,12 +61,74 @@ export async function probeServer(): Promise<boolean> {
   }
 }
 
+/**
+ * Said when the kept app could not be opened. The usual cause: Outpost was updated, this page is the new
+ * version, and the copy of it kept on this device had not finished when the server went out of reach, so
+ * the page asks for files only the server has. A reload is served the copy that is kept, which opens.
+ */
+function OutOfReachFailed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  const missing = isMissingPart(error);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <div className="min-h-dvh bg-page">
+      <Page width="reading">
+        <h1 ref={heading} tabIndex={-1} className="font-title text-title text-ink focus:outline-none">
+          What is kept on this {DEVICE} could not be opened
+        </h1>
+        <p className="mt-2 max-w-[60ch] text-ink-muted">
+          {missing
+            ? `The server is out of reach, and this page is a newer version of Outpost than the one kept on this ${DEVICE}: it was updated, and the new version had not finished being kept. Reloading opens the copy kept on this ${DEVICE}.`
+            : `Something went wrong while it was being shown. Nothing kept on this ${DEVICE} is affected. Reloading opens the copy kept on this ${DEVICE}.`}
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            <RefreshCw /> Reload
+          </Button>
+          <Button onClick={onRetry}>Try again</Button>
+        </div>
+      </Page>
+    </div>
+  );
+}
+
+class OutOfReachBoundary extends Component<{ onRetry: () => void; children: ReactNode }, { error: unknown }> {
+  override state = { error: undefined as unknown };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    console.error("The kept app could not be opened", error, info.componentStack);
+  }
+
+  override render() {
+    if (this.state.error === undefined) return this.props.children;
+    return (
+      <OutOfReachFailed
+        error={this.state.error}
+        onRetry={() => {
+          this.setState({ error: undefined });
+          this.props.onRetry();
+        }}
+      />
+    );
+  }
+}
+
 /** The app as it is with the server out of reach. Loaded when needed; its files are kept with the app. */
 export function OutOfReach({ onReachable }: { onReachable: () => void }) {
+  // A failed load is remembered by `lazy`: trying again makes a new one, which asks for the files again.
+  const [attempt, setAttempt] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new attempt is what asks for a new load
+  const OutOfReachApp = useMemo(() => lazy(loadOutOfReachApp), [attempt]);
   return (
-    <Suspense fallback={null}>
-      <OutOfReachApp onReachable={onReachable} />
-    </Suspense>
+    <OutOfReachBoundary onRetry={() => setAttempt((count) => count + 1)}>
+      <Suspense fallback={null}>
+        <OutOfReachApp onReachable={onReachable} />
+      </Suspense>
+    </OutOfReachBoundary>
   );
 }
 

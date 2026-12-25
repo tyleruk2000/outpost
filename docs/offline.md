@@ -192,7 +192,10 @@ Copies are brought up to date whenever the phone has Outpost open within reach. 
 that is not running Outpost learns nothing, so **open Outpost on the phone once before
 you leave**. A copy of something deleted at home stays, marked "No longer on the
 server", until you remove it. Within reach, the phone always loads the app the server
-is serving; a new version replaces the kept one.
+is serving; a new version replaces the kept one. Keeping a new version takes a moment
+after it opens: if the server goes out of reach before that is done, the next screen
+says that what is kept could not be opened, and **Reload** opens the version kept on
+the phone.
 
 ### It needs HTTPS
 
