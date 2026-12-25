@@ -15,7 +15,7 @@ import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
 import { type MapFigure, mapFigureBlock } from "@/features/nuclear/print-figures";
-import { frameFor, pictureSize } from "@/features/nuclear/print-frames";
+import { acrossMeasure, frameFor, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { errorMessage } from "@/lib/api";
 import { FALLBACK_THEME } from "@/lib/map/palette";
@@ -23,7 +23,7 @@ import type { Frame } from "@/lib/map/scale";
 import { mercatorX, mercatorY } from "@/lib/map/scale";
 import { buildStyle } from "@/lib/map/style";
 import { PRINT_COLOURS as C, escapeSvg, PRINT_FONT, type PrintPaper, round, sheetItemsToSvg } from "@/lib/print-kit";
-import { measureOf } from "@/lib/print-kit/tokens";
+import { measureOf, PRINT_PAPERS } from "@/lib/print-kit/tokens";
 import { legLines, routeBounds } from "./words";
 
 /** What the map is drawn from: what is installed, as the Maps screen reads it. */
@@ -174,7 +174,9 @@ export async function routeOverviewMap(
 ): Promise<RouteMap> {
   const inner = measureOf(paper);
   const bbox = routeMapBbox(route);
-  const size = pictureSize(bbox, inner, MAX_HEIGHT);
+  // Across the measure, so a route running north and south is not a narrow strip with its scale under north; and on US
+  // Letter, shorter than A4, the map is that much lower, so the notice under it stays on the first page (outpost-x0q9).
+  const size = acrossMeasure(pictureSize(bbox, inner, MAX_HEIGHT - (PRINT_PAPERS.a4.height - PRINT_PAPERS[paper].height)), inner);
   const frame = frameFor(bbox, size.pixels);
   const attributions = input.sources?.attributions ?? [];
   const hasTiles = input.sources?.hasTiles ?? false;

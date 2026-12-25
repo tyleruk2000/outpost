@@ -370,10 +370,12 @@ points and end as waypoints, and each line of the directions as a route point na
 its instruction ("Turn left onto Church Street (B2450)"). The file carries the map credit
 and any warnings, such as a ferry.
 
-**Printable route card (PDF)** makes the card on this device, on A4 or US Letter: first an
-overview map of the whole route (your offline map where a place covers it, otherwise the
-plain map of coastlines and borders) with the main roads drawn bold, the via points and
-the crossing marked; then the directions in large type, each road's line bold with the
+**Printable route card (PDF)** makes the card on this device, on A4 or US Letter (chosen
+above the buttons): first an overview map of the whole route across the width of the page
+(your offline map where a place covers it, otherwise the plain map of coastlines and
+borders; a route running north and south shows more ground either side) with the main roads
+drawn bold, the via points and the crossing marked, and the notice that it was planned in
+advance on the same page; then the directions in large type, each road's line bold with the
 detail small under it, the distance and time in columns, the crossing in its own band, and
 a box to tick for each line. At the foot: planned in advance and not live, the day it was
 planned, check the signs and closures, and the OpenStreetMap credit. There are no maps of

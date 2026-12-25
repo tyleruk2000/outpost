@@ -931,12 +931,12 @@ describe("the whole book, pinned", () => {
   };
 
   it("a household with the answers as they start", () => {
-    expect(prints.start).toMatchInlineSnapshot(`"375022 9866eb878f9a1087d12fdb48fc5664ce71e4a75695005b6feb68af342bf6f276"`);
+    expect(prints.start).toMatchInlineSnapshot(`"375017 7da703932b2a3e6f6e3afa3d19e79ecca115cbd3d1944c67712683626c98d729"`);
   });
 
   it("every section, with two plans, a meeting point, hazards and an earlier book, on A4 and on US Letter", () => {
-    expect(prints.a4).toMatchInlineSnapshot(`"375471 56687da02c2fe807739b3dad7ce3a396a7737b72534c99570bfaa2c7c5bfaae0"`);
-    expect(prints.letter).toMatchInlineSnapshot(`"375750 f324742e16069fe1d52e119ae4d470cdb53411df2a881a00c781cff88c9a89fa"`);
+    expect(prints.a4).toMatchInlineSnapshot(`"375466 8988fbf29c66bbff2478de8576e94234ac47c83d3eef4701fef6ba744f6daadd"`);
+    expect(prints.letter).toMatchInlineSnapshot(`"375766 ab7b8ada839bb389a13485deb397c01127106ac4e9e64d8b974a11d35517f071"`);
   });
 
   it("a household that moves, with no position set, and one of several with no home", () => {

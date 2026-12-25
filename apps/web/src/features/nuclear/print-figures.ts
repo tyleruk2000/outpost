@@ -10,7 +10,7 @@
 import { EFFECTS_CAVEAT, type EffectFamily, type EffectsResult, roundDistance, type ScenarioLetter } from "@outpost/shared";
 import { type Frame, formatScale, scaleBars, scaleForZoom } from "@/lib/map/scale";
 import type { Block } from "@/lib/pdf/blocks";
-import { wrapText } from "@/lib/pdf/helvetica";
+import { textWidth, wrapText } from "@/lib/pdf/helvetica";
 import { bar, INK, MUTED, type Rgb, type SheetItem } from "@/lib/pdf/sheet";
 import { printHue } from "./document";
 import { destination, plumePolygon } from "./geometry";
@@ -102,11 +102,24 @@ export function mapCaptions(input: {
   return lines;
 }
 
+/** How far in from the frame's left edge the scale bars start: half the "0" centred on their first tick, and a little more. */
+const BAR_INSET = textWidth("0", 6) / 2 + 1;
+/** The ratio's size beside the bars, and the room kept between it and north. */
+const RATIO = 6.5;
+const NORTH_ROOM = 24;
+
 /** A picture of a map and what goes round it, as one block that is never split across pages. */
 export function mapFigureBlock(figure: MapFigure, innerWidth: number): Block {
-  const wrapped = figure.captions.map((caption) => wrapText(caption, CAPTION, innerWidth));
-  const lines = wrapped.reduce((sum, each) => sum + each.length, 0);
   const scale = scaleForZoom(figure.frame.zoom, figure.frame.center.lat);
+  const { metric, miles } = scaleBars(scale, Math.min(150, figure.width * 0.45));
+  const longest = Math.max(metric.length, miles.length);
+  const ratio = `${formatScale(scale)} along the middle of the map`;
+  const ratioAt = BAR_INSET + longest + 26;
+  // On a narrow picture the ratio beside the bars would run under north: it is said first under them instead.
+  const beside = ratioAt + textWidth(ratio, RATIO) <= figure.width - NORTH_ROOM;
+  const captions = beside ? figure.captions : [ratio, ...figure.captions];
+  const wrapped = captions.map((caption) => wrapText(caption, CAPTION, innerWidth));
+  const lines = wrapped.reduce((sum, each) => sum + each.length, 0);
   return {
     kind: "drawing",
     height: figure.height + FURNITURE + lines * CAPTION_LEADING + 2,
@@ -122,17 +135,9 @@ export function mapFigureBlock(figure: MapFigure, innerWidth: number): Block {
       }));
       items.push({ kind: "rect", x, y, width: figure.width, height: figure.height, stroke: INK, lineWidth: 0.6 });
       const top = y + figure.height + 5;
-      const { metric, miles } = scaleBars(scale, Math.min(150, figure.width * 0.45));
-      bar(items, metric, miles, x, top);
-      const longest = Math.max(metric.length, miles.length);
-      items.push({
-        kind: "text",
-        x: x + longest + 26,
-        y: top + 13,
-        text: `${formatScale(scale)} along the middle of the map`,
-        size: 6.5,
-        color: MUTED,
-      });
+      // In from the frame's edge, so the "0" centred on the first tick is whole where a drawing is cut at the frame.
+      bar(items, metric, miles, x + BAR_INSET, top);
+      if (beside) items.push({ kind: "text", x: x + ratioAt, y: top + 13, text: ratio, size: RATIO, color: MUTED });
       north(items, x + figure.width - 5, top);
       let baseline = top + FURNITURE - 2;
       wrapped.forEach((caption, index) => {

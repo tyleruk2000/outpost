@@ -132,6 +132,19 @@ export function pictureSize(bbox: Bbox, innerWidth: number, maxHeight: number): 
   return { width: pixels.width * PT_PER_MAP_PX, height: pixels.height * PT_PER_MAP_PX, pixels };
 }
 
+/**
+ * The picture across the whole measure, as tall as `size`. Ground spread north and south would otherwise make a narrow map
+ * in the middle of the page, with its scale and north crowded under it: it shows more ground to either side instead (the
+ * frame fits the ground in the height and centres it).
+ */
+export function acrossMeasure(size: PictureSize, inner: number): PictureSize {
+  const pixels = {
+    width: Math.max(MAP_PX_STEP, Math.floor(inner / PT_PER_MAP_PX / MAP_PX_STEP) * MAP_PX_STEP),
+    height: size.pixels.height,
+  };
+  return { width: pixels.width * PT_PER_MAP_PX, height: size.height, pixels };
+}
+
 /** The deepest zoom a page is drawn at: past it, the basemap only magnifies, and a ring of a few metres is better told in words. */
 export const DEEPEST_PRINT_ZOOM = 18;
 

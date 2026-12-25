@@ -14,7 +14,7 @@ import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
 import { GET_A_MAP, type MapFigure, mapFigureBlock } from "@/features/nuclear/print-figures";
-import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
+import { acrossMeasure, frameFor, pictureSize } from "@/features/nuclear/print-frames";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { errorMessage } from "@/lib/api";
 import { FALLBACK_THEME } from "@/lib/map/palette";
@@ -23,7 +23,7 @@ import { mercatorX, mercatorY } from "@/lib/map/scale";
 import { buildStyle } from "@/lib/map/style";
 import type { StyleSpecification } from "@/lib/map/style-types";
 import type { Block } from "@/lib/pdf/blocks";
-import { MAP_PX_STEP, PT_PER_MAP_PX } from "@/lib/pdf/paper";
+import { PT_PER_MAP_PX } from "@/lib/pdf/paper";
 import type { PdfPicture } from "@/lib/pdf/pdf";
 import { INK, type SheetItem } from "@/lib/pdf/sheet";
 import { measureOf } from "@/lib/print-kit/tokens";
@@ -48,19 +48,6 @@ export interface BinderMap {
 const LEAST_SPAN_DEGREES = 0.01;
 const MAX_HEIGHT = 420;
 const PRINT_DPI = 150;
-
-/**
- * The picture across the whole measure, as tall as the places need. Places spread north and
- * south would otherwise make a narrow map in the middle of the page: it shows more ground to
- * either side instead (the frame fits the places in the height and centres them).
- */
-function fullWidth(size: PictureSize, inner: number): PictureSize {
-  const pixels = {
-    width: Math.max(MAP_PX_STEP, Math.floor(inner / PT_PER_MAP_PX / MAP_PX_STEP) * MAP_PX_STEP),
-    height: size.pixels.height,
-  };
-  return { width: pixels.width * PT_PER_MAP_PX, height: size.height, pixels };
-}
 
 /** The ground the page shows: every place, with a margin, and never less than about two kilometres across. */
 export function placesBbox(places: readonly BinderPlace[]): Bbox {
@@ -148,7 +135,7 @@ export async function binderMap(
   if (places.length === 0) return null;
   const inner = measureOf(paper);
   const bbox = placesBbox(places);
-  const size = fullWidth(pictureSize(bbox, inner, MAX_HEIGHT), inner);
+  const size = acrossMeasure(pictureSize(bbox, inner, MAX_HEIGHT), inner);
   const frame = frameFor(bbox, size.pixels as PixelSize);
   const attributions = input.sources?.attributions ?? [];
   const hasTiles = input.sources?.hasTiles ?? false;

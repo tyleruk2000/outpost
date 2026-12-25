@@ -1,8 +1,11 @@
 import { type Bbox, computeEffects, type EffectsInput, type EffectsResult } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { frameBox, mercatorX, mercatorY } from "@/lib/map/scale";
+import { textWidth } from "@/lib/pdf/helvetica";
+import type { SheetItem } from "@/lib/pdf/sheet";
 import { fitArea } from "./fallout";
 import { destination, plumePolygon } from "./geometry";
+import { mapFigureBlock } from "./print-figures";
 import {
   FIRST_FIT_RATE,
   frameFor,
@@ -179,5 +182,40 @@ describe("the frames of a scenario's PDF", () => {
       expect(size.pixels.width % 4).toBe(0);
       fits(box);
     }
+  });
+});
+
+describe("the scale and north under a map's picture", () => {
+  const block = (width: number) => {
+    const figure = {
+      part: "overview" as const,
+      width,
+      height: 300,
+      frame: { center: { lat: 51.3, lon: -0.3 }, zoom: 11 },
+      pieces: [],
+      captions: ["Coastlines and borders: Natural Earth."],
+    };
+    const drawn = mapFigureBlock(figure, A4_INNER);
+    if (drawn.kind !== "drawing") throw new Error("not a drawing");
+    return { height: drawn.height, items: drawn.draw(0, 0, A4_INNER) as SheetItem[] };
+  };
+  const ratioOf = (items: SheetItem[]) =>
+    items.find((item): item is Extract<SheetItem, { kind: "text" }> => item.kind === "text" && /along the middle of the map$/.test(item.text));
+
+  it("puts the ratio beside the bars where there is room, clear of north", () => {
+    const { items } = block(A4_INNER);
+    const ratio = ratioOf(items)!;
+    expect(ratio.y).toBeLessThan(300 + 30);
+    expect(ratio.x + textWidth(ratio.text, ratio.size)).toBeLessThan(A4_INNER - 20);
+  });
+
+  it("on a narrow picture says the ratio under the bars, not under north, and keeps the 0 of the bars inside the frame", () => {
+    const wide = block(A4_INNER);
+    const { items, height } = block(A4_INNER / 3);
+    const ratio = ratioOf(items)!;
+    expect(ratio.x).toBe(0);
+    expect(ratio.y).toBeGreaterThan(300 + 30);
+    expect(height).toBeGreaterThan(wide.height);
+    for (const item of items) if (item.kind === "text" && item.text === "0") expect(item.x - textWidth("0", item.size) / 2).toBeGreaterThan(0);
   });
 });
