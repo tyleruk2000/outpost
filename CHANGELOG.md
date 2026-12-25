@@ -404,6 +404,10 @@ entry below says so where it applies; in short:
 - **Frequencies to listen to**: time signals, news, emergency broadcasts, weather,
   distress and calling channels, emergency nets and licence-free channels by kind and
   country, each with the page and date it was checked against. Nothing is fetched.
+- **Ships over UDP in Docker.** `compose.yaml` has a commented line that publishes the
+  port, and **Settings → Receivers** says, when Outpost runs in a container, that a ship
+  decoder on the same computer is to be read over TCP at `host.docker.internal`: Docker
+  hands on its datagrams from its own network's address, which Outpost ignores.
 - **Satellites, the night sky and celestial navigation.** A satellite's Wikipedia summary
   is fetched on **Look up**; the night sky's chart names the Moon, the planets and the
   bright stars; celestial navigation's plotting sheet draws a line of position.

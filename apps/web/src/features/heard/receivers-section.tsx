@@ -41,11 +41,14 @@ function ReceiverForm({
   initial,
   id,
   disabled,
+  inContainer,
   onDone,
 }: {
   initial: HeardReceiverInput;
   id?: string;
   disabled: boolean;
+  /** Outpost runs in a container: datagrams reach it only through a published port. */
+  inContainer: boolean;
   onDone: () => void;
 }) {
   const [value, setValue] = useState(initial);
@@ -140,6 +143,16 @@ function ReceiverForm({
           )}
         </Field>
       </div>
+      {udp && inContainer ? (
+        // Docker passes a datagram from another computer on with its own address, which is what Outpost checks; one from
+        // the same computer comes through Docker's proxy from the gateway of Outpost's network, and is ignored.
+        <Notice title="Outpost runs in a container">
+          Datagrams reach it only once Docker is told to publish the port for UDP: uncomment the line for ships over UDP under “ports” in
+          compose.yaml, with this port in it, and run docker compose up -d. From a decoder on another computer, give that computer's
+          address. A decoder on this same computer reaches Outpost from Docker's own network, not from an address of its own, so its
+          datagrams are ignored: choose “Outpost connects to it (TCP)” instead, with the address host.docker.internal.
+        </Notice>
+      ) : null}
       <div className="flex items-center gap-3">
         <Switch
           id={`${formId}-enabled`}
@@ -163,7 +176,7 @@ function ReceiverForm({
   );
 }
 
-function ReceiverRow({ receiver, disabled }: { receiver: HeardReceiver; disabled: boolean }) {
+function ReceiverRow({ receiver, disabled, inContainer }: { receiver: HeardReceiver; disabled: boolean; inContainer: boolean }) {
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const remove = useRemoveReceiver();
@@ -178,7 +191,7 @@ function ReceiverRow({ receiver, disabled }: { receiver: HeardReceiver; disabled
   if (editing)
     return (
       <li className="py-3">
-        <ReceiverForm id={receiver.id} initial={receiver} disabled={disabled} onDone={() => setEditing(false)} />
+        <ReceiverForm id={receiver.id} initial={receiver} disabled={disabled} inContainer={inContainer} onDone={() => setEditing(false)} />
       </li>
     );
   return (
@@ -290,7 +303,7 @@ export function ReceiversSettingsSection() {
           {data.receivers.length > 0 ? (
             <ul aria-label="Receivers" className="divide-y divide-border border-y border-border">
               {data.receivers.map((receiver) => (
-                <ReceiverRow key={receiver.id} receiver={receiver} disabled={disabled} />
+                <ReceiverRow key={receiver.id} receiver={receiver} disabled={disabled} inContainer={data.right.inContainer} />
               ))}
             </ul>
           ) : (
@@ -300,7 +313,12 @@ export function ReceiversSettingsSection() {
             </p>
           )}
           {adding ? (
-            <ReceiverForm initial={blank(adding)} disabled={disabled} onDone={() => setAdding(null)} />
+            <ReceiverForm
+              initial={blank(adding)}
+              disabled={disabled}
+              inContainer={data?.right.inContainer ?? false}
+              onDone={() => setAdding(null)}
+            />
           ) : (
             <div className="flex flex-wrap gap-2">
               {RECEIVER_KINDS.map((kind) => (

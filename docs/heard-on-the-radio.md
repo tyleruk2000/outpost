@@ -42,6 +42,16 @@ avoidance.
 In Docker, a decoder on the same Pi is at `host.docker.internal`. On a Mac or Windows,
 keep the computer awake and let the decoder through the firewall.
 
+**Ships over UDP in Docker.** Outpost reads datagrams only from the one address given, and
+`compose.yaml` publishes no UDP port until you uncomment its line for ships
+(`"10110:10110/udp"`, the port in Settings on both sides) and run `docker compose up -d`.
+On Linux, Docker passes on a datagram from another computer with that computer's own
+address, so a decoder elsewhere on the network works. One on the same computer reaches
+Outpost from the gateway of Docker's own network instead, and is counted as "from another
+address ignored": read that decoder over TCP at `host.docker.internal` (AIS-catcher's
+`-S 10110`, as the Pi's installer starts it). Docker Desktop on a Mac or Windows may not
+pass on the sender's address either. Not yet tried with a real decoder.
+
 **Decoders on the Pi.** `deploy/pi/install.sh --decoders` installs Dire Wolf and readsb,
 switched off (`--aprs-frequency=144.39M` sets the SDR's frequency; 144.80M by default).
 Dire Wolf, rtl-sdr, alsa-utils and usbutils come from apt. readsb is not in apt: unless it

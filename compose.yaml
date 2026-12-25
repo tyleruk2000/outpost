@@ -69,6 +69,12 @@ services:
       # to publish it. The number is the same inside and outside the container, so that
       # the addresses Settings shows are the ones to use. See docs/deployment.md.
       # - "${OUTPOST_BIND:-127.0.0.1}:${OUTPOST_HTTPS_PORT:-8443}:${OUTPOST_HTTPS_PORT:-8443}"
+      # Ships over UDP (Heard on the radio: a ship receiver set to "It sends to Outpost (UDP)").
+      # Uncomment to publish the port Outpost listens on, the same number inside and out. Only
+      # a decoder on another computer can use it: Docker passes on its address, which is the one
+      # Outpost checks. One on this computer arrives from Docker's own network and is ignored;
+      # read it over TCP at host.docker.internal instead. See docs/heard-on-the-radio.md.
+      # - "10110:10110/udp"
     volumes:
       - outpost-data:/data
       - outpost-library:/storage/internal
