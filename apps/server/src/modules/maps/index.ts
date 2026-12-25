@@ -7,6 +7,8 @@
  * GPX tracks. The browser draws the map with MapLibre against the endpoints here and
  * never needs the network.
  */
+
+import { Readable } from "node:stream";
 import {
   type DownloadResponse,
   MARKER_COLORS,
@@ -24,6 +26,7 @@ import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { goneSignal } from "../../core/request-gone.ts";
@@ -592,28 +595,38 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     return { markers: parsed.markers, trackIds };
   };
 
-  app.get("/api/maps/export.gpx", async (request, reply) => {
-    return sendGpx(reply, annotations.exportSelection(selectionQuery(request.query)));
-  });
-
-  /** KML and GeoJSON: written like GPX, and like it served as a download that never runs in Outpost's origin. */
-  function sendExport(reply: FastifyReply, file: { filename: string; contentType: string; body: string }) {
+  /**
+   * KML and GeoJSON, and GPX of more than one route: like GPX, served as a download that never runs in Outpost's
+   * origin. Sent as it is written, a route at a time, so that every long recording at once is never held whole.
+   */
+  function sendExport(reply: FastifyReply, file: { filename: string; contentType: string; pieces: Iterable<string> }) {
+    async function* written(): AsyncGenerator<string> {
+      for (const piece of file.pieces) {
+        yield piece;
+        // Each route's text is worked out in one go: other requests are answered between them.
+        await yieldToEventLoop();
+      }
+    }
     return reply
       .header("Content-Type", file.contentType)
       .header("Content-Disposition", contentDisposition("attachment", file.filename))
       .header("Content-Security-Policy", "sandbox; default-src 'none'")
       .header("X-Content-Type-Options", "nosniff")
-      .send(file.body);
+      .send(Readable.from(written()));
   }
   const exportFormat = z.enum(["kml", "geojson"]);
 
+  app.get("/api/maps/export.gpx", async (request, reply) => {
+    return sendExport(reply, annotations.exportFile("gpx", selectionQuery(request.query)));
+  });
+
   app.get<{ Params: { id: string; format: string } }>("/api/maps/tracks/:id/export.:format", async (request, reply) => {
     const format = exportFormat.parse(request.params.format);
-    return sendExport(reply, annotations.exportAs(format, { markers: false, trackIds: [request.params.id] }));
+    return sendExport(reply, annotations.exportFile(format, { markers: false, trackIds: [request.params.id] }));
   });
 
   app.get<{ Params: { format: string } }>("/api/maps/export.:format", async (request, reply) => {
-    return sendExport(reply, annotations.exportAs(exportFormat.parse(request.params.format), selectionQuery(request.query)));
+    return sendExport(reply, annotations.exportFile(exportFormat.parse(request.params.format), selectionQuery(request.query)));
   });
 
   app.get<IdParams>("/api/maps/tracks/:id", async (request) => {

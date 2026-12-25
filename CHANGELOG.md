@@ -239,7 +239,9 @@ entry below says so where it applies; in short:
 - **Your own places and routes.** Saved places with sixteen icons, routes with elevation
   profiles, measuring, markers, and GPX, KML and GeoJSON import and export; an export
   imported again gives back the same routes and places, with their names, descriptions,
-  colours, icons, favourites and waypoints, in any of the three. Coordinates include British
+  colours, icons, favourites and waypoints, in any of the three. An export of many long
+  recordings is sent a route at a time, so it does not run the server out of memory.
+  Coordinates include British
   National Grid and Maidenhead locators. A track can be recorded as you walk; it runs
   only while the screen is on, goes on when you leave Maps (closing the tab asks first),
   and holds back a fix that jumps further than 70 m/s could go until the next one

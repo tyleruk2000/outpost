@@ -341,6 +341,26 @@ describe("taking everything out", () => {
     }
   }, 300_000);
 
+  it("sends the map's own export of every place and route a route at a time, in the same small heap (outpost-s8rx)", () => {
+    const dir = tempDir("outpost-export-heap-");
+    try {
+      const nodeOptions = (process.env.NODE_OPTIONS ?? "")
+        .split(/\s+/)
+        .filter((flag) => flag && !/^--max[-_]old[-_]space[-_]size/.test(flag))
+        .join(" ");
+      // Eight: joined into one string, the GPX of eight recordings at the most points does not fit in this heap.
+      const output = execFileSync(
+        process.execPath,
+        ["--max-old-space-size=256", path.join(import.meta.dirname, "fixtures/export-all/long-tracks.ts"), dir, "8", "routes"],
+        { env: { ...process.env, NODE_OPTIONS: nodeOptions }, encoding: "utf8", timeout: 240_000, maxBuffer: 16 * 1024 * 1024 },
+      );
+      const { sizes } = JSON.parse(output.trim().split("\n").at(-1)!) as { sizes: Record<string, number | string> };
+      for (const format of ["gpx", "kml", "geojson"]) expect(sizes[format]).toBeGreaterThan(8 * 1_000_000);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300_000);
+
   it("refuses a second export while one is under way, and a location that is not there", async () => {
     expect((await app.api("POST", "/api/export-all", { destination: { kind: "location", locationId: "nope" } })).status).toBe(404);
     expect((await app.api("POST", "/api/export-all", { destination: { kind: "elsewhere" } })).status).toBe(400);

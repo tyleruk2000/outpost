@@ -210,6 +210,14 @@ export interface AnnotationsService {
    * from the store as it is reached: joined, the same file. The whole export (`export-all`) writes these.
    */
   exportPieces(format: "gpx" | ExportFormat, selection: { markers: boolean; trackIds: string[] }): Iterable<string>;
+  /**
+   * The map's own download of the places and routes chosen: its name, its type and `exportPieces`. What is asked for
+   * is checked before this returns; the routes' lines are read only as the pieces are, so a download never holds them all.
+   */
+  exportFile(
+    format: "gpx" | ExportFormat,
+    selection: { markers: boolean; trackIds: string[] },
+  ): { filename: string; contentType: string; pieces: Iterable<string> };
   counts(): { markers: number; tracks: number };
 }
 
@@ -493,6 +501,31 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
       routes: heads.map((head) => head.mark),
       content: (index) => credited(trackRow(heads[index]!.id)),
       places: selection.markers ? markerWaypoints() : [],
+    };
+  }
+
+  /** The interface's `exportFile`, also behind its other exports. */
+  function exportFile(format: "gpx" | ExportFormat, selection: { markers: boolean; trackIds: string[] }) {
+    if (!selection.markers && selection.trackIds.length === 0) {
+      throw badRequest(
+        format === "gpx" ? "Choose what to export: markers, tracks or both." : "Choose what to export: places, routes or both.",
+      );
+    }
+    if (format === "gpx") {
+      const heads = routeHeads(selection.trackIds, "One of those tracks");
+      return {
+        filename: fileNameOf(heads.length === 1 && !selection.markers ? heads[0]!.mark.name : "outpost-map-export"),
+        contentType: "application/gpx+xml; charset=utf-8",
+        pieces: gpxPieces(selection, heads),
+      };
+    }
+    const bundle = exportBundle(selection);
+    const type = EXPORT_TYPES[format];
+    const single = bundle.routes.length === 1 && !selection.markers ? bundle.routes[0]! : null;
+    return {
+      filename: fileNameOf(single?.name ?? "outpost-map-export").replace(/\.gpx$/, `.${type.extension}`),
+      contentType: type.contentType,
+      pieces: type.write(bundle),
     };
   }
 
@@ -889,37 +922,20 @@ export function createAnnotationsService(ctx: AppContext, deps: { elevation: Ele
     },
 
     exportSelection(selection) {
-      if (!selection.markers && selection.trackIds.length === 0) {
-        throw badRequest("Choose what to export: markers, tracks or both.");
-      }
-      const heads = routeHeads(selection.trackIds, "One of those tracks");
-      return {
-        filename: fileNameOf(heads.length === 1 && !selection.markers ? heads[0]!.mark.name : "outpost-map-export"),
-        gpx: [...gpxPieces(selection, heads)].join(""),
-      };
+      const file = exportFile("gpx", selection);
+      return { filename: file.filename, gpx: [...file.pieces].join("") };
     },
 
     exportAs(format, selection) {
-      if (!selection.markers && selection.trackIds.length === 0) {
-        throw badRequest("Choose what to export: places, routes or both.");
-      }
-      const bundle = exportBundle(selection);
-      const type = EXPORT_TYPES[format];
-      const single = bundle.routes.length === 1 && !selection.markers ? bundle.routes[0]! : null;
-      return {
-        filename: fileNameOf(single?.name ?? "outpost-map-export").replace(/\.gpx$/, `.${type.extension}`),
-        contentType: type.contentType,
-        body: [...type.write(bundle)].join(""),
-      };
+      const file = exportFile(format, selection);
+      return { filename: file.filename, contentType: file.contentType, body: [...file.pieces].join("") };
     },
 
     exportPieces(format, selection) {
-      if (!selection.markers && selection.trackIds.length === 0) {
-        throw badRequest("Choose what to export: places, routes or both.");
-      }
-      if (format === "gpx") return gpxPieces(selection, routeHeads(selection.trackIds, "One of those tracks"));
-      return EXPORT_TYPES[format].write(exportBundle(selection));
+      return exportFile(format, selection).pieces;
     },
+
+    exportFile,
 
     counts() {
       return {
