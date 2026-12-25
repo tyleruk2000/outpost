@@ -111,6 +111,7 @@ test.describe("maps from the keyboard", () => {
     await search.fill("53.08, -4.06");
     await expect(page.getByRole("option").first()).toBeVisible();
     await search.press("Enter");
+    // A position's card is titled Position (outpost-1f3k), its coordinates on the line under the title.
     const card = page.getByRole("region", { name: "Position" });
     await expect(card).toBeFocused();
     await page.keyboard.press("Tab");
