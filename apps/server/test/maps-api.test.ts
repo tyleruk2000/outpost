@@ -860,6 +860,48 @@ describe("serving tiles", () => {
     ]);
   });
 
+  it("never follows a link swapped in at an archive's name to a file outside every storage location", async () => {
+    const collection = app.ctx.services.collections.list({ kind: "map" }).find((row) => row.title === "Detail")!;
+    const file = app.ctx.services.collections.absolutePath(collection.id);
+    // An archive somewhere else on this computer, and a link to it put where the detailed map was recorded.
+    const elsewhere = tempDir("outpost-elsewhere-");
+    try {
+      const outside = buildArchive({
+        tiles: labelledWorld("elsewhere", 6).filter((tile) => tileInBbox(REGION_BBOX, tile.z, tile.x, tile.y)),
+        bounds: REGION_BBOX,
+      });
+      fs.writeFileSync(path.join(elsewhere, "other.pmtiles"), outside.bytes);
+      fs.rmSync(file);
+      fs.symlinkSync(path.join(elsewhere, "other.pmtiles"), file);
+      const deep = await getRaw("/api/maps/tiles/6/34/20.mvt");
+      expect(deep.status).toBe(204);
+      // The overview still answers where it can.
+      expect((await getRaw("/api/maps/tiles/3/4/2.mvt")).body.equals(overview.tiles.get("3/4/2")!)).toBe(true);
+    } finally {
+      fs.rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
+  it("follows a link at an archive's name that stays inside the storage locations, and reads through what it opened", async () => {
+    const collection = app.ctx.services.collections.list({ kind: "map" }).find((row) => row.title === "Detail")!;
+    const file = app.ctx.services.collections.absolutePath(collection.id);
+    const kept = path.join(path.dirname(file), "kept", "detail.pmtiles");
+    fs.mkdirSync(path.dirname(kept), { recursive: true });
+    fs.renameSync(file, kept);
+    fs.symlinkSync(kept, file);
+    expect((await getRaw("/api/maps/tiles/6/34/20.mvt")).body.equals(detail.tiles.get("6/34/20")!)).toBe(true);
+    // Once open, a link put at the name afterwards changes nothing: the archive is read through its open.
+    const elsewhere = tempDir("outpost-elsewhere-");
+    try {
+      fs.writeFileSync(path.join(elsewhere, "other.pmtiles"), buildArchive({ tiles: labelledWorld("elsewhere", 6), bounds: WORLD }).bytes);
+      fs.rmSync(file);
+      fs.symlinkSync(path.join(elsewhere, "other.pmtiles"), file);
+      expect((await getRaw("/api/maps/tiles/6/34/21.mvt")).body.equals(detail.tiles.get("6/34/21")!)).toBe(true);
+    } finally {
+      fs.rmSync(elsewhere, { recursive: true, force: true });
+    }
+  });
+
   it("carries on with the other regions when one file has gone missing", async () => {
     const collection = app.ctx.services.collections.list({ kind: "map" }).find((row) => row.title === "Detail")!;
     fs.rmSync(app.ctx.services.collections.absolutePath(collection.id));

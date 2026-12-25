@@ -28,17 +28,39 @@ export class LocalArchive {
   private closed = false;
   private active = 0;
 
-  private constructor(filePath: string, handle: fs.promises.FileHandle, header: PmtilesHeader) {
+  /** Lets go of the file: the handle, and anything opened with it (`fromOpened`). */
+  private readonly letGo: () => Promise<void>;
+
+  private constructor(filePath: string, handle: fs.promises.FileHandle, header: PmtilesHeader, letGo: () => Promise<void>) {
     this.filePath = filePath;
     this.handle = handle;
     this.header = header;
+    this.letGo = letGo;
   }
 
   /** Opens an archive and checks its header. Throws `PmtilesError` if it is not one. */
   static async open(filePath: string): Promise<LocalArchive> {
     assertMayOpen(filePath);
     const handle = await fs.promises.open(filePath, "r");
+    return LocalArchive.fromOpened({ path: filePath, handle, close: () => handle.close() });
+  }
+
+  /**
+   * An archive read through a file already opened, and checked, by the caller: every read goes
+   * through `handle`, so a link put at the file's name afterwards is never followed. For an archive
+   * recorded in a storage location, open it with `storage.openFollowingLinks`, which refuses a link
+   * that leads out of every location (outpost-k5w1). `close` is called when the archive is closed,
+   * or at once when it is not one.
+   */
+  static async fromOpened(opened: {
+    path: string;
+    handle: fs.promises.FileHandle;
+    stat?: fs.Stats;
+    close(): Promise<void>;
+  }): Promise<LocalArchive> {
+    const { path: filePath, handle } = opened;
     try {
+      if (opened.stat && !opened.stat.isFile()) throw new PmtilesError("This is not a file, so it is not a PMTiles archive.");
       const bytes = Buffer.alloc(HEADER_BYTES);
       const { bytesRead } = await handle.read(bytes, 0, HEADER_BYTES, 0);
       const header = parseHeader(bytes.subarray(0, bytesRead));
@@ -52,9 +74,9 @@ export class LocalArchive {
       ) {
         throw new PmtilesError("This PMTiles archive is incomplete: it is shorter than its own index says.");
       }
-      return new LocalArchive(filePath, handle, header);
+      return new LocalArchive(filePath, handle, header, () => opened.close());
     } catch (error) {
-      await handle.close();
+      await opened.close();
       throw error;
     }
   }
@@ -117,7 +139,7 @@ export class LocalArchive {
       return await read();
     } finally {
       this.active -= 1;
-      if (this.closed && this.active === 0) await this.handle.close();
+      if (this.closed && this.active === 0) await this.letGo();
     }
   }
 
@@ -158,7 +180,7 @@ export class LocalArchive {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    if (this.active === 0) await this.handle.close();
+    if (this.active === 0) await this.letGo();
   }
 }
 

@@ -1067,11 +1067,14 @@ export function registerImagery(app: FastifyInstance, ctx: AppContext, deps: Ima
   async function archiveFor(row: CollectionRow): Promise<LocalArchive | null> {
     let pending = open.get(row.id);
     if (!pending) {
-      pending = LocalArchive.open(collections.absolutePath(row.id)).catch((error: unknown) => {
-        ctx.log.warn({ err: error, collection: row.id }, "imagery archive could not be opened");
-        setTimeout(() => open.delete(row.id), 5_000).unref();
-        return null;
-      });
+      // As the map's archives are (tile-server.ts): checked as opened, and read only through that open.
+      pending = (async () => LocalArchive.fromOpened(await ctx.services.storage.openFollowingLinks(row.locationId, row.relPath)))().catch(
+        (error: unknown) => {
+          ctx.log.warn({ err: error, collection: row.id }, "imagery archive could not be opened");
+          setTimeout(() => open.delete(row.id), 5_000).unref();
+          return null;
+        },
+      );
       open.set(row.id, pending);
       while (open.size > 16) {
         const oldest = open.keys().next().value;

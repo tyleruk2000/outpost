@@ -677,10 +677,13 @@ and given up after a few seconds ("… is not answering"), so a share that has s
 up only what asked. The same is done before a document's original on a share is read to be
 shown, downloaded, read for its text or OCR, or taken out in an export: a folder above it
 that someone with access to the share has swapped for a link into the rest of the computer
-is not read through. Not checked on a share, by choice: maps, terrain and reference
-archives (collections), which are read only as their own format (a tile, an article), never
-handed out as a file, and in the reference library's case opened by kiwix-serve itself;
-and looks that only ask whether a name is taken.
+is not read through. A map, terrain or satellite archive is opened once each time its tiles
+are first wanted, where that open really leads is checked to be inside a location or under
+the roots (on a share too), and its tiles are then read only through that open: a link put
+at its name later, or one leading out of every location, is never followed, and the map is
+drawn without it. Not checked on a share, by choice: reference archives (collections), which
+are read only as their own format (an article), never handed out as a file, and opened by
+kiwix-serve itself; and looks that only ask whether a name is taken.
 
 A storage location is never Outpost's data folder nor a folder that holds it, where its
 database, lock and secrets are: such a folder is refused when added (and nothing is made

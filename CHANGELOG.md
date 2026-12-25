@@ -747,7 +747,9 @@ For anyone who ran a build made before this release.
   location, on a drive or on a network share that leads out of every location is refused,
   and a file is added only if it is the one that was checked. On macOS two of these
   guards did not hold and now do; both needed someone able to write to the storage
-  location. Linux and the Docker image were not affected.
+  location. Linux and the Docker image were not affected. A map, terrain or satellite
+  archive is checked as it is opened for its tiles, on a share too, and read only through
+  that open, so a link swapped in at its name later is not followed.
 - **A storage location cannot be Outpost's data folder** or a folder that holds it.
 - **A model server must be on this computer or a private network** unless
   `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. From another device, an address on the

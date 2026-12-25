@@ -115,7 +115,9 @@ export function createTileServer(ctx: AppContext): TileServer {
     }
     const opening = (async () => {
       try {
-        return await LocalArchive.open(collections.absolutePath(row.id));
+        // Opened once, where a link at its name really leads checked as opened, and read through that open:
+        // a link swapped in at the name later, or leading out of every location, is never followed (outpost-k5w1).
+        return await LocalArchive.fromOpened(await storage.openFollowingLinks(row.locationId, row.relPath));
       } catch (error) {
         ctx.log.warn({ err: error, collection: row.id }, "map archive could not be opened");
         // Do not retry on every tile of the screen; look again when the list is refreshed.
