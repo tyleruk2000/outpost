@@ -524,10 +524,19 @@ test.describe("Offline maps", () => {
       await dialog.getByRole("button", { name: "Done" }).click();
 
       await expect(luxembourg.getByText("Over a year old")).toHaveCount(0, { timeout: 30_000 });
-      const maps = (
-        await api<{ collections: Array<{ kind: string; title: string; version: string }> }>(page, "GET", "/api/collections")
-      ).collections.filter((each) => each.kind === "map" && each.title === "Luxembourg");
-      expect(maps.map((each) => each.version)).toEqual(["20261122"]);
+      // The new map is recorded (and the row can say so) a moment before the old one and its file are removed: the list
+      // is asked until it holds the new one alone, not read once as the row changes.
+      await expect
+        .poll(
+          async () =>
+            (
+              await api<{ collections: Array<{ kind: string; title: string; version: string }> }>(page, "GET", "/api/collections")
+            ).collections
+              .filter((each) => each.kind === "map" && each.title === "Luxembourg")
+              .map((each) => each.version),
+          { timeout: 30_000 },
+        )
+        .toEqual(["20261122"]);
       expect(errors).toEqual([]);
       expect(sealed.external).toEqual([]);
     } finally {
