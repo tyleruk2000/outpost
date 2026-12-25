@@ -193,6 +193,18 @@ describe("Directions at the head of the wide panel", () => {
     await waitFor(() => expect(within(head()).getByRole("button", { name: "To: not chosen. Change" })).toHaveFocus());
   });
 
+  it("names its two buttons in the head by what they do: Start again, and End directions (outpost-ocam)", async () => {
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(head()).findByRole("heading", { name: /\d km/ });
+    const again = within(head()).getByRole("button", { name: "Start again" });
+    expect(again).toHaveTextContent("Start again");
+    expect(within(head()).getByRole("button", { name: "End directions" })).toBeInTheDocument();
+    expect(within(head()).queryByRole("button", { name: /Clear/ })).toBeNull();
+  });
+
   it("shows a step on the map from the list, and the whole route again with Whole route", async () => {
     serve();
     show();

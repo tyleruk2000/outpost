@@ -157,7 +157,7 @@ for (const setUp of SET_UPS) {
         await page.getByRole("button", { name: "Directions", exact: true }).tap();
         // The route is kept for the tab and comes back; its own Clear starts afresh, asking where to.
         await expect(page.getByRole("button", { name: /^To: Chamonix/ })).toBeVisible();
-        await sheet.getByRole("button", { name: "Clear the route" }).tap();
+        await sheet.getByRole("button", { name: "Start again" }).tap();
         const recent = picker.getByRole("region", { name: "Recent" });
         await expect(recent.getByRole("button", { name: /^Chamonix/ })).toBeVisible();
         // Listed there, not again with the saved places.

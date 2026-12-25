@@ -20,7 +20,7 @@ const openPlanner = async (page: Page, ends: { from: string; to: string }, at = 
   await panel.getByRole("button", { name: "To: not chosen. Change" }).click();
   // A route planned earlier in this tab comes back as it was left (directions/kept.ts): its own Clear starts afresh.
   if (!(await page.getByRole("dialog", { name: "Where to?" }).isVisible()))
-    await panel.getByRole("button", { name: "Clear the route" }).click();
+    await panel.getByRole("button", { name: "Start again" }).click();
   await chooseEnd(page, "To", ends.to);
   await chooseEnd(page, "From", ends.from);
 };

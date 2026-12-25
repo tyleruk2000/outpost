@@ -551,14 +551,14 @@ describe("Directions kept for the tab", () => {
     expect(planned.every((body) => !("kept" in (body as object)))).toBe(true);
   });
 
-  it("starts afresh with its own Clear, leaving the recent ends as they were", async () => {
+  it("starts afresh with its own Start again, leaving the recent ends as they were", async () => {
     serve();
     show();
     await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
     const sheet = screen.getByRole("region", { name: "Directions" });
     await within(sheet).findByRole("heading", { name: /\d km/ });
-    await userEvent.click(within(sheet).getByRole("button", { name: "Clear the route" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Start again" }));
     // Asked where to again, from home, as a Directions opened for the first time.
     const picker = screen.getByRole("dialog", { name: "Where to?" });
     expect(sessionStorage.getItem(KEPT)).toBeNull();

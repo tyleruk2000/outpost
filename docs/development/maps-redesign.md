@@ -488,8 +488,8 @@ saved route's page stays, as a saved road route's Details).
   sessionStorage only (never on the device for good, never sent to the server). However it is
   left (✕, Back, a reload, a link to another screen) it comes back as it was when Directions is
   opened again without a point handed in; a point handed in (a card's Directions, the map's
-  menu, Nearest) starts a new route, and Plan it again replaces it. Its own **Clear** (in the
-  sheet on a phone, beside End directions on a wide screen) forgets it and starts afresh. The
+  menu, Nearest) starts a new route, and Plan it again replaces it. Its own **Start again** (in the
+  sheet on a phone, beside End directions on a wide screen; once called Clear) forgets it and starts afresh. The
   recent ends are kept on the device as before and are not touched by either.
 - **Removed elsewhere while open.** A saved place whose form is open, or a saved route whose
   shape is being changed, removed on another device (the change arriving here) is kept as a new

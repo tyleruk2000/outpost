@@ -57,7 +57,7 @@ test.describe("Maps on a wide screen, kept work", () => {
     expect(await page.evaluate(() => Object.keys(localStorage).some((key) => key.includes("directions.kept")))).toBe(false);
 
     // Its own Clear: afresh, asking where to.
-    await panel.getByRole("button", { name: "Clear the route" }).click();
+    await panel.getByRole("button", { name: "Start again" }).click();
     await expect(page.getByRole("dialog", { name: "Where to?" })).toBeVisible();
     expect(await page.evaluate(() => sessionStorage.getItem("outpost.maps.directions.kept"))).toBeNull();
     expect(errors).toEqual([]);

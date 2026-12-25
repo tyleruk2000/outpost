@@ -92,7 +92,8 @@ and time, **Save**, **Print** (the route card, GPX and the plain text, opened un
 **Whole route**, kilometres or miles and the sea crossing, then its steps, each line showing
 that part on the map. **Add a stop** adds one where you want it, ✕ beside a stop takes it out,
 **⇅** swaps the ends and, with the Walking and cycling add-on, **Drive**, **Door to door**,
-**Walk** and **Cycle** change the way; each change plans it again. **End directions** clears it.
+**Walk** and **Cycle** change the way; each change plans it again. **Start again** forgets the
+ends and stops and asks where to again; **End directions** clears it and leaves it there.
 Under Directions the panel is the Maps list (**Places**, **Routes**, **Sun**, favourites), each
 a page with **← Maps**; **Hide this panel** gives the map the room. With larger text, where
 the panel would leave the map too narrow for its buttons and readout, it starts hidden once a

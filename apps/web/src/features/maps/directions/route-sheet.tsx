@@ -107,14 +107,15 @@ export function DirectionsSheet({
 }
 
 /**
- * Directions' own Clear: its ends and stops are kept for the tab however it is left (kept.ts), and this starts afresh.
- * Only once something past the start is chosen; the start alone is what opening it gives anyway.
+ * Directions' own Start again: its ends and stops are kept for the tab however it is left (kept.ts), and this starts
+ * afresh, asking where to. Named by what it does, apart from End directions beside it, which puts Directions away
+ * (outpost-ocam). Only once something past the start is chosen; the start alone is what opening it gives anyway.
  */
 export function ClearRoute({ directions, className }: { directions: Directions; className?: string }) {
   if (!directions.points.slice(1).some(Boolean)) return null;
   return (
-    <Button variant="ghost" size="sm" aria-label="Clear the route" className={className} onClick={() => directions.clear()}>
-      <RotateCcw aria-hidden /> Clear
+    <Button variant="ghost" size="sm" className={className} onClick={() => directions.clear()}>
+      <RotateCcw aria-hidden /> Start again
     </Button>
   );
 }
