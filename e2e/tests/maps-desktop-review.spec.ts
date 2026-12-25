@@ -330,8 +330,11 @@ for (const size of [
   });
 }
 
+// 1280 is the middle width, a wide map under about 1,300 px, where a card at the foot reached under where messages come
+// up and no spec looked (outpost-dz4h).
 for (const size of [
   { width: 1440, height: 900 },
+  { width: 1280, height: 800 },
   { width: 1024, height: 768 },
 ]) {
   test.describe(`A message over a task's card at ${size.width} by ${size.height}`, () => {
@@ -383,3 +386,33 @@ for (const size of [
     });
   });
 }
+
+test.describe("The keyboard on a wide screen", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("reaches the map from the start of the page in four keys: Skip to content, then Skip to the map (outpost-deh2)", async ({
+    page,
+  }) => {
+    await page.goto(VIEW);
+    await mapAtRest(page);
+    // The panel beside the map is open: Directions and the Maps list, some sixty stops before the map.
+    await expect(page.getByRole("button", { name: "To: not chosen. Change" })).toBeVisible();
+    await page.locator("body").focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    const skip = page.getByRole("button", { name: "Skip to the map" });
+    await expect(skip).toBeFocused();
+    // Seen while it has the keyboard: drawn over whatever is there, not under it.
+    expect((await skip.boundingBox())!.width).toBeGreaterThan(40);
+    expect(await pressable(skip, false)).toBe(true);
+    await picture(page, "skip-to-the-map-1440");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".maplibregl-canvas")).toBeFocused();
+    // And the map takes the keys: an arrow pans it.
+    const before = await page.locator(".outpost-map").getAttribute("data-map-bounds");
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator(".outpost-map").getAttribute("data-map-bounds")).not.toBe(before);
+  });
+});
