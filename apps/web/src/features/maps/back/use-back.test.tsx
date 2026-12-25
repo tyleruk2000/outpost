@@ -2,7 +2,7 @@
  * Back on Maps in a real (jsdom) history, through the router: an open card gets an entry, Back closes it without the
  * router moving to another location key, and the card's own Close takes the entry back.
  */
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createBrowserRouter, RouterProvider, useLocation } from "react-router";
@@ -69,6 +69,24 @@ describe("Back on Maps in the browser's history", () => {
     expect(window.history.state).toMatchObject({ outpostMaps: { depth: 1 } });
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(window.history.state).toMatchObject({ outpostMaps: { depth: 0 } }));
+    router.dispose();
+  });
+
+  it("has the card's entry in the same task that shows the card: a Back straight after closes it", async () => {
+    window.history.pushState(null, "", "/maps");
+    const router = createBrowserRouter([{ path: "*", element: <Maps /> }]);
+    render(<RouterProvider router={router} />);
+    await settle();
+    const open = screen.getByRole("button", { name: "Open a card" });
+    // The press and what it shows, and nothing after them: no timer has had its turn.
+    await act(async () => {
+      fireEvent.pointerDown(open);
+      fireEvent.click(open);
+    });
+    expect(screen.getByRole("region", { name: "A card" })).toBeInTheDocument();
+    expect(window.history.state).toMatchObject({ outpostMaps: { depth: 1 } });
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "A card" })).toBeNull());
     router.dispose();
   });
 });

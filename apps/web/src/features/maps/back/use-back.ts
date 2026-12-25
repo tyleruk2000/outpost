@@ -6,7 +6,7 @@
  * `keepOpen()` inside its press. There is one history in a tab, so there is one stack; elsewhere
  * nothing is attached and registering does nothing.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { BackStack, type CloseResult, type HistoryLike } from "./back-stack";
 
@@ -63,7 +63,8 @@ export function useBackStack(enabled: boolean): void {
 export function useBackLayer(key: string | null, close: () => CloseResult, level = 1): void {
   const latest = useRef(close);
   latest.current = close;
-  useEffect(() => {
+  // In the commit that shows the thing, so that its entry is in the history before anything (a Back) can come after.
+  useLayoutEffect(() => {
     if (key === null) return;
     const own = theStack();
     const id = own.add(key, () => latest.current(), level);

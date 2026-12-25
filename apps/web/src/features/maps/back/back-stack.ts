@@ -110,11 +110,19 @@ export class BackStack {
     this.defer = defer;
   }
 
-  /** A thing opened; `close` is what its own way out does. Returns its id, for `remove`. */
+  /**
+   * A thing opened; `close` is what its own way out does. Returns its id, for `remove`.
+   *
+   * Its entry is pushed at once, not later: called as the screen shows the thing (use-back.ts registers in a layout
+   * effect), a Back that comes as soon as the thing is in sight finds its entry there and closes it. Deferred, there
+   * was a moment with the card on screen and no entry for it, and a Back then closed what was under it instead. What
+   * was put away in the same change has been removed already (React runs every cleanup before any new effect), so
+   * one thing put in another's place still takes over its entry.
+   */
   add(key: string, close: () => CloseResult, level = 1): number {
     const id = this.nextId++;
     this.layers.push({ id, key, close, level, base: this.mount === null || !this.touched });
-    this.schedule();
+    this.reconcile();
     return id;
   }
 
