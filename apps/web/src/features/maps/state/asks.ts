@@ -8,6 +8,8 @@
  */
 import type { NearestKind } from "@outpost/shared";
 import { useCallback, useState } from "react";
+import { useStoredFlag } from "@/lib/device-storage";
+import { STORAGE_KEYS } from "@/lib/map/view";
 import { useStoredState } from "../hooks";
 import { isNearestKind } from "../nearest/nearest";
 import type { OfflineIntent } from "../panels/offline";
@@ -21,7 +23,9 @@ export function useAskState() {
   const [importFiles, setImportFiles] = useState<File[] | null>(null);
   const [offlineIntent, setOfflineIntent] = useState<OfflineIntent>(null);
   const clearIntent = useCallback(() => setOfflineIntent(null), []);
-  const [firstUseDismissed, setFirstUseDismissed] = useState(false);
+  // Put away for good on this device, under the name kept for it since Maps was first made: it had been plain state, so
+  // the card came back on every visit, though Offline maps is always a tap away (outpost-1f3k).
+  const [firstUseDismissed, setFirstUseDismissed] = useStoredFlag(STORAGE_KEYS.firstUseDismissed);
   const [hereDismissed, setHereDismissed] = useState(false);
   /** Maps' Nearest (nearest/nearest.tsx): open, and the kind shown, kept on this device. */
   const [nearestOpen, setNearestOpen] = useState(false);
