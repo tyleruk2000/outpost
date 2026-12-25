@@ -22,7 +22,7 @@ export function summariseUploads(items: UploadItem[]): string {
     .join(", ");
 }
 
-function DocumentLink({ item }: { item: UploadItem }) {
+function DocumentLink({ item, titles }: { item: UploadItem; titles?: ReadonlyMap<string, string> }) {
   if (!item.document) return null;
   return (
     <Link
@@ -30,12 +30,12 @@ function DocumentLink({ item }: { item: UploadItem }) {
       state={{ fromLibrary: true }}
       className="font-medium text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2"
     >
-      {item.document.title}
+      {titles?.get(item.document.id) ?? item.document.title}
     </Link>
   );
 }
 
-function Outcome({ item }: { item: UploadItem }): ReactNode {
+function Outcome({ item, titles }: { item: UploadItem; titles?: ReadonlyMap<string, string> }): ReactNode {
   switch (item.state) {
     case "queued":
       return <p className="text-ink-muted">Waiting for its turn</p>;
@@ -52,13 +52,13 @@ function Outcome({ item }: { item: UploadItem }): ReactNode {
     case "created":
       return (
         <p className="text-ink-muted">
-          Added as <DocumentLink item={item} />
+          Added as <DocumentLink item={item} titles={titles} />
         </p>
       );
     case "duplicate":
       return (
         <p className="text-ink-muted">
-          Already in your library as <DocumentLink item={item} />
+          Already in your library as <DocumentLink item={item} titles={titles} />
         </p>
       );
     case "rejected":
@@ -78,11 +78,13 @@ const icons: Record<UploadItem["state"], ReactNode> = {
 
 function UploadRow({
   item,
+  titles,
   onAddAnyway,
   onRetry,
   onCancel,
 }: {
   item: UploadItem;
+  titles?: ReadonlyMap<string, string>;
   onAddAnyway: () => void;
   onRetry: () => void;
   onCancel: () => void;
@@ -97,7 +99,7 @@ function UploadRow({
           <span className="truncate font-medium text-ink">{item.file.name}</span>
           <span className="tabular shrink-0 text-micro text-ink-muted">{formatBytes(item.file.size)}</span>
         </p>
-        <Outcome item={item} />
+        <Outcome item={item} titles={titles} />
       </div>
       {item.state === "duplicate" ? (
         <Button size="sm" onClick={onAddAnyway}>
@@ -119,6 +121,7 @@ function UploadRow({
 /** What is happening to the files just added: progress for each, then what the server made of it. */
 export function UploadTray({
   items,
+  titles,
   onAddAnyway,
   onRetry,
   onCancel,
@@ -126,6 +129,11 @@ export function UploadTray({
   className,
 }: {
   items: UploadItem[];
+  /**
+   * The documents' titles as the list shows them now. A title taken from the file's name when it was added
+   * ("kit-list") is replaced by the one reading finds ("Kit list"); the tray follows the list, not the first answer.
+   */
+  titles?: ReadonlyMap<string, string>;
   onAddAnyway: (id: string) => void;
   onRetry: (id: string) => void;
   onCancel: (id: string) => void;
@@ -152,6 +160,7 @@ export function UploadTray({
             <UploadRow
               key={item.id}
               item={item}
+              titles={titles}
               onAddAnyway={() => onAddAnyway(item.id)}
               onRetry={() => onRetry(item.id)}
               onCancel={() => onCancel(item.id)}

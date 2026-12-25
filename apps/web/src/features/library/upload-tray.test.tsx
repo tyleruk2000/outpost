@@ -38,6 +38,24 @@ describe("upload tray", () => {
     expect(screen.getByText(/Added as/)).toBeInTheDocument();
   });
 
+  it("names a new document as the list below does, once reading has found its title", () => {
+    const items = [item("1", "kit-list.md", { state: "created", progress: 1, document: doc("d1", "kit-list") })];
+    render(
+      <MemoryRouter>
+        <UploadTray
+          items={items}
+          titles={new Map([["d1", "Kit list"]])}
+          onAddAnyway={vi.fn()}
+          onRetry={vi.fn()}
+          onCancel={vi.fn()}
+          onDismiss={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Kit list" })).toHaveAttribute("href", "/library/documents/d1");
+    expect(screen.queryByText("kit-list")).not.toBeInTheDocument();
+  });
+
   it("says a duplicate is already in the library, links the existing document, and offers to add it anyway", async () => {
     const handlers = renderTray([item("7", "guide.pdf", { state: "duplicate", progress: 1, document: doc("d0", "Existing guide") })]);
     expect(screen.getByText(/Already in your library as/)).toBeInTheDocument();

@@ -1,7 +1,7 @@
 import { type DocumentFacets, type DocumentListResponse, type DocumentSort, type DocumentType, formatBytes } from "@outpost/shared";
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDownUp, Globe, Plus, Search, Upload, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Rows } from "@/components/page";
@@ -262,6 +262,10 @@ export default function DocumentsPanel() {
   }, [settledCount, client]);
 
   const documents = list.data?.pages.flatMap((page) => page.documents) ?? [];
+  const titles = useMemo(
+    () => new Map((list.data?.pages ?? []).flatMap((page) => page.documents.map((document) => [document.id, document.title] as const))),
+    [list.data],
+  );
   const total = list.data?.pages[0]?.total;
   const locationNames = new Map(storage.data?.locations.map((location) => [location.id, location.name]));
   const libraryEmpty = facets.data?.total === 0 && !filtered;
@@ -401,6 +405,7 @@ export default function DocumentsPanel() {
 
       <UploadTray
         items={uploads}
+        titles={titles}
         onAddAnyway={uploadQueue.addAnyway}
         onRetry={uploadQueue.retry}
         onCancel={uploadQueue.cancel}

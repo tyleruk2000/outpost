@@ -155,7 +155,13 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
   // ── Adding ──
 
   function enqueueExtraction(row: DocumentRow): JobRow {
-    return ctx.jobs.enqueue(EXTRACT_JOB, { documentId: row.id }, { title: `Reading text from "${row.title}"`, subject: subjectOf(row.id) });
+    // Named by the file: a title taken from the file's name now is replaced by the one reading finds ("kit-list" becomes
+    // "Kit list"), and the task would have gone on naming the document by a name it no longer has.
+    return ctx.jobs.enqueue(
+      EXTRACT_JOB,
+      { documentId: row.id },
+      { title: `Reading text from "${row.originalName || row.title}"`, subject: subjectOf(row.id) },
+    );
   }
 
   /**
