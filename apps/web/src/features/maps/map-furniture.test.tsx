@@ -175,6 +175,33 @@ describe("where things sit over the map", () => {
     }
   });
 
+  it("on a wide screen lifts messages above a card at the foot only where the card reaches under them", () => {
+    // A 1,200 px window: messages are 356 px wide, 24 px and 5.5rem in from the right, so their left is at 732 px.
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1200 });
+    let reach = 900;
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.hasAttribute("data-map-footer") ? 40 : this.querySelector(":scope > section") ? 200 : 0;
+      const right = this.matches("section") ? reach : 0;
+      return { x: 0, y: 0, top: 0, left: 0, right, bottom: height, width: 0, height, toJSON: () => ({}) };
+    });
+    const lift = () => document.documentElement.style.getPropertyValue("--map-foot-lift");
+    const wide = { ...parts, footer: <div data-map-footer="">Credits</div> };
+    try {
+      const { unmount } = render(<MapFurniture phone={false} covered={false} {...wide} />);
+      // The card's right-hand side is under where messages come up: they stand on the foot and the card, 8 px above it.
+      expect(lift()).toBe("248px");
+      unmount();
+      // A card clear of them (a wide map) leaves them on the foot, as before.
+      reach = 600;
+      render(<MapFurniture phone={false} covered={false} {...wide} />);
+      expect(lift()).toBe("40px");
+    } finally {
+      measured.mockRestore();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    }
+  });
+
   it("keeps enough clear map for the cross, which grows with the text, before anything of the readout is shown", () => {
     // The centre is kept 48 px under the top of what is clear, the cross is 1.25rem across, and 8 px lie between the
     // clear map and the readout: the foot of the cross must not reach past them.

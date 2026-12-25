@@ -314,6 +314,8 @@ entry below says so where it applies; in short:
   on the mark does; a press elsewhere closes a repeater's or a heard station's card.
   The Night (red) style draws them all in its reds, nearby places, food marks and
   repeaters' marks among them.
+  lies over them at any size (the grey line's key covered Layers at 1024 by 768), and
+  messages come up beside them, above the readout and above a card they would cover.
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
@@ -707,8 +709,9 @@ tried is in [docs/testing-status.md](docs/testing-status.md).
 - **Reference collections need kiwix-serve**; on a portable drive they cannot be opened
   on Windows. An archive page that shows another of its own pages in a frame shows that
   frame empty, because archive pages may be framed only by Outpost itself.
-- **Maps** use the Protomaps schema only, with no routing; hill shading and contours need
-  a terrain download, and new downloads depend on the map source staying available.
+- **Maps** use the Protomaps schema only, with planned directions but no live navigation;
+  hill shading and contours need a terrain download, and new downloads depend on the map
+  source staying available.
 - **Notes** detect conflicts but have no live co-editing.
 - **A portable drive is a copy**, not a sync partner; conflicts are settled per page.
 - **The message board has no push notifications**, and a name on it proves nothing.

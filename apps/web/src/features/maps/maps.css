@@ -463,14 +463,15 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
  * On a wide screen the column of named buttons runs down the right of the map, where messages (sonner's toasts) come up: they lay
  * over its last buttons, and stayed there while the pointer rested on them. On the Maps screen they come up to its left, and
  * above the readout and the credits at the foot of the map (--map-foot-lift, map-furniture.tsx), which they covered for as long
- * as they stood (outpost-22bx).
+ * as they stood (outpost-22bx); above a card at the foot as well, where it reaches under them (outpost-x0q9). Never so high that
+ * the message leaves the screen.
  */
 @media (min-width: 48rem) {
   body:has(.outpost-touch:not([data-compact])) [data-sonner-toaster][data-x-position="right"] {
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
     --offset-right: calc(24px + 5.5rem) !important;
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
-    --offset-bottom: calc(20px + var(--map-foot-lift, 0px)) !important;
+    --offset-bottom: min(calc(20px + var(--map-foot-lift, 0px)), calc(100dvh - var(--front-toast-height, 0px) - 0.5rem)) !important;
   }
 }
 

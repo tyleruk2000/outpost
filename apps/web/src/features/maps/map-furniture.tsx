@@ -50,6 +50,15 @@ type Room = "all" | "sun" | "none";
  * the cross is 1.25rem across (centre-mark.tsx): 56 px holds it up to the app's largest text, with the 8 px between the
  * clear map and the readout; at 200% text the cross is 40 px and its foot lay 4 px over the readout (outpost-yhga).
  */
+/**
+ * Where a message's left-hand side is on a wide map, in px from the left of the window: messages are sonner's 356 px
+ * wide (`--width`), 24 px and 5.5rem in from the right, left of the column of buttons (maps.css).
+ */
+export function messagesLeft(): number {
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return window.innerWidth - 24 - 5.5 * rem - 356;
+}
+
 export const clearMin = (rem: number) => Math.max(56, 42 + 0.625 * rem);
 
 /**
@@ -122,6 +131,7 @@ export function MapFurniture({
   const foot = useRef<HTMLDivElement>(null);
   const lanes = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
+  const wideCards = useRef<HTMLDivElement>(null);
   const latest = useRef(onClear);
   latest.current = onClear;
   const [room, setRoom] = useState<Room>("all");
@@ -216,20 +226,31 @@ export function MapFurniture({
   // On a wide screen messages stand above the readout and the credits too, not over them (outpost-22bx): maps.css
   // lifts them by the height of the foot under the two lanes. The search box at the top and that foot are handed to
   // `onClear` too, for a fit to stay clear of (use-map-padding.ts): the camera's centre does not move for them.
+  //
+  // A card at the foot of the left lane is centred in it: on a map under about 1,300 px wide its right-hand side reaches
+  // under where messages come up, and the Night style's message lay over the card's Print button and its close button
+  // for its six seconds (outpost-x0q9). While a card reaches there, messages stand above it as well.
   useLayoutEffect(() => {
     const box = lanes.current?.querySelector<HTMLElement>("[data-map-footer]");
     if (phone || !box || typeof ResizeObserver === "undefined") return;
     const report = () => {
-      const height = Math.round(box.getBoundingClientRect().height);
+      const foot = Math.round(box.getBoundingClientRect().height);
+      // The cards' own right-hand side: the box round them is the lane's width, the cards centred in it.
+      const held = wideCards.current;
+      const reach = Math.max(0, ...[...(held?.children ?? [])].map((card) => card.getBoundingClientRect().right));
+      const tall = held ? Math.round(held.getBoundingClientRect().height) : 0;
+      const height = foot + (tall > 0 && reach > messagesLeft() ? tall + 8 : 0);
       document.documentElement.style.setProperty("--map-foot-lift", `${height}px`);
       // The lanes' insets (12 px at the top, 10 px at the foot), and 8 px more, as on a phone.
       const searched = head.current?.getBoundingClientRect().height ?? 0;
-      latest.current?.({ top: 12 + searched + 8, bottom: 10 + height + 8 });
+      latest.current?.({ top: 12 + searched + 8, bottom: 10 + foot + 8 });
     };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(box);
     if (head.current) observer.observe(head.current);
+    if (wideCards.current) observer.observe(wideCards.current);
+    if (lanes.current) observer.observe(lanes.current);
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty("--map-foot-lift");
@@ -254,7 +275,9 @@ export function MapFurniture({
             ) : null}
             {/* Two cards at once (a recording's and a tool's) share the height there is, and each scrolls inside itself. */}
             <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-2">
-              <div className="flex min-h-0 w-full shrink flex-col items-center justify-end gap-2 empty:hidden">{cards}</div>
+              <div ref={wideCards} className="flex min-h-0 w-full shrink flex-col items-center justify-end gap-2 empty:hidden">
+                {cards}
+              </div>
             </div>
           </div>
           {tools}
