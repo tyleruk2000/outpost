@@ -53,7 +53,8 @@ entry below says so where it applies; in short:
 - **Households.** One Outpost can hold several households, with one current at a time.
   Each has its people, country, home place, plans, supplies and medical sheets. A screen
   opened for one household refuses to save into another made current since on a
-  different device, keeps what was typed and offers to switch back.
+  different device, keeps what was typed and offers to switch back. A portable
+  household's mark on the map opens its card, with Directions and We're here now.
 - **Background tasks you can see.** Long work is a task that can be paused, resumed and
   cancelled, is retried, survives a restart and says what it counts ("3 of 12 files"). A
   power cut does not use up an attempt; a task running when the server died three times

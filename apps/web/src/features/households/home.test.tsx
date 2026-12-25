@@ -1,13 +1,15 @@
 /** The current household's home as the place users take it: one household, several, and a portable one. */
 import { type HouseholdsResponse, homeAsOf, homeLabel } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, renderHook, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement, ReactNode } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { suggestionsFor } from "@/features/explore/suggestions";
+import type { MapEngine } from "@/features/maps/map/engine";
 import { HomeAsOf, NoHome, useHome } from "./home";
-import { householdFeatures } from "./map";
+import { householdFeatures, useHouseholdsOnMap } from "./map";
 import { hereHome, household, households, oneHouseholdOf, placeHome } from "./test-support";
 
 const HOUR = 3_600_000;
@@ -101,11 +103,57 @@ describe("the map", () => {
     ];
     const features = householdFeatures(list, "h2", now).features;
     expect(features.map((feature) => feature.properties)).toEqual([
-      { kind: "place", current: false, label: "Home" },
-      { kind: "place", current: true, label: "Paris flat" },
-      { kind: "here", current: false, label: "Caravan\nas of 1 hour ago" },
+      { id: "household", kind: "place", current: false, label: "Home" },
+      { id: "h2", kind: "place", current: true, label: "Paris flat" },
+      { id: "h4", kind: "here", current: false, label: "Caravan\nas of 1 hour ago" },
     ]);
     expect(features[2]!.geometry).toEqual({ type: "Point", coordinates: [-3.1, 54.5] });
+  });
+});
+
+describe("a portable household's mark, pressed", () => {
+  function fakeEngine(under: Array<{ layer: string; properties: Record<string, unknown> }>) {
+    let click: ((event: { point: { x: number; y: number }; hit: null }) => void) | null = null;
+    const engine = {
+      setOverlay: vi.fn(),
+      on: (_: string, handler: typeof click) => {
+        click = handler;
+        return () => {};
+      },
+      renderedAt: () => under,
+    };
+    return { engine: engine as unknown as MapEngine, press: () => act(() => click?.({ point: { x: 0, y: 0 }, hit: null })) };
+  }
+  const caravan = (now: number) =>
+    households(
+      [
+        household({ home: placeHome(cottage) }),
+        household({ id: "h4", name: "Caravan", position: 1, kind: "portable", home: hereHome("Lakes", 54.5, -3.1, now - HOUR) }),
+      ],
+      "household",
+    );
+
+  it("opens its card: which household, where and since when, Directions to it and We're here now", async () => {
+    const { engine, press } = fakeEngine([{ layer: "o-households-here-dot", properties: { id: "h4" } }]);
+    const to = vi.fn();
+    const { result } = renderHook(() => useHouseholdsOnMap({ engine, browsing: true, directions: { to } }), {
+      wrapper: wrapperWith(caravan(Date.now())),
+    });
+    expect(result.current.card).toBeNull();
+    press();
+    render(result.current.card as ReactElement, { wrapper: wrapperWith(caravan(Date.now())) });
+    expect(screen.getByText("Caravan")).toBeVisible();
+    expect(screen.getByText("Lakes, as of 1 hour ago")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Directions" }));
+    expect(to).toHaveBeenCalledWith({ name: "Caravan", lat: 54.5, lon: -3.1 });
+    expect(screen.getByRole("button", { name: "We're here now" })).toBeVisible();
+  });
+
+  it("opens nothing while a tool or task is in hand", () => {
+    const { engine, press } = fakeEngine([{ layer: "o-households-here-dot", properties: { id: "h4" } }]);
+    const { result } = renderHook(() => useHouseholdsOnMap({ engine, browsing: false }), { wrapper: wrapperWith(caravan(Date.now())) });
+    press();
+    expect(result.current.card).toBeNull();
   });
 });
 

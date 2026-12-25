@@ -88,7 +88,10 @@ top of **More**). Changing it changes it for everyone using this Outpost, and op
 screens on other devices change with it.
 
 With two or more households, each household's screen says which one it is for under its
-title ("For Caravan · Change"). The map shows every household's home, labelled.
+title ("For Caravan · Change"). The map shows every household's home, labelled. A
+portable household's ringed dot, pressed, opens its card: where it was last said to be and
+when, **Directions** to it (for a household other than the current one, whose home they start
+from), and **We're here now** to change it.
 
 ## Deleting a household
 

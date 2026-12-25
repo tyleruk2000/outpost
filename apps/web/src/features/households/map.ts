@@ -9,11 +9,12 @@
  * always has. Worked out from the households list; nothing is fetched.
  */
 import { type HouseholdDto, homeAsOf } from "@outpost/shared";
-import { useEffect, useMemo, useState } from "react";
+import { createElement, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { EMPTY, type FeatureCollection } from "@/lib/map/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/lib/map/style";
 import type { LayerSpecification } from "@/lib/map/style-types";
+import { HouseholdCard } from "./map-card";
 import { useHouseholds } from "./use-household";
 
 export const HOUSEHOLDS_SOURCE = "o-households";
@@ -32,6 +33,7 @@ export function householdFeatures(households: readonly HouseholdDto[], currentId
     features.push({
       type: "Feature",
       properties: {
+        id: household.id,
         kind: home.kind,
         current: household.id === currentId,
         label: asOf ? `${household.name}\n${asOf}` : household.name,
@@ -83,8 +85,23 @@ export function householdLayers(theme: MapTheme): LayerSpecification[] {
   ];
 }
 
-/** Draws every household's home while the map is open; refreshed when the households change, and its age each minute. */
-export function useHouseholdsOnMap({ engine }: { engine: MapEngine | null }) {
+/** The layers of a portable household's mark: pressed, its card opens. */
+export const HOUSEHOLD_HERE_LAYERS = ["o-households-here-ring", "o-households-here-dot"];
+
+/**
+ * Draws every household's home while the map is open; refreshed when the households change, and its age each minute.
+ * A portable household's mark, pressed while nothing else is in hand, opens its card (a fixed household's home is a
+ * saved place, whose own card opens).
+ */
+export function useHouseholdsOnMap({
+  engine,
+  browsing,
+  directions,
+}: {
+  engine: MapEngine | null;
+  browsing: boolean;
+  directions?: { to: (to: { name: string; lat: number; lon: number }) => void };
+}): { card: ReactNode } {
   const households = useHouseholds();
   const [now, setNow] = useState(() => Date.now());
   const data = Array.isArray(households.data?.households) ? households.data : undefined;
@@ -98,4 +115,31 @@ export function useHouseholdsOnMap({ engine }: { engine: MapEngine | null }) {
   useEffect(() => {
     engine?.setOverlay(HOUSEHOLDS_SOURCE, features);
   }, [engine, features]);
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  const latest = useRef(browsing);
+  latest.current = browsing;
+  useEffect(() => {
+    if (!engine) return;
+    return engine.on("click", ({ point, hit }) => {
+      if (!latest.current || hit) return;
+      const found = engine.renderedAt(point, HOUSEHOLD_HERE_LAYERS, 12)[0];
+      if (found && typeof found.properties.id === "string") setOpenId(found.properties.id);
+    });
+  }, [engine]);
+  useEffect(() => {
+    if (!browsing) setOpenId(null);
+  }, [browsing]);
+
+  const open = data?.households.find((household) => household.id === openId && household.home?.kind === "here");
+  const card = open
+    ? createElement(HouseholdCard, {
+        household: open,
+        current: open.id === data?.currentId,
+        now,
+        onDirections: directions?.to,
+        onClose: () => setOpenId(null),
+      })
+    : null;
+  return { card };
 }
