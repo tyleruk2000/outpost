@@ -12,7 +12,15 @@ import type { PortableFetchOutcome } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { statfs } from "../../core/free-space.ts";
-import { assertMayOpen, CREATE_NEW_NO_FOLLOW, openRegularFile, resolveInsideReal, sizeOnDisk, writeOwnFile } from "../../core/fs-safe.ts";
+import {
+  assertMayOpen,
+  CREATE_NEW_NO_FOLLOW,
+  flushFile,
+  openRegularFile,
+  resolveInsideReal,
+  sizeOnDisk,
+  writeOwnFile,
+} from "../../core/fs-safe.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRun, PermanentJobError } from "../../core/jobs.ts";
@@ -221,6 +229,8 @@ export function createPortableBuild(
           (await fs.promises.open(partial, CREATE_NEW_NO_FOLLOW, 0o644)).createWriteStream(),
           { signal },
         );
+        // On the drive before it takes its name, and so before the manifest says the drive is complete.
+        await flushFile(partial);
         await fs.promises.rename(partial, to);
       } catch (error) {
         await fs.promises.rm(partial, { force: true });
@@ -417,6 +427,11 @@ export function createPortableBuild(
       while (fs.existsSync(named())) at += 1000;
       await fs.promises.rename(dataDir, named());
       setAside = path.basename(named());
+    }
+    // Every file of the new data folder on the drive before the folder takes its name.
+    for (const name of await fs.promises.readdir(incoming, { recursive: true })) {
+      const file = path.join(incoming, name);
+      if ((await fs.promises.lstat(file)).isFile()) await flushFile(file);
     }
     await fs.promises.rename(incoming, dataDir);
     // Road networks the drive held already, unchanged at home: each moved from the data folder just set aside into

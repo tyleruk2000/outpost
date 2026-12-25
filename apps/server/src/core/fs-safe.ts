@@ -351,6 +351,21 @@ function temporaryFor(file: string): string {
   return path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
 }
 
+/**
+ * Flushes a file already written to the disk, before it is given its real name: on a drive
+ * pulled out without ejecting, a file renamed into place but not flushed can be there by
+ * name and empty or short. Nothing where the file system cannot be asked.
+ */
+export async function flushFile(file: string): Promise<void> {
+  // Open for writing: Windows flushes only a handle that may write. Never through a link.
+  const handle = await fs.promises.open(file, fs.constants.O_RDWR | (fs.constants.O_NOFOLLOW ?? 0));
+  try {
+    await handle.sync().catch(ignoreUnsupportedSync);
+  } finally {
+    await handle.close().catch(() => undefined);
+  }
+}
+
 /** Some file systems (network shares, a few drive formats) cannot be asked to flush: that is not a failure. */
 function ignoreUnsupportedSync(error: NodeJS.ErrnoException): void {
   if (error.code !== "ENOTSUP" && error.code !== "EINVAL" && error.code !== "ENOSYS") throw error;

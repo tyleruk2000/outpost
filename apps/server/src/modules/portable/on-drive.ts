@@ -11,7 +11,7 @@ import type { PortableEarlierCopy, PortableRequest } from "@outpost/shared";
 import { z } from "zod";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError } from "../../core/errors.ts";
-import { ownTemporaryFor, readRegularFile, resolveInsideReal } from "../../core/fs-safe.ts";
+import { flushFile, ownTemporaryFor, readRegularFile, resolveInsideReal } from "../../core/fs-safe.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { FETCH_FOLDERS, FETCH_RECORD } from "./fetch.ts";
 import { PORTABLE_PLATFORMS, type PortablePlatform } from "./launchers.ts";
@@ -176,6 +176,8 @@ export async function copyIntoPlace(from: string, to: string, mode: number): Pro
   try {
     await fs.promises.copyFile(from, temporary, fs.constants.COPYFILE_EXCL);
     await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    // On the drive before it takes its name, and so before the manifest says the drive is complete.
+    await flushFile(temporary);
     await fs.promises.rename(temporary, to);
   } catch (error) {
     await fs.promises.rm(temporary, { force: true }).catch(() => undefined);

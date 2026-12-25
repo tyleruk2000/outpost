@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "../src/core/http.ts";
 import { LOCK_FILE, takeInstanceLock } from "../src/core/instance-lock.ts";
 import { collections, documents } from "../src/db/schema.ts";
@@ -353,6 +353,60 @@ describe("writing a portable drive", () => {
     } finally {
       db.close();
     }
+  });
+
+  it("flushes every file it puts in place on the drive before the drive is marked complete", async () => {
+    const { app, drive } = await setup();
+    // Which file each open handle is, which were flushed, and in what order things were put in place.
+    const opened = new Map<number, string>();
+    const flushed = new Set<string>();
+    const placed: Array<{ to: string; flushed: boolean }> = [];
+    const open = fs.promises.open;
+    const probe = await open(import.meta.filename, "r");
+    await probe.close();
+    const handleProto = Object.getPrototypeOf(probe) as fs.promises.FileHandle;
+    const sync = handleProto.sync;
+    const rename = fs.promises.rename;
+    const spies = [
+      vi.spyOn(fs.promises, "open").mockImplementation(async (file, ...rest) => {
+        const handle = await open(file, ...(rest as [fs.OpenMode]));
+        opened.set(handle.fd, path.resolve(String(file)));
+        return handle;
+      }),
+      vi.spyOn(handleProto, "sync").mockImplementation(async function (this: fs.promises.FileHandle) {
+        const file = opened.get(this.fd);
+        if (file) flushed.add(file);
+        return sync.call(this);
+      }),
+      vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+        const target = path.resolve(String(to));
+        const root = [drive, fs.realpathSync(drive)].find((folder) => target.startsWith(`${folder}${path.sep}`));
+        const source = path.resolve(String(from));
+        // A folder put in place whole (the data folder) is flushed when every file in it is.
+        const files = fs.statSync(source).isDirectory()
+          ? (fs.readdirSync(source, { recursive: true }) as string[])
+              .map((name) => path.join(source, String(name)))
+              .filter((file) => fs.statSync(file).isFile())
+          : [source];
+        if (root) placed.push({ to: path.relative(root, target), flushed: files.every((file) => flushed.has(file)) });
+        return rename(from, to);
+      }),
+    ];
+    try {
+      const started = await app.api("POST", "/api/portable/build", request(drive));
+      await app.ctx.jobs.whenIdle();
+      expect((await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job.state).toBe("succeeded");
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    const manifestAt = placed.findIndex((entry) => entry.to === "outpost-portable.json");
+    expect(manifestAt).toBeGreaterThan(0);
+    for (const file of ["library/collections/zim/knots.zim", "library/documents/d-tides/Tide tables.txt", "runtime/darwin-arm64/node"]) {
+      const at = placed.findIndex((entry) => entry.to === file);
+      expect(at, file).toBeGreaterThanOrEqual(0);
+      expect(at, file).toBeLessThan(manifestAt);
+    }
+    expect(placed.filter((entry) => !entry.flushed).map((entry) => entry.to)).toEqual([]);
   });
 
   it("holds no word of what it leaves out, in any table, index or file on the drive", async () => {

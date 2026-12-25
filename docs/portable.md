@@ -304,8 +304,8 @@ it updates such a drive, and so does not offer to keep what was got for it: upda
 drive with the Outpost that made it, or a newer one.
 
 Writing runs as a task under **Downloads and tasks**; you can close the window. An interrupted
-write continues where it stopped; `outpost-portable.json` is written last. Eject the
-drive before unplugging it.
+write continues where it stopped; `outpost-portable.json` is written last, after every file
+copied is flushed to the drive. Eject the drive before unplugging it.
 
 ## Which computers it runs on
 
