@@ -1,7 +1,8 @@
 # Printing a map
 
-**Print or save as PDF**, on the Maps screen, makes a one-page paper map with a title, date,
-scale bars, north, latitude and longitude round the edge, and the credits. It is made on your
+**Print or save as PDF**, on the Maps screen, makes a paper map with a title, date,
+scale bars, north, latitude and longitude round the edge, notes on what is drawn, and the
+credits. It is made on your
 device from the installed maps; nothing is sent anywhere until you choose **Add to library**.
 
 ## Making a page
@@ -24,6 +25,17 @@ device from the installed maps; nothing is sent anywhere until you choose **Add 
 whether to add or subtract it, and blue lines every 30 mm to set a compass against.
 
 At 1:25,000 an A4 portrait page covers about 4.7 × 6.3 km and A3 landscape 10 × 6.3 km.
+
+### Notes under the map
+
+What is ticked can have a good deal to say: a radio range's key, how far a walk was worked
+out for, magnetic north. The notes and the credits are measured first and the map is given
+the rest of the page, at the same scale and about the same middle: it is shorter than the box
+you drew, by as much as the notes need, and the dialog says by how much. The map keeps at
+least two thirds of the page. Notes that would leave it less go, whole and in order, on a
+second page headed with the title, and the map's page says "The notes continue on page 2."
+The credits are always on the map's page, whole. Nothing is printed in the 10 mm margin
+below the map.
 
 ## Scale, and how far to trust it
 
@@ -64,6 +76,6 @@ size, and a phone's browser may not print at all. The PDF is the dependable way
 
 ## Limits
 
-One page, no atlas of sheets. The area cannot cross the 180° meridian. A paper map is fixed
+One map, no atlas of sheets. The area cannot cross the 180° meridian. A paper map is fixed
 on the day it is made, and only as good as the installed map and terrain
 ([Contour lines](map-styles.md#contour-lines)).

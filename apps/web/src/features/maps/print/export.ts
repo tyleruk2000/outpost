@@ -10,7 +10,7 @@
 import { type Frame, latitudeAt, longitudeAt, mercatorX, mercatorY, type PixelSize } from "@/lib/map/scale";
 import { encodeWinAnsi } from "@/lib/pdf/helvetica";
 import { PT_PER_INCH } from "@/lib/pdf/paper";
-import { type PdfPicture, writePdf } from "@/lib/pdf/pdf";
+import { type PdfPicture, writePdfPages } from "@/lib/pdf/pdf";
 import type { Sheet, SheetItem, SheetText } from "@/lib/pdf/sheet";
 import { PrintMap, PrintMapError, type PrintView } from "../map/print-map";
 import {
@@ -245,8 +245,8 @@ export function pageDay(made: Date): Date {
   return new Date(made.getFullYear(), made.getMonth(), made.getDate());
 }
 
-/** Puts a sheet and the pictures of its map together as a PDF file. */
-export async function assemblePdf(sheet: Sheet, pictures: MapPicture[], title: string, created: Date): Promise<PdfFile> {
+/** Puts the sheets (the map's page, and any pages of notes after it) and the pictures of the map together as a PDF file. */
+export async function assemblePdf(sheets: readonly Sheet[], pictures: MapPicture[], title: string, created: Date): Promise<PdfFile> {
   const held = new Map<string, PdfPicture>();
   for (const picture of pictures) {
     held.set(picture.id, {
@@ -255,20 +255,24 @@ export async function assemblePdf(sheet: Sheet, pictures: MapPicture[], title: s
       height: picture.pixels.height,
     });
   }
-  const items: SheetItem[] = [];
   let drawnAsPictures = 0;
-  for (const item of sheet.items) {
-    // Upright lettering only: the figures down the side of the map are always plain.
-    if (item.kind !== "text" || item.upward || encodeWinAnsi(item.text)) {
-      items.push(item);
-      continue;
+  const pages: Sheet[] = [];
+  for (const sheet of sheets) {
+    const items: SheetItem[] = [];
+    for (const item of sheet.items) {
+      // Upright lettering only: the figures down the side of the map are always plain.
+      if (item.kind !== "text" || item.upward || encodeWinAnsi(item.text)) {
+        items.push(item);
+        continue;
+      }
+      drawnAsPictures += 1;
+      const drawn = await letteringPicture(item, `lettering-${drawnAsPictures}`);
+      held.set(`lettering-${drawnAsPictures}`, drawn.picture);
+      items.push(drawn.item);
     }
-    drawnAsPictures += 1;
-    const drawn = await letteringPicture(item, `lettering-${drawnAsPictures}`);
-    held.set(`lettering-${drawnAsPictures}`, drawn.picture);
-    items.push(drawn.item);
+    pages.push({ ...sheet, items });
   }
-  const bytes = writePdf({ sheet: { ...sheet, items }, pictures: held, title, created });
+  const bytes = writePdfPages({ pages, pictures: held, title, created });
   return { blob: new Blob([bytes as BlobPart], { type: "application/pdf" }), drawnAsPictures };
 }
 

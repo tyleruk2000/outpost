@@ -2,9 +2,12 @@
  * Paper, and where things go on it. Everything here is in PDF points (1/72 inch)
  * measured from the top-left corner of the page, and is plain arithmetic.
  *
- * A page is one map with a strip of furniture underneath: title, date, scale, north
- * and the credits. The strip has a fixed height, so the shape of the map is known as
- * soon as the paper is chosen and never changes with what is ticked afterwards.
+ * A page is one map with a strip of furniture underneath: title, date, scale, north,
+ * the notes on what is drawn and the credits. The box on the map is drawn for the
+ * strip's usual height, which holds the scale's notes and the credits. When what is
+ * ticked has more to say, the strip is made as tall as its notes need, up to a third of
+ * the room, and the map takes what is left (sheet.ts, `fitPage`); notes beyond that go
+ * on a page of their own.
  */
 
 export const PT_PER_INCH = 72;
@@ -51,9 +54,11 @@ export interface Rect {
 
 /** Blank paper on every side: 10 mm, inside what desktop printers can reach (they stop 3 to 6.5 mm short of the edge). */
 export const MARGIN = 10 * PT_PER_MM;
-/** The furniture strip under the map, and the space between the two. */
+/** The furniture strip's usual height under the map, and the space between the two. */
 export const STRIP_HEIGHT = 64;
 export const STRIP_GAP = 7;
+/** The most of the room inside the margin the strip may take: the map keeps at least two thirds of it. */
+export const STRIP_SHARE = 1 / 3;
 
 export interface PageGeometry {
   paper: PaperId;
@@ -65,16 +70,26 @@ export interface PageGeometry {
   map: Rect;
   /** The map's size in its own pixels (see MAP_PX_PER_INCH). */
   mapPixels: { width: number; height: number };
-  /** Where the title, scale and credits go. */
+  /** Where the title, scale, notes and credits go: below the map, down to the margin. */
   strip: Rect;
 }
 
-export function pageGeometry(paper: PaperId, orientation: Orientation): PageGeometry {
+/** The page's size, the right way up. */
+function pageSize(paper: PaperId, orientation: Orientation): { width: number; height: number } {
   const upright = PAPERS[paper];
-  const width = orientation === "portrait" ? upright.width : upright.height;
-  const height = orientation === "portrait" ? upright.height : upright.width;
+  return orientation === "portrait" ? upright : { width: upright.height, height: upright.width };
+}
+
+/** The tallest the strip may be on this paper (see `STRIP_SHARE`). */
+export function stripMost(paper: PaperId, orientation: Orientation): number {
+  return Math.floor((pageSize(paper, orientation).height - 2 * MARGIN - STRIP_GAP) * STRIP_SHARE);
+}
+
+/** The page, with the map above a strip `stripHeight` points tall (the usual height unless the notes need more). */
+export function pageGeometry(paper: PaperId, orientation: Orientation, stripHeight = STRIP_HEIGHT): PageGeometry {
+  const { width, height } = pageSize(paper, orientation);
   const roomWide = width - 2 * MARGIN;
-  const roomHigh = height - 2 * MARGIN - STRIP_HEIGHT - STRIP_GAP;
+  const roomHigh = height - 2 * MARGIN - stripHeight - STRIP_GAP;
   const whole = (points: number) => Math.floor(points / PT_PER_MAP_PX / MAP_PX_STEP) * MAP_PX_STEP;
   const mapPixels = { width: whole(roomWide), height: whole(roomHigh) };
   const map: Rect = {
@@ -91,7 +106,13 @@ export function pageGeometry(paper: PaperId, orientation: Orientation): PageGeom
     height,
     map,
     mapPixels,
-    strip: { x: map.x, y: map.y + map.height + STRIP_GAP, width: map.width, height: STRIP_HEIGHT },
+    // Down to the margin: the rounding of the map's height leaves the strip a little more than it asked for, never less.
+    strip: {
+      x: map.x,
+      y: map.y + map.height + STRIP_GAP,
+      width: map.width,
+      height: height - MARGIN - (map.y + map.height + STRIP_GAP),
+    },
   };
 }
 

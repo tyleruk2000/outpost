@@ -7,13 +7,28 @@
  * draws it as a page, so what is shown before anything is made is what is made.
  * Positions are in points from the top-left corner of the page. Text is measured with
  * the PDF's own typeface (see helvetica.ts), so lines break in the same places in both.
+ *
+ * Nothing is drawn below the margin. The notes and the credits are measured before the
+ * map is given its height (`fitPage`); notes that would leave too little of the page
+ * for the map go on a page of their own after it (`layoutPages`). The credits are a
+ * licence condition, so they are always on the map's page, whole.
  */
 import type { Bbox } from "@outpost/shared";
 import type { Graticule } from "@/lib/map/graticule";
-import { formatPercent, formatScale, type ScaleBar, scaleBars, scaleVariation } from "@/lib/map/scale";
+import { boxAtScale, formatPercent, formatScale, frameOfBox, type ScaleBar, scaleBars, scaleVariation } from "@/lib/map/scale";
 import { formatNumber } from "@/lib/utils";
 import { fitText, textWidth, wrapText } from "./helvetica";
-import { type PageGeometry, PT_PER_MAP_PX, PT_PER_MM } from "./paper";
+import {
+  MARGIN,
+  type Orientation,
+  type PageGeometry,
+  type PaperId,
+  PT_PER_MAP_PX,
+  PT_PER_MM,
+  pageGeometry,
+  STRIP_HEIGHT,
+  stripMost,
+} from "./paper";
 
 /** Red, green and blue, each from 0 to 1. Paper has no themes: these are the only colours on the page outside the map. */
 export type Rgb = readonly [number, number, number];
@@ -225,7 +240,134 @@ export function sheetNotes(bbox: Bbox, scale: number, metric: ScaleBar, magnetic
   ];
 }
 
+/** Where the notes start under the strip's furniture (title, scale, north), the space before the credits, and how far a line reaches below its baseline. */
+const NOTES_TOP = 38;
+const CREDITS_GAP = 1;
+const DESCENT = SMALL * 0.25;
+const CONTINUED = "The notes continue on page 2.";
+
+/** The scale bars the strip draws, which the notes give the length of. */
+const stripBars = (geometry: PageGeometry, scale: number) => scaleBars(scale, Math.min(190, geometry.strip.width * 0.3));
+
+/** Every note the strip has, in order: the sheet's own about the scale and north, then those about what is drawn. */
+function stripNotes(input: Omit<SheetInput, "geometry" | "graticule" | "pictures">, metric: ScaleBar): string[] {
+  return [...sheetNotes(input.bbox, input.scale, metric, input.magnetic, input.date), ...(input.notes ?? [])];
+}
+
+/** How tall the strip must be for this many lines of notes and of credits. */
+const stripNeeds = (noteLines: number, creditLines: number) =>
+  Math.ceil(NOTES_TOP + (noteLines + creditLines - 1) * LEADING + CREDITS_GAP + DESCENT);
+
+/**
+ * What goes under the map: the lines of the notes that fit above the credits, each note whole and in order, and
+ * the notes left over for the next page (with a line to say so, which takes a line of the room).
+ */
+function stripPlan(geometry: PageGeometry, notes: string[], credits: string): { lines: string[]; rest: string[]; credits: string[] } {
+  const { strip } = geometry;
+  const creditLines = wrapText(credits, SMALL, strip.width);
+  const wrapped = notes.map((note) => wrapText(note, SMALL, strip.width));
+  const bottom = Math.min(strip.y + strip.height, geometry.height - MARGIN);
+  const room = Math.floor((bottom - strip.y - NOTES_TOP - CREDITS_GAP - DESCENT) / LEADING) + 1 - creditLines.length;
+  if (wrapped.flat().length <= room) return { lines: wrapped.flat(), rest: [], credits: creditLines };
+  let left = room - 1;
+  let fits = 0;
+  while (fits < wrapped.length && wrapped[fits]!.length <= left) left -= wrapped[fits++]!.length;
+  return { lines: wrapped.slice(0, fits).flat(), rest: notes.slice(fits), credits: creditLines };
+}
+
+/**
+ * The page laid out for what it has to say: the strip as tall as its notes and the credits need, up to a third of
+ * the room inside the margin, and the map the rest, as wide as ever and at the same scale about the same middle.
+ * `bbox` is the box drawn on the map, in the shape of the page with the strip at its usual height; the box returned
+ * is the ground the shorter map shows. With nothing more to say than usual, both are as they were.
+ */
+export function fitPage(input: Omit<SheetInput, "geometry" | "graticule" | "pictures"> & { paper: PaperId; orientation: Orientation }): {
+  geometry: PageGeometry;
+  bbox: Bbox;
+} {
+  const usual = pageGeometry(input.paper, input.orientation);
+  const centre = frameOfBox(input.bbox, usual.mapPixels).center;
+  const most = stripMost(input.paper, input.orientation);
+  const needs = (geometry: PageGeometry, bbox: Bbox) => {
+    const credits = wrapText(input.credits, SMALL, geometry.strip.width).length;
+    const notes = stripNotes({ ...input, bbox }, stripBars(geometry, input.scale).metric).map(
+      (note) => wrapText(note, SMALL, geometry.strip.width).length,
+    );
+    const all = stripNeeds(
+      notes.reduce((sum, lines) => sum + lines, 0),
+      credits,
+    );
+    // Past the most it may take, the strip keeps at least the sheet's own notes, the line that says more follow, and the credits.
+    const least = stripNeeds(notes.slice(0, input.magnetic ? 3 : 2).reduce((sum, lines) => sum + lines, 0) + 1, credits);
+    return Math.max(STRIP_HEIGHT, all <= most ? all : Math.max(most, least));
+  };
+  let height = needs(usual, input.bbox);
+  if (height <= STRIP_HEIGHT) return { geometry: usual, bbox: input.bbox };
+  let geometry = pageGeometry(input.paper, input.orientation, height);
+  let bbox = boxAtScale(centre, input.scale, geometry.mapPixels);
+  // The scale's own note gives the scale along the top and bottom edges, which have moved: measured again on the new box.
+  const again = needs(geometry, bbox);
+  if (again > height) {
+    height = again;
+    geometry = pageGeometry(input.paper, input.orientation, height);
+    bbox = boxAtScale(centre, input.scale, geometry.mapPixels);
+  }
+  return { geometry, bbox };
+}
+
+/** The notes that did not fit under the map, on pages of their own the size of the map's, headed with the title. */
+function notesPages(geometry: PageGeometry, title: string, date: string, notes: string[]): Sheet[] {
+  const size = 8;
+  const leading = 10.5;
+  const width = geometry.width - 2 * MARGIN;
+  const bottom = geometry.height - MARGIN;
+  const heading = `${title.trim() || "Map"}: notes to the map`;
+  const sheets: Sheet[] = [];
+  let items: SheetItem[] = [];
+  let baseline = 0;
+  const start = () => {
+    items = [];
+    sheets.push({ width: geometry.width, height: geometry.height, items });
+    const page = sheets.length + 1;
+    items.push({ kind: "text", x: MARGIN, y: MARGIN + 12, text: fitText(heading, 13, width, true), size: 13, bold: true, color: ACCENT });
+    items.push({
+      kind: "text",
+      x: MARGIN,
+      y: MARGIN + 24,
+      text: `${date ? `${date}. ` : ""}Page ${page}: continued from the map on page 1.`,
+      size: 7.5,
+      color: MUTED,
+    });
+    baseline = MARGIN + 42;
+  };
+  start();
+  for (const note of notes) {
+    for (const line of wrapText(note, size, width)) {
+      if (baseline + size * 0.25 > bottom) start();
+      items.push({ kind: "text", x: MARGIN, y: baseline, text: line, size, color: INK });
+      baseline += leading;
+    }
+    baseline += 4;
+  }
+  return sheets;
+}
+
+/** The map's page and, when its notes do not all fit under the map, the pages of notes after it. */
+export function layoutPages(input: SheetInput): Sheet[] {
+  const { sheet: first, rest } = mapPage(input);
+  return rest.length > 0 ? [first, ...notesPages(input.geometry, input.title, input.date, rest)] : [first];
+}
+
+/**
+ * The map's page. Notes that do not fit under the map are left for the pages `layoutPages` adds after it, and the
+ * page says so; a page that prints this alone must lay the page out with `fitPage` first, or use `layoutPages`.
+ */
 export function layoutSheet(input: SheetInput): Sheet {
+  return mapPage(input).sheet;
+}
+
+/** The map's page, and the notes it leaves for the next. */
+function mapPage(input: SheetInput): { sheet: Sheet; rest: string[] } {
   const { geometry, graticule } = input;
   const { map, strip } = geometry;
   const items: SheetItem[] = [];
@@ -305,8 +447,7 @@ export function layoutSheet(input: SheetInput): Sheet {
   }
 
   // Scale: the ratio, and a bar each for kilometres and miles.
-  const barRoom = Math.min(190, strip.width * 0.3);
-  const { metric, miles } = scaleBars(input.scale, barRoom);
+  const { metric, miles } = stripBars(geometry, input.scale);
   const longest = Math.max(metric.length, miles.length);
   // Room after the bar for the last figure and its unit, which are centred on the last tick.
   const barLeft = arrow - 34 - 22 - longest;
@@ -334,21 +475,25 @@ export function layoutSheet(input: SheetInput): Sheet {
     items.push({ kind: "text", x: strip.x, y: strip.y + 13, text: input.date, size: 10, color: INK });
   }
 
-  // What the scale means here, then the credits. The credits are a licence condition: never cut, never dropped.
-  let baseline = strip.y + 38;
-  for (const note of [...sheetNotes(input.bbox, input.scale, metric, input.magnetic, input.date), ...(input.notes ?? [])]) {
-    for (const line of wrapText(note, SMALL, strip.width)) {
-      items.push({ kind: "text", x: strip.x, y: baseline, text: line, size: SMALL, color: MUTED });
-      baseline += LEADING;
-    }
+  // What the scale means here and what is drawn, then the credits. The credits are a licence condition: never cut,
+  // never dropped, always on this page. Notes that do not fit above them go on the next page, whole.
+  const plan = stripPlan(geometry, stripNotes(input, metric), input.credits);
+  let baseline = strip.y + NOTES_TOP;
+  for (const line of plan.lines) {
+    items.push({ kind: "text", x: strip.x, y: baseline, text: line, size: SMALL, color: MUTED });
+    baseline += LEADING;
   }
-  baseline += 1;
-  for (const line of wrapText(input.credits, SMALL, strip.width)) {
+  if (plan.rest.length > 0) {
+    items.push({ kind: "text", x: strip.x, y: baseline, text: CONTINUED, size: SMALL, bold: true, color: INK });
+    baseline += LEADING;
+  }
+  baseline += CREDITS_GAP;
+  for (const line of plan.credits) {
     items.push({ kind: "text", x: strip.x, y: baseline, text: line, size: SMALL, color: INK });
     baseline += LEADING;
   }
 
-  return { width: geometry.width, height: geometry.height, items };
+  return { sheet: { width: geometry.width, height: geometry.height, items }, rest: plan.rest };
 }
 
 /** Every word on the sheet, in drawing order: for the preview's accessible description and for tests. */

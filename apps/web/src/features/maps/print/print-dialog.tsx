@@ -28,11 +28,11 @@ import { formatScale, frameOfBox } from "@/lib/map/scale";
 import type { StyleInput } from "@/lib/map/style";
 import { readStored, STORAGE_KEYS } from "@/lib/map/view";
 import type { MadePdf } from "@/lib/pdf/made-pdf";
-import { type PageGeometry, paperName } from "@/lib/pdf/paper";
+import { type PageGeometry, PT_PER_MM, paperName } from "@/lib/pdf/paper";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
-import { layoutSheet, type MagneticNorth } from "@/lib/pdf/sheet";
+import { fitPage, layoutPages, type MagneticNorth } from "@/lib/pdf/sheet";
 import { usePrinting } from "@/lib/printing";
-import { formatLongDate } from "@/lib/utils";
+import { cn, formatLongDate } from "@/lib/utils";
 import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
 import { useStoredState } from "../hooks";
 import { imageryCredits } from "../imagery/use-satellite";
@@ -140,8 +140,8 @@ type Made =
     };
 
 export function PrintDialog({
-  geometry,
-  bbox,
+  geometry: chosenGeometry,
+  bbox: chosenBox,
   scale,
   style,
   format,
@@ -149,8 +149,9 @@ export function PrintDialog({
   onResolutionChange,
   onBack,
 }: {
+  /** The page as the box on the map was drawn for it, with the strip under the map at its usual height. */
   geometry: PageGeometry;
-  /** The ground on the page. */
+  /** The ground in the box on the map. The page may show a little less of it, top and bottom, to make room for its notes. */
   bbox: Bbox;
   /** The 1:n along the middle of the sheet. */
   scale: number;
@@ -165,7 +166,10 @@ export function PrintDialog({
   const overview = useMapOverview();
   const markers = useMarkers();
   const tracks = useTracks();
-  const here = useMemo(() => (tracks.data ?? []).filter((track) => track.bounds && overlaps(track.bounds, bbox)), [tracks.data, bbox]);
+  const here = useMemo(
+    () => (tracks.data ?? []).filter((track) => track.bounds && overlaps(track.bounds, chosenBox)),
+    [tracks.data, chosenBox],
+  );
   const lines = useQueries({
     queries: here.map((track) => ({
       queryKey: mapsKeys.track(track.id),
@@ -175,20 +179,24 @@ export function PrintDialog({
     combine: combineLines,
   });
 
-  const pixels = geometry.mapPixels;
-  const frame = useMemo(() => frameOfBox(bbox, pixels), [bbox, pixels]);
-  const ticks = useMemo(() => graticule(bbox, geometry.map, format === "dms" ? "dms" : "decimal"), [bbox, geometry, format]);
+  // The zoom the page is drawn at: the same for the box on the map and for the page, which is as wide, at the same scale.
+  const zoom = useMemo(() => frameOfBox(chosenBox, chosenGeometry.mapPixels).zoom, [chosenBox, chosenGeometry]);
   const [limits] = useState(deviceLimits);
   // Which routes are hidden on the map on screen, read once: the page starts from what is showing.
   const [hiddenTracks] = useState(() => readStored(STORAGE_KEYS.hiddenTracks, isStringArray, []));
+
+  const chosenTicks = useMemo(
+    () => graticule(chosenBox, chosenGeometry.map, format === "dms" ? "dms" : "decimal"),
+    [chosenBox, chosenGeometry, format],
+  );
 
   const loading = overview.isPending || markers.isPending || tracks.isPending || lines.pending;
   const failed = overview.error ?? markers.error ?? tracks.error ?? lines.error;
   const context = useMemo<PrintContext | null>(() => {
     if (!overview.data || !markers.data || !tracks.data || lines.pending) return null;
     return {
-      bbox,
-      zoom: frame.zoom,
+      bbox: chosenBox,
+      zoom,
       // Paper is light whatever the screen is set to.
       theme: style.flavour === "light" ? style.theme : FALLBACK_THEME.light,
       sources: style.sources,
@@ -196,7 +204,7 @@ export function PrintDialog({
       markers: markers.data,
       tracks: tracks.data,
       geometries: lines.geometries,
-      graticule: ticks,
+      graticule: chosenTicks,
       live: {
         hillshade: style.hillshade,
         contours: style.contours ?? false,
@@ -205,7 +213,7 @@ export function PrintDialog({
         roadNumbers: style.roadNumbers ?? false,
       },
     };
-  }, [overview.data, markers.data, tracks.data, lines, bbox, frame.zoom, style, ticks, hiddenTracks]);
+  }, [overview.data, markers.data, tracks.data, lines, chosenBox, zoom, style, chosenTicks, hiddenTracks]);
 
   const [selection, setSelection] = useState<PrintSelection>({ overlays: {}, parts: {} });
   // A page that shows one route is most likely a page about that route.
@@ -239,6 +247,32 @@ export function PrintDialog({
     ];
     return printedCredits(drawn, attributions);
   }, [style.sources, hasTiles, printed?.usesTerrain, printed?.imagery]);
+
+  // ── The page: the notes and credits measured first, the map given the height that leaves (lib/pdf/sheet.ts) ──
+
+  const date = formatLongDate(new Date());
+  const magnetic = useMemo(() => (magneticOn ? magneticAt(chosenBox, true) : null), [magneticOn, chosenBox]);
+  const notes = printed?.notes;
+  const { geometry, bbox } = useMemo(
+    () =>
+      fitPage({
+        paper: chosenGeometry.paper,
+        orientation: chosenGeometry.orientation,
+        bbox: chosenBox,
+        scale,
+        title: shownTitle,
+        date,
+        credits,
+        notes,
+        magnetic,
+      }),
+    [chosenGeometry, chosenBox, scale, shownTitle, date, credits, notes, magnetic],
+  );
+  const pixels = geometry.mapPixels;
+  const frame = useMemo(() => frameOfBox(bbox, pixels), [bbox, pixels]);
+  const ticks = useMemo(() => graticule(bbox, geometry.map, format === "dms" ? "dms" : "decimal"), [bbox, geometry, format]);
+  /** How much shorter than the box on the map the map is, in millimetres, to make room for the notes under it. */
+  const shortenedBy = Math.round((chosenGeometry.map.height - geometry.map.height) / PT_PER_MM);
 
   // ── The preview ──
 
@@ -296,21 +330,9 @@ export function PrintDialog({
     });
   }, [held, printed, frame, pixels, shownTitle, resolution, credits, magneticOn]);
 
-  const date = formatLongDate(new Date());
-  const sheetOf = (pictures: Array<{ id: string; x: number; y: number; width: number; height: number }>) =>
-    layoutSheet({
-      geometry,
-      bbox,
-      scale,
-      title: shownTitle,
-      date,
-      credits,
-      notes: printed?.notes,
-      graticule: ticks,
-      pictures,
-      magnetic: magneticOn ? magneticAt(bbox, true) : null,
-    });
-  const sheet = sheetOf(made.status === "ready" ? made.pictures : [{ id: "preview", x: 0, y: 0, ...pixels }]);
+  const sheetsOf = (pictures: Array<{ id: string; x: number; y: number; width: number; height: number }>) =>
+    layoutPages({ geometry, bbox, scale, title: shownTitle, date, credits, notes, graticule: ticks, pictures, magnetic });
+  const sheets = sheetsOf(made.status === "ready" ? made.pictures : [{ id: "preview", x: 0, y: 0, ...pixels }]);
   const pictureUrls =
     made.status === "ready"
       ? Object.fromEntries(made.pictures.map((picture) => [picture.id, picture.url]))
@@ -356,8 +378,9 @@ export function PrintDialog({
           : [],
         routes: here.filter((track) => ticked("routes")?.has(track.id)).map((track) => track.name),
       });
+      const [mapPage, ...notesPages] = sheetsOf(drawn.pictures);
       const file = await assemblePdf(
-        withMapWords(sheetOf(drawn.pictures), geometry.map, words),
+        [withMapWords(mapPage!, geometry.map, words), ...notesPages],
         drawn.pictures,
         shownTitle.trim() || "Map",
         pageDay(now),
@@ -405,13 +428,25 @@ export function PrintDialog({
   // The browser's own print is offered beside the file, and said to have failed where it does nothing (lib/printing.ts).
   const printing = usePrinting();
   const summary = `${paperName(geometry.paper, geometry.orientation)}, ${formatScale(scale)}, ${formatBboxSize(bbox)}`;
+  /** What making room for the notes did to the page, said before it is made. */
+  const roomNote = [
+    shortenedBy > 0
+      ? `To make room for the notes under it, the map is ${shortenedBy} mm shorter than the box on the map, and shows ${formatBboxSize(bbox)}.`
+      : "",
+    sheets.length > 1
+      ? `The notes that do not fit under the map are on ${sheets.length === 2 ? "a second page" : `${sheets.length - 1} more pages`} after it.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const pageCount = sheets.length === 1 ? "One page" : sheets.length === 2 ? "Two pages" : `${sheets.length} pages`;
   const busy = made.status === "making";
 
   return (
     <Dialog open onOpenChange={(open) => !open && onBack()}>
       <DialogContent
         title="Print or save as PDF"
-        description={`One page: ${summary}.`}
+        description={`${pageCount}: ${summary}.`}
         size="xl"
         className="max-md:max-h-[94dvh]"
         // Pressing outside while a page is being drawn would throw the work away.
@@ -429,12 +464,23 @@ export function PrintDialog({
                 </div>
               ) : (
                 <>
-                  <SheetView
-                    sheet={sheet}
-                    pictures={pictureUrls}
-                    label={`Preview of the page. ${summary}. ${shownTitle.trim()}`}
-                    className="block h-auto max-h-[42dvh] w-auto max-w-full shadow-float md:max-h-[min(62dvh,34rem)]"
-                  />
+                  {/* Every page that will print, side by side: the map's, then any page of the notes that do not fit under it. */}
+                  <div className={cn("grid w-full place-items-center gap-3", sheets.length > 1 && "grid-cols-2 items-start")}>
+                    {sheets.map((sheet, index) => (
+                      <SheetView
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the pages are in order and only ever added to or taken from the end
+                        key={index}
+                        sheet={sheet}
+                        pictures={pictureUrls}
+                        label={
+                          index === 0
+                            ? `Preview of the page. ${summary}. ${shownTitle.trim()}`
+                            : `Preview of page ${index + 1}: the notes that do not fit under the map.`
+                        }
+                        className="block h-auto max-h-[42dvh] w-auto max-w-full shadow-float md:max-h-[min(62dvh,34rem)]"
+                      />
+                    ))}
+                  </div>
                   {preview.status === "drawing" ? (
                     <p
                       role="status"
@@ -460,6 +506,7 @@ export function PrintDialog({
                 {preview.message}
               </Notice>
             ) : null}
+            {roomNote ? <Notice tone="info">{roomNote}</Notice> : null}
             {coverage ? (
               <Notice tone="warning" icon={<CircleAlert />} title={coverage.title}>
                 {coverage.detail}
@@ -677,7 +724,10 @@ export function PrintDialog({
       {createPortal(
         <div className="outpost-print-sheet" aria-hidden>
           <style>{`@page { size: ${geometry.width}pt ${geometry.height}pt; margin: 0; }`}</style>
-          <SheetView sheet={sheet} pictures={pictureUrls} label="" actualSize />
+          {sheets.map((sheet, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the pages are in order
+            <SheetView key={index} sheet={sheet} pictures={pictureUrls} label="" actualSize />
+          ))}
         </div>,
         document.body,
       )}

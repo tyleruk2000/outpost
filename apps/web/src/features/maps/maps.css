@@ -150,6 +150,10 @@
     display: block;
     break-inside: avoid;
   }
+  /* The notes that do not fit under the map, each on a sheet of its own after it. */
+  .outpost-print-sheet > svg + svg {
+    break-before: page;
+  }
 }
 
 /*

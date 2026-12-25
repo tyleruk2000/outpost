@@ -6,23 +6,36 @@ import { northsAt } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { graticule } from "@/lib/map/graticule";
 import { boxAtScale } from "@/lib/map/scale";
-import { PT_PER_MM, pageGeometry } from "@/lib/pdf/paper";
-import { layoutSheet, magneticLines, magneticNote, sheetBottom, sheetWords } from "@/lib/pdf/sheet";
+import { MARGIN, PT_PER_MM, pageGeometry } from "@/lib/pdf/paper";
+import { fitPage, layoutPages, magneticLines, magneticNote, sheetBottom, sheetWords } from "@/lib/pdf/sheet";
 
 const geometry = pageGeometry("a4", "portrait");
 const bbox = boxAtScale({ lat: 54.5, lon: -3.1 }, 25_000, geometry.mapPixels);
-const sheetWith = (magnetic: Parameters<typeof layoutSheet>[0]["magnetic"]) =>
-  layoutSheet({
-    geometry,
-    bbox,
+/** The page as the dialog makes it: laid out for its notes first (the magnetic note is three lines more), then drawn. */
+const pageWith = (magnetic: Parameters<typeof layoutPages>[0]["magnetic"]) => {
+  const words = {
     scale: 25_000,
     title: "Helvellyn from Glenridding",
     date: "18 November 2026",
     credits: "Protomaps © OpenStreetMap",
-    graticule: graticule(bbox, geometry.map, "dms"),
-    pictures: [{ id: "map", x: 0, y: 0, ...geometry.mapPixels }],
     magnetic,
+  };
+  const fit = fitPage({ ...words, paper: "a4", orientation: "portrait", bbox });
+  const pages = layoutPages({
+    ...words,
+    geometry: fit.geometry,
+    bbox: fit.bbox,
+    graticule: graticule(fit.bbox, fit.geometry.map, "dms"),
+    pictures: [{ id: "map", x: 0, y: 0, ...fit.geometry.mapPixels }],
   });
+  return { pages, geometry: fit.geometry };
+};
+const sheetWith = (magnetic: Parameters<typeof layoutPages>[0]["magnetic"]) => {
+  const { pages } = pageWith(magnetic);
+  // One page: the magnetic note fits under the map.
+  expect(pages).toHaveLength(1);
+  return pages[0]!;
+};
 const BLUE = (item: { kind: string; color?: unknown }) =>
   item.kind === "line" && JSON.stringify(item.color) === JSON.stringify([0.16, 0.32, 0.78]);
 
@@ -76,7 +89,8 @@ describe("magnetic north on the sheet", () => {
     expect(words.join(" ")).toMatch(/Magnetic north \(MN\) is \d\.\d° (east|west) of true north/);
     expect(words.join(" ")).not.toMatch(/magnetic north is not shown/);
     expect(withLines.items.filter(BLUE).length).toBeGreaterThan(5);
-    expect(sheetBottom(withLines)).toBeLessThanOrEqual(geometry.height);
+    // Inside the margin, which a printer reaches; the whole page was all it was held to before.
+    expect(sheetBottom(withLines)).toBeLessThanOrEqual(pageWith(magnetic).geometry.height - MARGIN);
 
     const without = sheetWith({ ...magnetic, lines: false });
     // Only the arrow beside true north is blue.

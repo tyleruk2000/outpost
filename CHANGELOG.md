@@ -281,8 +281,10 @@ entry below says so where it applies; in short:
   is hard to read with some colour blindness; the key's words and the card's figures
   say the same.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
-  with scale bars, north, a grid, credits and optional magnetic north. Nothing is sent
-  to the server.
+  with scale bars, north, a grid, credits and optional magnetic north. The notes on what
+  is drawn and the credits are measured first and the map takes the rest of the page;
+  notes that would leave too little map go, whole, on a second page, and the credits
+  always print whole on the map's page. Nothing is sent to the server.
 - **Find a route by name** in OpenStreetMap: the one map feature that needs the
   internet. It names the server first and asks nothing until **Search**.
 - **Maps on a phone, a tablet and a wide screen.** On a phone the map is a search bar,
