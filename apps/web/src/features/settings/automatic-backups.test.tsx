@@ -1,6 +1,6 @@
 import type { BackupSchedule, BackupStatus, StoredBackup, StoredBackupsResponse } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ const remote = { allowed: false, reason: "remote", option: "OUTPOST_ALLOW_REMOTE
 const schedule = (change: Partial<BackupSchedule> = {}): BackupSchedule => ({
   settings: { locationId: "nas", frequency: "daily", time: "03:00", weekday: 0, keep: 7 },
   folder: "outpost-backups",
-  location: { id: "nas", name: "NAS", connected: true },
+  location: { id: "nas", name: "NAS", connected: true, network: true },
   lastBackupAt: Date.now() - 2 * HOUR,
   nextRunAt: new Date(2026, 10, 17, 3, 0).getTime(),
   waiting: null,
@@ -26,6 +26,8 @@ const schedule = (change: Partial<BackupSchedule> = {}): BackupSchedule => ({
   kept: null,
   restoreTest: null,
   restoreTestActive: null,
+  recheck: null,
+  recheckActive: null,
   ...change,
 });
 
@@ -48,6 +50,9 @@ const backup = (change: Partial<StoredBackup> = {}): StoredBackup => ({
   appVersion: "0.1.0",
   check: "verified",
   checkedAt: NEWER + 60_000,
+  readFrom: "storage",
+  verifiedBefore: null,
+  problem: null,
   protected: false,
   currentPassphrase: null,
   madeBy: "this",
@@ -175,7 +180,7 @@ describe("automatic backups in Settings", () => {
     serve({
       schedule: schedule({
         lastBackupAt: Date.now() - 72 * HOUR,
-        location: { id: "nas", name: "NAS", connected: false },
+        location: { id: "nas", name: "NAS", connected: false, network: true },
         waiting: { dueAt: NEWER, reason: "not_connected", message },
       }),
       stored: { available: false, reason: '"NAS" is not connected. Reconnect it and try again.', backups: [] },
@@ -192,7 +197,7 @@ describe("automatic backups in Settings", () => {
 
   it("says the chosen location is not connected before a backup is missed, not only on hover", async () => {
     serve({
-      schedule: schedule({ location: { id: "nas", name: "NAS", connected: false } }),
+      schedule: schedule({ location: { id: "nas", name: "NAS", connected: false, network: true } }),
       stored: { available: false, reason: '"NAS" is not connected. Reconnect it and try again.', backups: [] },
     });
     const section = await show()();
@@ -268,6 +273,132 @@ describe("automatic backups in Settings", () => {
     expect(requests).toHaveLength(1);
     await userEvent.click(within(deleting).getByRole("button", { name: "Delete backup" }));
     expect(requests[1]).toEqual({ call: "DELETE /api/backup/stored/outpost-backup-2026-11-15T03-00-00-000Z-manual.zip", body: undefined });
+  });
+
+  it("says how each backup was checked, and plainly when backups recorded as good were found damaged", async () => {
+    const DAMAGED_AT = new Date(2026, 11, 25, 9, 0).getTime();
+    const names = [14, 13, 12, 11].map((day) => `outpost-backup-2026-11-${day}T03-00-00-000Z-scheduled.zip`);
+    serve({
+      schedule: schedule(),
+      backups: [
+        backup(),
+        backup({ name: "outpost-backup-2026-11-15T03-00-00-000Z-scheduled.zip", createdAt: OLDER, readFrom: "memory" }),
+        ...names.slice(0, 3).map((name, index) =>
+          backup({
+            name,
+            createdAt: OLDER - (index + 1) * 86_400_000,
+            check: "damaged",
+            checkedAt: DAMAGED_AT,
+            verifiedBefore: OLDER - (index + 1) * 86_400_000 + 60_000,
+            problem: '"outpost.db" does not match its checksum.',
+          }),
+        ),
+        backup({ name: names[3]!, createdAt: OLDER - 4 * 86_400_000, check: "unverified", checkedAt: null, readFrom: null }),
+      ],
+    });
+    const section = await show()();
+    expect(
+      await within(section).findByText(
+        "3 backups recorded as good were found damaged when read again from the share. Backups made from now on are written and checked differently.",
+      ),
+    ).toBeVisible();
+    expect(section).toHaveTextContent("They are kept, not counted as backups, and not deleted automatically");
+
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows).toHaveLength(6);
+    expect(rows[0]).toHaveTextContent(`Verified from the share on ${formatDateTime(NEWER + 60_000)}.`);
+    expect(rows[1]).toHaveTextContent("but read through this computer's memory, a weaker check");
+    expect(within(rows[2]!).getByText("Found damaged")).toBeVisible();
+    expect(rows[2]).toHaveTextContent(
+      `Found damaged on ${formatDateTime(DAMAGED_AT)}, though it was recorded as verified on ${formatDateTime(OLDER - 86_400_000 + 60_000)}. "outpost.db" does not match its checksum. It may still partly open.`,
+    );
+    expect(rows[2]).toHaveTextContent("is not deleted automatically: delete it from its menu");
+    expect(within(rows[5]!).getByText("Not verified")).toBeVisible();
+
+    // Restoring one found damaged is not refused, and is warned of first.
+    await userEvent.click(
+      within(rows[2]!).getByRole("button", { name: `Actions for the backup of ${formatDateTime(OLDER - 86_400_000)}` }),
+    );
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Restore this one anyway" }));
+    const asking = await screen.findByRole("alertdialog", { name: "Restore from this backup?" });
+    expect(asking).toHaveTextContent("It was found damaged when it was read again from where it is kept: it may not restore");
+  });
+
+  it("checks the stored backups again on request, shows how far it has got, and what it found", async () => {
+    const FINISHED = new Date(2026, 11, 25, 9, 30).getTime();
+    serve({
+      schedule: schedule(),
+      backups: [backup(), backup({ name: "outpost-backup-2026-11-15T03-30-00-000Z-scheduled.zip", createdAt: OLDER, madeBy: "another" })],
+    });
+    const section = await show()();
+    await userEvent.click(await within(section).findByRole("checkbox", { name: "Include another Outpost's backups (only read)" }));
+    await userEvent.click(within(section).getByRole("button", { name: "Check stored backups again" }));
+    expect(requests).toEqual([{ call: "POST /api/backup/stored/recheck", body: { scope: "all" } }]);
+    cleanup();
+    vi.unstubAllGlobals();
+
+    const job = {
+      id: "r1",
+      type: "backup.recheck",
+      queue: "backup",
+      state: "running",
+      title: "Check stored backups again",
+      subject: "backup-recheck",
+      progress: { current: 1, total: 4, message: "Reading backup 2 of 4 from NAS", unit: "backups" },
+      error: null,
+      errorKind: null,
+      attempts: 1,
+      maxAttempts: 1,
+      result: null,
+      createdAt: FINISHED,
+      startedAt: FINISHED,
+      finishedAt: null,
+      updatedAt: FINISHED,
+    } as const;
+    serve({ schedule: schedule({ recheckActive: job }), backups: [backup()] });
+    const running = await show()();
+    expect(await within(running).findByText("Reading backup 2 of 4 from NAS")).toBeVisible();
+    expect(within(running).getByRole("progressbar", { name: "Checking stored backups again" })).toHaveAttribute("aria-valuenow", "25");
+    expect(within(running).getByRole("button", { name: "Check stored backups again" })).toBeDisabled();
+  });
+
+  it("says what the last check found, and what it could not check", async () => {
+    const FINISHED = new Date(2026, 11, 25, 9, 30).getTime();
+    serve({
+      schedule: schedule({
+        recheck: {
+          startedAt: FINISHED - 60_000,
+          at: FINISHED,
+          automatic: true,
+          scope: "own",
+          locationName: "NAS",
+          checked: 8,
+          verified: 5,
+          damaged: 3,
+          damagedThatWereVerified: 3,
+          readThroughMemory: 0,
+          passedOver: [
+            {
+              name: "outpost-backup-2026-11-10T03-00-00-000Z-scheduled.zip.enc",
+              reason: "It is protected: give the passphrase to check it.",
+            },
+          ],
+          stopped: null,
+          others: [],
+        },
+      }),
+      backups: [backup(), backup({ name: "outpost-backup-2026-11-10T03-00-00-000Z-scheduled.zip.enc", createdAt: OLDER, protected: true })],
+    });
+    const section = await show()();
+    expect(
+      await within(section).findByText(
+        `8 backups were read again from NAS on ${formatDateTime(FINISHED)}: 5 read back whole, and 3 were found damaged.`,
+      ),
+    ).toBeVisible();
+    expect(section).toHaveTextContent("Not checked: outpost-backup-2026-11-10T03-00-00-000Z-scheduled.zip.enc. It is protected");
+    await userEvent.click(within(section).getByRole("button", { name: "Check protected ones with the passphrase" }));
+    const asking = await screen.findByRole("alertdialog", { name: "Check protected backups again?" });
+    expect(asking).toHaveTextContent("The passphrase opens them for this check only and is not kept.");
   });
 
   it("marks a backup another Outpost made in the same folder, and says so before restoring it", async () => {

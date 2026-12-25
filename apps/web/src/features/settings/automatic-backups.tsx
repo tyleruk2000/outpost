@@ -28,9 +28,12 @@ import { notify } from "@/lib/notify";
 import { useStorage } from "@/lib/queries";
 import { formatDateTime } from "@/lib/utils";
 import { passphraseProblem, RestorePassphrase } from "./backup-protection";
+import { RecheckPart } from "./backup-recheck";
 import {
   backupSummary,
+  checkedText,
   checkText,
+  damagedLine,
   kindText,
   madeByText,
   protectionText,
@@ -87,7 +90,7 @@ export function AutomaticBackups() {
   });
   useServerEvent("job.updated", ({ data }) => {
     const type = (data as JobDto | undefined)?.type;
-    if (type === "backup.run" || type === "backup.test-restore") void refresh();
+    if (type === "backup.run" || type === "backup.test-restore" || type === "backup.recheck") void refresh();
   });
 
   const save = useMutation({
@@ -354,183 +357,203 @@ function StoredBackups({
   });
 
   const backups = stored.data?.backups ?? [];
+  const network = schedule.location?.network;
+  const damaged = damagedLine(backups, network);
   return (
-    <div>
-      <h3 className="text-small font-medium text-ink">Backups on {locationName}</h3>
-      {stored.isPending ? (
-        <div className="mt-3 grid gap-3" aria-busy>
-          <Skeleton className="h-10 w-full" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-      ) : stored.isError ? (
-        <div className="mt-3">
-          <ErrorState error={stored.error} onRetry={() => stored.refetch()} />
-        </div>
-      ) : !stored.data.available ? (
-        <p className="mt-1 text-small text-ink-muted">They cannot be listed now. {stored.data.reason}</p>
-      ) : backups.length === 0 ? (
-        <p className="mt-1 text-small text-ink-muted">
-          None yet. The first is made at the next scheduled time, or now if you choose <span className="text-ink">Back up now</span>.
-        </p>
-      ) : (
-        <>
-          <Rows className="mt-3">
-            {backups.map((backup) => {
-              const check = checkText[backup.check];
-              const maker = madeByText(backup);
-              const made = formatDateTime(backup.createdAt);
-              return (
-                <li key={backup.name} className="flex items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="tabular text-small font-medium text-ink">{made}</span>
-                      <Badge tone={check.tone}>
-                        {backup.check === "verified" ? <Check aria-hidden /> : <CircleAlert aria-hidden />} {check.label}
-                      </Badge>
-                      <Badge tone="neutral">
-                        {backup.protected ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{" "}
-                        {backup.protected ? "Protected" : "Not protected"}
-                      </Badge>
-                      {maker ? <Badge tone="neutral">{maker.label}</Badge> : null}
-                    </p>
-                    <p className="tabular mt-0.5 text-small text-ink-muted">
-                      {kindText[backup.kind]}
-                      <span aria-hidden> · </span>
-                      {formatBytes(backup.sizeBytes)}
-                      {backup.appVersion ? (
-                        <>
-                          <span aria-hidden> · </span>
-                          made by Outpost {backup.appVersion}
-                        </>
+    <div className="grid gap-6">
+      <div>
+        <h3 className="text-small font-medium text-ink">Backups on {locationName}</h3>
+        {damaged ? (
+          <Notice tone="danger" icon={<CircleAlert aria-hidden />} title={damaged} className="mt-2">
+            Each is marked Found damaged below. They are kept, not counted as backups, and not deleted automatically: delete them by hand
+            once you have a good backup.
+          </Notice>
+        ) : null}
+        {stored.isPending ? (
+          <div className="mt-3 grid gap-3" aria-busy>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </div>
+        ) : stored.isError ? (
+          <div className="mt-3">
+            <ErrorState error={stored.error} onRetry={() => stored.refetch()} />
+          </div>
+        ) : !stored.data.available ? (
+          <p className="mt-1 text-small text-ink-muted">They cannot be listed now. {stored.data.reason}</p>
+        ) : backups.length === 0 ? (
+          <p className="mt-1 text-small text-ink-muted">
+            None yet. The first is made at the next scheduled time, or now if you choose <span className="text-ink">Back up now</span>.
+          </p>
+        ) : (
+          <>
+            <Rows className="mt-3">
+              {backups.map((backup) => {
+                const check = checkText[backup.check];
+                const checked = checkedText(backup, network);
+                // Read through memory: verified, but a weaker check, and shown so.
+                const tone = backup.check === "verified" && backup.readFrom === "memory" ? "warning" : check.tone;
+                const maker = madeByText(backup);
+                const made = formatDateTime(backup.createdAt);
+                return (
+                  <li key={backup.name} className="flex items-start gap-3 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="tabular text-small font-medium text-ink">{made}</span>
+                        <Badge tone={tone}>
+                          {backup.check === "verified" ? <Check aria-hidden /> : <CircleAlert aria-hidden />} {check.label}
+                        </Badge>
+                        <Badge tone="neutral">
+                          {backup.protected ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{" "}
+                          {backup.protected ? "Protected" : "Not protected"}
+                        </Badge>
+                        {maker ? <Badge tone="neutral">{maker.label}</Badge> : null}
+                      </p>
+                      <p className="tabular mt-0.5 text-small text-ink-muted">
+                        {kindText[backup.kind]}
+                        <span aria-hidden> · </span>
+                        {formatBytes(backup.sizeBytes)}
+                        {backup.appVersion ? (
+                          <>
+                            <span aria-hidden> · </span>
+                            made by Outpost {backup.appVersion}
+                          </>
+                        ) : null}
+                      </p>
+                      {checked ? <p className="mt-0.5 text-small text-ink-muted">{checked}</p> : null}
+                      {check.explain && backup.check !== "damaged" ? (
+                        <p className="mt-0.5 text-small text-ink-muted">{check.explain}</p>
                       ) : null}
-                    </p>
-                    {check.explain ? <p className="mt-0.5 text-small text-ink-muted">{check.explain}</p> : null}
-                    {maker ? <p className="mt-0.5 text-small text-ink-muted">{maker.explain}</p> : null}
-                    {backup.check !== "unreadable" && protectionText(backup) ? (
-                      <p className="mt-0.5 text-small text-ink-muted">{protectionText(backup)}</p>
-                    ) : null}
-                  </div>
-                  <Menu>
-                    <MenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={`Actions for the backup of ${made}`}>
-                        <Ellipsis />
-                      </Button>
-                    </MenuTrigger>
-                    <MenuContent>
-                      <MenuItem asChild>
-                        <a href={`/api/backup/stored/${encodeURIComponent(backup.name)}/download`} download={backup.name}>
-                          <Download /> Download
-                        </a>
-                      </MenuItem>
-                      {backup.check !== "unreadable" && !(backup.protected && protection?.right.allowed === false) ? (
-                        <MenuItem disabled={Boolean(schedule.restoreTestActive)} onSelect={() => startTest(backup)}>
-                          <FlaskConical /> Test a restore
+                      {maker ? <p className="mt-0.5 text-small text-ink-muted">{maker.explain}</p> : null}
+                      {backup.check !== "unreadable" && protectionText(backup) ? (
+                        <p className="mt-0.5 text-small text-ink-muted">{protectionText(backup)}</p>
+                      ) : null}
+                    </div>
+                    <Menu>
+                      <MenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={`Actions for the backup of ${made}`}>
+                          <Ellipsis />
+                        </Button>
+                      </MenuTrigger>
+                      <MenuContent>
+                        <MenuItem asChild>
+                          <a href={`/api/backup/stored/${encodeURIComponent(backup.name)}/download`} download={backup.name}>
+                            <Download /> Download
+                          </a>
                         </MenuItem>
-                      ) : null}
-                      {allowed && backup.check !== "unreadable" ? (
-                        <MenuItem onSelect={() => setRestoring(backup)}>
-                          <RotateCcw /> Restore this one
-                        </MenuItem>
-                      ) : null}
-                      {allowed ? (
-                        <>
-                          <MenuSeparator />
-                          <MenuItem danger onSelect={() => setDeleting(backup)}>
-                            <Trash2 /> Delete
+                        {backup.check !== "unreadable" && !(backup.protected && protection?.right.allowed === false) ? (
+                          <MenuItem disabled={Boolean(schedule.restoreTestActive)} onSelect={() => startTest(backup)}>
+                            <FlaskConical /> Test a restore
                           </MenuItem>
-                        </>
-                      ) : null}
-                    </MenuContent>
-                  </Menu>
-                </li>
-              );
-            })}
-          </Rows>
-          {allowed ? null : (
-            <>
-              <p className="mt-2 text-small text-ink-muted">Restoring and deleting are offered at the computer Outpost runs on.</p>
-              <OnThisPi />
-            </>
-          )}
-        </>
-      )}
-
-      <ConfirmDialog
-        open={Boolean(restoring)}
-        onOpenChange={(open) => !open && !restore.isPending && setRestoring(undefined)}
-        title="Restore from this backup?"
-        description={
-          <RestoreWords
-            lead={
+                        ) : null}
+                        {allowed && backup.check !== "unreadable" ? (
+                          <MenuItem onSelect={() => setRestoring(backup)}>
+                            <RotateCcw /> {backup.check === "damaged" ? "Restore this one anyway" : "Restore this one"}
+                          </MenuItem>
+                        ) : null}
+                        {allowed ? (
+                          <>
+                            <MenuSeparator />
+                            <MenuItem danger onSelect={() => setDeleting(backup)}>
+                              <Trash2 /> Delete
+                            </MenuItem>
+                          </>
+                        ) : null}
+                      </MenuContent>
+                    </Menu>
+                  </li>
+                );
+              })}
+            </Rows>
+            {allowed ? null : (
               <>
-                The backup of <span className="font-medium text-ink">{restoring ? formatDateTime(restoring.createdAt) : ""}</span>, from{" "}
-                {locationName}, is checked first.
-                {restoring?.madeBy === "another"
-                  ? " It was made by another Outpost that keeps its backups in the same folder: restoring it brings that Outpost's data here."
-                  : restoring?.madeBy === "unknown"
-                    ? " It may have been made by another Outpost that keeps its backups in the same folder."
-                    : null}
+                <p className="mt-2 text-small text-ink-muted">Restoring and deleting are offered at the computer Outpost runs on.</p>
+                <OnThisPi />
               </>
-            }
-          />
-        }
-        confirmLabel={RESTORE_LABEL}
-        confirmVariant="primary"
-        loading={restore.isPending}
-        onConfirm={() => {
-          if (!restoring || cannotOpen) return;
-          if (restoring.protected && passphrase === "") return setProblem("Type the passphrase this backup was made under.");
-          setProblem(undefined);
-          restore.mutate(restoring);
-        }}
-      >
-        {restoring?.protected ? (
+            )}
+          </>
+        )}
+
+        <ConfirmDialog
+          open={Boolean(restoring)}
+          onOpenChange={(open) => !open && !restore.isPending && setRestoring(undefined)}
+          title="Restore from this backup?"
+          description={
+            <RestoreWords
+              lead={
+                <>
+                  The backup of <span className="font-medium text-ink">{restoring ? formatDateTime(restoring.createdAt) : ""}</span>, from{" "}
+                  {locationName}, is checked first.
+                  {restoring?.check === "damaged"
+                    ? " It was found damaged when it was read again from where it is kept: it may not restore, or may bring back only part of what it held. Restore a backup that is verified if there is one."
+                    : null}
+                  {restoring?.madeBy === "another"
+                    ? " It was made by another Outpost that keeps its backups in the same folder: restoring it brings that Outpost's data here."
+                    : restoring?.madeBy === "unknown"
+                      ? " It may have been made by another Outpost that keeps its backups in the same folder."
+                      : null}
+                </>
+              }
+            />
+          }
+          confirmLabel={RESTORE_LABEL}
+          confirmVariant="primary"
+          loading={restore.isPending}
+          onConfirm={() => {
+            if (!restoring || cannotOpen) return;
+            if (restoring.protected && passphrase === "") return setProblem("Type the passphrase this backup was made under.");
+            setProblem(undefined);
+            restore.mutate(restoring);
+          }}
+        >
+          {restoring?.protected ? (
+            <RestorePassphrase
+              value={passphrase}
+              onChange={setPassphrase}
+              problem={problem}
+              earlier={restoring.currentPassphrase === false}
+              right={protection?.right}
+            />
+          ) : null}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={Boolean(testing)}
+          onOpenChange={(open) => !open && !test.isPending && setTesting(undefined)}
+          title="Test a restore of this backup?"
+          description={
+            <>
+              The backup of <span className="font-medium text-ink">{testing ? formatDateTime(testing.createdAt) : ""}</span> is protected.
+              Its passphrase opens it for the test only and is not kept. Nothing here is changed.
+            </>
+          }
+          confirmLabel="Test a restore"
+          confirmVariant="primary"
+          loading={test.isPending}
+          onConfirm={() => testing && testPassphrase !== "" && test.mutate({ backup: testing, passphrase: testPassphrase })}
+        >
           <RestorePassphrase
-            value={passphrase}
-            onChange={setPassphrase}
-            problem={problem}
-            earlier={restoring.currentPassphrase === false}
+            value={testPassphrase}
+            onChange={setTestPassphrase}
+            problem={undefined}
+            earlier={testing?.currentPassphrase === false}
             right={protection?.right}
           />
-        ) : null}
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={Boolean(testing)}
-        onOpenChange={(open) => !open && !test.isPending && setTesting(undefined)}
-        title="Test a restore of this backup?"
-        description={
-          <>
-            The backup of <span className="font-medium text-ink">{testing ? formatDateTime(testing.createdAt) : ""}</span> is protected. Its
-            passphrase opens it for the test only and is not kept. Nothing here is changed.
-          </>
-        }
-        confirmLabel="Test a restore"
-        confirmVariant="primary"
-        loading={test.isPending}
-        onConfirm={() => testing && testPassphrase !== "" && test.mutate({ backup: testing, passphrase: testPassphrase })}
-      >
-        <RestorePassphrase
-          value={testPassphrase}
-          onChange={setTestPassphrase}
-          problem={undefined}
-          earlier={testing?.currentPassphrase === false}
-          right={protection?.right}
+        </ConfirmDialog>
+        <ConfirmDialog
+          open={Boolean(deleting)}
+          onOpenChange={(open) => !open && setDeleting(undefined)}
+          title="Delete this backup?"
+          description={
+            <>
+              The backup of <span className="font-medium text-ink">{deleting ? formatDateTime(deleting.createdAt) : ""}</span> (
+              {formatBytes(deleting?.sizeBytes)}) will be deleted from {locationName}. This cannot be undone.
+            </>
+          }
+          confirmLabel="Delete backup"
+          loading={remove.isPending}
+          onConfirm={() => deleting && remove.mutate(deleting)}
         />
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => !open && setDeleting(undefined)}
-        title="Delete this backup?"
-        description={
-          <>
-            The backup of <span className="font-medium text-ink">{deleting ? formatDateTime(deleting.createdAt) : ""}</span> (
-            {formatBytes(deleting?.sizeBytes)}) will be deleted from {locationName}. This cannot be undone.
-          </>
-        }
-        confirmLabel="Delete backup"
-        loading={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting)}
-      />
+      </div>
+      {stored.data?.available && backups.length > 0 ? <RecheckPart schedule={schedule} backups={backups} protection={protection} /> : null}
     </div>
   );
 }

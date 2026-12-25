@@ -21,7 +21,7 @@ const on: BackupProtection = { on: true, setAt: SET_AT, right: { allowed: true, 
 const schedule = (right: BackupRight, chosen: boolean): BackupSchedule => ({
   settings: { locationId: chosen ? "nas" : null, frequency: "daily", time: "03:00", weekday: 0, keep: 7 },
   folder: "outpost-backups",
-  location: chosen ? { id: "nas", name: "NAS", connected: true } : null,
+  location: chosen ? { id: "nas", name: "NAS", connected: true, network: true } : null,
   lastBackupAt: null,
   nextRunAt: chosen ? NEWER + 24 * 60 * 60 * 1000 : null,
   waiting: null,
@@ -32,6 +32,8 @@ const schedule = (right: BackupRight, chosen: boolean): BackupSchedule => ({
   kept: null,
   restoreTest: null,
   restoreTestActive: null,
+  recheck: null,
+  recheckActive: null,
 });
 
 const backup = (change: Partial<StoredBackup> = {}): StoredBackup => ({
@@ -42,6 +44,9 @@ const backup = (change: Partial<StoredBackup> = {}): StoredBackup => ({
   appVersion: "0.1.0",
   check: "verified",
   checkedAt: NEWER + 60_000,
+  readFrom: "storage",
+  verifiedBefore: null,
+  problem: null,
   protected: true,
   currentPassphrase: true,
   madeBy: "this",
