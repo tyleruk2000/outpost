@@ -85,7 +85,9 @@ could not reach. "Server not responding" means the browser cannot reach Outpost;
 being edited wait and retry. On every screen a line under the top bar then says **Can't reach
 Outpost**, and on a phone More carries a red dot. Outpost asks again every few seconds: when
 the server answers, the line goes and the screen is fetched again by itself (**Try now** asks
-at once). The messages are in [troubleshooting.md](troubleshooting.md).
+at once). A server that goes silent without closing the connection (it lost power while the
+router stayed up) is noticed too: the server says it is there every 20 seconds, and after 45
+seconds of nothing the app takes it to be gone and says so. The messages are in [troubleshooting.md](troubleshooting.md).
 
 ## A phone out of reach of the server
 

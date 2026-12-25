@@ -76,8 +76,10 @@ Every failure answers `{ "error": { "code", "message", "details"? } }` (`ApiErro
 
 ### Live events
 
-`GET /api/events` is a server-sent-events stream, with a comment line every 25 seconds.
-Each event has a name and `data` `{ id?, data? }`. On shutdown the server sends
+`GET /api/events` is a server-sent-events stream. Every 20 seconds it says
+`stream.beat`, with no `id` and `data` `{}`: the web app takes a stream silent for 45
+seconds to mean the server is gone (it lost power while the network stayed up) and
+connects again. Each event has a name and `data` `{ id?, data? }`. On shutdown the server sends
 `server.stopping` and ends the stream; `EventSource` reconnects by itself. An event says
 that something changed, not what it now is: fetch again.
 

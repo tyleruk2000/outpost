@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventsProvider, RESUME_WITHIN_MS, reconnectDelayMs, useServerEvent } from "./events";
+import { EventsProvider, RESUME_WITHIN_MS, reconnectDelayMs, SILENT_AFTER_MS, useServerConnection, useServerEvent } from "./events";
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];
@@ -86,6 +86,12 @@ function ListeningForPages({ heard }: { heard: unknown[] }) {
   return null;
 }
 
+/** Whether the page thinks the server is connected, as each render saw it. */
+function Connection({ seen }: { seen: boolean[] }) {
+  seen.push(useServerConnection());
+  return null;
+}
+
 function Listening({ heard }: { heard: unknown[] }) {
   useServerEvent("backup.changed", (payload) => heard.push(payload.id));
   return null;
@@ -159,12 +165,74 @@ describe("live events", () => {
   it("listens for exactly the pinned event names", () => {
     mount();
     // And for the stream's own first word, which is not one of them.
-    expect(FakeEventSource.all[0]!.types).toEqual(["stream.opened", ...PINNED]);
+    expect(FakeEventSource.all[0]!.types).toEqual(["stream.opened", "stream.beat", ...PINNED]);
   });
 
   it("opens one stream per tab", () => {
     mount();
     expect(FakeEventSource.open).toHaveLength(1);
+  });
+
+  describe("a server gone silent without closing the stream (outpost-7lxr)", () => {
+    const mountWatching = () => {
+      const seen: boolean[] = [];
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventsProvider enabled>
+            <Connection seen={seen} />
+          </EventsProvider>
+        </QueryClientProvider>,
+      );
+      return { connected: () => seen.at(-1) };
+    };
+
+    it("takes a stream that has said nothing for the stated time to be lost, says so, and connects again", async () => {
+      const { connected } = mountWatching();
+      act(() => FakeEventSource.all[0]!.answer(false));
+      expect(SILENT_AFTER_MS).toBe(45_000);
+      await act(() => vi.advanceTimersByTimeAsync(SILENT_AFTER_MS - 1));
+      expect(FakeEventSource.open).toHaveLength(1);
+      expect(connected()).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(FakeEventSource.open).toHaveLength(0);
+      expect(connected()).toBe(false);
+      // Tried again after the usual wait, and the server answering is heard as it is after any drop.
+      await act(() => vi.advanceTimersByTimeAsync(reconnectDelayMs(1)));
+      expect(FakeEventSource.all).toHaveLength(2);
+      act(() => FakeEventSource.all[1]!.answer(false));
+      expect(connected()).toBe(true);
+    });
+
+    it("is kept open by the server's beat, and by any event", async () => {
+      mountWatching();
+      const stream = FakeEventSource.all[0]!;
+      act(() => stream.answer(false));
+      for (let minute = 0; minute < 4; minute += 1) {
+        await act(() => vi.advanceTimersByTimeAsync(20_000));
+        act(() => stream.emit("stream.beat"));
+      }
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      act(() => stream.emit("notes.changed", { id: "a" }));
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(stream.closed).toBe(false);
+    });
+
+    it("gives up on a stream that never opens, rather than waiting on it for ever", async () => {
+      const { connected } = mountWatching();
+      await act(() => vi.advanceTimersByTimeAsync(SILENT_AFTER_MS));
+      expect(FakeEventSource.all[0]!.closed).toBe(true);
+      expect(connected()).toBe(false);
+    });
+
+    it("sets no timer while the tab is hidden: a phone put away is not woken to watch the stream", async () => {
+      const { connected } = mountWatching();
+      act(() => FakeEventSource.all[0]!.answer(false));
+      act(() => setVisibility("hidden"));
+      expect(vi.getTimerCount()).toBe(0);
+      await act(() => vi.advanceTimersByTimeAsync(SILENT_AFTER_MS * 3));
+      expect(connected()).toBe(true);
+      expect(FakeEventSource.all).toHaveLength(1);
+    });
   });
 
   it("waits longer each time the server does not answer, and tries at once when the tab is shown", async () => {

@@ -74,3 +74,12 @@ export const STREAM_OPENED = "stream.opened";
 export interface StreamOpenedEvent {
   resumed: boolean;
 }
+
+/**
+ * Said on every open stream every `EVENTS_HEARTBEAT_MS` (20 s), with no `id` and empty data: about the
+ * stream, not one of the events. A server that loses power while the router stays up leaves the
+ * connection open and silent, and nothing else would tell the page; the page treats a stream silent
+ * for longer than a few of these as a lost server (`lib/events.tsx`). It is an event, not a comment
+ * line, because a comment never reaches the page's EventSource.
+ */
+export const STREAM_BEAT = "stream.beat";

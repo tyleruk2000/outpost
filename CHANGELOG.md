@@ -430,6 +430,9 @@ entry below says so where it applies; in short:
   or open the full app"; what is typed on Write is kept on the phone as a draft.
 - **A track being recorded carries on out of reach**, shown on every kept screen and on
   the kept map with its line, Pause, Stop and Save; after a reload away it is offered back.
+- **A server that goes silent is noticed.** It says it is there every 20 seconds on the
+  live stream, and a page that hears nothing for 45 seconds says it cannot reach Outpost
+  (or opens the kept copies) and connects again.
 
 **Storage, backups and portable drives**
 

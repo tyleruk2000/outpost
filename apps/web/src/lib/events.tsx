@@ -7,6 +7,7 @@ import {
   type NoteChangedEvent,
   type NoteTreeResponse,
   type ServerEventType,
+  STREAM_BEAT,
   STREAM_OPENED,
   type StorageLocationsResponse,
   type StreamOpenedEvent,
@@ -128,6 +129,17 @@ function locationsMark(data: StorageLocationsResponse | undefined): string | und
 
 /** Waits between attempts to reach a server that is not answering: 1 s, doubling, at most a minute. */
 export const reconnectDelayMs = (failures: number) => Math.min(60_000, 1000 * 2 ** Math.max(0, failures - 1));
+
+/**
+ * How long an open stream may say nothing before the server is taken to be gone. The server
+ * says `stream.beat` every 20 s (`EVENTS_HEARTBEAT_MS`), so this is two beats missed and some
+ * time over for a slow network: long enough that a quiet server is never mistaken for a lost
+ * one, short enough that a server that lost power while the router stayed up (the connection
+ * open and silent, never closed) is noticed within the minute. A stream that never opens is
+ * given up after the same time. The timer runs only while the stream is open, which is only
+ * while the tab is shown: nothing wakes a phone put away.
+ */
+export const SILENT_AFTER_MS = 45_000;
 
 /**
  * How long a tab may have been away and still fetch only what it missed. Past this it fetches
@@ -283,9 +295,25 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
       else tell(type, payload);
     };
 
+    // What the stream last said, or when it was opened: silent for too long, it is given up as lost (`SILENT_AFTER_MS`).
+    let silence: number | undefined;
     const close = () => {
+      window.clearTimeout(silence);
+      silence = undefined;
       source?.close();
       source = undefined;
+    };
+    // The stream failed, or went silent: closed, and tried again after a wait that grows.
+    const lost = () => {
+      close();
+      away();
+      failures += 1;
+      setConnected(false);
+      if (document.visibilityState !== "hidden") retry = window.setTimeout(open, reconnectDelayMs(failures));
+    };
+    const heard = () => {
+      window.clearTimeout(silence);
+      silence = source ? window.setTimeout(lost, SILENT_AFTER_MS) : undefined;
     };
 
     const open = () => {
@@ -294,12 +322,15 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
       if (source) return;
       const opened = new EventSource(heardTo ? `/api/events?since=${encodeURIComponent(heardTo)}` : "/api/events");
       source = opened;
+      heard();
       opened.onopen = () => {
+        heard();
         failures = 0;
         setConnected(true);
       };
       // The first thing a stream says: whether what was published while this tab was away follows.
       opened.addEventListener(STREAM_OPENED, ((event: MessageEvent<string>) => {
+        heard();
         if (event.lastEventId) heardTo = event.lastEventId;
         const resumed = (JSON.parse(event.data) as Partial<StreamOpenedEvent>).resumed === true;
         // It does not: everything on screen is fetched again once, in case. It does: what was missed is on its
@@ -309,16 +340,15 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
         else if (missed) void client.refetchQueries({ type: "active", stale: true });
         missed = false;
       }) as EventListener);
-      opened.onerror = () => {
-        // The browser would try again every three seconds for ever; the wait here grows instead.
-        close();
-        away();
-        failures += 1;
-        setConnected(false);
-        if (document.visibilityState !== "hidden") retry = window.setTimeout(open, reconnectDelayMs(failures));
-      };
+      // The server saying it is there, every 20 s: nothing to do but hear it.
+      opened.addEventListener(STREAM_BEAT, heard);
+      // The browser would try again every three seconds for ever; the wait here grows instead.
+      opened.onerror = lost;
       for (const type of Object.keys(invalidations) as ServerEventType[]) {
-        opened.addEventListener(type, ((event: MessageEvent<string>) => onEvent(type, event)) as EventListener);
+        opened.addEventListener(type, ((event: MessageEvent<string>) => {
+          heard();
+          onEvent(type, event);
+        }) as EventListener);
       }
     };
 

@@ -2,13 +2,13 @@ import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({ connected: true, answers: false, reconnect: vi.fn() }));
+const state = vi.hoisted(() => ({ connected: true, answers: false, reconnect: vi.fn(), keptHere: false, reachLost: false }));
 vi.mock("@/lib/events", () => ({
   useServerConnection: () => state.connected,
   useReconnect: () => state.reconnect,
 }));
-vi.mock("@/features/kept/reach", () => ({ probeServer: async () => state.answers }));
-vi.mock("@/features/kept/register", () => ({ canOpenOutOfReach: () => false }));
+vi.mock("@/features/kept/reach", () => ({ probeServer: async () => state.answers, useReachLost: () => state.reachLost }));
+vi.mock("@/features/kept/register", () => ({ canOpenOutOfReach: () => state.keptHere }));
 
 const { ASK_AFTER_MS, ASK_EVERY_MS, ConnectionNotice } = await import("./connection-notice");
 const { ScreenFailed } = await import("./screen-error");
@@ -26,6 +26,8 @@ beforeEach(() => {
   state.connected = true;
   state.answers = false;
   state.reconnect.mockReset();
+  state.keptHere = false;
+  state.reachLost = false;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -67,6 +69,32 @@ describe("the line that says the server cannot be reached", () => {
     });
     await act(() => vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 100));
     expect(line()).not.toBeNull();
+  });
+});
+
+describe("the line where the app is kept on the device (a service worker in charge)", () => {
+  const dropped = async () => {
+    const { rerender } = show();
+    state.connected = false;
+    rerender(
+      <MemoryRouter>
+        <ConnectionNotice />
+      </MemoryRouter>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(ASK_AFTER_MS + 100));
+  };
+
+  it("still says the server cannot be reached while the out-of-reach line has not taken over (outpost-7lxr)", async () => {
+    state.keptHere = true;
+    await dropped();
+    expect(line()).not.toBeNull();
+  });
+
+  it("leaves it to the out-of-reach line once that is shown, so the same thing is not said twice", async () => {
+    state.keptHere = true;
+    state.reachLost = true;
+    await dropped();
+    expect(line()).toBeNull();
   });
 });
 

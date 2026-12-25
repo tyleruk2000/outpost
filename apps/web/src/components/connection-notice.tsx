@@ -11,13 +11,13 @@
  * stream is opened at once and what is on screen is fetched again: nothing needs pressing.
  *
  * Where the app can go on without the server (a phone that keeps things, with the service
- * worker in charge) the out-of-reach notice of features/kept says it instead.
+ * worker in charge) the out-of-reach notice of features/kept says it instead, once it is
+ * shown; until then, this line does, so a server found not answering is always said.
  */
 import { WifiOff } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation } from "react-router";
-import { probeServer } from "@/features/kept/reach";
-import { canOpenOutOfReach } from "@/features/kept/register";
+import { probeServer, useReachLost } from "@/features/kept/reach";
 import { UNREACHABLE_EVENT } from "@/lib/api";
 import { useReconnect, useServerConnection } from "@/lib/events";
 import { cn } from "@/lib/utils";
@@ -56,6 +56,8 @@ export function ConnectionNotice() {
   const reconnect = useReconnect();
   const { pathname } = useLocation();
   const isDown = useServerDown();
+  // The out-of-reach line of features/kept says the same, and says what still works: it is not said twice.
+  const reachLost = useReachLost();
   // A request with no answer while the stream still looked open: a server that is stuck rather than stopped.
   const [suspect, setSuspect] = useState(false);
   const [asking, setAsking] = useState(0);
@@ -104,7 +106,7 @@ export function ConnectionNotice() {
   useEffect(() => () => setDown(false), []);
 
   // The same box whether shown or not, so that its words are read out when they appear.
-  if (!isDown || canOpenOutOfReach()) return <div role="status" className="sr-only" />;
+  if (!isDown || reachLost) return <div role="status" className="sr-only" />;
   return (
     <div
       role="status"

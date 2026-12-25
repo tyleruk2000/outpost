@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { type JobResponse, type JobsResponse, STREAM_OPENED, type StreamOpenedEvent } from "@outpost/shared";
+import { type JobResponse, type JobsResponse, STREAM_BEAT, STREAM_OPENED, type StreamOpenedEvent } from "@outpost/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -44,8 +44,12 @@ const jobsQuery = z.object({
 });
 const jobParams = z.object({ id: z.string().min(1).max(64) });
 
-/** How often an open live-events stream is sent a comment line, so a quiet one is not cut. */
-export const EVENTS_HEARTBEAT_MS = 50_000;
+/**
+ * How often an open live-events stream is told the server is there (`STREAM_BEAT`): so a quiet stream is
+ * not cut by a reverse proxy (nginx allows a minute), and so a page notices a server gone silent without
+ * closing the connection, which it takes to be lost after 45 s of nothing (two beats missed and some).
+ */
+export const EVENTS_HEARTBEAT_MS = 20_000;
 
 export async function registerSystem(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { settings } = ctx.services;
@@ -120,14 +124,16 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
     };
   });
 
-  // Server-sent events: one long-lived response per open tab. A comment line now and then
-  // keeps a reverse proxy from cutting a stream that has been quiet (nginx's default limit
-  // is a minute) and lets the server notice a tab that went away without saying so. One
-  // timer serves every open stream, and none runs while no tab is open.
+  // Server-sent events: one long-lived response per open tab. A beat now and then keeps a
+  // reverse proxy from cutting a stream that has been quiet (nginx's default limit is a
+  // minute), lets the server notice a tab that went away without saying so, and lets the
+  // tab notice a server gone silent (`STREAM_BEAT`). One timer serves every open stream,
+  // and none runs while no tab is open. A tab is shown, or its stream is closed (lib/events.tsx),
+  // so a beat never wakes a phone put away.
   const streams = new Set<ServerResponse>();
   let heartbeat: NodeJS.Timeout | undefined;
   const beat = () => {
-    for (const stream of streams) stream.write(": keep-alive\n\n");
+    for (const stream of streams) stream.write(`event: ${STREAM_BEAT}\ndata: {}\n\n`);
   };
   app.get("/api/events", (request, reply) => {
     reply.hijack();

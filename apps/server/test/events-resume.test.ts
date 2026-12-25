@@ -3,8 +3,9 @@
  * each with its place in the run, and a stream opened with the last place heard is sent
  * what was published after it, or told that it cannot be said.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AppEvent, EVENTS_KEPT, EventBus } from "../src/core/events.ts";
+import { EVENTS_HEARTBEAT_MS } from "../src/modules/system/index.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 const page = (id: string): AppEvent => ({ type: "notes.changed", id });
@@ -155,6 +156,29 @@ describe("the live-events stream", () => {
     app.ctx.events.publish(page("live"));
     expect((await back.until(4))[3]).toEqual({ event: "notes.changed", id: app.ctx.events.cursor, data: { id: "live" } });
     back.close();
+  });
+
+  it("says something a page can hear every so often, so that a tab notices a server gone silent without closing the stream", async () => {
+    // Only the interval is the test's: the sockets are real.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      app = await createTestApp();
+      const address = await app.app.listen({ port: 0, host: "127.0.0.1" });
+      const stream = await listen(address);
+      await stream.until(1);
+      // Often enough that a page treating 45 s of silence as a lost server never mistakes a quiet one for it,
+      // and below the minute a reverse proxy allows a quiet stream (nginx's default).
+      expect(EVENTS_HEARTBEAT_MS).toBeLessThanOrEqual(20_000);
+      vi.advanceTimersByTime(EVENTS_HEARTBEAT_MS);
+      const beats = await stream.until(2);
+      // An event, not a comment line: a comment never reaches the page's EventSource.
+      expect(beats[1]).toEqual({ event: "stream.beat", id: "", data: {} });
+      vi.advanceTimersByTime(EVENTS_HEARTBEAT_MS);
+      expect((await stream.until(3))[2]?.event).toBe("stream.beat");
+      stream.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("tells a tab whose place it does not know that it cannot say what was missed, and sends nothing old", async () => {

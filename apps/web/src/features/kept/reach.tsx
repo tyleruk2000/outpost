@@ -264,6 +264,9 @@ export function ReachGate({ children }: { children: ReactNode }) {
   return <ReachContext.Provider value={{ lost: lost && canOpenOutOfReach() }}>{children}</ReachContext.Provider>;
 }
 
+/** Whether the out-of-reach line is shown above the screen (the server lost, where the app can go on without it). */
+export const useReachLost = () => useContext(ReachContext).lost;
+
 /**
  * The line shown above a screen that was open when the server went out of reach. It
  * appears only where the app can go on without the server; elsewhere the status line at
