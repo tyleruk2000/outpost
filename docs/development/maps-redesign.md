@@ -155,7 +155,7 @@ component, a sheet component.
 | Find a route (online) | A search field with its rows under it; "This map view / Anywhere" | Results as cards; says plainly that it asks the internet. |
 | Find in layers | A search field with rows under it, nearest first | The chosen record's card. Reached from the Layers sheet and from the search bar's results as a last row "Find in layers: …". |
 | Offline: Where? | "Keep a map of…" with a search field (country, region, town) and rows | The choices now on step 1 (Where the map is now, Home, Draw an area, The whole world, Import a file) and then the existing steps. |
-| Measure | "Measure" and the running total | Add centre, Undo, Clear, Save as a route, Check line of sight. |
+| Measure | "Measure" and the running total | Add centre, Undo, Start again, Save as a route, Check line of sight. |
 | Draw a route | The route's name (pressing it renames) and length | Undo, Add centre, Done; details behind a raise. |
 | Line of sight | The two ends as rows, like Directions | The answer and the profile. |
 | Print | "Print" and the paper size | The print choices; the box on the map. |

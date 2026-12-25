@@ -300,7 +300,8 @@ entry below says so where it applies; in short:
   else is installed, and over a coarser set it is read in its own detail, not the coarser
   set's. Beside
   repeaters' ranges only the point's is shaded, so that its colours mean what its key
-  says; theirs are left as outlines, and each circle is named.
+  says; theirs are left as outlines, which the ranges' key then shows as an edge, and
+  each circle is named, its distance with whose it is.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
   with scale bars, north, a grid, credits and optional magnetic north. The notes on what
   is drawn and the credits are measured first and the map takes the rest of the page;
@@ -314,19 +315,26 @@ entry below says so where it applies; in short:
   internet. It names the server first and asks nothing until **Search**.
 - **Maps on a phone, a tablet and a wide screen.** On a phone the map is a search bar,
   the map and a sheet, and each tool (Directions, Measure, Line of sight, Print, Draw a
-  route, Save a place) has a bar and sheet of its own. **Back** closes the last thing
-  opened rather than leaving Maps, and a place or route being changed is asked about
-  before anything puts it away. Downloading an area is **Keep a map of…** everywhere.
-  On a wide screen the map's buttons have a lane of their own: no key, card or notice
-  lies over them at any size (the grey line's key covered Layers at 1024 by 768).
+  route, Save a place) has a bar and sheet of its own. **Back**, on a phone and a wide
+  screen alike, closes the last thing opened or puts down the tool in hand rather than
+  leaving Maps, and a place or route being changed is asked about before anything puts it
+  away. Downloading an area is **Keep a map of…** everywhere. On a wide screen the map's
+  buttons have a lane of their own: no key, card or notice lies over them at any size
+  (the grey line's key covered Layers at 1024 by 768), and messages come up beside them,
+  above the readout and above a card they would cover, and leave presses to the map
+  around their own buttons. The keys over the map take at most three tenths of its height
+  and fade where there is more to scroll to, as the column of buttons does. Print fits its
+  box below the keys and, with its card in the panel, into the whole height of the map;
+  a point's range is fitted below the keys too. Measure's button that forgets the points
+  is **Start again**, as in Directions and Line of sight.
 - **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
   can be on together: the words of one source are drawn over every source's marks and
   give way where they would overprint, and a press on a mark's words opens it as a press
   on the mark does; a press elsewhere closes a repeater's or a heard station's card.
   The Night (red) style draws them all in its reds, nearby places, food marks and
-  repeaters' marks among them.
-  lies over them at any size (the grey line's key covered Layers at 1024 by 768), and
-  messages come up beside them, above the readout and above a card they would cover.
+  repeaters' marks among them; saved places' names are light on dark there, as the map's
+  own are, and the grey line's key is drawn in the same reds. A disc that stands for
+  several heard stations has their number in it.
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,

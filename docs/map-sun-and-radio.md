@@ -115,8 +115,9 @@ direction, often a single hilltop. With **Line of sight only** the circle is the
 as it was: the middle of the furthest ground in sight over every direction. While repeaters'
 ranges are on the map as well, only the point's range is shaded, so that its colours mean what
 its key says; the repeaters' are left as their edges and dashed circles, and each circle is
-labelled with whose it is ("GB3XX: usual reach 8 km", "From here: usual reach 4 km"). A printed
-page does the same. The card is two lines, the radio and the answer in a few words, so the map stays
+labelled with whose it is ("GB3XX: usual reach 8 km", "From here: usual reach 4 km"), the grey
+rings' distances too ("GB3XX: 10 km"); the ranges' key shows their edges, not the colours. A
+printed page does the same. The card is two lines, the radio and the answer in a few words, so the map stays
 clear; **Show the details** opens it out. Under **Heights and details** choose the **Radio**,
 and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
 look along one direction** shows the ground along any bearing.
