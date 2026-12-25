@@ -154,6 +154,24 @@ describe("rows of imported files with no id of their own", () => {
     expect((await importFile("features-csv", "copies/ids-a.csv", {}, "Ids A again")).duplicates).toBe(2);
   });
 
+  it("draws a place listed twice in one file, the same in every way, once", async () => {
+    const row = (lat: number) => `Ysbyty Dyblyg,${lat},-4.2,hospitals,Test,public-record,A council (test),OGL,To the door`;
+    // Twice at one point, and once 15 m north: that one may be another building of the same name, and is kept.
+    write("imports/repeated.csv", [HEADER, row(52.2), row(52.2), row(52.200135)].join("\n"));
+    const repeated = await importFile("features-csv", "imports/repeated.csv", {}, "Repeated");
+    expect(repeated).toMatchObject({ imported: 3, duplicates: 1 });
+    expect(await found("Ysbyty Dyblyg")).toHaveLength(2);
+    // With ids of its own, the same id twice in one layer is one record.
+    write(
+      "imports/repeated-ids.csv",
+      [
+        `${HEADER},source_id`,
+        ...[1, 1, 2].map((id, i) => `Clinig Dyblyg ${id},52.3${i},-4.2,hospitals,Test,public-record,A third council,OGL,Door,${id}`),
+      ].join("\n"),
+    );
+    expect(await importFile("features-csv", "imports/repeated-ids.csv", {}, "Repeated ids")).toMatchObject({ imported: 3, duplicates: 1 });
+  });
+
   it("puts right, at the next start, rows an earlier Outpost hid as duplicates of another file's", async () => {
     // What the old check did: the second file's line 2 marked as the first file's line 2, and so on.
     const first = app.ctx.sqlite

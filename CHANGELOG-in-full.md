@@ -1246,6 +1246,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   wrongly before are shown again when the server starts, in pages of 2,000 imported rows
   between the server's other work, with no change to the database's tables.
 
+- **Layers: a place listed twice in one imported file is drawn and found once**
+  (outpost-x0q9). The duplicate check looked only at other files, so a row repeated in
+  the same file, at the same point with the same name, kind and shape (or under the same
+  id twice), was drawn three times over and found three times. Such a row is now the
+  same record as the first. Two rows of one name a little apart are both kept.
+
+- **Maps: a walk started in water says so** (outpost-x0q9). The walk's answer says when
+  its start is in water, or on a river or a cliff the map marks (`startBarred`); the card
+  asks for a point on land instead of saying the ground all round is barred, and a walk
+  that reaches nowhere is not offered to print.
+
 - **Maps: a map source that sends more than the part asked for is stopped there.** A
   reply was read whole before its length was checked, so a source or proxy that ignored
   the range could send a whole planet into memory. It is now read only as far as asked.

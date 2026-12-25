@@ -651,16 +651,32 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id != ?
        AND f.collection_id NOT LIKE 'pending:%' AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
     );
+    // And an earlier row of the same file that says the same in every way: a place listed twice in one file was drawn
+    // and found twice (outpost-x0q9). Rows of one name a little apart are not taken for one: they may be two buildings.
+    const repeatedById = sqlite.prepare(
+      `SELECT ${importedColumns} FROM reference_features f WHERE f.provider = 'import' AND f.source_id = ? AND f.collection_id = ?
+       AND f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+    );
+    const repeatedAt = sqlite.prepare(
+      `SELECT ${importedColumns} ${rtreeJoin} WHERE ${rtreeWhere} AND f.layer = ? AND f.provider = 'import' AND f.collection_id = ?
+       AND f.id < ? AND f.duplicate_of IS NULL ORDER BY f.id LIMIT 50`,
+    );
     const sameImported = (row: Candidate): number | undefined => {
-      let others: Array<ImportedRow & { id: number }>;
+      type Other = ImportedRow & { id: number };
+      let others: Other[];
       if (!MADE_UP_IMPORT_ID.test(row.sourceId)) {
-        others = importedById.all(row.sourceId, collectionId) as Array<ImportedRow & { id: number }>;
+        others = [
+          ...(importedById.all(row.sourceId, collectionId) as Other[]),
+          ...(repeatedById.all(row.sourceId, collectionId, row.id) as Other[]),
+        ];
       } else {
         if (row.lat === null || row.lon === null) return undefined;
         const d = 0.0001;
-        others = importedAt.all(row.lon - d, row.lon + d, row.lat - d, row.lat + d, row.layer, collectionId) as Array<
-          ImportedRow & { id: number }
-        >;
+        const box = [row.lon - d, row.lon + d, row.lat - d, row.lat + d] as const;
+        others = [
+          ...(importedAt.all(...box, row.layer, collectionId) as Other[]),
+          ...(repeatedAt.all(...box, row.layer, collectionId, row.id) as Other[]),
+        ];
       }
       return others.find((other) => sameImportedRecord(row, other))?.id;
     };

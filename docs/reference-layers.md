@@ -94,6 +94,10 @@ file holds it too, and only then:
   and shape. Its line or its place in the file is not what it is, so two different files
   never hide each other, and the same file brought twice is still recognised.
 
+The same holds inside one file: a place listed twice, the same in every way (or under one
+id twice), is drawn and found once. Two rows of one name a little apart are both kept, as
+they may be two buildings.
+
 A database where an earlier Outpost hid a second file's rows as "the same" as the first
 file's, line for line, is put right in the background when the server starts.
 
