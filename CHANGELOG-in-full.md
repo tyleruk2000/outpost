@@ -1212,6 +1212,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   nothing; it runs once by itself after the update for backups on a network share. A backup
   found damaged is listed so, not counted, never removed to keep fewer, and restoring it
   warns first. Run the check once after updating.
+- **Layers: a place told by two sources is joined to the nearest of its name**
+  (outpost-bvpm). Among records of the same name within 1 km, the first the spatial index
+  gave was taken: a Wikidata item standing on one of two stations named alike, 778 m
+  apart, was listed under the other. The nearest is taken now, as shops already were.
+
 - **Layers: a second imported file of places is no longer hidden as duplicates of the
   first** (outpost-loks). A row with no id was given its line (`line-N`) or its place in
   the file (`feature-N`), and those were matched across every import whatever the layer, so

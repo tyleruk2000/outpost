@@ -746,10 +746,12 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
             lat: number;
             lon: number;
           }>;
-          original = candidates.find(
-            (candidate) =>
-              sameName(candidate.name, row.name) && haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) <= SAME_PLACE_METRES,
-          )?.id;
+          // The nearest of the same name: the spatial index gives them in no useful order, and two stations or two
+          // branches of one name may stand within the distance (outpost-bvpm).
+          original = candidates
+            .map((candidate) => ({ candidate, metres: haversineMeters(row.lat!, row.lon!, candidate.lat, candidate.lon) }))
+            .filter(({ candidate, metres }) => metres <= SAME_PLACE_METRES && sameName(candidate.name, row.name))
+            .sort((a, b) => a.metres - b.metres || a.candidate.id - b.candidate.id)[0]?.candidate.id;
         }
         if (original !== undefined && original !== row.id) {
           markDuplicate.run(original, row.id);
