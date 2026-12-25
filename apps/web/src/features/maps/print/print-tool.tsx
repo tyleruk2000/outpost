@@ -8,7 +8,8 @@
  * decide that shape and size. Then the page itself (print-dialog.tsx): a preview, what
  * to put on it, and the file. The state of both is `usePrint` (use-print.ts).
  *
- * On a wide screen the first step is a card at the foot of the map. On a phone it is a
+ * On a wide screen the first step is a card in the panel beside the map, or at the foot of the
+ * map while the panel is put away. On a phone it is a
  * task (task/frame.tsx): "Print" and the paper in the bar at the top, the choices in the
  * sheet at the foot, and the box on the map between them.
  *
@@ -107,11 +108,15 @@ export default function PrintTool({
   phone?: boolean;
 }) {
   // On a phone its Back entry is made where the task is taken up (map-tasks.tsx), before this lazy part has arrived.
-  // On a wide screen the box is fitted clear of the card; on a phone the map already keeps clear of the sheet.
+  // On a wide screen the box is fitted clear of the card where the card lies over the foot of the map (the panel put
+  // away). In the panel beside the map (maps-body.tsx, `cardInPanel`) nothing of it is over the map: its height there is
+  // the panel's, and kept clear it left the box a few dozen pixels across at 1024 by 768 (outpost-tsev). On a phone the
+  // map already keeps clear of the sheet.
   const card = useRef<HTMLDivElement>(null);
   // Read when the page is laid out: what the map shows then is what the overlays that copy it put on paper.
   const onScreen = useCallback((source: OverlaySource) => engine.overlayShown(source), [engine]);
-  const print = usePrint({ engine, clearBottom: () => (phone ? 20 : (card.current?.offsetHeight ?? 0) + 20) });
+  const overMap = () => !phone && card.current !== null && card.current.closest(".outpost-panel-card") === null;
+  const print = usePrint({ engine, clearBottom: () => (overMap() ? (card.current?.offsetHeight ?? 0) : 0) + 20 });
 
   // The box it starts with was fitted to the whole map; once the card has its height (a frame on), make room for that too.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the tool is taken up

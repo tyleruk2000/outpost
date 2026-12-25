@@ -202,6 +202,39 @@ describe("where things sit over the map", () => {
     }
   });
 
+  it("on a wide screen has a fit keep clear of the keys under the search box as well as the box itself (outpost-tsev)", () => {
+    // The search box 44 px tall, the grey line's key under it 120 px, the readout and credits 40 px.
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.hasAttribute("data-map-footer")
+        ? 40
+        : this.querySelector(":scope > input")
+          ? 44
+          : this.querySelector(':scope > section[aria-label="Grey line"]')
+            ? 120
+            : 0;
+      return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, width: 0, height, toJSON: () => ({}) };
+    });
+    const wide = { ...parts, footer: <div data-map-footer="">Credits</div> };
+    const onClear = vi.fn();
+    try {
+      const { rerender } = render(
+        <MapFurniture
+          phone={false}
+          covered={false}
+          {...wide}
+          onClear={onClear}
+          notice={<section aria-label="Grey line">The key</section>}
+        />,
+      );
+      // 12 px inset, the box, 8 px, the key, 8 px: a print box fitted under the box alone had its corner under the key.
+      expect(onClear).toHaveBeenLastCalledWith({ top: 12 + 44 + 8 + 120 + 8, bottom: 10 + 40 + 8 });
+      rerender(<MapFurniture phone={false} covered={false} {...wide} onClear={onClear} />);
+      expect(onClear).toHaveBeenLastCalledWith({ top: 12 + 44 + 8, bottom: 10 + 40 + 8 });
+    } finally {
+      measured.mockRestore();
+    }
+  });
+
   it("keeps enough clear map for the cross, which grows with the text, before anything of the readout is shown", () => {
     // The centre is kept 48 px under the top of what is clear, the cross is 1.25rem across, and 8 px lie between the
     // clear map and the readout: the foot of the cross must not reach past them.

@@ -110,6 +110,31 @@ describe("laying out a page on the map", () => {
     });
   });
 
+  it("on a wide screen keeps the box clear of its card at the foot of the map, but not of the panel it is in beside the map (outpost-tsev)", async () => {
+    // The card's height, as the browser would give it: in the panel it is the panel's whole height.
+    const tall = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(700);
+    try {
+      const over = fakeEngine();
+      const { unmount } = render(<PrintTool engine={over.engine} style={style} format="decimal" onClose={() => {}} />);
+      await waitFor(() => expect(over.fitBounds).toHaveBeenCalled());
+      expect(over.fitBounds.mock.calls.at(-1)![1].clearBottom).toBe(720);
+      unmount();
+
+      // In the panel beside the map (maps-body.tsx, `cardInPanel`) nothing of it lies over the map: a margin only. Fitted
+      // clear of 700 px, the box was drawn a few dozen pixels across at 1024 by 768, its handles on top of each other.
+      const beside = fakeEngine();
+      render(
+        <div className="outpost-panel-card">
+          <PrintTool engine={beside.engine} style={style} format="decimal" onClose={() => {}} />
+        </div>,
+      );
+      await waitFor(() => expect(beside.fitBounds).toHaveBeenCalled());
+      expect(beside.fitBounds.mock.calls.at(-1)![1].clearBottom).toBe(20);
+    } finally {
+      tall.mockRestore();
+    }
+  });
+
   it("starts the box about the map's own centre, which on a phone is the middle of what the sheet leaves in view", () => {
     // The centre is north of the middle of the rectangle the map is drawn in: the sheet covers the lower part.
     const fake = fakeEngine({ lat: 53.09, lon: -4.075 });

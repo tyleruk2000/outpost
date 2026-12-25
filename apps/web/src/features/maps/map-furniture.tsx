@@ -132,6 +132,9 @@ export function MapFurniture({
   const lanes = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const wideCards = useRef<HTMLDivElement>(null);
+  const notices = useRef<HTMLDivElement>(null);
+  /** Whether anything is said under the search box: its height is measured from when it is there. */
+  const saying = Boolean(notice);
   const latest = useRef(onClear);
   latest.current = onClear;
   const [room, setRoom] = useState<Room>("all");
@@ -230,6 +233,7 @@ export function MapFurniture({
   // A card at the foot of the left lane is centred in it: on a map under about 1,300 px wide its right-hand side reaches
   // under where messages come up, and the Night style's message lay over the card's Print button and its close button
   // for its six seconds (outpost-x0q9). While a card reaches there, messages stand above it as well.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when what is said under the search box comes or goes
   useLayoutEffect(() => {
     const box = lanes.current?.querySelector<HTMLElement>("[data-map-footer]");
     if (phone || !box || typeof ResizeObserver === "undefined") return;
@@ -241,21 +245,25 @@ export function MapFurniture({
       const tall = held ? Math.round(held.getBoundingClientRect().height) : 0;
       const height = foot + (tall > 0 && reach > messagesLeft() ? tall + 8 : 0);
       document.documentElement.style.setProperty("--map-foot-lift", `${height}px`);
-      // The lanes' insets (12 px at the top, 10 px at the foot), and 8 px more, as on a phone.
+      // The lanes' insets (12 px at the top, 10 px at the foot), and 8 px more, as on a phone. At the top, what is said
+      // under the search box too (the grey line's key, the ranges' key): a print box fitted under the box alone had its
+      // corner and a handle under the grey line's key (outpost-tsev).
       const searched = head.current?.getBoundingClientRect().height ?? 0;
-      latest.current?.({ top: 12 + searched + 8, bottom: 10 + foot + 8 });
+      const said = notices.current?.getBoundingClientRect().height ?? 0;
+      latest.current?.({ top: 12 + searched + 8 + (said > 0 ? said + 8 : 0), bottom: 10 + foot + 8 });
     };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(box);
     if (head.current) observer.observe(head.current);
+    if (notices.current) observer.observe(notices.current);
     if (wideCards.current) observer.observe(wideCards.current);
     if (lanes.current) observer.observe(lanes.current);
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty("--map-foot-lift");
     };
-  }, [phone]);
+  }, [phone, saying]);
 
   if (!phone) {
     return (
@@ -271,7 +279,9 @@ export function MapFurniture({
               {search}
             </div>
             {notice ? (
-              <div className="scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto">{notice}</div>
+              <div ref={notices} className="scroll-quiet flex max-h-[50%] min-h-0 flex-col items-start gap-2 overflow-y-auto">
+                {notice}
+              </div>
             ) : null}
             {/* Two cards at once (a recording's and a tool's) share the height there is, and each scrolls inside itself. */}
             <div className="flex min-h-0 flex-1 flex-col items-center justify-end gap-2">
