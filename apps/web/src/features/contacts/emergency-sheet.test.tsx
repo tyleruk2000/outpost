@@ -72,6 +72,9 @@ describe("the emergency sheet as a PDF", () => {
     );
     const block = screen.getByRole("region", { name: "The sheet as a PDF" });
     const save = await within(block).findByRole("link", { name: "Save as PDF" }, { timeout: 10_000 });
+    // The paper comes first, as on the map's sheets: it changes what Save as PDF gives.
+    const paper = within(block).getByRole("radio", { name: "A4" });
+    expect(paper.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(save.getAttribute("download")).toMatch(/^emergency-sheet-2-contacts-made-\d{1,2}-[a-z]{3}-\d{4}\.pdf$/);
     expect((await made.at(-1)!.text()).startsWith("%PDF-1.")).toBe(true);
     expect(block).toHaveTextContent(/1 page of (A4|US Letter), made on this device on \d{1,2} \w+ \d{4} at \d\d:\d\d\./);

@@ -89,6 +89,8 @@ export function PredictionExport({
           before relying on it.
         </p>
       </div>
+      {/* The paper first: it changes what Save as PDF and Add to library give. */}
+      <PaperChoice paper={paper} onChange={setPaper} />
       {made.status === "failed" ? (
         <Failed message={made.error} />
       ) : (
@@ -107,7 +109,6 @@ export function PredictionExport({
           </Button>
         </PdfActions>
       )}
-      <PaperChoice paper={paper} onChange={setPaper} />
     </section>
   );
 }

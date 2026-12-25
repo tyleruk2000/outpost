@@ -164,6 +164,17 @@ export function SheetPdf({ contacts, printing }: { contacts: ContactDto[]; print
           The file carries the date it was made. Save it to keep it on this device, or add it to the library to print it from anywhere.
         </p>
       </div>
+      {/* The paper first: it changes what Save as PDF and Add to library give. */}
+      <Segmented<SheetPaper>
+        label="Paper for the PDF"
+        value={paper}
+        onChange={(next) => {
+          setPaper(next);
+          writeStored(AID_PAPER_KEY, next);
+        }}
+        options={(["a4", "letter"] as const).map((id) => ({ value: id, label: PAPERS[id].label }))}
+        className="justify-self-start"
+      />
       {made.status === "failed" ? (
         <Notice tone="danger" title="The PDF could not be made">
           {made.error} The sheet below can still be printed from the browser.
@@ -175,16 +186,6 @@ export function SheetPdf({ contacts, printing }: { contacts: ContactDto[]; print
           confirm={libraryQuestion(contacts.length)}
         />
       )}
-      <Segmented<SheetPaper>
-        label="Paper for the PDF"
-        value={paper}
-        onChange={(next) => {
-          setPaper(next);
-          writeStored(AID_PAPER_KEY, next);
-        }}
-        options={(["a4", "letter"] as const).map((id) => ({ value: id, label: PAPERS[id].label }))}
-        className="justify-self-start"
-      />
     </section>
   );
 }

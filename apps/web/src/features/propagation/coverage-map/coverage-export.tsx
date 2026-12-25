@@ -87,6 +87,8 @@ export function CoverageExport({ result, quantity, utcHour }: { result: Coverage
           what to know before relying on it.
         </p>
       </div>
+      {/* The paper first: it changes what the PDF is made on, and what Save as PDF and Add to library give. */}
+      <PaperChoice paper={paper} onChange={setPaper} />
       {made.status === "ready" ? (
         <>
           {made.pictureProblem ? (
@@ -126,7 +128,6 @@ export function CoverageExport({ result, quantity, utcHour }: { result: Coverage
           {made.message}
         </Notice>
       ) : null}
-      <PaperChoice paper={paper} onChange={setPaper} />
     </section>
   );
 }
