@@ -54,10 +54,13 @@ function Finding({
   onOpen,
   start = "",
   onFind,
+  cardOpen = false,
 }: {
   onOpen: (hit: LayerSearchHit) => void;
   start?: string;
   onFind?: (find: FindInLayers) => void;
+  /** A found record's card has the sheet. */
+  cardOpen?: boolean;
 }) {
   const find = useFindInLayers();
   onFind?.(find);
@@ -77,6 +80,7 @@ function Finding({
       nearHome={false}
       onOpen={onOpen}
       onClose={find.stop}
+      cardOpen={cardOpen}
     />
   );
 }
@@ -110,6 +114,27 @@ describe("Find in layers on a phone", () => {
     // Changed words bring the rows back.
     await userEvent.type(field, "s");
     expect(await screen.findByRole("list", { name: /^Found in the layers/ })).toBeInTheDocument();
+  });
+
+  it("gives the same rows back when the chosen record's card is closed, by Back or by its close button", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ query: "pharmacy", hits: HITS })),
+    );
+    const onOpen = vi.fn();
+    const { rerender } = render(wrap(<Finding onOpen={onOpen} />));
+    await userEvent.click(screen.getByRole("button", { name: "Take it up" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find in layers" }), "pharmacy");
+    const list = await screen.findByRole("list", { name: /^Found in the layers/ });
+    await userEvent.click(within(list).getAllByRole("button")[1]!);
+    // The card comes up and has the sheet; the rows go while it is there.
+    rerender(wrap(<Finding onOpen={onOpen} cardOpen />));
+    expect(screen.queryByRole("list")).toBeNull();
+    // Closed: the words in the bar are the same, and so are their rows.
+    rerender(wrap(<Finding onOpen={onOpen} />));
+    expect(screen.getByRole("searchbox", { name: "Find in layers" })).toHaveValue("pharmacy");
+    const again = await screen.findByRole("list", { name: /^Found in the layers/ });
+    expect(within(again).getAllByRole("button")).toHaveLength(2);
   });
 
   it("starts from what was typed in the search bar, by its last row", async () => {

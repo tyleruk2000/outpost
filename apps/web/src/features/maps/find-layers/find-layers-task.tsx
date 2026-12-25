@@ -24,6 +24,7 @@ export function FindLayersBar({
   nearHome,
   onOpen,
   onClose,
+  cardOpen = false,
 }: {
   find: FindInLayers;
   /** The layers held on this device: all of them are searched. */
@@ -34,8 +35,18 @@ export function FindLayersBar({
   nearHome: boolean;
   onOpen: (hit: LayerSearchHit) => void;
   onClose: () => void;
+  /** A found record's card has the sheet: once it is closed (Back, or its close button), the rows come back. */
+  cardOpen?: boolean;
 }) {
   useBackLayer("task:find-layers", onClose);
+  // The words stayed in the bar when the card was closed, but their rows did not, and a second result could be looked
+  // at only by typing again (outpost-x0q9).
+  const wasOpen = useRef(cardOpen);
+  const { reopen } = find;
+  useEffect(() => {
+    if (wasOpen.current && !cardOpen) reopen();
+    wasOpen.current = cardOpen;
+  }, [cardOpen, reopen]);
   const found = useLayerSearch(find.active ? find.text : "", { layers: installed }, near);
   const typed = find.text.trim().length >= 2;
   const hits = found.data?.hits ?? [];

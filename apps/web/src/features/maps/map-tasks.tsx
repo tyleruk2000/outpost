@@ -206,6 +206,7 @@ export function PhoneTasks({
           reference.close();
           findLayers.stop();
         }}
+        cardOpen={reference.card !== null}
       />
       <FindLayersSheet
         card={reference.card}
