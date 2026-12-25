@@ -8,6 +8,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MapEngine } from "@/features/maps/map/engine";
 import { ApiError, api } from "@/lib/api";
 import { installFakeCaches } from "./fake-caches";
 import { KeepAreaSection } from "./keep-controls";
@@ -125,5 +126,42 @@ describe("keeping a whole region", () => {
       asked.filter((entry) => entry.path === "/api/maps/area-size").map((entry) => (entry.query as { maxZoom: number }).maxZoom),
     ).toEqual([14, 11]);
     expect(screen.getByRole("combobox", { name: "Detail to keep" }).textContent).toMatch(/zoom 11/);
+  });
+});
+
+describe("keeping the part of the map in view on a phone (outpost-pyb1)", () => {
+  it("measures the part not under the sheet, and asks for the sheet to come down so the box can be seen", async () => {
+    const asked: Array<{ path: string; query: unknown }> = [];
+    vi.spyOn(api, "get").mockImplementation(async (path: string, query?: unknown) => {
+      asked.push({ path, query });
+      if (path === "/api/maps/sources") return sources as never;
+      if (path === "/api/maps/overview") return overview as never;
+      if (path === "/api/maps/area-size") return size as never;
+      throw new Error(`not expected: ${path}`);
+    });
+    const setBox = vi.fn();
+    const engine = {
+      // The whole canvas, most of it under the Layers sheet.
+      getBounds: () => [-3.2, 54.3, -3.0, 54.7],
+      // The part of the map the sheet leaves clear once lowered to half.
+      getClearBounds: () => [-3.2, 54.6, -3.0, 54.7],
+      setBox,
+      fitBounds: vi.fn(),
+    } as unknown as MapEngine;
+    const onShowArea = vi.fn();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <KeepAreaSection engine={engine} onShowArea={onShowArea} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Measure the area in view" }));
+    expect(await screen.findByText(/about 140/)).toBeTruthy();
+    const measured = asked.find((entry) => entry.path === "/api/maps/area-size")!;
+    expect((measured.query as { bbox: string }).bbox).toBe("-3.20000,54.60000,-3.00000,54.70000");
+    expect(setBox).toHaveBeenLastCalledWith([-3.2, 54.6, -3.0, 54.7], false);
+    expect(onShowArea).toHaveBeenCalledTimes(1);
   });
 });

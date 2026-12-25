@@ -418,6 +418,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           intent={input.offline.offlineIntent}
           onIntentHandled={input.offline.clearIntent}
           onNeedMap={lowerSheet}
+          // A map area to keep is measured from the map the sheet leaves clear at half height: lowered to it, the box is seen.
+          onShowArea={isDesktop ? undefined : () => setDetent((current) => (current === "full" ? "half" : current))}
           // On a phone Keep a map's "Where?" is a task with its field in the bar: "Keep a map of…".
           onKeep={isDesktop ? undefined : input.offline.onKeep}
           // The area is drawn on the map with its card in the sheet's place (at the foot of a wide map), the Layers sheet or

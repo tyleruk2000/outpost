@@ -275,7 +275,14 @@ type AreaChoice = "view" | `region:${string}`;
  * region. The size is measured by the server from the installed maps before anything is
  * fetched.
  */
-export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
+export function KeepAreaSection({
+  engine,
+  onShowArea,
+}: {
+  engine: MapEngine | null;
+  /** Uncovers the box once it is measured (on a phone, lowers the sheet to half, which leaves the part measured clear). */
+  onShowArea?: () => void;
+}) {
   const sources = useMapSources();
   const overview = useMapOverview();
   const installed = (overview.data?.regions ?? []).filter((region) => region.tileType !== "terrain");
@@ -326,18 +333,19 @@ export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
       const bbox: Bbox = [Math.max(-180, west), Math.max(-85, south), Math.min(180, east), Math.min(85, north)];
       setBox(bbox);
       setRefusal(undefined);
+      onShowArea?.();
       engine?.fitBounds(bbox, { maxZoom: 12 });
       measure.mutate({ bbox, detail: zoom });
       return;
     }
     if (!engine) return;
-    const boxes = engine.getViewBoxes();
-    if (boxes.length > 1) {
+    if (engine.getViewBoxes().length > 1) {
       // Clamped at 180°, only the half of the view west of it was kept (outpost-chj7).
       setRefusal("The view crosses the 180° meridian, and an area cannot. Move the map to one side of it, then try again.");
       return;
     }
-    const view = boxes[0]!;
+    // The part of the map not under the sheet or the search box: on a phone the whole canvas was most of it hidden.
+    const view = engine.getClearBounds();
     const bbox: Bbox = [Math.max(-180, view[0]), Math.max(-85, view[1]), Math.min(180, view[2]), Math.min(85, view[3])];
     if (!isValidBbox(bbox)) {
       setRefusal("The view spans more than the whole world. Zoom in, then try again.");
@@ -345,6 +353,7 @@ export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
     }
     setBox(bbox);
     setRefusal(undefined);
+    onShowArea?.();
     measure.mutate({ bbox, detail: zoom });
   };
 

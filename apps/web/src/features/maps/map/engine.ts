@@ -592,6 +592,28 @@ export class MapEngine {
   }
 
   /**
+   * The part of the map that nothing lies over: inside the space kept by `setPadding`. On a phone that is the map
+   * above the sheet at its half height (a raised sheet is counted as half), so what is chosen from it can be seen.
+   */
+  getClearBounds(): Bbox {
+    const canvas = this.map.getCanvas();
+    const { top, right, bottom, left } = this.padding;
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    // Too little left clear (a phone on its side with a tall sheet): the whole map, as before.
+    if (width - left - right < 48 || height - top - bottom < 48) return this.getBounds();
+    const corners = [
+      [left, top],
+      [width - right, top],
+      [width - right, height - bottom],
+      [left, height - bottom],
+    ].map(([x, y]) => this.map.unproject([x!, y!]));
+    const lons = corners.map((corner) => corner.lng);
+    const lats = corners.map((corner) => corner.lat);
+    return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+  }
+
+  /**
    * Space the floating chrome takes at each edge, so "fit" and "fly" land in the clear part of the map.
    *
    * With `hold`, the camera keeps that space all the time, not only while it flies: the map's centre is then

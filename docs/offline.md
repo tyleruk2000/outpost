@@ -130,7 +130,9 @@ and an area is only as detailed as the map at home.
 
 1. Put the area in view, or choose **All of** a place's map under "What to keep".
 2. Choose the detail and whether terrain comes too. Press **Measure the area in view**
-   for the exact size (plus up to about 2 MB of lettering and icons).
+   for the exact size (plus up to about 2 MB of lettering and icons). On a phone the
+   area is the part of the map above the sheet, and the sheet comes down to half its
+   height so you can see the box drawn round it.
 3. Press **Keep this area** and keep Outpost open until it says the area is kept. If it
    is interrupted, **Carry on** fetches only what is missing. If the browser runs out of
    room part of the way, Outpost says so and "On this phone" lists the area with what it

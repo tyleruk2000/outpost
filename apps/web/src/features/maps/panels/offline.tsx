@@ -192,7 +192,10 @@ export function OfflinePanel({
   onNeedMap,
   onDraw,
   onKeep,
+  onShowArea,
 }: {
+  /** On a phone: uncovers a map area being kept, once it is measured, so the box can be seen (`KeepAreaSection`). */
+  onShowArea?: () => void;
   /** On a phone: "Keep a map of…", Keep a map's first step as a task with its field in the bar. */
   onKeep?: () => void;
   overview: UseQueryResult<MapOverview>;
@@ -303,7 +306,7 @@ export function OfflinePanel({
         </p>
       </section>
 
-      <KeepAreaSection engine={engine} />
+      <KeepAreaSection engine={engine} onShowArea={onShowArea} />
     </div>
   );
 }
