@@ -248,22 +248,20 @@ export function KeepMedicalRow({
 const ZOOM_CHOICES = [10, 12, 13, 14, 15];
 
 /**
- * Asks the browser to keep what is stored for Outpost when it is short of room, and says
- * the answer. A browser that grants it without asking says yes at once; one that asks the
- * person (Firefox) shows its own question. Asked once an area starts being kept.
+ * Asks the browser to keep what is stored for Outpost when it is short of room, and gives
+ * its answer, to be said beside the area being kept (a toast lay over its progress and
+ * Stop). A browser that grants it without asking says yes at once; one that asks the
+ * person (Firefox) shows its own question. Asked once an area starts being kept. Null
+ * when there is nothing to say: kept already, or not asked.
  */
-async function askToPersist(): Promise<void> {
+async function askToPersist(): Promise<"granted" | "refused" | null> {
   try {
-    if (!navigator.storage?.persist) return;
-    if (await navigator.storage.persisted()) return;
-    const granted = await navigator.storage.persist();
-    if (granted) toast.success("This browser will keep what is stored for Outpost when it is short of room.");
-    else
-      toast(
-        `This browser did not agree to keep what is stored for Outpost when it is short of room: it may clear it. Adding Outpost to the Home Screen can change that.`,
-      );
+    if (!navigator.storage?.persist) return null;
+    if (await navigator.storage.persisted()) return null;
+    return (await navigator.storage.persist()) ? "granted" : "refused";
   } catch {
     // Not answered: nothing to say.
+    return null;
   }
 }
 
@@ -303,6 +301,7 @@ export function KeepAreaSection({
   const [title, setTitle] = useState("");
   const [box, setBox] = useState<Bbox>();
   const [refusal, setRefusal] = useState<string>();
+  const [persistence, setPersistence] = useState<"granted" | "refused" | null>(null);
   const zoom = maxZoom ?? Math.min(14, deepest);
 
   const measure = useMutation({
@@ -419,6 +418,15 @@ export function KeepAreaSection({
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {persistence === "refused" ? (
+        <Notice tone="info" className="mt-3">
+          This browser did not agree to keep what is stored for Outpost when it is short of room: it may clear it. Adding Outpost to the
+          Home Screen can change that.
+        </Notice>
+      ) : persistence === "granted" ? (
+        <p className="mt-3 text-small text-ink-muted">This browser will keep what is stored for Outpost when it is short of room.</p>
       ) : null}
 
       {!keepingSupported() ? (
@@ -548,7 +556,7 @@ export function KeepAreaSection({
                         onSuccess: () => {
                           setTitle("");
                           forget();
-                          void askToPersist();
+                          void askToPersist().then(setPersistence);
                         },
                         onError: failed,
                       },
