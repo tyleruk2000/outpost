@@ -27,7 +27,7 @@ import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
 import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
@@ -239,6 +239,14 @@ export function ItemDialog({
   const [opened] = useState(() => JSON.stringify(draftOf(item ?? start)));
   // Typed but not saved: the screen behind stays as it was if another household is made current meanwhile.
   const household = useHouseholdForm({ hold: HOLD.supplies, openedFor, dirty: JSON.stringify(draft) !== opened, onReload: onClose });
+  // What was typed since the dialog opened, or since the last one added: closing then asks before throwing it away, by
+  // Escape, the close button, a press outside or Cancel alike. What Add, then another carries over was not typed for the next.
+  const [baseline, setBaseline] = useState(opened);
+  const typed = JSON.stringify(draft) !== baseline;
+  const latest = useRef(draft);
+  latest.current = draft;
+  const [asking, setAsking] = useState(false);
+  const close = () => (typed ? setAsking(true) : onClose());
   const nameRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDetailsElement>(null);
@@ -268,7 +276,9 @@ export function ItemDialog({
       toast.success(`Added ${saved.name}. Now the next one like it.`);
       setAdded((count) => count + 1);
       // Everything stays but the date, which is what differs from one batch to the next.
-      setDraft((current) => ({ ...current, date: "" }));
+      const next = { ...latest.current, date: "" };
+      setDraft(next);
+      setBaseline(JSON.stringify(next));
       dateRef.current?.focus();
     };
     const failed = (cause: unknown) => (household.refused(cause) ? undefined : setFailure(errorMessage(cause)));
@@ -298,7 +308,7 @@ export function ItemDialog({
     : null;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
         size="lg"
         title={item ? `Change ${item.name}` : "Add to supplies"}
@@ -595,7 +605,7 @@ export function ItemDialog({
             {household.notice}
           </DialogBody>
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={close}>
               {added > 0 ? "Done" : "Cancel"}
             </Button>
             {item ? null : (
@@ -609,6 +619,22 @@ export function ItemDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={item ? `Discard the changes to “${item.name}”?` : "Discard this item?"}
+        description={
+          item
+            ? "The item stays as it was last saved. The changes you made are lost."
+            : "It has not been added to supplies, and what you typed will be lost."
+        }
+        confirmLabel={item ? "Discard changes" : "Discard item"}
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          setAsking(false);
+          onClose();
+        }}
+      />
     </Dialog>
   );
 }

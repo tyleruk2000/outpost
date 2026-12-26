@@ -1,7 +1,7 @@
 /** One item's own page: what a person is told when marking it used up fails. */
 import { DEFAULT_HOUSEHOLD, type SupplyItem } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -89,4 +89,39 @@ it("moves the focus into the dialog when Change is pressed, without putting it i
   await userEvent.click(await screen.findByRole("button", { name: "Change" }));
   const dialog = await screen.findByRole("dialog", { name: "Change Baked beans" });
   await waitFor(() => expect(dialog).toHaveFocus());
+});
+
+it("asks before Escape throws away a change typed in the Change dialog, and closes at once with none", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const { pathname } = new URL(String(input), "http://outpost.test");
+      const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      if (pathname === "/api/supplies/items/i1") return json({ item: beans });
+      if (pathname === "/api/supplies")
+        return json({ householdId: "household", items: [beans], household: DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+      return json({});
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/prepare/supplies/items/i1"]}>
+        <Routes>
+          <Route path="/prepare/supplies/items/:id" element={<SupplyItemPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await userEvent.click(await screen.findByRole("button", { name: "Change" }));
+  await screen.findByRole("dialog", { name: "Change Baked beans" });
+  await userEvent.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change Baked beans" })).not.toBeInTheDocument());
+
+  await userEvent.click(screen.getByRole("button", { name: "Change" }));
+  const dialog = await screen.findByRole("dialog", { name: "Change Baked beans" });
+  await userEvent.type(within(dialog).getByLabelText("Name"), " in sauce");
+  await userEvent.keyboard("{Escape}");
+  const asked = await screen.findByRole("alertdialog", { name: "Discard the changes to “Baked beans”?" });
+  await userEvent.click(within(asked).getByRole("button", { name: "Discard changes" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Change Baked beans" })).not.toBeInTheDocument());
 });

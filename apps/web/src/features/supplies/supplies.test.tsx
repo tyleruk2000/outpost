@@ -218,6 +218,45 @@ describe("the Supplies screen", () => {
     expect(await within(dialog).findByText("1 added so far.")).toBeInTheDocument();
   });
 
+  it("closes the Add dialog at once when nothing was typed", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    await screen.findByRole("dialog", { name: "Add to supplies" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add to supplies" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("asks before Escape or Cancel throws away what was typed in the Add dialog", async () => {
+    const server = show();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add to supplies" });
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Chickpeas");
+    await userEvent.keyboard("{Escape}");
+    const asked = await screen.findByRole("alertdialog", { name: "Discard this item?" });
+    // Keep editing: the dialog and what was typed are as they were.
+    await userEvent.click(within(asked).getByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(within(dialog).getByLabelText("Name")).toHaveValue("Chickpeas");
+    // Cancel asks the same; Discard item closes it, and nothing was sent.
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard item" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add to supplies" })).not.toBeInTheDocument());
+    expect(server.posted).toEqual([]);
+  });
+
+  it("after Add, then another, Done closes without asking about the next one's carried-over fields", async () => {
+    show();
+    await userEvent.click(await screen.findByRole("button", { name: "Add" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add to supplies" });
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Chickpeas");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add, then another" }));
+    expect(await within(dialog).findByText("1 added so far.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add to supplies" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
   it("asks for a name before adding", async () => {
     const server = show();
     await userEvent.click(await screen.findByRole("button", { name: "Add" }));

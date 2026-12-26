@@ -501,7 +501,9 @@ entry below says so where it applies; in short:
   figures you can change, what runs out first and what to use first, and writes a
   shopping list in whole packs. A barcode scanner looks nothing up. Where nothing stocked
   has its energy given, the list's line reads "about 48,800 kcal more", grouped like
-  every other figure.
+  every other figure. Closing the Add or Change dialog with something typed in it, by
+  Escape, Cancel or a press outside, asks before throwing it away; with nothing typed it
+  closes at once.
 - **Weather and hazards.** Forecasts, warnings, flood warnings and climate averages for
   saved places, kept for reading offline with their source and age, and fetched only on
   **Update now** or on opening the screen if ticked. Positions are rounded to two
