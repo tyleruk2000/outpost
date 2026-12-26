@@ -22,8 +22,9 @@ import { EmptyState, ErrorState, Notice, Page, PageHeader } from "@/components/p
 import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
+import { formatTimeOfDay } from "@/lib/clock";
 import { notify } from "@/lib/notify";
-import { cn, formatDateTime, plural, timeAgo } from "@/lib/utils";
+import { cn, formatDateTime, formatShortDate, plural, timeAgo } from "@/lib/utils";
 import { NoteEditor } from "./editor/note-editor";
 import { displayTitle, noteKeys } from "./notes-data";
 
@@ -64,7 +65,38 @@ function EncryptedVersion() {
   );
 }
 
-function VersionRow({ version, selected, onSelect }: { version: NoteVersionItem; selected: boolean; onSelect(): void }) {
+/**
+ * Each version's date and time as its row gives it: to the minute, or to the second where
+ * another version in the list was saved in the same minute, so that the rows can be told apart.
+ */
+function rowTimes(versions: NoteVersionItem[]): Map<string, string> {
+  const seen = new Map<string, number>();
+  for (const entry of versions) {
+    const text = formatDateTime(entry.savedAt);
+    seen.set(text, (seen.get(text) ?? 0) + 1);
+  }
+  return new Map(
+    versions.map((entry) => {
+      const text = formatDateTime(entry.savedAt);
+      return [
+        entry.id,
+        (seen.get(text) ?? 0) > 1 ? `${formatShortDate(entry.savedAt)}, ${formatTimeOfDay(entry.savedAt, { seconds: true })}` : text,
+      ];
+    }),
+  );
+}
+
+function VersionRow({
+  version,
+  time,
+  selected,
+  onSelect,
+}: {
+  version: NoteVersionItem;
+  time: string;
+  selected: boolean;
+  onSelect(): void;
+}) {
   return (
     <li>
       <button
@@ -76,7 +108,7 @@ function VersionRow({ version, selected, onSelect }: { version: NoteVersionItem;
           selected && "bg-primary-soft text-primary-soft-ink hover:bg-primary-soft",
         )}
       >
-        <span className="tabular text-small font-medium text-ink">{formatDateTime(version.savedAt)}</span>
+        <span className="tabular text-small font-medium text-ink">{time}</span>
         <span className="text-small text-ink-muted">
           {timeAgo(version.savedAt)}
           {version.encrypted ? " · encrypted" : ""}
@@ -236,6 +268,7 @@ export function NoteVersionsScreen({ id }: { id: string }) {
   }
 
   const selected = versions.find((entry) => entry.id === selectedId);
+  const times = rowTimes(versions);
   return (
     <Page width="full" className="max-w-[90rem]">
       {header}
@@ -243,7 +276,13 @@ export function NoteVersionsScreen({ id }: { id: string }) {
         <nav aria-label="Versions">
           <ul className="divide-y divide-border border-y border-border">
             {versions.map((entry) => (
-              <VersionRow key={entry.id} version={entry} selected={entry.id === selectedId} onSelect={() => setChosen(entry.id)} />
+              <VersionRow
+                key={entry.id}
+                version={entry}
+                time={times.get(entry.id) ?? formatDateTime(entry.savedAt)}
+                selected={entry.id === selectedId}
+                onSelect={() => setChosen(entry.id)}
+              />
             ))}
           </ul>
           <p className="mt-3 text-small text-ink-muted">

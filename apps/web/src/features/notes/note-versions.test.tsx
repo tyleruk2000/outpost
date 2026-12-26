@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatDateTime, formatShortDate } from "@/lib/utils";
 import { PageVersionsSection } from "../storage/page-versions-section";
 import { NoteVersionsScreen } from "./note-versions";
 
@@ -101,6 +102,34 @@ describe("earlier versions of a page", () => {
     await userEvent.click(screen.getByRole("button", { name: /encrypted/ }));
     expect(await screen.findByText("This version is encrypted")).toBeInTheDocument();
     expect(screen.queryByText("-----BEGIN PGP")).not.toBeInTheDocument();
+  });
+
+  it("gives the seconds of versions saved within the same minute, and only of those", async () => {
+    // Three saves inside one minute, two hours ago, and one a day before.
+    const minute = Math.floor((now - 2 * HOUR) / 60_000) * 60_000;
+    const close = [
+      { id: "v4", title: "Diary", savedAt: minute + 41_000, encrypted: false, sizeBytes: 900 },
+      { id: "v3", title: "Diary", savedAt: minute + 17_000, encrypted: false, sizeBytes: 900 },
+      { id: "v2", title: "Diary", savedAt: minute + 5_000, encrypted: false, sizeBytes: 900 },
+      { id: "v1", title: "Diary", savedAt: now - 30 * HOUR, encrypted: true, sizeBytes: 2100 },
+    ];
+    serve(close);
+    show(<NoteVersionsScreen id="n1" />);
+    const rows = await screen.findAllByRole("button", { name: /\d{4}, / });
+    const dateOf = (at: number) => formatShortDate(at);
+    const two = (value: number) => String(value).padStart(2, "0");
+    const withSeconds = (at: number) => {
+      const date = new Date(at);
+      return `${dateOf(at)}, ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+    };
+    const names = rows.map((row) => row.querySelector(".tabular")?.textContent);
+    expect(names).toEqual([
+      withSeconds(close[0]!.savedAt),
+      withSeconds(close[1]!.savedAt),
+      withSeconds(close[2]!.savedAt),
+      formatDateTime(close[3]!.savedAt),
+    ]);
+    expect(new Set(names).size).toBe(4);
   });
 
   it("invites editing when there are none", async () => {

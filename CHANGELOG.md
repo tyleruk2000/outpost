@@ -184,7 +184,8 @@ entry below says so where it applies; in short:
   links and attachments. **Earlier versions** of a page are compared beside it and
   restored; for a page in the trash they say to restore the page first rather than offer
   a restore that fails, and for a page that is gone they say so rather than offer to try
-  again.
+  again. Versions saved within the same minute are listed to the second, so that they can
+  be told apart.
 - **Imports.** Markdown, HTML, text and CSV as pages and PDFs as documents, singly or in
   a ZIP, including Notion's "Markdown & CSV" export. A plan is shown before anything is
   written, and hand-written pages are never overwritten. Each file is converted in a
