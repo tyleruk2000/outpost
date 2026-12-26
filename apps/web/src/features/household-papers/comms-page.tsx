@@ -205,7 +205,8 @@ function StepEditor({
   const summary = step ? stepText({ ...step, radioPlanId: null }, resolved, ENTRIES) : null;
   return (
     <li className="grid gap-3 py-4">
-      <div className="flex flex-wrap items-end gap-3">
+      {/* Each field starts at the top, so the step's own time is level with the means, not with the foot of its hint. */}
+      <div className="flex flex-wrap items-start gap-3">
         <Field label={level.label} hint={level.about} className="min-w-[min(100%,12rem)] flex-1">
           {(ids) => (
             <Select

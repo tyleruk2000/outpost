@@ -383,3 +383,21 @@ test.describe("A medical sheet's fields on a wide screen", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("A step of Keeping in touch on a wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test("a step's own time sits level with the means beside it, not with the foot of that field's hint", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/prepare/keeping-in-touch");
+    await expect(page.getByRole("heading", { level: 1, name: "Keeping in touch" })).toBeVisible();
+    const means = page.getByRole("combobox", { name: /^Primary/ }).first();
+    if (!(await means.isVisible())) await page.getByRole("button", { name: "Add a situation" }).click();
+    await means.click();
+    await page.getByRole("option", { name: "Phone call" }).click();
+    const when = page.getByRole("textbox", { name: /^When, for this step/ }).first();
+    await expect(when).toBeVisible();
+    const top = async (locator: typeof when) => (await locator.boundingBox())!.y;
+    expect(Math.abs((await top(when)) - (await top(means)))).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  });
+});

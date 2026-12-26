@@ -534,7 +534,7 @@ entry below says so where it applies; in short:
   screen and on paper; it replaces none of the household's own words. The first
   situation's suggested name, "Phones down", is selected when it first takes the focus,
   so typing replaces it. A step's own time is "When, for this step", apart from the
-  plan-wide "When".
+  plan-wide "When", and sits level with the means beside it, not with the foot of its hint.
 - **Medical sheets.** An allergy, medicine or condition just added takes the focus, and
   one left empty is named in plain words ("Allergy 1: say what the allergy is to") before
   anything is sent. **Make a sheet** beside **Someone else**, and the name and birth date
