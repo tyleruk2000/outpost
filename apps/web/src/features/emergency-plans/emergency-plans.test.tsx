@@ -592,6 +592,19 @@ describe("a plan to read", () => {
   });
 });
 
+describe("a place for something not yet written down", () => {
+  it.each([
+    ["reading the plan", "/prepare/plans/p1/read", <ReadPlanPage key="read" />, "/prepare/plans/:id/read"],
+    ["using it", "/prepare/plans/p1/use", <UsePlanPage key="use" />, "/prepare/plans/:id/use"],
+  ] as const)("is said the same way %s", async (_, path, page, route) => {
+    const withWhere = answer();
+    withWhere.plan.body.where = [{ id: "w1", what: "Torches", where: "", origin: null }];
+    serve({ "/api/emergency-plans/p1": withWhere, "POST /api/emergency-plans/p1/opened": withWhere });
+    show(path, page, route);
+    expect(await screen.findByText("Not written down yet.")).toBeInTheDocument();
+  });
+});
+
 describe("a plan in use", () => {
   it("leads with what to do now, holds what the plan says for the moment, and a tick is sent with the step", async () => {
     const withMore = answer();

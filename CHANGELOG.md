@@ -518,7 +518,8 @@ entry below says so where it applies; in short:
   The Queensland and Dutch steps that apply only there are left out of a plan started
   for a home in another country and listed to put back. There is no template from
   Canada's Get Prepared, whose terms allow non-commercial copies only. A new plan reads
-  "Not opened before" rather than "Last opened never before".
+  "Not opened before" rather than "Last opened never before". A place for something not
+  yet given reads "Not written down yet." both on **Use now** and when reading the plan.
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
   screen and on paper; it replaces none of the household's own words. The first
   situation's suggested name, "Phones down", is selected when it first takes the focus,

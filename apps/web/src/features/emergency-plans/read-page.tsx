@@ -226,7 +226,7 @@ export default function ReadPlanPage() {
             {readable.where.map((item, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the plan's order is the key.
               <Line key={index} title={item.what}>
-                {item.where || "Not said yet"}
+                {item.where || "Not written down yet."}
               </Line>
             ))}
           </Rows>
