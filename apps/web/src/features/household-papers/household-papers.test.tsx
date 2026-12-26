@@ -15,13 +15,15 @@ import {
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Sheet } from "@/lib/pdf/sheet";
 import { commsBlocks, frequencyText, stepText } from "./comms-words";
 import { type GrabHousehold, grabCard, grabSheets, gridLines } from "./grab-cards";
 import { grabHousehold, grabPerson } from "./household-data";
 import MedicalPage from "./medical-page";
+import MedicalSheetPage from "./medical-sheet-page";
 import { medicalBlocks, medicineLeftWords, recordOf } from "./medical-words";
 import { ageWords, kitWords, whereWasWords } from "./paper-household";
 
@@ -408,6 +410,56 @@ describe("the medical sheets screen", () => {
     expect(screen.getByRole("link", { name: "Open Sam’s sheet" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Make a sheet for Alex" })).toBeTruthy();
     expect(screen.getByText(/Off: neither Chat nor other programs over MCP can read them/)).toBeTruthy();
+  });
+});
+
+describe("a medical sheet being changed", () => {
+  function openSheet() {
+    const sent: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { pathname } = new URL(String(input), "http://outpost.test");
+        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        if (init?.method === "PUT") {
+          sent.push(JSON.parse(String(init.body)));
+          return json({ sheet: sheet() });
+        }
+        if (pathname === "/api/medical-sheets") return json({ sheets: [sheet({ record: emptyMedicalRecord() })], inSearch: false, inTools: false });
+        return json({});
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/prepare/medical/s1"]}>
+          <Routes>
+            <Route path="/prepare/medical/:id" element={<MedicalSheetPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return sent;
+  }
+
+  it("puts the focus in the line just added, so that what is typed goes into it", async () => {
+    openSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Add an allergy" }));
+    expect(screen.getByLabelText("Allergy to")).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Add a medicine" }));
+    expect(screen.getByLabelText("Medicine")).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Add a condition" }));
+    expect(screen.getByLabelText("Condition")).toHaveFocus();
+  });
+
+  it("says in plain words which line is empty, and sends nothing", async () => {
+    const sent = openSheet();
+    await userEvent.click(await screen.findByRole("button", { name: "Add an allergy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Allergy 1: say what the allergy is to, or remove the line. Nothing was saved.")).toBeTruthy();
+    expect(screen.queryByText(/record\./)).toBeNull();
+    expect(screen.getByLabelText("Allergy to")).toHaveFocus();
+    expect(sent).toEqual([]);
   });
 });
 

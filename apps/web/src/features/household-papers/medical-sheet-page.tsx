@@ -7,7 +7,7 @@
  */
 import { BLOOD_GROUPS, type CareContact, localDay, MEDICAL_CAVEAT, type MedicalRecord, type MedicalSheet } from "@outpost/shared";
 import { CircleAlert, LockKeyhole, LockKeyholeOpen, Plus, Trash2 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -91,6 +91,22 @@ function CareField({
   );
 }
 
+/**
+ * The first line that names nothing, which the server refuses: said in the screen's own words, with the line's number,
+ * before anything is sent (an encrypted sheet is never read by the server, so it would be kept with the line empty).
+ */
+function emptyLine(record: MedicalRecord): { id: string; words: string } | null {
+  const find = <T extends { id: string }>(lines: T[], named: (line: T) => string, words: (n: number) => string) => {
+    const index = lines.findIndex((line) => !named(line).trim());
+    return index < 0 ? null : { id: lines[index]!.id, words: words(index + 1) };
+  };
+  return (
+    find(record.allergies, (line) => line.what, (n) => `Allergy ${n}: say what the allergy is to, or remove the line.`) ??
+    find(record.medicines, (line) => line.name, (n) => `Medicine ${n}: name the medicine, or remove the line.`) ??
+    find(record.conditions, (line) => line.what, (n) => `Condition ${n}: name the condition, or remove the line.`)
+  );
+}
+
 const KEEP_AS_IT_IS = "__as-it-is__";
 const NOBODY_HERE = "__nobody-here__";
 
@@ -107,6 +123,13 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
   const [decrypting, setDecrypting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pickingKin, setPickingKin] = useState(false);
+  // The line just added, or the one a save found empty: its first field takes the focus, so that what is typed goes in it.
+  const [focusLine, setFocusLine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusLine) return;
+    document.querySelector<HTMLInputElement>(`[data-line="${CSS.escape(focusLine)}"]`)?.focus();
+    setFocusLine(null);
+  }, [focusLine]);
   const today = localDay();
   const contacts = useContactsById(contactIdsOf(record));
   // A sheet is changed by its own id, whichever household is current: unsaved changes only hold the screen.
@@ -131,6 +154,12 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
   };
 
   const send = async (plain: boolean) => {
+    const empty = emptyLine(record);
+    if (empty) {
+      setError(`${empty.words} Nothing was saved.`);
+      setFocusLine(empty.id);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -269,6 +298,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
                 {(ids) => (
                   <Input
                     {...ids}
+                    data-line={line.id}
                     value={line.what}
                     maxLength={120}
                     onChange={(event) => change({ allergies: replaceAt(record.allergies, index, { ...line, what: event.target.value }) })}
@@ -300,7 +330,11 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
         <Button
           size="sm"
           className="mt-3"
-          onClick={() => change({ allergies: [...record.allergies, { id: localId(), what: "", reaction: "" }] })}
+          onClick={() => {
+            const id = localId();
+            change({ allergies: [...record.allergies, { id, what: "", reaction: "" }] });
+            setFocusLine(id);
+          }}
         >
           <Plus /> Add an allergy
         </Button>
@@ -318,7 +352,9 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
               <li key={line.id} className="grid gap-3 border-b border-border pb-5 last:border-b-0">
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="Medicine" className="min-w-[min(100%,10rem)] flex-1">
-                    {(ids) => <Input {...ids} value={line.name} maxLength={120} onChange={(event) => set({ name: event.target.value })} />}
+                    {(ids) => (
+                      <Input {...ids} data-line={line.id} value={line.name} maxLength={120} onChange={(event) => set({ name: event.target.value })} />
+                    )}
                   </Field>
                   <Field label="Dose" optional className="min-w-[min(100%,8rem)] flex-1">
                     {(ids) => (
@@ -421,14 +457,16 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
         <Button
           size="sm"
           className="mt-3"
-          onClick={() =>
+          onClick={() => {
+            const id = localId();
             change({
               medicines: [
                 ...record.medicines,
-                { id: localId(), name: "", dose: "", when: "", keptWhere: "", held: null, unit: "", perDay: null, countedOn: null },
+                { id, name: "", dose: "", when: "", keptWhere: "", held: null, unit: "", perDay: null, countedOn: null },
               ],
-            })
-          }
+            });
+            setFocusLine(id);
+          }}
         >
           <Plus /> Add a medicine
         </Button>
@@ -442,6 +480,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
                 {(ids) => (
                   <Input
                     {...ids}
+                    data-line={line.id}
                     value={line.what}
                     maxLength={120}
                     onChange={(event) => change({ conditions: replaceAt(record.conditions, index, { ...line, what: event.target.value }) })}
@@ -471,7 +510,11 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
         <Button
           size="sm"
           className="mt-3"
-          onClick={() => change({ conditions: [...record.conditions, { id: localId(), what: "", note: "" }] })}
+          onClick={() => {
+            const id = localId();
+            change({ conditions: [...record.conditions, { id, what: "", note: "" }] });
+            setFocusLine(id);
+          }}
         >
           <Plus /> Add a condition
         </Button>

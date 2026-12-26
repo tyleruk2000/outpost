@@ -488,6 +488,9 @@ entry below says so where it applies; in short:
   "Not opened before" rather than "Last opened never before".
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
   screen and on paper; it replaces none of the household's own words.
+- **Medical sheets.** An allergy, medicine or condition just added takes the focus, and
+  one left empty is named in plain words ("Allergy 1: say what the allergy is to") before
+  anything is sent.
 - **Offline drill.** Start again clears what was written under What to put right along
   with the answers, so it is not kept with the next drill's result.
 - **The household book.** A printed book for a household. Each place you would go to has
