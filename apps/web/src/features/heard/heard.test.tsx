@@ -239,6 +239,37 @@ describe("the one card", () => {
     expect(screen.getByText("Only its last position is kept.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pin as one of ours/ })).toBeNull();
   });
+
+  it("says what a mark is and which source heard it, but not the same word twice", () => {
+    const line = (item: Parameters<typeof HeardCard>[0]["item"]) => {
+      const { container, unmount } = wrap(<HeardCard item={item} home={home} onClose={() => undefined} />);
+      const text = container.querySelector(".outpost-map-card p")?.textContent ?? container.querySelector("p")!.textContent;
+      unmount();
+      return text;
+    };
+    expect(line(stationItem(station(), receivers.receivers, []))).toBe("Car · , APRS");
+    // An aircraft's kind and its source are both "Aircraft": the card said "Aircraft · Aircraft".
+    expect(line(stationItem(station({ source: "adsb", kindWords: "Aircraft", name: "EIN123" }), receivers.receivers, []))).toBe("Aircraft");
+    expect(
+      line(
+        meshItem(
+          {
+            id: "!a1",
+            transport: "meshtastic",
+            shortName: "SAM",
+            longName: "Sam",
+            onMap: true,
+            at: now,
+            position: { lat: 51.55, lon: -0.1, altitude: null },
+          },
+          "Sam",
+        ),
+      ),
+    ).toBe("Mesh radio");
+    expect(line(stationItem(station({ source: "ais", kindWords: "Cargo ship", name: "EVER GIVEN" }), receivers.receivers, []))).toBe(
+      "Cargo ship · , Ships",
+    );
+  });
 });
 
 describe("the range view", () => {

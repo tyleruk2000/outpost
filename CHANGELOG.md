@@ -387,7 +387,9 @@ entry below says so where it applies; in short:
   several heard stations has their number in it. The repeater whose card is open is drawn
   over heard stations, its callsign always written; a heard station's mark is edged in
   ink, so that APRS's orange stands out on a walk's, on paper too; and several imported
-  files drawn at once are credited in one line.
+  files drawn at once are credited in one line. A heard station's card says what it is and
+  which source heard it without the same word twice: an aircraft's said "Aircraft ·
+  Aircraft".
 - **Reference layers over the map**: published data, each layer on its own switch, with
   publisher, dates, licence and accuracy on every record. Sources are fetched only on a
   press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,

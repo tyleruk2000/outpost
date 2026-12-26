@@ -88,6 +88,16 @@ function PinForm({ item, onDone }: { item: HeardItem; onDone: () => void }) {
   );
 }
 
+/**
+ * The source's name after what the mark is, unless it would say the same again: an aircraft's kind and its source are
+ * both "Aircraft", and a mesh radio's source is "Mesh radios" (the card said "Aircraft · Aircraft").
+ */
+function sourceAfter(item: Pick<HeardItem, "kindWords" | "source">): string | null {
+  const source = sourceName(item.source);
+  const one = (words: string) => words.trim().toLowerCase().replace(/s$/, "");
+  return item.kindWords && one(item.kindWords) === one(source) ? null : source;
+}
+
 export function HeardCard({ item, home, tools, onClose }: { item: HeardItem; home: Home | null; tools?: HeardTools; onClose: () => void }) {
   const [pinning, setPinning] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -100,7 +110,7 @@ export function HeardCard({ item, home, tools, onClose }: { item: HeardItem; hom
     <MapCard title={item.name} onClose={onClose} closeLabel="Close this card">
       <div className="grid gap-1 text-small">
         <p className="text-ink-muted">
-          <Joined parts={[item.kindWords, sourceName(item.source), item.heardAs ? `heard as ${item.heardAs}` : null].filter(Boolean)} />
+          <Joined parts={[item.kindWords, sourceAfter(item), item.heardAs ? `heard as ${item.heardAs}` : null].filter(Boolean)} />
         </p>
         {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
         {position && tools ? (
