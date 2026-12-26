@@ -1,6 +1,7 @@
+import { decimalYear, magneticField } from "@outpost/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "../map/engine";
 import { readBearing, useResection } from "./resection-card";
 
@@ -51,6 +52,15 @@ function Harness({ engine, onSave }: { engine: MapEngine; onSave: (position: { l
   });
   return <>{tool.card}</>;
 }
+
+// The phone's compass, as a phone pointed 100° from magnetic north would give it.
+vi.mock("@/features/compass/live-heading", () => ({
+  useLiveHeading: (open: boolean) => ({
+    state: open ? "live" : "off",
+    heading: open ? { magnetic: 100, accuracy: null } : null,
+    start: async () => {},
+  }),
+}));
 
 beforeEach(() => localStorage.clear());
 
@@ -117,5 +127,53 @@ describe("the resection card", () => {
     const notice = await screen.findByText("The lines from A and B do not meet");
     expect(within(notice.closest("[role]") ?? document.body).getByText(/both bearings cannot be right/)).toBeInTheDocument();
     expect(screen.queryByText("You are about here")).toBeNull();
+  });
+});
+
+describe("a bearing from the phone's compass", () => {
+  beforeEach(() => {
+    vi.stubGlobal("DeviceOrientationEvent", class {});
+    Object.defineProperty(window, "isSecureContext", { value: true, configurable: true });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "isSecureContext", { value: false, configurable: true });
+  });
+
+  it("is made true by the declination where you are when bearings are from true north", async () => {
+    // Near Banff, where magnetic north is about 13° east of true north: a heading taken unturned is 13° out.
+    const user = userEvent.setup();
+    const centre = { lat: 51.18, lon: -115.57 };
+    const { engine, click } = fakeEngine(centre);
+    render(<Harness engine={engine} onSave={() => {}} />);
+    await user.click(screen.getByRole("radio", { name: "True north" }));
+    click({ lat: 51.25, lon: -115.6 });
+    click({ lat: 51.15, lon: -115.45 });
+    await user.type(screen.getByRole("textbox", { name: /Bearing to A/ }), "345");
+    await user.type(screen.getByRole("textbox", { name: /Bearing to B/ }), "110");
+    expect(await screen.findByText("You are about here")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add a third landmark" }));
+    await user.click(screen.getByRole("button", { name: "Use the centre of the map" }));
+    const compasses = screen.getAllByRole("button", { name: "Phone's compass" });
+    await user.click(compasses.at(-1)!);
+    expect(screen.getByText("100° magnetic")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Take this bearing" }));
+    const declination = magneticField(centre.lat, centre.lon, decimalYear(Date.now())).declination;
+    expect(declination).toBeGreaterThan(10);
+    const taken = Number((screen.getByRole("textbox", { name: /Bearing to C/ }) as HTMLInputElement).value);
+    expect(Math.abs(taken - (100 + declination))).toBeLessThanOrEqual(1);
+  });
+
+  it("is offered true before any point is found, from the declination at a landmark", async () => {
+    const user = userEvent.setup();
+    const { engine, click } = fakeEngine({ lat: 51.18, lon: -115.57 });
+    render(<Harness engine={engine} onSave={() => {}} />);
+    await user.click(screen.getByRole("radio", { name: "True north" }));
+    click({ lat: 51.25, lon: -115.6 });
+    await user.click(screen.getAllByRole("button", { name: "Phone's compass" })[0]!);
+    await user.click(screen.getByRole("button", { name: "Take this bearing" }));
+    const declination = magneticField(51.25, -115.6, decimalYear(Date.now())).declination;
+    const taken = Number((screen.getByRole("textbox", { name: /Bearing to A/ }) as HTMLInputElement).value);
+    expect(Math.abs(taken - (100 + declination))).toBeLessThanOrEqual(1);
   });
 });

@@ -482,7 +482,10 @@ entry below says so where it applies; in short:
   from a shadow with an error range, and templates for a sundial and a nocturnal. Stars
   are for the northern hemisphere only.
 - **Compass**: magnetic north from the World Magnetic Model 2025 (to the end of 2029),
-  grid north and conversions, and a live compass on phones over HTTPS.
+  grid north and conversions, and a live compass on phones over HTTPS. On the map, **Find
+  where you are from bearings** takes a bearing from the phone's compass; with bearings
+  from true north it is turned by the declination where you are, which it had left out
+  (near Banff a bearing taken that way was 14° out).
 - **Tide times** at the stations nearest a place, worked out with no internet. **Tides
   here**, in the map's menu at a point (press and hold, or right-click), opens them for
   that point without changing the place remembered.

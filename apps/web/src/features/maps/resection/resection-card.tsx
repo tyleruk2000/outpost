@@ -6,7 +6,7 @@
  * the point found. All of it is worked out on this device (resection.ts), with nothing
  * fetched.
  */
-import { angleInWords, haversineMeters, type MarkerDto } from "@outpost/shared";
+import { angleInWords, decimalYear, haversineMeters, type MarkerDto, magneticField } from "@outpost/shared";
 import { Compass, Crosshair, MapPin, Plus, RotateCcw, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Notice } from "@/components/page";
@@ -119,6 +119,20 @@ export function useResection({
         : null;
     return { ready: usable, result: worked, lineOf: usable.map((entry) => entry.index) };
   }, [landmarks, north, now]);
+
+  // The declination that turns the phone's magnetic heading into a true bearing, where you are: at the point found, or
+  // before there is one at a landmark, which is within sight and so has much the same. A result's own declination is
+  // 0 when bearings are from true north, as none is added to them: used here, the heading was taken as true unturned.
+  const declinationPlace = result?.fix ?? landmarks.find((landmark) => landmark.position)?.position ?? null;
+  const declinationLat = declinationPlace?.lat;
+  const declinationLon = declinationPlace?.lon;
+  const declinationHere = useMemo(
+    () =>
+      declinationLat === undefined || declinationLon === undefined
+        ? null
+        : magneticField(declinationLat, declinationLon, decimalYear(now)).declination,
+    [declinationLat, declinationLon, now],
+  );
 
   useEffect(() => {
     if (!engine) return;
@@ -257,7 +271,7 @@ export function useResection({
                     state={live.state}
                     heading={live.heading?.magnetic ?? null}
                     north={north}
-                    declination={result?.declination ?? null}
+                    declination={declinationHere}
                     onTake={(value) => {
                       setBearing(index, String(Math.round(value) % 360));
                       setLiveFor(null);
@@ -319,7 +333,7 @@ function LiveBearing({
   state: ReturnType<typeof useLiveHeading>["state"];
   heading: number | null;
   north: BearingNorth;
-  /** Known once two landmarks give a point; before that a true bearing is worked at the landmarks. */
+  /** The declination where you are, east positive: at the point found, or at a landmark before there is one; null before either. */
   declination: number | null;
   onTake: (bearing: number) => void;
 }) {
@@ -340,7 +354,7 @@ function LiveBearing({
           Take this bearing
         </Button>
       ) : (
-        <p className="text-small text-ink-muted">Set bearings from magnetic north to take this one.</p>
+        <p className="text-small text-ink-muted">Choose a landmark on the map, or set bearings from magnetic north, to take this one.</p>
       )}
       <p className="w-full text-small text-ink-muted">
         Hold the phone flat with its top edge at the landmark, or upright with its camera on it, away from iron and cars.
