@@ -44,6 +44,13 @@ const NOTHING_HEARD: Record<HeardSourceId, string> = {
   ais: "No ships heard yet",
 };
 
+/** The receiver of each kind, with its article, inside a sentence: "an APRS receiver", not "a APRS receiver". */
+const A_RECEIVER: Record<ReceiverKind, string> = {
+  aprs: "an APRS receiver",
+  adsb: "an aircraft (ADS-B) receiver",
+  ais: "a ship (AIS) receiver",
+};
+
 function Receivers() {
   const receivers = useReceivers();
   if (receivers.isPending)
@@ -181,7 +188,7 @@ function StationList({ source, home }: { source: ReceiverKind; home: Home | null
   if (stations.data.length === 0)
     return (
       <EmptyState compact level={3} title={NOTHING_HEARD[source]}>
-        What a {KIND_NAMES[source]} receiver hears is listed here and put on the map, and kept until you clear it.
+        What {A_RECEIVER[source]} hears is listed here and put on the map, and kept until you clear it.
       </EmptyState>
     );
   const names = new Map((receivers.data?.receivers ?? []).map((receiver) => [receiver.id, receiver.name]));

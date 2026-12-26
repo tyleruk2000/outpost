@@ -2,6 +2,7 @@
 import type { HeardReceiversResponse, HeardStation } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { oneHouseholdOf } from "@/features/households/test-support";
@@ -386,5 +387,14 @@ describe("the screen", () => {
     );
     wrap(<HeardPage />);
     expect(await screen.findByRole("heading", { level: 3, name: "No APRS stations heard yet" })).toBeInTheDocument();
+    // Its sentence too: "an APRS receiver", and the others in lower case mid-sentence. It said "What a APRS receiver
+    // hears" and "What a Aircraft (ADS-B) receiver hears".
+    expect(screen.getByText(/^What an APRS receiver hears is listed here/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    const sources = screen.getByRole("tablist", { name: "Which source" });
+    await user.click(within(sources).getByRole("tab", { name: /^Aircraft/ }));
+    expect(await screen.findByText(/^What an aircraft \(ADS-B\) receiver hears is listed here/)).toBeInTheDocument();
+    await user.click(within(sources).getByRole("tab", { name: /^Ships/ }));
+    expect(await screen.findByText(/^What a ship \(AIS\) receiver hears is listed here/)).toBeInTheDocument();
   });
 });
