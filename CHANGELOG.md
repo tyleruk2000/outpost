@@ -584,9 +584,11 @@ entry below says so where it applies; in short:
 - **Encrypted pages, medical sheets and plan steps.** What they said is erased from the
   database file and the search index, and the freed space is written over with zeros, as
   a task that is tried until it finishes. Apart from these, protected backups and
-  private keys, nothing is encrypted at rest.
+  private keys, nothing is encrypted at rest. On a 320 px phone with the largest text an
+  encrypted page's passphrase field and its bar fit the screen; they pushed it sideways.
 - **Ciphers by hand** (Caesar, ROT13, Vigenère, Playfair, rail fence, columnar, one-time
-  pad), with pads and a Vigenère square to print.
+  pad), with pads and a Vigenère square to print. The tab fits a 320 px phone with the
+  largest text; the cipher's field made it scroll sideways.
 
 **On a phone, out of reach of the server**
 

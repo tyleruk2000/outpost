@@ -69,7 +69,7 @@ export function EncryptedPageLocked({
                     <div className="flex flex-wrap gap-2">
                       <PassphraseInput
                         {...ids}
-                        className="min-w-[12rem] flex-1"
+                        className="min-w-[min(12rem,100%)] flex-1"
                         value={passphrase}
                         onChange={(event) => setPassphrase(event.target.value)}
                         autoFocus

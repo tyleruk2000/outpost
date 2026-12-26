@@ -606,7 +606,7 @@ export function HandTab() {
 
       <div className="mt-6 grid max-w-[46rem] gap-5">
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Cipher" className="min-w-[14rem] flex-1">
+          <Field label="Cipher" className="min-w-[min(14rem,100%)] flex-1">
             {(ids) => (
               <Select<CipherId>
                 {...ids}

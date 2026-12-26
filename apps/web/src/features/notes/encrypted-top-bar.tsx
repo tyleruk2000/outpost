@@ -30,7 +30,8 @@ export function EncryptedTopBar({
   setRemoving: (removing: boolean) => void;
 }) {
   return (
-    <div className="sticky top-0 z-(--z-sticky) flex h-12 items-center gap-2 bg-page px-5 max-md:top-13 md:px-6">
+    // As the plain page's bar: with large text on a phone what follows the way back goes on to a second line.
+    <div className="sticky top-0 z-(--z-sticky) flex min-h-12 flex-wrap items-center gap-x-2 bg-page px-5 max-md:top-13 md:px-6">
       <Breadcrumbs note={note} />
       {textStatus ? (
         <p role="status" aria-live="polite" className="shrink-0 text-small text-ink-muted">
@@ -39,7 +40,7 @@ export function EncryptedTopBar({
       ) : (
         <SaveState status={status} />
       )}
-      <div className="-mr-2 flex shrink-0 items-center">
+      <div className="-mr-2 ml-auto flex shrink-0 items-center">
         <Tooltip label={note.isFavorite ? "Remove from favourites" : "Add to favourites"}>
           <Button
             variant="ghost"
