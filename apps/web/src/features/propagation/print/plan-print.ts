@@ -126,13 +126,13 @@ export function planPrint(
   if (opening[1]?.kind === "para") first.push(para(opening[1].text));
   if (opening[2]?.kind === "para") first.push(callout("know", "A monthly median, not the day", para(opening[2].text)));
 
-  // Which band for each pair: what to do, first.
+  // Which band for each pair: the plan's answer, first, in a plain box (it is no alarm).
   const which = groups.get("Which band for each pair") ?? [];
   const whichTable = which.find((block) => block.kind === "table");
   if (whichTable?.kind === "table")
     first.push(
       callout(
-        "act",
+        "plain",
         "Which band for each pair",
         [
           dataTable(whichTable.head, whichTable.rows, { right: whichTable.right, bold: [0, 2] }),

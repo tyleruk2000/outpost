@@ -1,10 +1,11 @@
 import { ANTENNA_PRESETS, type CommunicationPlan, type PlanInput, type PlanResult } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { Content } from "pdfmake/interfaces";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toMarkdown, toSheets, unwritable } from "@/lib/pdf/blocks";
-import { contentText, renderPdf } from "@/lib/print-kit";
+import { contentText, PRINT_COLOURS, renderPdf } from "@/lib/print-kit";
 import { planPrint } from "../print/plan-print";
 import { readPdf } from "../print/read-pdf";
 import { newPlan } from "./data";
@@ -220,6 +221,25 @@ describe("the plan written out", () => {
     const { text, info } = await readPdf((await renderPdf(doc)).bytes);
     expect(info.Title).toBe("Communication plan: Family net");
     expect(text.replace(/\s+/g, " ")).toContain("Primary: 40 m (7.1 MHz), 08:00 to 12:00 UTC.");
+  });
+
+  it("puts which band for each pair in a plain box: the plan's answer, not an alarm", () => {
+    const doc = planPrint(planOf(), matrixOf(), written);
+    const first = (doc.content as Array<{ section?: Content[] }>)[0]!.section ?? [];
+    const box = first.find((item) => contentText(item).startsWith("Which band for each pair")) as
+      | { table?: unknown; layout?: { hLineColor: () => string; fillColor: () => string } }
+      | undefined;
+    // Still a box of its own, first after the opening words.
+    expect(box?.table).toBeDefined();
+    const drawn = JSON.stringify(box);
+    // No red and no alert mark: a grey border on white, the heading in the ink.
+    expect(drawn).not.toContain(PRINT_COLOURS.act);
+    expect(drawn).not.toContain('"svg"');
+    expect(box!.layout!.hLineColor()).toBe(PRINT_COLOURS.muted);
+    expect(box!.layout!.fillColor()).toBe(PRINT_COLOURS.paper);
+    expect(drawn).toContain(
+      JSON.stringify({ text: "Which band for each pair", bold: true, fontSize: 10, color: PRINT_COLOURS.ink, width: "*" }),
+    );
   });
 
   it("names the letters the old writer's typeface cannot write", () => {

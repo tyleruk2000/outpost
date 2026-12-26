@@ -123,20 +123,23 @@ export function sectionHeader(input: SectionHeaderInput, measure: number): Conte
  * - act: do this now. Red, a thick border, a filled disc with "!".
  * - know: know this. Blue, a thin border, a ring with "i".
  * - warn: a warning. Amber, a broken border, a triangle with "!".
+ * - plain: an answer to find at a glance, neither an order nor a warning. The ink, a
+ *   grey border, no symbol.
  *
  * Each is told from the others by its symbol and its border as well as its colour, so
  * that a black-and-white copy keeps them apart.
  */
-export type CalloutKind = "act" | "know" | "warn";
+export type CalloutKind = "act" | "know" | "warn" | "plain";
 
 const CALLOUT: Record<CalloutKind, { border: string; soft: string; ink: string; width: number; dash: boolean }> = {
   act: { border: C.act, soft: C.actSoft, ink: C.act, width: 1.6, dash: false },
   know: { border: C.know, soft: C.knowSoft, ink: C.know, width: 0.8, dash: false },
   warn: { border: C.warn, soft: C.warnSoft, ink: C.warnInk, width: 1.1, dash: true },
+  plain: { border: C.muted, soft: C.paper, ink: C.ink, width: 1.1, dash: false },
 };
 
-/** The callout's symbol, drawn: 11 points square. */
-export function calloutSymbol(kind: CalloutKind): string {
+/** The callout's symbol, drawn: 11 points square. A plain box has none. */
+export function calloutSymbol(kind: Exclude<CalloutKind, "plain">): string {
   const { border } = CALLOUT[kind];
   // Drawn, not lettered: the marks are shapes, so that a search of the file finds only the words.
   const bang = (fill: string, top: number) =>
@@ -177,7 +180,7 @@ export function callout(kind: CalloutKind, title: string, body: Content | Conten
             stack: [
               {
                 columns: [
-                  { svg: calloutSymbol(kind), width: 11, height: 11, margin: [0, 0.5, 0, 0] },
+                  ...(kind === "plain" ? [] : [{ svg: calloutSymbol(kind), width: 11, height: 11, margin: [0, 0.5, 0, 0] }]),
                   { text: title, bold: true, fontSize: T.label + 0.5, color: style.ink, width: "*" },
                 ],
                 columnGap: 5,
