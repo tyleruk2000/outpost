@@ -197,6 +197,8 @@ describe("protecting backups with a passphrase, in Settings", () => {
     // Asked for twice; the two must match.
     const first = within(dialog).getByLabelText("Passphrase");
     const second = within(dialog).getByLabelText("Passphrase, again");
+    // Never wider than the room there is: at 14rem the field was wider than a 320 px phone at the largest text.
+    expect(first.closest('[class*="min-w-"]')).toHaveClass("min-w-[min(14rem,100%)]");
     expect(first).toHaveAttribute("type", "password");
     expect(first).toHaveAttribute("autocomplete", "off");
     await userEvent.type(first, "seven tall ships at anchor");
