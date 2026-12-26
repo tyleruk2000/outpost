@@ -305,7 +305,10 @@ for (const setUp of SET_UPS) {
         const dismiss = page.getByRole("button", { name: "Dismiss" });
         if (await dismiss.isVisible()) await dismiss.tap();
         await openSheetPage(page, "Places");
-        await page.locator(MAPS_SHEET).getByRole("button", { name: /^Back spec bothy/ }).tap();
+        await page
+          .locator(MAPS_SHEET)
+          .getByRole("button", { name: /^Back spec bothy/ })
+          .tap();
         await expect(page.getByRole("region", { name: /Back spec bothy/ })).toBeVisible();
         // A reload is sometimes answered so (outpost-08b0): the card's entry has a page of its own, the entries under it
         // another, and Back to one of those loads it afresh, with no popstate. A page put in the card's entry's place
