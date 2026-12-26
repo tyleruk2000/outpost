@@ -20,6 +20,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Sheet } from "@/lib/pdf/sheet";
 import { commsBlocks, frequencyText, stepText } from "./comms-words";
+import { GrabCardView } from "./grab-card-view";
 import { type GrabHousehold, grabCard, grabSheets, gridLines } from "./grab-cards";
 import { grabHousehold, grabPerson } from "./household-data";
 import MedicalPage from "./medical-page";
@@ -148,6 +149,16 @@ describe("grab cards", () => {
     const paris = gridLines(48.85, 2.35, ["osgb", "maidenhead"]);
     expect(paris).toHaveLength(1);
     expect(paris[0]).toMatch(/^Locator JN18/);
+  });
+
+  it("names the card shown on screen for the device it is on: “On this computer” on a computer, not “On this phone”", () => {
+    const person = grabPerson({ memberId: "m1", name: "Sam", sheet: sheet() }, new Map(), {});
+    render(
+      <MemoryRouter>
+        <GrabCardView people={[person]} household={household} householdTo="/prepare/households/household" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "On this computer" })).toBeInTheDocument();
   });
 
   it("puts the person's medical lines, who to call, where to meet and home on the card, and it fits", () => {

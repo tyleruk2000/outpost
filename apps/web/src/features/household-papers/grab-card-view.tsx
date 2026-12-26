@@ -8,6 +8,7 @@ import { Phone } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { Segmented } from "@/components/ui/misc";
+import { DEVICE } from "@/features/kept/device";
 import type { GrabHousehold, GrabPerson } from "./grab-cards";
 
 function Call({ label, phone, big }: { label: string; phone: string; big?: boolean }) {
@@ -54,7 +55,7 @@ export function GrabCardView({
   return (
     <section aria-labelledby="grab-on-phone" className="grid gap-3">
       <h2 id="grab-on-phone" className="text-heading font-semibold text-ink">
-        On this phone
+        On this {DEVICE}
       </h2>
       {people.length > 1 ? (
         <Segmented<string>

@@ -520,6 +520,8 @@ entry below says so where it applies; in short:
   Canada's Get Prepared, whose terms allow non-commercial copies only. A new plan reads
   "Not opened before" rather than "Last opened never before". A place for something not
   yet given reads "Not written down yet." both on **Use now** and when reading the plan.
+  A grab card shown on screen is headed "On this computer" or "On this tablet" there,
+  not "On this phone".
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
   screen and on paper; it replaces none of the household's own words. The first
   situation's suggested name, "Phones down", is selected when it first takes the focus,
