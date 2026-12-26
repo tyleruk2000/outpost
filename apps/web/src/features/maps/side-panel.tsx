@@ -25,9 +25,36 @@ import { cn } from "@/lib/utils";
 export const PANEL_TABS = ["places", "routes", "layers", "offline", "sun"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
+/**
+ * After a press or a choice that takes away what had the keyboard (a row of a list, a search result, a button that hides
+ * its own panel), the keyboard goes to what takes its place once that is drawn, found by `find`: otherwise it fell to the
+ * page, and Tab started again at the top of the app (WCAG 2.4.3). Nothing is moved if something else has the keyboard
+ * meanwhile (a dialog that asks first, a field that took it as it opened).
+ */
+export function focusWhenDrawn(find: () => HTMLElement | null, frames = 30): void {
+  let left = frames;
+  const step = () => {
+    const held = document.activeElement;
+    if (held && held !== document.body && held.isConnected) return;
+    const target = find();
+    if (target) return target.focus();
+    left -= 1;
+    if (left > 0) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+/** In the wide panel, the way back of what fills it (a saved place's form, a route's page): see `focusWhenDrawn`. */
+export const panelBack = () => document.querySelector<HTMLElement>("[data-maps-panel] [data-panel-back]");
+
 export function DesktopPanel({ onCollapse, children, ref }: { onCollapse: () => void; children: ReactNode; ref?: Ref<HTMLElement> }) {
   return (
-    <aside ref={ref} aria-label="Directions, places and routes" className="flex w-[22rem] shrink-0 flex-col border-r border-border bg-page">
+    <aside
+      ref={ref}
+      data-maps-panel=""
+      aria-label="Directions, places and routes"
+      className="flex w-[22rem] shrink-0 flex-col border-r border-border bg-page"
+    >
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
         <h1 className="font-title text-heading text-ink">Maps</h1>
         {/* The screen under Maps, linked from its own content as every parent screen does. */}
@@ -38,7 +65,16 @@ export function DesktopPanel({ onCollapse, children, ref }: { onCollapse: () => 
           Offline maps
         </Link>
         <Tooltip label="Hide this panel" side="bottom">
-          <Button variant="ghost" size="icon" aria-label="Hide this panel" onClick={onCollapse}>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Hide this panel"
+            data-panel-toggle=""
+            onClick={() => {
+              onCollapse();
+              focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
+            }}
+          >
             <PanelLeftClose />
           </Button>
         </Tooltip>

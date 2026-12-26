@@ -152,6 +152,54 @@ test.describe("maps from the keyboard", () => {
     expect(await accessibilityFindings(page, "/maps", "light")).toEqual([]);
   });
 
+  test("what opens in the panel in place of what had the keyboard takes it: a place or a route found or listed, and Hide and Show", async ({
+    page,
+  }) => {
+    const { marker } = await api(page, "POST", "/api/maps/markers", { name: "Keyboard hut", lat: CENTRE.lat + 0.004, lon: CENTRE.lon });
+    const { track } = await api(page, "POST", "/api/maps/tracks", {
+      name: "Keyboard walk",
+      points: [
+        { lat: CENTRE.lat, lon: CENTRE.lon },
+        { lat: CENTRE.lat + 0.01, lon: CENTRE.lon + 0.01 },
+      ],
+    });
+    try {
+      const errors = watchForErrors(page);
+      await open(page);
+      const panel = page.locator(MAPS_PANEL);
+      const search = page.getByLabel("Search the map");
+      // A saved place chosen from the search box: its form in the panel, the list it was chosen from gone with the
+      // search box's keyboard. It fell to the page, and Tab started again at the top of the app.
+      await search.fill("Keyboard hut");
+      await expect(page.getByRole("option", { name: /^Keyboard hut/ })).toBeVisible();
+      await search.press("Enter");
+      const toPlaces = panel.getByRole("button", { name: "Places", exact: true });
+      await expect(toPlaces).toBeFocused();
+      // Its way back, from the keyboard, to Places; and a row of Places pressed with Enter, which goes as the form comes.
+      await page.keyboard.press("Enter");
+      const row = panel.getByRole("button", { name: /^Keyboard hut/ });
+      await row.press("Enter");
+      await expect(toPlaces).toBeFocused();
+      await page.keyboard.press("Enter");
+      // A saved route chosen from the search box: its page in the panel.
+      await search.fill("Keyboard walk");
+      await expect(page.getByRole("option", { name: /^Keyboard walk/ })).toBeVisible();
+      await search.press("Enter");
+      await expect(panel.getByRole("button", { name: "Routes", exact: true })).toBeFocused();
+      // The panel's Hide and Show each take their own button away: the other one has the keyboard.
+      await panel.getByRole("button", { name: "Hide this panel" }).press("Enter");
+      await expect(panel).toHaveCount(0);
+      const show = page.getByRole("button", { name: "Show places, routes and offline maps" });
+      await expect(show).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(panel.getByRole("button", { name: "Hide this panel" })).toBeFocused();
+      expect(errors).toEqual([]);
+    } finally {
+      await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
+      await api(page, "DELETE", `/api/maps/tracks/${track.id}`);
+    }
+  });
+
   test("what takes the place of the button pressed has the keyboard, not the page", async ({ page }) => {
     await open(page);
     // Offline maps is a page of the Layers popover; Draw an area puts the popover away for its card on the map.

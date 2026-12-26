@@ -303,7 +303,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
     ) : (
       <PlacesList
         markers={markers}
-        onOpen={(marker) => openMarker(marker, true, !isDesktop)}
+        onOpen={(marker) => openMarker(marker, true, true)}
         onToggleFavourite={(marker) => saveMarker.mutate({ id: marker.id, isFavorite: !marker.isFavorite })}
         onMove={engine ? moveFromList : undefined}
         onAdd={() => changeTool("add-place")}
@@ -385,7 +385,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         onVisibleChange={(id, visible) =>
           r.setHiddenTracks((current) => (visible ? current.filter((item) => item !== id) : [...current, id]))
         }
-        onOpen={(track) => openTrack(track, true, !isDesktop)}
+        onOpen={(track) => openTrack(track, true, true)}
         onImport={r.setImportFiles}
         onDraw={() => r.startDrawing()}
         onFind={() => {

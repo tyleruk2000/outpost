@@ -93,7 +93,7 @@ export function RouteDetail({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <Button variant="ghost" size="sm" onClick={onClose}>
+        <Button variant="ghost" size="sm" onClick={onClose} data-panel-back="">
           <ArrowLeft /> Routes
         </Button>
       </div>

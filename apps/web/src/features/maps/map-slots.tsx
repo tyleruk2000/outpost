@@ -24,6 +24,7 @@ import { MapFooter } from "./map-footer";
 import type { OfflineIntent } from "./panels/offline";
 import { SunGlance } from "./panels/sun-glance";
 import { SearchBox } from "./search-box";
+import { focusWhenDrawn } from "./side-panel";
 import type { PanelState } from "./use-open-things";
 
 /** The search bar over the map. */
@@ -91,7 +92,12 @@ export function MapSearchBar({
                 variant="ghost"
                 size="icon"
                 aria-label="Show places, routes and offline maps"
-                onClick={() => setPanel((current) => ({ ...current, open: true }))}
+                // The two buttons take turns: each takes itself away, and the other has the keyboard.
+                data-panel-toggle=""
+                onClick={() => {
+                  setPanel((current) => ({ ...current, open: true }));
+                  focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
+                }}
               >
                 <PanelLeftOpen />
               </Button>

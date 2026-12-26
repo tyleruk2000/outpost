@@ -11,6 +11,7 @@ import type { useBrowse } from "./browse/use-browse";
 import { draftOf } from "./panels/places";
 import type { AskState } from "./state/asks";
 import type { HandState } from "./state/hand";
+import { focusWhenDrawn, panelBack } from "./side-panel";
 import type { LayerState } from "./state/layers";
 import type { SheetState } from "./state/sheet";
 
@@ -85,7 +86,12 @@ export function useOpenThings({
   const openMarker = useCallback(
     (marker: MarkerDto, fly = true, focus = false) =>
       leave(() => {
-        if (isDesktop) return editMarker(marker, fly);
+        if (isDesktop) {
+          editMarker(marker, fly);
+          // Opened from what has gone (a search result, a row of a list): the form's way back has the keyboard.
+          if (focus) focusWhenDrawn(panelBack);
+          return;
+        }
         setPin(null);
         setTrackId(null);
         setMoving(null);
@@ -107,8 +113,11 @@ export function useOpenThings({
         setFinding(false);
         // Opening a route is asking to see it.
         setHiddenTracks((current) => current.filter((id) => id !== track.id));
-        if (isDesktop) showPanel("routes");
-        else {
+        if (isDesktop) {
+          showPanel("routes");
+          // As a place's form: the route's page has the keyboard, by its way back.
+          if (focus) focusWhenDrawn(panelBack);
+        } else {
           // On a phone its card takes the sheet's place; Details on it opens the route's page.
           pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
           setDetent("peek");
