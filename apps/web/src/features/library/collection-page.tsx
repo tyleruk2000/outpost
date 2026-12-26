@@ -18,10 +18,10 @@ import { DownloadDialog } from "../explore/download-dialog";
 import { useCatalog } from "../explore/use-catalog";
 import { BookContents, firstChapter, useBookContents } from "./book-contents";
 import { useCollection } from "./collection-data";
-import { CollectionMissing } from "./collection-missing";
 import { MoveCollectionDialog, RemoveCollectionDialog } from "./collection-dialogs";
 import { CollectionJobStatus, useCollectionActivity } from "./collection-job";
 import { chapterCount, filesReachable, isAudiobook, isBook, kindLabel, openTarget, plainText } from "./collection-meta";
+import { CollectionMissing } from "./collection-missing";
 
 // An audiobook's page is its player, in place of a book's contents.
 const AudiobookPanel = lazy(() => import("../audiobooks/audiobook-panel"));
@@ -204,11 +204,7 @@ export default function CollectionPage() {
     return (
       <Page width="reading">
         <BackToList />
-        {missing ? (
-          <CollectionMissing />
-        ) : (
-          <ErrorState error={query.error} onRetry={() => query.refetch()} />
-        )}
+        {missing ? <CollectionMissing /> : <ErrorState error={query.error} onRetry={() => query.refetch()} />}
       </Page>
     );
   }
