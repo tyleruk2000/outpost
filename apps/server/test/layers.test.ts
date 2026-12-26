@@ -1010,5 +1010,8 @@ describe("a few hundred thousand features", () => {
     expect(world.ms).toBeLessThan(5_000);
     expect(town.ms).toBeLessThan(1_000);
     await app.ctx.services.layers.store.removeRows("perf-pack");
-  }, 120_000);
+    // The limit is for a hung run only: what is measured above is this thread's working time.
+    // On GitHub's runners the insert takes about 52 s and the paced removal about 40 s, and
+    // 120 s was passed on 26 December 2026.
+  }, 300_000);
 });
