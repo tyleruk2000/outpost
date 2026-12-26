@@ -336,89 +336,46 @@ USB drive; imported map files on the NAS staying put after Remove.
 
 ### From the page-by-page review of 26 December (the last seven units)
 
-Left as they were; each is a matter of taste or of what the product should do, not a fault.
+Thirty-nine questions were left by these units. The owner answered ten on 26 December and
+left the rest to judgement; what was decided is in the changelog. These are still open:
+some were found not to be what they seemed, and some came up while the decisions were made.
 
-Notes, contacts and messages:
-- [ ] On Earlier versions, several saves in one minute give identical rows ("26 Dec 2026,
-  10:17 · just now" four times). Show seconds, or each version's first words?
-- [ ] Escape does nothing in Contacts' Large type view, which has a Close button. Should it close?
-- [ ] On a wide screen "Choose a contact to see how to reach them." shows beside "No contacts
-  yet". Hide it while there are none?
-- [ ] On a phone with the largest text the contact editor's Cancel and Save bar takes about a
-  quarter of the screen. Accept, or make it slimmer there?
+- [ ] **Storage** says "470 passages in the search index" beside "Your library is empty". The
+  passages are the catalogue's descriptions of what can be downloaded, not guides that come
+  with Outpost. Say so in the sentence, or leave it?
+- [ ] **Earlier versions**: rows saved in the same minute now show their seconds. Should the
+  heading of the comparison ("As it was on …") show them too?
+- [ ] **Check-in**: the roll call is the whole Outpost's, not one household's, so no
+  "For <household>" line was added. Should the page say whose roll call it is?
+- [ ] **Offline drill**: Frequencies now reads "No channel of your own chosen", but still
+  counts in "N things missing or out of date" and carries the red mark. Count it, or show it
+  more quietly?
+- [ ] **Keeping in touch**: a step's "When, for this step" field lines up with the foot of
+  its neighbour's hint, as the medical sheets' fields did. Give it the same fix?
+- [ ] **Weather**: Update now fetches GDACS and the USGS in every country, and MeteoAlarm in
+  the UK, not only in a UK plan; it is no longer greyed out before a place is chosen. Keep
+  it worldwide, or the UK only?
+- [ ] **Supplies**: the Change dialog asks before throwing away what was typed, as Add now
+  does (they are one dialog). Keep it asking?
+- [ ] **Printed pages**: the plan's "Which band for each pair" is in a new plain box (grey
+  border, no mark), a fourth kind beside the red, blue and amber ones. Keep the new kind?
+- [ ] **Heard**: the APRS tab's licence line says something different from the page's, so
+  both stay. The Aircraft and Ships tabs repeat the page's line word for word. Drop those two?
+- [ ] **PDF file names**: a radio plan's now has its date before its name. Eight others can
+  still lose the date behind a long name (HF prediction, comparison and coverage, power
+  plan, medical sheet, satellite pass, Sun times, learning progress). Fix them the same way?
+- [ ] **The Moon's "tonight"** now runs from the place's own midday. The sentence still says
+  "between midday and midday" beside times on another clock. Say whose midday?
+- [ ] **Recipe scaling** at exactly 1 writes a pack as "1 × 400 g tin". Leave the line as
+  typed there instead?
+- [ ] **Power plan**: a figure of 0 (0 V, say) is dropped without a word; an emptied field
+  now says the last figure is kept. Say the same for 0?
 
-Storage and set-up:
-- [ ] Manage and clean up says offline maps "can also be updated where it was downloaded".
-  Should it read "where they were downloaded"?
-- [ ] A packaged app run directly (not Docker, not a portable drive) is told under Updates to
-  `git pull` and `pnpm install`. Is that kind of install supported and owed its own advice?
-- [ ] On a fresh install Storage → Database gives a file of "4.10 kB, and 1.97 MB of recent
-  changes kept beside it" above contents that add up to 1.84 MB. Give the total first?
-- [ ] Storage says "470 passages in the search index" beside "Your library is empty" (the
-  passages are the bundled guides'). Should the empty sentence say so?
-
-Prepare, people and plans:
-- [ ] Check-in has no "For <household>" line when there are several households; the log,
-  checks and drill have one. Add it?
-- [ ] Keeping in touch starts its first situation filled in with "Phones down", and typing
-  adds to it. A placeholder instead, or the words selected when the field takes the focus?
-- [ ] A plan's "Where things are" reads "Not written down yet." on Use now and "Not said
-  yet" on Read the plan. One wording for both?
-- [ ] On Medical sheets, "Make a sheet" and the Name and Born fields line up with the foot of
-  a neighbour's hint, not with its field. Realign?
-- [ ] On the log at 320 px with the largest text the words get a column about one word wide
-  beside the time. Put the time above the words there?
-- [ ] Grab cards says "On this phone" on a computer too. Other words there?
-- [ ] The drill marks Frequencies "Missing" when the household has named no channel of its
-  own, though the list comes with Outpost. Is "Missing" the right word?
-- [ ] Keeping in touch has two fields named "When (optional)" once a step has a method. Name
-  the step's own differently, for screen readers?
-
-Prepare, stores and paper:
-- [ ] Escape on Supplies' Add dialog throws away what was typed without asking. Ask first?
-- [ ] The rations PDF's "Kept on full" column is blank for adults. Should it say "No"?
-- [ ] With nobody chosen for a children's card the household book prints a whole page saying
-  so. Leave the page out?
-- [ ] In a UK plan Update now does not fetch the worldwide feeds (GDACS, earthquakes,
-  MeteoAlarm); the wording now says which press does. Should Update now fetch them too?
-- [ ] The forecast chart's "hours ahead" axis starts before now. Intended?
-- [ ] The book's NHS credit prints "as at 211126", as the NHS terms ask. Acceptable on paper?
-- [ ] The grab cards' note on printing now sits above the cards (it had fallen onto a page of
-  its own). Keep it there, or under them some other way?
-
-Radio pages:
-- [ ] A plan's station dialog and the household book say "Call sign"; the log, repeaters and
-  contacts say "Callsign". One spelling everywhere, and which?
-- [ ] When Log an entry is refused, the focus stays on "Add to the log". Move it to the first
-  field with an error?
-- [ ] The plan PDF puts "Which band for each pair", its main answer, in a red alert box. Is
-  red right for it?
-- [ ] Heard repeats a licence line inside the APRS tab, under the page's own. Wanted?
-- [ ] A long plan name pushes the date off the end of its PDF's file name. Put the date first?
-
-Tools:
-- [ ] A power plan field left empty keeps its last figure and still says "Saved." Should the
-  page say the empty field was not taken?
-- [ ] Recipe scaling turns "400 g tin of tomatoes" into "600 g tin". Scale a pack as a count
-  ("1.5 tins") instead?
-- [ ] The Moon's "tonight" runs midday to midday on the chosen clock, so for a place far from
-  that clock it is not the place's night. Follow the place's own midday?
-- [ ] Page 3 of the sundial and nocturnal PDFs has a different footer from pages 1 and 2.
-  Make them match?
-- [ ] Garden's sowing list repeats "Change" and "Remove" without the crop in their accessible
-  names. Name each sowing?
-
-Games:
-- [ ] The Games page says a game of Snake "still being played stays on the device", but a
-  reload loses it (speed, edges and best scores are kept). Change the sentence, or keep the game?
-- [ ] After a Snake crash only Space or New game starts again. Should an arrow key?
-- [ ] After a reload on a solved Skerry level there is no "Next level", only the list. Always
-  offer the next?
-- [ ] Sudoku undoes with Ctrl+Z or U, not Cmd+Z; Solitaire takes both. Match them?
-- [ ] A peg solitaire game given up after jumps is not counted toward "Fewest pegs left".
-  Intended?
-- [ ] Opening chess from an address with `?seed=` replaces a game in progress without
-  counting it as given up; Sudoku, Pairs and Solitaire count it. Should chess?
+Left as they were, by judgement, unless the owner says otherwise: the contact editor's Cancel
+and Save bar at the largest text; the NHS credit's "as at 211126" (their terms ask for it);
+the forecast chart's first hour (it is the hour in progress, kept so there is a figure for
+now); an arrow key not starting Snake again after a crash; a peg solitaire game given up not
+counting toward "Fewest pegs left"; a packaged app run directly is not a supported install.
 
 Only a real device can show: tel and SMS links, CardDAV and the Android contact picker over
 HTTPS; kept copies with the server really gone; a real USB drive and a real NAS share in the
