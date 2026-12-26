@@ -30,6 +30,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
 import { countryAt, createRegionIndex, type RegionIndex, regionNamed } from "../../core/geo/geofabrik-regions.ts";
+import { fileIsOutposts, UPLOADED_IMPORTS } from "../../core/geo/own-files.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
@@ -164,16 +165,7 @@ function importCredit(row: Pick<CollectionRow, "title" | "publisher" | "license"
     : { text: `${row.title}: publisher and licence as stated in the file`, fileTitle: row.title };
 }
 
-/** Where a file sent to `POST /api/reference/imports` is written: Outpost's own copy, not the person's original. */
-export const UPLOADED_IMPORTS = "collections/reference/imports";
-
-/**
- * Whether a set's file is Outpost's to delete: one it downloaded, or its copy of a file sent to it. A file the person
- * imported from a storage location is theirs and stays where it is.
- */
-export function fileIsOutposts(row: { relPath: string }, meta: { origin: "download" | "import" }): boolean {
-  return meta.origin === "download" || row.relPath.startsWith(`${UPLOADED_IMPORTS}/`);
-}
+export { fileIsOutposts, UPLOADED_IMPORTS };
 
 export function createLayersService(ctx: AppContext, client: HttpClient): LayersService {
   const { collections, storage } = ctx.services;

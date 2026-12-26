@@ -55,6 +55,7 @@ const WHOLE = [
   "outpost.maps.heard.mesh",
   "outpost.maps.hiddenTracks",
   "outpost.maps.hillshade",
+  "outpost.maps.leftAt",
   "outpost.maps.locatorGrid",
   "outpost.maps.magneticLines",
   "outpost.maps.nearest.from",
@@ -115,7 +116,13 @@ const WHOLE = [
 ];
 
 /** Of these, the ones in sessionStorage: kept for the tab only. */
-const SESSION = ["outpost.chat.draft.<>", "outpost.maps.directions.kept", "outpost.maps.routeDraft", "outpost.notes.draft.<>"];
+const SESSION = [
+  "outpost.chat.draft.<>",
+  "outpost.maps.directions.kept",
+  "outpost.maps.leftAt",
+  "outpost.maps.routeDraft",
+  "outpost.notes.draft.<>",
+];
 
 /** Kept by the calculators under `outpost.tools.` (`lib/tool-kit/device-pref.ts`). */
 const TOOLS = [
@@ -172,6 +179,7 @@ const DIRECT = [
   "features/library/document-ocr.tsx",
   "features/library/document-page.tsx",
   "features/library/epub-data.ts",
+  "features/maps/back/use-back.ts",
   "features/maps/directions/kept.ts",
   "features/maps/directions/recent.ts",
   "features/maps/draw/use-draw.ts",

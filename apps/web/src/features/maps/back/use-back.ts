@@ -28,7 +28,7 @@ function theStack(): BackStack {
  * Where in the history Maps was when its page was put away (a reload, a Back the browser answers with a new page), and
  * when. Only the page straight after counts: one come back to from another site long after is a return to Maps.
  */
-const LEFT_AT = "outpost-maps-left-at";
+const LEFT_AT = "outpost.maps.leftAt";
 const LEFT_FOR_MS = 30_000;
 
 /** Only the first visit of Maps in a page can be the one the page was loaded for. */
