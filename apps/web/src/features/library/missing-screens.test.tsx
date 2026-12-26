@@ -54,3 +54,21 @@ describe("an address of something no longer in the library", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });
+
+describe("a collection the reader cannot open, that is still in the library", () => {
+  it("is not said to be gone", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "http://outpost.test");
+        const json = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+        if (url.pathname === "/api/collections/here") return json({ collection: { id: "here", kind: "zim", title: "Being added" } });
+        return json({ error: { code: "not_found", message: "Collection was not found." } }, 404);
+      }),
+    );
+    at("/library/read/here/", "/library/read/:collectionId/*", <ReaderPage />);
+    expect(await screen.findByText("This could not be loaded")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "This collection is not in the library" })).toBeNull();
+  });
+});

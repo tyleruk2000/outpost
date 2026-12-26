@@ -16,6 +16,7 @@ import {
   type ArchiveDocumentFile,
   type ArchiveDocumentsResponse,
   archiveFileKind,
+  type CollectionResponse,
   isSavableLink,
   type PageFile,
   type ReferenceBookResponse,
@@ -102,6 +103,17 @@ export default function ReaderPage() {
     queryKey: ["kiwix", "book", collectionId],
     queryFn: () => api.get<ReferenceBookResponse>(`/api/kiwix/books/${collectionId}`),
   });
+  // The reader's own answer is 404 also for a collection that is there but not (or not yet) an archive it can read, so
+  // only a collection the library no longer has is said to be gone: an address kept from before (a bookmark, a link in
+  // a page in Notes) of one since removed.
+  const bookMissing = book.error instanceof ApiError && book.error.status === 404;
+  const collection = useQuery({
+    queryKey: ["collections", "detail", collectionId],
+    queryFn: () => api.get<CollectionResponse>(`/api/collections/${collectionId}`),
+    enabled: bookMissing,
+    retry: false,
+  });
+  const collectionGone = bookMissing && collection.error instanceof ApiError && collection.error.status === 404;
   const contentBase = book.data?.book.contentBase;
   // Pages are framed at an address of their own (see `readerSecret` on the server); files
   // Outpost's own viewer opens, and links it shows, use the plain one.
@@ -303,7 +315,7 @@ export default function ReaderPage() {
     };
   }, [pageTitle, title]);
 
-  if (book.isPending) {
+  if (book.isPending || (bookMissing && collection.isPending)) {
     return (
       <Page width="reading" aria-busy>
         <Skeleton className="h-8 w-64" />
@@ -312,8 +324,7 @@ export default function ReaderPage() {
     );
   }
   if (book.isError) {
-    // An address kept from before (a bookmark, a link in a page in Notes) of a collection since removed.
-    if (book.error instanceof ApiError && book.error.status === 404) {
+    if (collectionGone) {
       return (
         <Page width="reading">
           <CollectionMissing />
