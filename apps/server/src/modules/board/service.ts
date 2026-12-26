@@ -363,17 +363,29 @@ export function createBoardService(ctx: AppContext): BoardService {
 
   // ── Who the household is ──
 
-  function people(): string[] {
+  /**
+   * The current household's people and everyone in an emergency plan; with `everyHousehold`, the
+   * other households' people too, after the current one's (the roll call: nobody on this Outpost
+   * is left off it for being in another household). Each name once, whatever its capitals.
+   */
+  function people(everyHousehold = false): string[] {
     const names: string[] = [];
     const add = (value: unknown) => {
       if (typeof value !== "string") return;
       const name = cleanName(value);
       if (name && !names.some((known) => known.toLowerCase() === name.toLowerCase())) names.push(name);
     };
-    try {
-      for (const member of ctx.services.supplies.household().members) if (member.kind === "person") add(member.name);
-    } catch {
-      // No household under Supplies: nothing to offer from there.
+    const membersOf = (householdId?: string) => {
+      try {
+        for (const member of ctx.services.supplies.household(householdId).members) if (member.kind === "person") add(member.name);
+      } catch {
+        // No household under Supplies: nothing to offer from there.
+      }
+    };
+    membersOf();
+    if (everyHousehold) {
+      const currentId = ctx.services.households.currentId();
+      for (const household of ctx.services.households.list()) if (household.id !== currentId) membersOf(household.id);
     }
     for (const name of ctx.services.emergencyPlans.peopleNames()) add(name);
     return names;
@@ -648,7 +660,7 @@ export function createBoardService(ctx: AppContext): BoardService {
           : null,
         answered: row !== undefined && row.createdAt >= since,
       });
-      const household = people();
+      const household = people(true);
       const lines = household.map((name) => line(name, byName.get(name.toLowerCase())));
       const known = new Set(household.map((name) => name.toLowerCase()));
       const others = [...byName.values()]

@@ -210,7 +210,7 @@ export default function CheckInPage() {
 
       <Section
         title="Roll call"
-        description={`For the whole Outpost: whoever checks in, from any household, with this household's people and everyone in an emergency plan.${
+        description={`For the whole Outpost: every household's people, everyone in an emergency plan, and anyone else who checks in.${
           roll.data
             ? ` ${roll.data.answered} of ${roll.data.lines.length} checked in since ${sinceWords(roll.data.since, now)}${
                 since === "ask" && lastAsk ? `, when ${lastAsk.askedBy} asked` : ""
@@ -263,8 +263,8 @@ export default function CheckInPage() {
               </Button>
             }
           >
-            The roll call lists the household's people (Preparedness › Households) and the people of the emergency plans, and anyone who has
-            checked in.
+            The roll call lists every household's people (Preparedness › Households) and the people of the emergency plans, and anyone who
+            has checked in.
           </EmptyState>
         ) : (
           <>

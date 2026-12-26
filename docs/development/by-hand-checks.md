@@ -337,12 +337,9 @@ USB drive; imported map files on the NAS staying put after Remove.
 ### From the page-by-page review of 26 December (the last seven units)
 
 Thirty-nine questions were left by these units. The owner answered ten on 26 December and
-left the rest to judgement; what was decided is in the changelog. These are still open:
-some were found not to be what they seemed, and some came up while the decisions were made.
-
-- [ ] **Check-in**: the roll call lists this household's people, everyone in an emergency
-  plan and whoever has checked in. Someone in another household who is in no plan and has
-  not checked in is not listed. Should it list every household's people?
+left the rest to judgement; what was decided is in the changelog. The last three (who the
+roll call lists, the hour in the HF coverage PDF's file name, a pack scaled below one) were
+decided and made the same day; none is open.
 
 Kept, by judgement, after the second round: Weather's Update now fetches the worldwide feeds
 in every country; the Supplies Change dialog asks as Add does; the plain print box stays as

@@ -65,6 +65,29 @@ describe("roll call", () => {
     expect(lastWeek.lines.every((line) => line.latest === null || line.answered)).toBe(true);
   });
 
+  it("lists every household's people, the current household's first, each once", async () => {
+    const person = (name: string, householdIds?: string[]) =>
+      ok("POST", "/api/people", { kind: "person", name, band: "19-64", sex: "female", ...(householdIds ? { householdIds } : {}) });
+    await person("Ana");
+    const { household: cabin } = await ok<{ household: { id: string } }>("POST", "/api/households", { name: "The cabin" });
+    // Zed is only in the other household, is in no plan and has not checked in; Ana is in both.
+    await person("Zed", [cabin.id]);
+    await person("ana", [cabin.id]);
+    const names = async () => (await ok<RollCallResponse>("GET", "/api/board/roll-call")).lines.map((line) => line.name);
+    const here = await names();
+    expect(here).toContain("Zed");
+    expect(here.indexOf("Ana")).toBeLessThan(here.indexOf("Zed"));
+    expect(here.filter((name) => name.toLowerCase() === "ana")).toEqual(["Ana"]);
+    const zed = (await ok<RollCallResponse>("GET", "/api/board/roll-call")).lines.find((line) => line.name === "Zed")!;
+    expect(zed).toMatchObject({ latest: null, answered: false });
+    // From the other household the same people are listed, its own first.
+    await ok("PUT", "/api/households/current", { id: cabin.id });
+    const there = (await names()).map((name) => name.toLowerCase());
+    expect([...there].sort()).toEqual(here.map((name) => name.toLowerCase()).sort());
+    expect(there.indexOf("zed")).toBeLessThan(there.indexOf("ana"));
+    await ok("PUT", "/api/households/current", { id: "household" });
+  });
+
   it("names the radio a check-in heard over the mesh came from, so its last position can be shown beside it", async () => {
     app.ctx.services.board.receive({
       channel: "meshtastic:longfast",

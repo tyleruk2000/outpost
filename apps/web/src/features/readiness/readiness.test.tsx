@@ -231,7 +231,7 @@ describe("the screens", () => {
     // Whose roll call it is: the whole Outpost's, not one household's.
     expect(
       screen.getByText(
-        /^For the whole Outpost: whoever checks in, from any household, with this household's people and everyone in an emergency plan\. 1 of 2 checked in since/,
+        /^For the whole Outpost: every household's people, everyone in an emergency plan, and anyone else who checks in\. 1 of 2 checked in since/,
       ),
     ).toBeTruthy();
     expect(screen.getByText("Not checked in since then:", { exact: false })).toBeTruthy();

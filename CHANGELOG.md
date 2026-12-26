@@ -551,9 +551,10 @@ entry below says so where it applies; in short:
   anything is sent. **Make a sheet** beside **Someone else**, and the name and birth date
   beside the blood group, sit level with the field beside them, not with the foot of its
   hint.
-- **Check-in and roll call.** The roll call says whose it is: the whole Outpost's, anyone
-  who checks in from any household, with this household's people and everyone in an
-  emergency plan.
+- **Check-in and roll call.** The roll call is the whole Outpost's and says so: it
+  lists every household's people, the current household's first, everyone in an
+  emergency plan and anyone else who checks in. It listed only the current household's,
+  so someone in another household who had not checked in was not on it.
 - **Offline drill.** Start again clears what was written under What to put right along
   with the answers, so it is not kept with the next drill's result. Frequencies, whose
   list comes with Outpost, says "No channel of your own chosen" rather than "Missing"
