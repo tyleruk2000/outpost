@@ -293,7 +293,9 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         mapReady={Boolean(engine)}
         onChange={setDraft}
         onSave={saveDraft}
-        onClose={closePlaceForm}
+        // On a wide screen the form's way back and Cancel are its close: changes not saved are asked about first, through
+        // the place's gate, as the phone's close button and a route's Cancel ask. They were thrown away unasked.
+        onClose={isDesktop ? () => input.hand.leave(closePlaceForm) : closePlaceForm}
         onDelete={() => draft.id && deleteMarker.mutate(draft.id, { onSuccess: () => setDraft(null) })}
         onNeedRoom={raiseSheet}
         onDirections={() =>

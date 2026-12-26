@@ -66,6 +66,40 @@ test.describe("Maps on a wide screen, kept work", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a place typed in the panel's form is asked about before its way back or Cancel throws it away", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`);
+    await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
+    const panel = page.locator(MAPS_PANEL);
+    // A new place, named: "← Places" asks, as the phone's close button and the route's Cancel do.
+    const box = (await page.locator(".outpost-map canvas").first().boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2 + 40, { button: "right" });
+    await page.getByRole("menuitem", { name: "Save a place here" }).click();
+    const name = panel.getByRole("textbox", { name: "Name" });
+    await name.fill("Half-typed shed");
+    await panel.getByRole("button", { name: "Places", exact: true }).click();
+    const ask = page.getByRole("alertdialog", { name: "Discard this place?" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Keep editing" }).click();
+    await expect(name).toHaveValue("Half-typed shed");
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await ask.getByRole("button", { name: "Discard place" }).click();
+    await expect(panel.getByRole("button", { name: /^Kept spec bothy/ })).toBeVisible();
+    expect((await api(page, "GET", "/api/maps/markers")).markers.map((marker: { name: string }) => marker.name)).not.toContain(
+      "Half-typed shed",
+    );
+    // A saved place changed: asked by its own name. Unchanged, Close closes at once.
+    await panel.getByRole("button", { name: /^Kept spec bothy/ }).click();
+    await panel.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(panel.getByRole("button", { name: /^Kept spec bothy/ })).toBeVisible();
+    await panel.getByRole("button", { name: /^Kept spec bothy/ }).click();
+    await panel.getByRole("textbox", { name: "Note" }).fill("A note not saved");
+    await panel.getByRole("button", { name: "Places", exact: true }).click();
+    await page.getByRole("alertdialog", { name: "Discard the changes to “Kept spec bothy”?" }).getByRole("button", { name: "Discard changes" }).click();
+    await expect(panel.getByRole("button", { name: /^Kept spec bothy/ })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("a route being drawn is asked about before Directions or an area to draw takes its presses", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
