@@ -28,3 +28,40 @@ for (const [step, root] of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+for (const width of [1024, 1280]) {
+  test(`the sidebar's names break between words, or where a long word is marked, never mid-word, on a ${width} px window at the largest text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/prepare");
+    await expect(page.getByRole("heading", { level: 1, name: "Preparedness" })).toBeVisible();
+    // The screens under Preparedness are open, so their longer names ("Nuclear preparedness") are measured too.
+    // A line that ends inside one run of letters is a word cut where it happened to meet the edge: "Preparednes / s".
+    const cut = await page
+      .locator('aside[aria-label="Main"] nav li > div > a > span, aside[aria-label="Main"] nav a[data-child] > span')
+      .evaluateAll((spans) =>
+        spans.flatMap((span) => {
+          const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+          const found: string[] = [];
+          for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+            const text = node.data;
+            const range = document.createRange();
+            let top: number | null = null;
+            for (let index = 0; index < text.length; index++) {
+              range.setStart(node, index);
+              range.setEnd(node, index + 1);
+              const rect = range.getClientRects()[0];
+              if (!rect) continue;
+              if (top !== null && rect.top > top + 2 && text[index - 1] !== " " && text[index] !== " ")
+                found.push(`${span.textContent}: "${text.slice(0, index)} / ${text.slice(index)}"`);
+              top = rect.top;
+            }
+          }
+          return found;
+        }),
+      );
+    expect(cut).toEqual([]);
+  });
+}

@@ -1,5 +1,5 @@
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { HouseholdSwitcher } from "@/features/households/switcher";
 import { useActiveJobs } from "@/lib/queries";
@@ -13,6 +13,56 @@ import { Tooltip } from "./ui/misc";
 const rowClass =
   "group flex min-h-9 pointer-coarse:min-h-11 items-center gap-3 rounded-control px-2.5 py-1.5 text-[0.9375rem] text-spine-ink-muted transition-colors duration-(--duration-fast) hover:bg-spine-raised hover:text-spine-ink focus-visible:outline-spine-ink";
 const litClass = "bg-spine-active font-medium text-spine-ink hover:bg-spine-active";
+
+/**
+ * Where the long words of the sidebar's names may break, between syllables, when a name is wider than its row: the
+ * largest text in a sidebar of 256 to 282 px left "Preparedness" 109 to 135 px beside its icon and its arrow, and it
+ * broke where it met the edge ("Preparednes / s"). A word not here breaks only where it must.
+ */
+const WORD_BREAKS = new Map(
+  [
+    "Prepared|ness",
+    "prepared|ness",
+    "Communi|cation",
+    "Frequen|cies",
+    "propa|gation",
+    "navi|gation",
+    "calcu|lators",
+    "instal|lation",
+    "House|holds",
+    "Appear|ance",
+    "Direc|tions",
+    "Encryp|tion",
+    "Satel|lites",
+    "every|thing",
+  ].map((marked) => [marked.replace("|", ""), marked.split("|")] as const),
+);
+
+/** A name of the sidebar, its long words given a place to break between syllables (an invisible break, so the name read out is the same). */
+function NavName({ label }: { label: string }) {
+  return (
+    <>
+      {label.split(" ").map((word, index) => {
+        const parts = WORD_BREAKS.get(word);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the words of a fixed name, in order
+          <Fragment key={index}>
+            {index > 0 ? " " : null}
+            {parts ? (
+              <>
+                {parts[0]}
+                <wbr />
+                {parts[1]}
+              </>
+            ) : (
+              word
+            )}
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
 
 /** What a person opened or closed, by the path of the screen the group is under. Kept on this device. */
 const GROUPS_KEY = "outpost.sidebar.groups";
@@ -142,7 +192,9 @@ function ParentRow({
         >
           <item.icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.6} />
           {/* Wraps rather than cutting the name short, when the text is larger than the sidebar allows for. */}
-          <span className="min-w-0 flex-1 break-words">{label}</span>
+          <span className="min-w-0 flex-1 break-words">
+            <NavName label={label} />
+          </span>
           {trailing}
         </Link>
         {children.length > 0 ? (
@@ -177,7 +229,9 @@ function ParentRow({
                   )
                 }
               >
-                <span className="min-w-0 break-words">{child.label}</span>
+                <span className="min-w-0 break-words">
+                  <NavName label={child.label} />
+                </span>
               </NavLink>
             </li>
           ))}
@@ -208,7 +262,9 @@ function IconRow({
   const inGroup = isInGroup(pathname, item);
   const shape = named ? "flex-col gap-0.5 px-1 py-1.5 text-center" : "justify-center px-0";
   const name = named ? (
-    <span className="max-w-full text-micro leading-tight [overflow-wrap:anywhere] hyphens-auto">{label}</span>
+    <span className="max-w-full text-micro leading-tight [overflow-wrap:anywhere] hyphens-auto">
+      <NavName label={label} />
+    </span>
   ) : (
     <span className="sr-only">{label}</span>
   );
@@ -242,7 +298,7 @@ function IconRow({
             {icon}
             {named ? (
               <span aria-hidden className="max-w-full text-micro leading-tight [overflow-wrap:anywhere] hyphens-auto">
-                {label}
+                <NavName label={label} />
               </span>
             ) : null}
             {/* Says, without a word, that a press opens more than one way on. */}
