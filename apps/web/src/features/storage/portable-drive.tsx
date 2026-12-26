@@ -32,6 +32,7 @@ import { Checkbox, Progress, Skeleton } from "@/components/ui/misc";
 import { useHouseholds } from "@/features/households/use-household";
 import { api, errorMessage } from "@/lib/api";
 import { useServerConnection, useServerEvent } from "@/lib/events";
+import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
@@ -371,7 +372,10 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   });
 
   const job = usePortableJob(jobId);
-  const cancel = useMutation({ mutationFn: () => api.post(`/api/jobs/${jobId}/cancel`) });
+  const cancel = useMutation({
+    mutationFn: () => api.post(`/api/jobs/${jobId}/cancel`),
+    onError: (error) => notify.error(errorMessage(error)),
+  });
 
   const toggle = <T,>(list: T[], value: T, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((item) => item !== value));
   const data = plan.data;

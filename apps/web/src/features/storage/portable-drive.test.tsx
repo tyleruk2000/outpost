@@ -3,12 +3,15 @@
  * the drive is ticked by the wizard itself, once per drive, and the step cannot be left
  * before it is known.
  */
-import type { PortableInspection, PortableRequest, PortableStatus } from "@outpost/shared";
+import type { JobDto, PortableInspection, PortablePlan, PortableRequest, PortableStatus } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Wizard } from "./portable-drive";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 const GB = 1_000_000_000;
 const DRIVE = "/storage/usb/Outpost";
@@ -38,8 +41,57 @@ const otherInspection: PortableInspection = {
 const json = (body: unknown, code = 200) =>
   new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
 
-/** Answers the wizard's requests; the inspection waits until `release` is called when held. */
-function serve({ hold = false }: { hold?: boolean } = {}) {
+/** A plan with nothing against it, for a drive that is new. */
+const goodPlan: PortablePlan = {
+  target: { path: DRIVE, exists: true, isOutpostDrive: false, freeBytes: 60 * GB, totalBytes: 64 * GB, lastWritten: null },
+  app: { available: true, bytes: 0.2 * GB },
+  runtimes: [{ platform: "linux-x64", label: "Linux", cached: true }],
+  reader: [],
+  collections: [],
+  roads: [],
+  documents: { count: 0, bytes: 0 },
+  fetch: [],
+  fileSystem: "other",
+  bytesToWrite: 0.3 * GB,
+  enoughSpace: true,
+  needsConnection: false,
+  earlierCopies: { copies: [], leftOff: [], removeByDefault: false },
+  problems: [],
+  warnings: [],
+};
+
+const writing: JobDto = {
+  id: "job-1",
+  type: "portable.build",
+  queue: "portable",
+  state: "running",
+  title: "Writing a portable drive",
+  subject: null,
+  progress: { current: 0.1 * GB, total: 0.3 * GB, message: "Copying the app" },
+  error: null,
+  errorKind: null,
+  attempts: 1,
+  maxAttempts: 1,
+  result: null,
+  createdAt: 0,
+  startedAt: 0,
+  finishedAt: null,
+  updatedAt: 0,
+};
+
+/**
+ * Answers the wizard's requests; the inspection waits until `release` is called when held. With
+ * `write`, the plan has nothing against it and the write starts; `cancel` is what cancelling it answers.
+ */
+function serve({
+  hold = false,
+  write = false,
+  cancel,
+}: {
+  hold?: boolean;
+  write?: boolean;
+  cancel?: { status: number; body: unknown };
+} = {}) {
   const plans: PortableRequest[] = [];
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => {
@@ -85,7 +137,13 @@ function serve({ hold = false }: { hold?: boolean } = {}) {
           return json(url.searchParams.get("path") === OTHER ? otherInspection : inspection);
         case "/api/portable/plan":
           plans.push(JSON.parse(String(init?.body)) as PortableRequest);
-          return json({ error: { code: "internal", message: "Not in this test." } }, 500);
+          return write ? json(goodPlan) : json({ error: { code: "internal", message: "Not in this test." } }, 500);
+        case "/api/portable/build":
+          return json({ job: writing });
+        case "/api/jobs/job-1":
+          return json({ job: writing });
+        case "/api/jobs/job-1/cancel":
+          return json(cancel?.body ?? { job: { ...writing, state: "cancelled" } }, cancel?.status ?? 200);
         default:
           return json({ error: { code: "not_found", message: "No such page." } }, 404);
       }
@@ -239,5 +297,27 @@ describe("what an earlier write got for the drive", () => {
     await toFetchStep();
     expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
     expect(await planned()).toEqual(["wikimed"]);
+  });
+});
+
+describe("while the drive is being written", () => {
+  it("says why when cancelling is refused, and goes on showing the writing", async () => {
+    serve({
+      write: true,
+      cancel: { status: 409, body: { error: { code: "conflict", message: "This task has already finished." } } },
+    });
+    show();
+    // The folder, what goes on the drive, what else to get, then the check.
+    for (let step = 0; step < 3; step++) {
+      await waitFor(() => expect(next()).toBeEnabled());
+      await userEvent.click(next());
+    }
+    const write = await screen.findByRole("button", { name: "Write drive" });
+    await waitFor(() => expect(write).toBeEnabled());
+    await userEvent.click(write);
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel writing" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("This task has already finished."));
+    expect(screen.getByRole("progressbar", { name: "Writing the drive" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel writing" })).toBeEnabled();
   });
 });
