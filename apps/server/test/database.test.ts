@@ -103,6 +103,24 @@ describe("the database on the Storage screen", () => {
     expect(counts.documents).toBe(1);
   });
 
+  it("counts how many of the passages are the catalogue's descriptions of what can be downloaded", async () => {
+    const app = await start();
+    const { search } = app.ctx.services;
+    for (const id of ["m.knots", "m.stoves"]) {
+      search.upsert({ kind: "catalog", entityId: id, title: id, url: `/explore?entry=${id}`, sections: [{ text: `About ${id}` }] });
+    }
+    const only = (await measured(app, true)).contents!;
+    const passages = only.counts.find((entry) => entry.id === "passages")!.count;
+    expect(passages).toBeGreaterThanOrEqual(2);
+    expect(only.catalogPassages).toBe(passages);
+
+    expect((await app.api("POST", "/api/notes", { title: "Kit list" })).status).toBe(200);
+    await app.ctx.jobs.whenIdle();
+    const mixed = (await measured(app, true)).contents!;
+    expect(mixed.counts.find((entry) => entry.id === "passages")!.count).toBeGreaterThan(passages);
+    expect(mixed.catalogPassages).toBe(passages);
+  });
+
   it("counts what is kept, and says where every byte of the file goes", async () => {
     const app = await start();
     for (const title of ["One", "Two"]) expect((await app.api("POST", "/api/notes", { title })).status).toBe(200);

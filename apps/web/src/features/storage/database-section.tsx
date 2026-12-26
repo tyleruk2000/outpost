@@ -17,7 +17,7 @@ import { useServerConnection } from "@/lib/events";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { formatDateTime, formatNumber, timeAgo } from "@/lib/utils";
-import { countWords, duration, GROUP_WORDS, reclaimBlocked, schemaWords } from "./database-text";
+import { countWords, duration, GROUP_WORDS, listWords, reclaimBlocked, schemaWords } from "./database-text";
 
 export function useDatabase() {
   const shown = usePageVisible();
@@ -68,13 +68,13 @@ function Contents({ status, onAgain, again }: { status: DatabaseStatus; onAgain:
       </p>
     );
   }
-  const counted = countWords(contents.counts);
+  const counted = countWords(contents.counts, contents.catalogPassages);
   return (
     <div className="space-y-4">
       <p className="max-w-[70ch] text-ink">
         {counted.length === 0
           ? "Nothing has been added yet. The file holds only the tables Outpost keeps for itself."
-          : `${counted.join(", ").replace(/, ([^,]*)$/, " and $1")}.`}
+          : `${listWords(counted)}.`}
       </p>
       {contents.groups ? (
         <Table label="Where the bytes of the database go" className="max-w-xl">

@@ -202,6 +202,14 @@ export function measureContents(file: string, now: () => number = Date.now): Dat
         id: entry.id,
         count: (db.prepare(entry.sql).get() as { n: number }).n,
       }));
+      const catalogPassages =
+        tables.has("chunks") && tables.has("search_entities")
+          ? (
+              db
+                .prepare("SELECT count(*) AS n FROM chunks WHERE entity_row_id IN (SELECT id FROM search_entities WHERE kind = 'catalog')")
+                .get() as { n: number }
+            ).n
+          : 0;
       const pageSize = db.pragma("page_size", { simple: true }) as number;
       const pages = db.pragma("page_count", { simple: true }) as number;
       const unused = db.pragma("freelist_count", { simple: true }) as number;
@@ -230,6 +238,7 @@ export function measureContents(file: string, now: () => number = Date.now): Dat
         milliseconds: Math.round(performance.now() - started),
         method,
         counts,
+        catalogPassages,
         groups,
         unusedBytes: unused * pageSize,
         fileBytes: pages * pageSize,

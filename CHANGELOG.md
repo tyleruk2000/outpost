@@ -700,7 +700,9 @@ entry below says so where it applies; in short:
   It says offline maps can also be updated "where they were downloaded", not "where it was".
 - **The database in plain words**: its size and what is in it, a quick or full check, and
   **Reclaim unused space**. The size is given in all first, then as the file and the recent
-  changes kept beside it, which on a new install are most of it.
+  changes kept beside it, which on a new install are most of it. Its count of passages in
+  the search index says how many are the catalogue's descriptions of what can be
+  downloaded, so an empty library no longer seems to hold 470 of its own.
 - **Backups.** One file holding the database, attachments and extracted text. A restore
   is staged and checked before it is applied and keeps what it replaces; a power cut
   part-way is finished at the next start. **Cancel restore** says why when it fails, where it did nothing.

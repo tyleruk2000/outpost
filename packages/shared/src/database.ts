@@ -59,6 +59,11 @@ export interface DatabaseContents {
    */
   method: "dbstat" | "counts";
   counts: Array<{ id: DatabaseCountId; count: number }>;
+  /**
+   * How many of the passages are the catalogue's descriptions of what can be downloaded
+   * (indexed so search finds them before they are), not text of anything kept.
+   */
+  catalogPassages: number;
   groups: Array<{ id: DatabaseGroupId; bytes: number }> | null;
   /** Pages no table uses, left by things removed: what reclaiming would give back. */
   unusedBytes: number;

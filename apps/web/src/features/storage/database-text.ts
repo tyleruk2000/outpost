@@ -1,6 +1,6 @@
 /** The words the Database section uses, kept apart so they can be tested on their own. */
 import type { DatabaseCountId, DatabaseGroupId, DatabaseStatus } from "@outpost/shared";
-import { plural } from "@/lib/utils";
+import { formatNumber, plural } from "@/lib/utils";
 
 /** Each count as the rest of the app names it: singular and plural. */
 const COUNT_WORDS: Record<DatabaseCountId, [string, string]> = {
@@ -37,9 +37,26 @@ const COUNT_WORDS: Record<DatabaseCountId, [string, string]> = {
   referenceRecords: ["record in the map's reference layers", "records in the map's reference layers"],
 };
 
-/** "68,600 passages in the search index", for each count above nought. */
-export function countWords(counts: Array<{ id: DatabaseCountId; count: number }>): string[] {
-  return counts.filter((entry) => entry.count > 0).map((entry) => plural(entry.count, ...COUNT_WORDS[entry.id]));
+/**
+ * "68,600 passages in the search index", for each count above nought. The passages say how
+ * many of them are the catalogue's descriptions of what can be downloaded, which are there
+ * before anything is kept: without that, an empty library seemed to hold 470 passages.
+ */
+export function countWords(counts: Array<{ id: DatabaseCountId; count: number }>, catalogPassages = 0): string[] {
+  return counts
+    .filter((entry) => entry.count > 0)
+    .map((entry) => {
+      const words = plural(entry.count, ...COUNT_WORDS[entry.id]);
+      if (entry.id !== "passages" || catalogPassages <= 0) return words;
+      if (entry.count === 1) return `${words}, the catalogue's description of something that can be downloaded`;
+      const which = catalogPassages >= entry.count ? "all" : formatNumber(catalogPassages);
+      return `${words}, ${which} of them the catalogue's descriptions of what can be downloaded`;
+    });
+}
+
+/** "a", "a and b", "a, b and c", for counts whose words may hold commas of their own. */
+export function listWords(words: string[]): string {
+  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }
 
 export const GROUP_WORDS: Record<DatabaseGroupId, { label: string; detail: string }> = {

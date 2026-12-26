@@ -36,6 +36,7 @@ const status = (change: Partial<DatabaseStatus> = {}): DatabaseStatus => ({
       { id: "places", count: 1 },
       { id: "documents", count: 0 },
     ],
+    catalogPassages: 0,
     groups: [
       { id: "search", bytes: 124 * MB },
       { id: "meaning", bytes: 143 * MB },
@@ -99,6 +100,16 @@ describe("the words for the database", () => {
       "400 pages of notes",
       "1 saved place",
     ]);
+    // Passages that are the catalogue's descriptions of what can be downloaded are said to be.
+    expect(countWords([{ id: "passages", count: 470 }], 470)).toEqual([
+      "470 passages in the search index, all of them the catalogue's descriptions of what can be downloaded",
+    ]);
+    expect(countWords(status().contents!.counts, 470)[0]).toBe(
+      "68,600 passages in the search index, 470 of them the catalogue's descriptions of what can be downloaded",
+    );
+    expect(countWords([{ id: "passages", count: 1 }], 1)).toEqual([
+      "1 passage in the search index, the catalogue's description of something that can be downloaded",
+    ]);
     expect(duration(387)).toBe("0.4 seconds");
     expect(duration(3913)).toBe("3.9 seconds");
     expect(duration(185_000)).toBe("3 minutes");
@@ -108,6 +119,15 @@ describe("the words for the database", () => {
 });
 
 describe("the Database section", () => {
+  it("says when every passage is the catalogue's, as the sentence of what is in the database", async () => {
+    const contents = status().contents!;
+    serve(status({ contents: { ...contents, counts: [{ id: "passages", count: 470 }], catalogPassages: 470 } }));
+    show();
+    expect(
+      await screen.findByText("470 passages in the search index, all of them the catalogue's descriptions of what can be downloaded."),
+    ).toBeTruthy();
+  });
+
   it("shows a skeleton while loading, then where it is, how big, what is in it and its state", async () => {
     serve(status());
     show();
