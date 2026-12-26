@@ -47,7 +47,7 @@ export interface RadioPlansInput {
   emergencyPlans: EmergencyPlanResponse[];
   /** The household's plan for keeping in touch, when it has one, to say which of its situations name a radio plan. */
   comms?: CommsPlan | null;
-  /** Contacts whose call sign may be a station's. */
+  /** Contacts whose callsign may be a station's. */
   contacts: ContactDto[];
   /** The time zone local times are given in: the device's the book is made on. */
   timeZone: string;
@@ -106,7 +106,7 @@ const modeOf = (plan: CommunicationPlan, result: PlanResult | null) =>
   result?.mode.label ?? OPERATING_MODES.find((mode) => mode.id === plan.mode)?.label ?? plan.mode;
 
 /**
- * A station's call sign: its own, given in the radio plan; else, for a station saved
+ * A station's callsign: its own, given in the radio plan; else, for a station saved
  * without one, a contact's, where the station is named by it or after the contact.
  */
 function callSignOf(station: Pick<PlanStation, "name" | "callsign">, contacts: ContactDto[]): string {
@@ -330,7 +330,7 @@ function planContent(own: BookRadioPlan, input: RadioPlansInput, first: boolean,
     );
   }
 
-  // The stations, with a call sign where a contact has one.
+  // The stations, with a callsign where a contact has one.
   const stationTable = groups ? tableOf(groups, "Stations") : null;
   const head = stationTable?.head ?? ["Station", "Position", "Locator", "Power", "Antenna"];
   const rows =
@@ -348,7 +348,7 @@ function planContent(own: BookRadioPlan, input: RadioPlansInput, first: boolean,
     stack: [
       label("Stations"),
       dataTable(
-        withSigns ? [head[0]!, "Call sign", ...head.slice(1)] : head,
+        withSigns ? [head[0]!, "Callsign", ...head.slice(1)] : head,
         rows.map((row, index) => (withSigns ? [row[0]!, signs[index] ?? "", ...row.slice(1)] : row)),
         { bold: [0] },
       ),
@@ -356,7 +356,7 @@ function planContent(own: BookRadioPlan, input: RadioPlansInput, first: boolean,
         ? []
         : [
             note(
-              "Give a station its call sign in the radio plan and it is printed here; without one, a contact with the station's name or call sign gives it.",
+              "Give a station its callsign in the radio plan and it is printed here; without one, a contact with the station's name or callsign gives it.",
             ),
           ]),
     ],

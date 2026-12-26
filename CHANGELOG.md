@@ -541,7 +541,8 @@ entry below says so where it applies; in short:
   printing them goes above the cards, where under them it could spill onto a page alone.
   What Supplies keeps and works out to buy is counted as Supplies counts it: "12 tins",
   not "12 tin". With nobody given a card of their own, the book has no children's cards
-  page, and neither its contents nor the screen's count of sections names one.
+  page, and neither its contents nor the screen's count of sections names one. A
+  station's sign is headed "Callsign", one word, as the log, repeaters and contacts have it.
 - **Nuclear preparedness.** An educational effects simulator over the offline map, from
   Glasstone and Dolan (1977), each figure cited and rounded to two significant figures.
   People inside each ring come from WorldPop, rounded, and are not a prediction of harm.

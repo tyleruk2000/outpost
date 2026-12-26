@@ -68,7 +68,7 @@ const blankStep = (level: PaceLevel, means: PaceMeans): PaceStep => ({
   text: "",
 });
 
-/** Search the repeaters Outpost holds by call sign or place, and choose one. */
+/** Search the repeaters Outpost holds by callsign or place, and choose one. */
 function RepeaterChoice({ value, label, onChange }: { value: string | null; label: string | null; onChange(id: string | null): void }) {
   const [q, setQ] = useState("");
   const asked = useDebounced(q.trim(), 250);
@@ -88,7 +88,7 @@ function RepeaterChoice({ value, label, onChange }: { value: string | null; labe
     );
   return (
     <div className="grid gap-1.5">
-      <Field label="Find a repeater" hint="By call sign or place, among the repeaters kept under Radio.">
+      <Field label="Find a repeater" hint="By callsign or place, among the repeaters kept under Radio.">
         {(ids) => (
           <Input
             {...ids}
