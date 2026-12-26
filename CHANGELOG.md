@@ -585,7 +585,8 @@ entry below says so where it applies; in short:
 - **Storage locations** on any mounted folder: internal disks, external drives, network
   shares and Docker volumes. A drive is known by a marker file wherever it is mounted,
   and nothing is removed while a drive is away. Free space is checked, with a reserve,
-  before every download, upload and move.
+  before every download, upload and move. Rename opens with the location's name, not a
+  name typed and cancelled the time before.
 - **Moving and cleaning up.** Collections and documents are copied, flushed to the drive,
   read back from the drive or share itself and checked before the original is deleted, and
   a move never replaces a file already there. A document move a power cut stops after its

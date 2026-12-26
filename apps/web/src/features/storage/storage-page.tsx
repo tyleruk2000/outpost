@@ -165,7 +165,13 @@ function LocationRow({
             </Button>
           </MenuTrigger>
           <MenuContent>
-            <MenuItem onSelect={() => setRenaming(true)}>
+            <MenuItem
+              onSelect={() => {
+                // From the name as it is now: not a name typed and cancelled last time, nor one changed since.
+                setName(location.name);
+                setRenaming(true);
+              }}
+            >
               <Pencil /> Rename
             </MenuItem>
             {!location.isDefault && available ? (
