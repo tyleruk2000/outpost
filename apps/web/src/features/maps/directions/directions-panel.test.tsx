@@ -210,6 +210,23 @@ describe("Directions at the head of the wide panel", () => {
     sessionStorage.clear();
   });
 
+  it("with a stop kept, To pressed after End directions asks for the end, and the keyboard goes back to To", async () => {
+    sessionStorage.clear();
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Chamonix/ }));
+    await within(head()).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(head()).getByRole("button", { name: "Add a stop" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Stop 1: where?" })).getByRole("option", { name: /^Reims/ }));
+    await userEvent.click(within(head()).getByRole("button", { name: "End directions" }));
+    await userEvent.click(within(head()).getByRole("button", { name: "To: not chosen. Change" }));
+    expect(screen.getByRole("dialog", { name: "Where to?" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(within(head()).getByRole("button", { name: "To: Chamonix. Change" })).toHaveFocus());
+    sessionStorage.clear();
+  });
+
   it("names its two buttons in the head by what they do: Start again, and End directions (outpost-ocam)", async () => {
     serve();
     show();

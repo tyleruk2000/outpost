@@ -52,6 +52,8 @@ export function DirectionsPanel({
       directions.start({ here: hereNow() });
       // Before it is begun there are two rows: To is the kept route's end, after any stops.
       const index = kept && target.index > 0 ? kept.points.length - 1 : target.index;
+      // The keyboard goes back to that row, not to a stop in its place.
+      opened.current = index;
       if (kept || index === 0) directions.openPicker({ index, adding: false });
       return;
     }
