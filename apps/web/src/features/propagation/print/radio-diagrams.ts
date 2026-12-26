@@ -338,7 +338,11 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
     body += `<circle cx="${cx}" cy="${cy}" r="2.8" fill="${C.act}" stroke="#ffffff" stroke-width="1"/>`;
     const rightSide = cx < width - 90;
     // Where it always went: the first place's name above and to the side, the others below; middles, not baselines.
-    const first: [number, number, Anchor] = [rightSide ? cx + 5 : cx - 5, cy + (index === 0 ? -4 : 9) - font * 0.35, rightSide ? "start" : "end"];
+    const first: [number, number, Anchor] = [
+      rightSide ? cx + 5 : cx - 5,
+      cy + (index === 0 ? -4 : 9) - font * 0.35,
+      rightSide ? "start" : "end",
+    ];
     const placed =
       firstFree([first], place.name, measured, taken, { width, height }) ??
       placeLabel([cx, cy], place.name, measured, taken, { width, height }, 3);

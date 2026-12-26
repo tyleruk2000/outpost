@@ -93,14 +93,14 @@ describe("the drawings of how HF travels", () => {
       ],
       land,
     );
-    const boxes = [...sketch.svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g)].map(
-      ([, x, y, size, anchor, text]) => {
-        const font = Number(size);
-        // A bold name is about a tenth wider than textWidth's plain letters; its baseline is y.
-        const box = labelBox(Number(x), Number(y) - font * 0.35, text!, font * 1.1, anchor as Anchor);
-        return { text, box };
-      },
-    );
+    const boxes = [
+      ...sketch.svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g),
+    ].map(([, x, y, size, anchor, text]) => {
+      const font = Number(size);
+      // A bold name is about a tenth wider than textWidth's plain letters; its baseline is y.
+      const box = labelBox(Number(x), Number(y) - font * 0.35, text!, font * 1.1, anchor as Anchor);
+      return { text, box };
+    });
     expect(boxes.map((item) => item.text)).toEqual(["Car park", "Summit shelter", "Aunt's house"]);
     for (const [index, a] of boxes.entries())
       for (const b of boxes.slice(index + 1)) expect(overlaps(a.box, b.box), `${a.text} over ${b.text}`).toBe(false);
