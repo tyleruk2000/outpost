@@ -48,3 +48,35 @@ test.describe("games with the largest text on a laptop", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("Sudoku on a 320 px phone with the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+  });
+
+  test("Notes, Undo, Check, the digits and Erase each keep their words inside the button", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/games/sudoku");
+    await expect(page.getByRole("group", { name: "Number pad" })).toBeVisible();
+    // What a button holds (its icon and words) measured as drawn, against the button's own box. They ran 3 to 6 px past it.
+    const spill = await page.locator("main button").evaluateAll((buttons) =>
+      buttons
+        .filter(
+          (button) => button.closest('[role="group"][aria-label="Number pad"]') || /^(Notes|Undo|Check)/.test(button.textContent ?? ""),
+        )
+        .map((button) => {
+          const box = button.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const inside = [...range.getClientRects(), ...[...button.querySelectorAll("svg")].map((svg) => svg.getBoundingClientRect())];
+          const over = Math.max(0, ...inside.map((rect) => Math.max(box.left - rect.left, rect.right - box.right)));
+          return { name: (button.textContent ?? "").trim(), over: Math.round(over * 10) / 10 };
+        })
+        .filter(({ over }) => over > 0.5),
+    );
+    expect(spill).toEqual([]);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  });
+});

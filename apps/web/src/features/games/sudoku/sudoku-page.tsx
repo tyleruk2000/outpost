@@ -193,7 +193,8 @@ export default function SudokuPage() {
             setByKeyboard(keyboard);
           }}
         />
-        <div className="mt-3 grid gap-2 lg:mt-0 lg:gap-3">
+        {/* A container: on a phone with the largest text the column is too narrow for an icon beside a word in a third of it. */}
+        <div className="@container/sudoku mt-3 grid gap-2 lg:mt-0 lg:gap-3">
           {game.finished ? (
             <div className="grid gap-3">
               <p className="text-lead text-ink">
@@ -209,17 +210,17 @@ export default function SudokuPage() {
                 <Button
                   variant={noting ? "soft" : "secondary"}
                   aria-pressed={noting}
-                  className="px-2"
+                  className={STACKED}
                   onClick={() => setNoting((on) => !on)}
                 >
                   <PencilLine aria-hidden />
                   Notes {noting ? "on" : "off"}
                 </Button>
-                <Button className="px-2" onClick={takeBack} disabled={game.history.length === 0}>
+                <Button className={STACKED} onClick={takeBack} disabled={game.history.length === 0}>
                   <Undo2 aria-hidden />
                   Undo
                 </Button>
-                <Button className="px-2" onClick={runCheck}>
+                <Button className={STACKED} onClick={runCheck}>
                   <Check aria-hidden />
                   Check
                 </Button>
@@ -282,6 +283,9 @@ export default function SudokuPage() {
     </GameFrame>
   );
 }
+
+/** The three buttons above the pad: the icon above the word when a third of the column is too narrow for both side by side. */
+const STACKED = "px-2 max-lg:@max-[16rem]/sudoku:flex-col max-lg:@max-[16rem]/sudoku:gap-1";
 
 function StatusLine({
   game,

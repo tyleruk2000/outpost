@@ -134,7 +134,11 @@ export function SudokuGrid({
   );
 }
 
-/** The digits in two rows of five on a phone (the tenth key is Erase), three by three on a wide screen. */
+/**
+ * The digits in two rows of five on a phone (the tenth key is Erase), three by three on a wide screen, and three by
+ * three on a phone too when its column is narrow for the text (the largest text on a 320 px screen): a fifth of it
+ * was too narrow for "Erase". Narrow is measured on the `sudoku` container the page puts round the pad.
+ */
 export function NumberPad({
   left,
   noting,
@@ -150,7 +154,11 @@ export function NumberPad({
 }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a pad of buttons, not a form
-    <div role="group" aria-label="Number pad" className="grid grid-cols-5 gap-1.5 lg:grid-cols-3 lg:gap-2">
+    <div
+      role="group"
+      aria-label="Number pad"
+      className="grid grid-cols-5 gap-1.5 max-lg:@max-[16rem]/sudoku:grid-cols-3 lg:grid-cols-3 lg:gap-2"
+    >
       {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((digit) => {
         const count = left[digit]!;
         return (
@@ -185,7 +193,7 @@ export function NumberPad({
         type="button"
         disabled={disabled}
         onClick={onErase}
-        className="flex h-14 flex-col items-center justify-center gap-1 rounded-control border border-border-strong bg-page text-small text-ink transition-colors duration-(--duration-fast) hover:bg-surface active:bg-surface-strong disabled:opacity-50 motion-reduce:transition-none lg:col-span-3 lg:h-12 lg:flex-row lg:gap-2"
+        className="flex h-14 flex-col items-center justify-center gap-1 rounded-control border border-border-strong bg-page text-small text-ink transition-colors duration-(--duration-fast) hover:bg-surface active:bg-surface-strong disabled:opacity-50 motion-reduce:transition-none lg:col-span-3 lg:h-12 lg:flex-row lg:gap-2 max-lg:@max-[16rem]/sudoku:col-span-3 max-lg:@max-[16rem]/sudoku:h-12 max-lg:@max-[16rem]/sudoku:flex-row max-lg:@max-[16rem]/sudoku:gap-2"
       >
         <Eraser aria-hidden className="size-5" />
         Erase
