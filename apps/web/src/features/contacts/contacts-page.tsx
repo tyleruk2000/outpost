@@ -254,6 +254,8 @@ function ContactList({ filter, setFilter }: { filter: ListFilter; setFilter: (ne
 /** The list, with whatever is open beside it. On a phone the two take turns. */
 function Frame({ pane, filter, setFilter }: { pane?: ReactNode; filter: ListFilter; setFilter: (next: ListFilter) => void }) {
   const beside = useSideBySide();
+  // The same query as the list's: with nobody yet, there is nobody to choose, and the invitation stands alone.
+  const none = useContactList(filter).data?.all === 0;
   return (
     <PaneHeading.Provider value={beside ? "h2" : "h1"}>
       <Page>
@@ -317,7 +319,7 @@ function Frame({ pane, filter, setFilter }: { pane?: ReactNode; filter: ListFilt
             </div>
           </div>
           <div className={cn("min-w-0", !pane && "max-lg:hidden")}>
-            {pane ?? <p className="pt-16 text-small text-ink-muted">Choose a contact to see how to reach them.</p>}
+            {pane ?? (none ? null : <p className="pt-16 text-small text-ink-muted">Choose a contact to see how to reach them.</p>)}
           </div>
         </div>
       </Page>

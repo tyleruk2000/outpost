@@ -123,6 +123,7 @@ describe("the list", () => {
     // Nobody is offered a call to a contact without a number.
     expect(screen.queryByRole("link", { name: /Call Tom Abbott/ })).not.toBeInTheDocument();
     expect(screen.getByText("3 contacts, 1 marked for an emergency.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a contact to see how to reach them.")).toBeInTheDocument();
   });
 
   it("says when Outpost is open only on this computer, without asking the server every few seconds", async () => {
@@ -161,6 +162,8 @@ describe("the list", () => {
     expect(adds).toHaveLength(2);
     for (const add of adds) expect(add).toHaveAttribute("href", "/contacts/new");
     expect(screen.getByRole("link", { name: "Bring in from a phone or a file" })).toHaveAttribute("href", "/contacts/import");
+    // With nobody to choose, the wide screen's prompt to choose a contact is not shown beside the invitation.
+    expect(screen.queryByText("Choose a contact to see how to reach them.")).not.toBeInTheDocument();
     first.unmount();
 
     fakeApi({ ...system, "GET /api/contacts": { status: 500, error: { code: "internal", message: "The database is busy." } } });
@@ -235,6 +238,40 @@ describe("one contact", () => {
     expect(screen.getByText("Sister. Has the keys.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Call +44 7700 900123" })).toHaveAttribute("href", "tel:+447700900123");
     expect(screen.getByRole("link", { name: "Close large type" })).toHaveAttribute("href", "/contacts/c1");
+  });
+
+  it("closes large type with Escape as with its button, and gives the focus back to the Large type button", async () => {
+    fakeApi({ ...system, "GET /api/contacts": listOf(people), "GET /api/contacts/c1": { contact: contact() } });
+    const user = userEvent.setup();
+    show("/contacts/c1");
+    await user.click(await screen.findByRole("link", { name: "Large type" }));
+    expect(await screen.findByRole("link", { name: "Close large type" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.getByRole("link", { name: "Large type" })).toHaveFocus());
+    expect(screen.queryByRole("link", { name: "Close large type" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("link", { name: "Large type" }));
+    await user.click(await screen.findByRole("link", { name: "Close large type" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Large type" })).toHaveFocus());
+  });
+
+  it("leaves an Escape that something over the page takes (the sidebar on a tablet) to that, and stays in large type", async () => {
+    fakeApi({ ...system, "GET /api/contacts/c1": { contact: contact() } });
+    const user = userEvent.setup();
+    show("/contacts/c1/large");
+    expect(await screen.findByRole("link", { name: "Close large type" })).toBeInTheDocument();
+    // As the sidebar does when it lies over the page: on the window, added after large type opened.
+    const overlay = (event: KeyboardEvent) => {
+      if (event.key === "Escape") event.preventDefault();
+    };
+    window.addEventListener("keydown", overlay);
+    try {
+      await user.keyboard("{Escape}");
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByRole("link", { name: "Close large type" })).toBeInTheDocument();
+    } finally {
+      window.removeEventListener("keydown", overlay);
+    }
   });
 });
 

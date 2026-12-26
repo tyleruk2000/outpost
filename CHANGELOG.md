@@ -568,7 +568,8 @@ entry below says so where it applies; in short:
   links to a saved place and notes; a large-type view and a printable emergency sheet.
   vCard import and export, and a read-only CardDAV address book for phones, off until
   turned on. Escape closes large type, as its button does, and the focus goes back to
-  the Large type button.
+  the Large type button. With no contacts yet, the wide screen's "Choose a contact" is not
+  shown beside the invitation to add the first.
 - **Messages.** A household board on the home network: messages, check-ins with an
   optional position, and files for another device. There are no push notifications, and
   a name on it proves nothing.
