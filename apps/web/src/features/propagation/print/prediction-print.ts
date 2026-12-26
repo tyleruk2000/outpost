@@ -29,7 +29,7 @@ import {
 import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
 import { bestHourOf, NO_FIGURE, NOT_MODELLED, type PredictionPaper, predictionDocument, predictionTitle } from "../prediction-document";
-import { type LandShapes, pathSection } from "./radio-diagrams";
+import { greyLineSketch, type LandShapes, pathSection } from "./radio-diagrams";
 import {
   bandsUnder,
   greyLineFigure,
@@ -157,7 +157,7 @@ export function predictionPrint(
     );
     const at = Date.parse(`${request.date}T00:00:00Z`) + best.utc * 3_600_000;
     first.push(
-      ...greyLineFigure(measure, at, [request.tx, request.rx], options.land ?? null, {
+      ...greyLineFigure(measure, greyLineSketch(measure, at, [request.tx, request.rx], options.land ?? null), {
         title: `Day and night at ${utcLabel(best.utc)} UTC on ${formatLongDate(new Date(`${request.date}T00:00:00Z`), { utc: true })}`,
         caption:
           "Worked out with the same arithmetic as the map's grey line (Jean Meeus, Astronomical Algorithms). Where a path runs in darkness the D region, which soaks up lower frequencies by day, is gone. World outline: Natural Earth.",

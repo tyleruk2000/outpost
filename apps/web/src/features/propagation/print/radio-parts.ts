@@ -7,9 +7,20 @@ import { coverageClasses, HF_BANDS, type PredictionResult, utcLabel } from "@out
 import type { Content, ContentTable, TableCell } from "pdfmake/interfaces";
 import { sunAltitude } from "@/features/maps/grey-line/geometry";
 import { SUNRISE_ALTITUDE } from "@/features/maps/lib/sun";
-import { PRINT_COLOURS as C, callout, chart, figure, heading, note, para, PRINT_TYPE as T, twoColumns } from "@/lib/print-kit";
+import {
+  PRINT_COLOURS as C,
+  callout,
+  chart,
+  type Drawing,
+  figure,
+  heading,
+  note,
+  para,
+  PRINT_TYPE as T,
+  twoColumns,
+} from "@/lib/print-kit";
 import { PAPER_SHADES } from "../coverage-map/coverage-document";
-import { greyLineKey, greyLineSketch, type LandShapes, nvisDiagram, type Place, skyWaveDiagram } from "./radio-diagrams";
+import { greyLineKey, nvisDiagram, skyWaveDiagram } from "./radio-diagrams";
 
 // ── Key figures ─────────────────────────────────────────────────────────────
 
@@ -285,16 +296,10 @@ export function howHfTravels(measure: number): Content[] {
   ];
 }
 
-/** The world at an instant, with day and night, the grey line and the path. */
-export function greyLineFigure(
-  measure: number,
-  at: number,
-  places: Place[],
-  land: LandShapes | null,
-  words: { title: string; caption: string },
-): Content[] {
+/** The world at an instant (`greyLineSketch`, drawn the measure wide), with day and night, the grey line and the path, and its key. */
+export function greyLineFigure(measure: number, sketch: Drawing, words: { title: string; caption: string }): Content[] {
   return [
-    figure(greyLineSketch(measure, at, places, land).svg, { width: measure, title: words.title }),
+    figure(sketch.svg, { width: measure, title: words.title }),
     { svg: greyLineKey(measure).svg, width: measure, margin: [0, -6, 0, 3] } as Content,
     note(words.caption),
   ];

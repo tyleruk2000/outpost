@@ -27,7 +27,7 @@ import { appLocale } from "@/lib/region";
 import { formatLongDate } from "@/lib/utils";
 import { planDocument } from "../plans/document";
 import { groupsOf } from "./prediction-print";
-import type { LandShapes } from "./radio-diagrams";
+import { greyLineSketch, type LandShapes } from "./radio-diagrams";
 import { greyLineFigure, heatGrid, heatKey, howHfTravels, kept, shareLevel } from "./radio-parts";
 
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
@@ -142,9 +142,32 @@ export function planPrint(
       ),
     );
 
+  // The stations on the world at the start of the window, drawn here because a station whose name has no room on it
+  // is marked there by its number, and the table of stations gives the number before its name.
+  const at = Date.parse(`${plan.date}T00:00:00Z`) + plan.fromUtc * 3_600_000;
+  const places = plan.stations.map((station) => ({ name: station.name, lat: station.lat, lon: station.lon }));
+  const world = places.length > 0 ? greyLineSketch(measure, at, places, options.land ?? null) : null;
+  const marked = world?.marks.some(Boolean) ?? false;
+
   const stations = groups.get("Stations") ?? [];
   const stationTable = stations.find((block) => block.kind === "table");
-  if (stationTable?.kind === "table") first.push(kept(label("Stations"), dataTable(stationTable.head, stationTable.rows, { bold: [0] })));
+  if (stationTable?.kind === "table")
+    first.push(
+      kept(
+        label("Stations"),
+        // The number goes before the name rather than in a column of its own, which a few stations would need.
+        dataTable(
+          stationTable.head,
+          stationTable.rows.map((row, index) => {
+            const mark = world?.marks[index];
+            return mark ? [`${mark} · ${row[0]}`, ...row.slice(1)] : row;
+          }),
+          // The position, locator, power and noise are short and always the same length or near it: each is as wide
+          // as its words, and the names and antennas share what is left, so a long name never breaks a locator.
+          { bold: [0], widths: stationTable.head.map((title) => (title === "Station" || title === "Antenna" ? "*" : "auto")) },
+        ),
+      ),
+    );
 
   // Each pair.
   const known = new Set([
@@ -177,14 +200,15 @@ export function planPrint(
   }
 
   // The stations on the world at the start of the window.
-  const at = Date.parse(`${plan.date}T00:00:00Z`) + plan.fromUtc * 3_600_000;
-  const places = plan.stations.map((station) => ({ name: station.name, lat: station.lat, lon: station.lon }));
-  if (places.length > 0)
+  if (world)
     first.push(
-      ...greyLineFigure(measure, at, places, options.land ?? null, {
+      ...greyLineFigure(measure, world, {
         title: `The stations at ${utcLabel(plan.fromUtc)} UTC on ${formatLongDate(new Date(`${plan.date}T00:00:00Z`), { utc: true })}, the start of the window`,
-        caption:
-          "Day and night worked out with the same arithmetic as the map's grey line (Jean Meeus, Astronomical Algorithms); the line joins the first two stations. World outline: Natural Earth.",
+        caption: `Day and night worked out with the same arithmetic as the map's grey line (Jean Meeus, Astronomical Algorithms); the line joins the first two stations.${
+          marked
+            ? " A number on the map is a station with no room there for its name: the table of stations gives the number before the name."
+            : ""
+        } World outline: Natural Earth.`,
       }),
     );
 

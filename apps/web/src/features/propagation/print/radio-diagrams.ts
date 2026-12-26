@@ -260,8 +260,15 @@ const NIGHT = ["#7d8a99", "#5d6b7c", "#46546a", "#2f3c52"];
  * The world at an instant: land, the night side shaded in four steps from the line where
  * the Sun sets to full night, the line itself, the Sun overhead, and the places with the
  * great circle between them. Longitude across, latitude down, from 70° south to 80° north.
+ * `marks` has, for each place, the number written for it on the world in place of its name
+ * where its name had no room, or null.
  */
-export function greyLineSketch(width: number, ms: number, places: Place[], land: LandShapes | null): Drawing {
+export function greyLineSketch(
+  width: number,
+  ms: number,
+  places: Place[],
+  land: LandShapes | null,
+): Drawing & { marks: Array<string | null> } {
   const north = 80;
   const south = -70;
   const height = Math.round((width * (north - south)) / 360);
@@ -328,11 +335,13 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
   }
   // Each name beside its place where it clears the other names and places: stations a few kilometres apart are one
   // point on the world, and their names were written one over another. The two ends of the path are always named, where
-  // they always were if nowhere is clear; a further station's name with no clear place is left out, and the paper's
-  // table of stations has every one.
+  // they always were if nowhere is clear. A further station whose name has no clear place gets its number in the plan's
+  // list of stations instead, a mark a figure or two wide that fits where a name does not; the paper's table of stations
+  // gives the same number before the name. Only where even that has no room is the station left unmarked.
   const font = 7;
   const measured = font * 1.1; // bold letters are about a tenth wider than textWidth's plain ones
   const taken: Box[] = places.map((place) => ({ x: px(place.lon) - 3, y: py(place.lat) - 3, width: 6, height: 6 }));
+  const marks: Array<string | null> = places.map(() => null);
   places.forEach((place, index) => {
     const cx = px(place.lon);
     const cy = py(place.lat);
@@ -344,15 +353,26 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
       cy + (index === 0 ? -4 : 9) - font * 0.35,
       rightSide ? "start" : "end",
     ];
-    const placed =
-      firstFree([first], place.name, measured, taken, { width, height }) ??
-      placeLabel([cx, cy], place.name, measured, taken, { width, height }, 3) ??
-      (index < 2 ? { at: [first[0], first[1]], anchor: first[2] } : null);
-    if (placed) body += svgText(placed.at[0], placed.at[1] + font * 0.35, place.name, { size: font, bold: true, anchor: placed.anchor });
+    const bounds = { width, height };
+    let words = place.name;
+    let placed =
+      firstFree([first], words, measured, taken, bounds) ??
+      placeLabel([cx, cy], words, measured, taken, bounds, 3) ??
+      (index < 2 ? { at: [first[0], first[1]] as const, anchor: first[2] } : null);
+    if (!placed) {
+      words = String(index + 1);
+      // Close by first; a crowd's names fill the places nearest it, so a little further out after.
+      for (const clearance of [2, 6, 10, 14]) {
+        placed = placeLabel([cx, cy], words, measured, taken, bounds, clearance);
+        if (placed) break;
+      }
+      if (placed) marks[index] = words;
+    }
+    if (placed) body += svgText(placed.at[0], placed.at[1] + font * 0.35, words, { size: font, bold: true, anchor: placed.anchor });
   });
   body += "</g>";
   body += `<rect x="0" y="0" width="${width}" height="${height}" fill="none" stroke="${C.muted}" stroke-width="0.6"/>`;
-  return drawing(width, height, body);
+  return { ...drawing(width, height, body), marks };
 }
 
 /** The key under the world sketch. */

@@ -24,6 +24,22 @@ import { darkSpans, heatKey, shareLevel, usableFrequencyChart } from "./radio-pa
 import { readPdf } from "./read-pdf";
 
 const words = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).join(" | ");
+/** Each word written on a drawing, with the box it takes: a bold name is about a tenth wider than textWidth's plain letters; its baseline is y. */
+const textBoxes = (svg: string) =>
+  [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g)].map(
+    ([, x, y, size, anchor, text]) => {
+      const font = Number(size);
+      return { text: text!, box: labelBox(Number(x), Number(y) - font * 0.35, text!, font * 1.1, anchor as Anchor) };
+    },
+  );
+/** The dots of the places on the world sketch. */
+const dots = (svg: string) =>
+  [...svg.matchAll(/<circle cx="([-\d.]+)" cy="([-\d.]+)" r="2.8"/g)].map(([, x, y]) => ({
+    x: Number(x) - 3,
+    y: Number(y) - 3,
+    width: 6,
+    height: 6,
+  }));
 const land = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, "../../../../public/world/land.json"), "utf8"));
 
 describe("the drawings of how HF travels", () => {
@@ -94,14 +110,7 @@ describe("the drawings of how HF travels", () => {
       ],
       land,
     );
-    const boxes = [
-      ...sketch.svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g),
-    ].map(([, x, y, size, anchor, text]) => {
-      const font = Number(size);
-      // A bold name is about a tenth wider than textWidth's plain letters; its baseline is y.
-      const box = labelBox(Number(x), Number(y) - font * 0.35, text!, font * 1.1, anchor as Anchor);
-      return { text, box };
-    });
+    const boxes = textBoxes(sketch.svg);
     expect(boxes.map((item) => item.text)).toEqual(["Car park", "Summit shelter", "Aunt's house"]);
     for (const [index, a] of boxes.entries())
       for (const b of boxes.slice(index + 1)) expect(overlaps(a.box, b.box), `${a.text} over ${b.text}`).toBe(false);
@@ -123,6 +132,86 @@ describe("the drawings of how HF travels", () => {
     expect(words(sketch.svg)).toContain("Far north station");
     expect(words(sketch.svg)).toContain("Its neighbour");
   });
+
+  it("marks a crowded third or later station with its number in the table of stations where its name has no room", () => {
+    // Seven stations a few kilometres apart in the Lake District: one point on the world. Past the first few, no clear
+    // place is left beside it for a name, and a name was left out with nothing on the world to say the station is there.
+    const names = [
+      "Car park at the foot",
+      "Summit shelter",
+      "Youth hostel by the tarn",
+      "Mountain rescue base",
+      "Farm at the head of the dale",
+      "Campsite by the lake",
+      "Bothy on the far ridge",
+    ];
+    const places = names.map((name, index) => ({ name, lat: 54.45 + index * 0.02, lon: -3.02 - index * 0.02 }));
+    const sketch = greyLineSketch(500, Date.UTC(2026, 10, 16, 8), places, land);
+    const written = textBoxes(sketch.svg);
+    const said = written.map((item) => item.text);
+    // The two ends by name, always; every other station by its name or, where that has no room, by its number.
+    expect(said).toContain(names[0]);
+    expect(said).toContain(names[1]);
+    expect(sketch.marks.slice(0, 2)).toEqual([null, null]);
+    names.forEach((name, index) => {
+      const mark = sketch.marks[index];
+      expect(said.includes(name) || (mark === String(index + 1) && said.includes(mark)), `station ${index + 1}, ${name}`).toBe(true);
+    });
+    // The case is crowded enough that some are marked, and the mark is never also a name.
+    expect(sketch.marks.filter(Boolean).length).toBeGreaterThan(0);
+    for (const [index, mark] of sketch.marks.entries()) if (mark) expect(said).not.toContain(names[index]);
+    // Nothing written over anything else, or over a station's dot.
+    const taken = dots(sketch.svg);
+    expect(taken).toHaveLength(names.length);
+    for (const [index, a] of written.entries()) {
+      for (const b of written.slice(index + 1)) expect(overlaps(a.box, b.box), `${a.text} over ${b.text}`).toBe(false);
+      for (const dot of taken) expect(overlaps(a.box, dot), `${a.text} over a dot`).toBe(false);
+    }
+  });
+
+  it("gives each marked station its number before its name in the plan's table of stations, and says what the numbers are", async () => {
+    const names = [
+      "Car park at the foot",
+      "Summit shelter",
+      "Youth hostel by the tarn",
+      "Mountain rescue base",
+      "Farm at the head of the dale",
+      "Campsite by the lake",
+      "Bothy on the far ridge",
+    ];
+    const base = planOf();
+    const plan = planOf({
+      stations: names.map((name, index) => ({
+        ...base.stations[0]!,
+        id: `s${index}`,
+        name,
+        lat: 54.45 + index * 0.02,
+        lon: -3.02 - index * 0.02,
+      })),
+    });
+    const marks = greyLineSketch(
+      measureOf("a4"),
+      Date.parse(`${plan.date}T00:00:00Z`) + plan.fromUtc * 3_600_000,
+      plan.stations,
+      land,
+    ).marks;
+    const marked = marks.flatMap((mark, index) => (mark ? [index] : []));
+    expect(marked.length).toBeGreaterThan(0);
+    const { text: laid } = await readPdf((await renderPdf(planPrint(plan, matrixOf(), new Date(Date.UTC(2026, 10, 16)), { land }))).bytes);
+    const text = laid.replace(/\s+/g, " ");
+    for (const index of marked) expect(text).toContain(`${index + 1} · ${names[index]}`);
+    // The number takes no room from the short columns: no locator or heading is broken over two lines.
+    for (const locator of ["IO84LK", "IO84LM", "IO84KM", "IO84KN"]) expect(text).toContain(` ${locator} `);
+    expect(text).toContain("Station Position Locator Power Antenna Noise");
+    // A station named on the map has no number in the table.
+    expect(text).not.toMatch(/\d · Car park at the foot/);
+    expect(text).toContain("A number on the map is a station with no room there for its name");
+    // A plan whose stations all have their names on the map numbers none of them.
+    const plain = (await readPdf((await renderPdf(planPrint(planOf(), matrixOf(), new Date(Date.UTC(2026, 10, 16)), { land }))).bytes))
+      .text;
+    expect(plain).not.toContain(" · Home base");
+    expect(plain).not.toContain("A number on the map");
+  }, 60_000);
 });
 
 describe("the usable frequencies chart", () => {
@@ -147,6 +236,7 @@ describe("the usable frequencies chart", () => {
           title: "Key",
           made: new Date(Date.UTC(2026, 10, 16)),
           footerName: "Key",
+          footerRight: "",
           parts: [{ kind: "section", running: "Key", content: [heatKey(measureOf(paper))] }],
         }),
       );
