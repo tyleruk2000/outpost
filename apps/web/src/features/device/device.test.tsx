@@ -190,11 +190,13 @@ describe("the status screen", () => {
     const user = userEvent.setup();
     serve(clockAnswer(0, true));
     const answer = globalThis.fetch as ReturnType<typeof vi.fn>;
-    const served = answer.getMockImplementation()!;
+    const served = answer.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
     answer.mockImplementation(async (url: string, init?: RequestInit) =>
       url.includes("/api/database/check")
         ? new Response(
-            JSON.stringify({ error: { code: "conflict", message: "The database is already being checked or tidied. Wait for that to finish." } }),
+            JSON.stringify({
+              error: { code: "conflict", message: "The database is already being checked or tidied. Wait for that to finish." },
+            }),
             { status: 409, headers: { "content-type": "application/json" } },
           )
         : served(url, init),
