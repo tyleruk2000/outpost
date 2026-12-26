@@ -197,6 +197,32 @@ test.describe("Prepare at 320 with the Largest text", () => {
       expect(await sideways(page), where).toBeLessThanOrEqual(0);
     }
   });
+
+  test("a household's figure fields show the table's kcal whole, not cut to three figures", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/");
+    const { person } = await api(page, "POST", "/api/people", { kind: "person", name: "E2E Figures", band: "19-64", sex: "male" });
+    try {
+      await page.goto("/prepare/households/household");
+      const row = page
+        .getByRole("list", { name: /^People of / })
+        .getByRole("listitem")
+        .filter({ has: page.locator('input[value="E2E Figures"]') });
+      const kcal = row.getByLabel("kcal a day");
+      await expect(kcal).toBeVisible();
+      const room = await kcal.evaluate((input: HTMLInputElement) => {
+        const style = getComputedStyle(input);
+        const context = document.createElement("canvas").getContext("2d")!;
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+        const inside = input.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight);
+        return { inside, needed: context.measureText(input.placeholder).width, placeholder: input.placeholder };
+      });
+      expect(room.placeholder).toMatch(/^\d{4}$/);
+      expect(room.inside, `room for "${room.placeholder}"`).toBeGreaterThanOrEqual(room.needed);
+    } finally {
+      await api(page, "DELETE", `/api/people/${person.id}?confirm=true`);
+    }
+  });
 });
 
 test.describe("Tabs, fields and leaving with changes not saved", () => {

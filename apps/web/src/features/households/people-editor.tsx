@@ -242,7 +242,8 @@ export function PeopleEditor({
                     </div>
                   </div>
                 ) : null}
-                <div className="grid grid-cols-3 gap-3">
+                {/* Three across while each has room for four figures; fewer on a small phone or with larger text. */}
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-3">
                   <Field
                     label="kcal a day"
                     hint={
