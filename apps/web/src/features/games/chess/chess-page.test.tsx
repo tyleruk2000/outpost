@@ -143,6 +143,36 @@ describe("the end of a game", () => {
   });
 });
 
+describe("opening from an address with a seed", () => {
+  it("counts a game in progress that it replaces as given up, once", async () => {
+    keep({ ...newGame(9, "computer", "white", "medium"), moves: ["e2e4", "e7e5"], startedAt: Date.now() });
+    show("/games/chess?seed=5");
+    await waitFor(() => expect(posted).toEqual([{ variant: "medium", won: false }]));
+    await waitFor(() => expect(kept().seed).toBe(5));
+    expect(posted).toHaveLength(1);
+  });
+
+  it("counts nothing for a game with no move made, or one with the same seed, which it keeps", async () => {
+    keep({ ...newGame(9, "computer", "white", "medium"), moves: [] });
+    const first = show("/games/chess?seed=5");
+    first.unmount();
+    keep({ ...newGame(5, "two-player", "white", "easy"), moves: ["e2e4"], startedAt: Date.now() });
+    show("/games/chess?seed=5");
+    expect(turn()).toHaveTextContent(/Black/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posted).toEqual([]);
+  });
+
+  it("starts a finished game on the same seed again from the beginning", async () => {
+    keep({ ...newGame(5, "two-player", "white", "easy"), moves: ["f2f3", "e7e5", "g2g4", "d8h4"], startedAt: Date.now(), recorded: true });
+    show("/games/chess?seed=5");
+    expect(turn()).not.toHaveTextContent(/Checkmate/);
+    expect(square("e2, white pawn")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(posted).toEqual([]);
+  });
+});
+
 describe("carrying a game", () => {
   it("copies the game out as PGN and the position as FEN", async () => {
     const user = userEvent.setup();

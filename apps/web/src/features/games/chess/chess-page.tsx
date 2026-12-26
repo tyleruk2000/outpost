@@ -52,10 +52,19 @@ function seedFrom(params: URLSearchParams): number | null {
   return seed >= 1 && seed <= 0xffffffff ? seed : null;
 }
 
-function initialGame(seeded: number | null): Game {
+/**
+ * The game to open with: the one kept on this device, unless the address asks for another
+ * seed. A kept game set aside for that, with a move made and not over, is returned too so
+ * that it can be counted as given up, as Sudoku, Pairs and Solitaire count theirs.
+ */
+function opening(seeded: number | null): { game: Game; setAside: Game | null } {
   const saved = readDeviceSave(SAVE_KEY, isGame);
-  if (seeded !== null) return newGame(seeded, saved?.mode ?? "computer", saved?.human ?? "white", saved?.level ?? "easy");
-  return saved ?? newGame(newSeed(), "computer", "white", "easy");
+  if (seeded === null) return { game: saved ?? newGame(newSeed(), "computer", "white", "easy"), setAside: null };
+  const playing = saved && !saved.recorded && play(saved).outcome.kind === "playing";
+  // The same seed still being played is the game asked for; a finished one is played again from the start.
+  if (playing && saved.seed === seeded) return { game: saved, setAside: null };
+  const game = newGame(seeded, saved?.mode ?? "computer", saved?.human ?? "white", saved?.level ?? "easy");
+  return { game, setAside: playing && humanMoves(saved) > 0 ? saved : null };
 }
 
 /** A move in words, for the live region: "Knight from g1 to f3, taking the pawn". */
@@ -80,7 +89,8 @@ const DRAW_WORDS = {
 
 export default function ChessPage() {
   const [params, setParams] = useSearchParams();
-  const [game, setGame] = useState<Game>(() => initialGame(seedFrom(params)));
+  const [start] = useState(() => opening(seedFrom(params)));
+  const [game, setGame] = useState<Game>(start.game);
   const [picked, setPicked] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [spoken, setSpoken] = useState("");
@@ -145,6 +155,12 @@ export default function ChessPage() {
     },
     [sendResult, time],
   );
+
+  // A game in progress replaced by the address's seed is given up.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, on opening
+  useEffect(() => {
+    if (start.setAside) finish(start.setAside, false);
+  }, []);
 
   useEffect(() => {
     if (!over || game.recorded) return;
