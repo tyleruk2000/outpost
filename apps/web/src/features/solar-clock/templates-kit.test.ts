@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { writePdfPages } from "@/lib/pdf/pdf";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
-import { nocturnalSheets, sheetText, sundialSheets } from "./templates";
+import { nocturnalSheets, nocturnalTitle, sheetText, sundialSheets, sundialTitle } from "./templates";
 import { KIT_LOOK, nocturnalDocument, sundialDocument } from "./templates-kit";
 
 /** The pages through the old writer, as the templates were made before the print kit. */
@@ -71,6 +71,30 @@ describe("the templates on the print kit", () => {
         const now = after[0]!.find((item) => item.text === figure);
         expect(now, figure).toBeDefined();
         expect(now!.y).toBeCloseTo(was!.y, 0);
+      }
+    }
+  }, 60_000);
+
+  it("puts the same footer on page 3 as on pages 1 and 2: the title and Outpost on the left, the page of three on the right", async () => {
+    for (const [document, title] of [
+      [sundialDocument(HOME), sundialTitle(HOME)],
+      [nocturnalDocument(HOME), nocturnalTitle(HOME)],
+    ] as const) {
+      const pages = await placed((await renderPdf(document)).bytes);
+      expect(pages).toHaveLength(3);
+      const feet = pages.map((page, index) => ({
+        left: page.find((item) => item.text === `${title} · Outpost`),
+        right: page.find((item) => item.text === `Page ${index + 1} of 3`),
+        // Nothing else at the foot of the page: no centred page number, no "Outpost" on its own.
+        others: page.filter((item) => item.y > 770 && !item.text.endsWith("· Outpost") && !item.text.startsWith("Page ")),
+      }));
+      for (const [index, foot] of feet.entries()) {
+        expect(foot.left, `page ${index + 1}`).toBeDefined();
+        expect(foot.right, `page ${index + 1}`).toBeDefined();
+        expect(foot.others, `page ${index + 1}`).toEqual([]);
+        expect(foot.left!.x).toBeCloseTo(feet[0]!.left!.x, 1);
+        expect(foot.left!.y).toBeCloseTo(feet[0]!.left!.y, 1);
+        expect(foot.right!.y).toBeCloseTo(feet[0]!.right!.y, 1);
       }
     }
   }, 60_000);

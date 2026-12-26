@@ -8,7 +8,7 @@
  *
  * A4, as before: every piece also lies inside what US Letter holds.
  */
-import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import type { Content, ContentSection, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { Rgb, Sheet } from "@/lib/pdf/sheet";
 import {
   PRINT_COLOURS as C,
@@ -18,6 +18,9 @@ import {
   label,
   measureOf,
   note,
+  PRINT_MARGINS,
+  PRINT_PAPERS,
+  type PrintPart,
   para,
   printable,
   printDocument,
@@ -29,6 +32,8 @@ import { appLocale } from "@/lib/region";
 import { findNorth, gnomonSide, nocturnalSighting } from "./diagrams";
 import { signedMinutes, sundialToClock, tableDates } from "./sundial";
 import {
+  FOOTER_TOP,
+  footerSheet,
   gnomonGeometry,
   longitudeWords,
   type NocturnalInput,
@@ -68,6 +73,25 @@ export const wholePage = (page: Sheet): Content =>
   }) as Content;
 
 const made = (year: number) => new Date(Date.UTC(year, 0, 1));
+
+/**
+ * Page 3, the words, with the same footer as pages 1 and 2 drawn on it ("Sundial for Home · Outpost"
+ * on the left, "Page 3 of 3" on the right) rather than the kit's own, and room left above it.
+ * The words do not depend on the place's name and fit one page with room to spare; the tests
+ * hold both templates to three pages, so a fourth (which would have no footer) is caught.
+ */
+const wordsPage = (footerWords: string, content: Content[]): PrintPart => ({
+  kind: "plain",
+  margins: [PRINT_MARGINS[0], PRINT_MARGINS[1], PRINT_MARGINS[2], PRINT_PAPERS.a4.height - FOOTER_TOP + 6],
+  content: [wholePage(footerSheet(footerWords, 3, 3)), ...content],
+});
+
+/** The words page's kit footer is drawn as nothing: its own is on the page. Still a footer, so the pages are counted. */
+function withWordsPageFooter(doc: TDocumentDefinitions): TDocumentDefinitions {
+  const sections = doc.content as ContentSection[];
+  sections[2] = { ...sections[2]!, footer: () => null } as ContentSection;
+  return doc;
+}
 
 // ── The sundial ─────────────────────────────────────────────────────────────
 
@@ -146,21 +170,23 @@ export function sundialDocument(input: SundialInput): TDocumentDefinitions {
     ),
   ];
 
-  return printDocument({
-    paper: "a4",
-    title: name,
-    made: made(input.year),
-    footerName: printable(name),
-    footerRight: "Outpost",
-    parts: [
-      { kind: "cover", content: [kicker("Sundial template · page 1 of 3 · the dial plate"), title(name), wholePage(one)] },
-      {
-        kind: "cover",
-        content: [kicker("Sundial template · page 2 of 3 · the gnomon"), title("The gnomon, and clock time"), wholePage(two), correction],
-      },
-      { kind: "plain", content: howTo },
-    ],
-  });
+  return withWordsPageFooter(
+    printDocument({
+      paper: "a4",
+      title: name,
+      made: made(input.year),
+      footerName: printable(name),
+      footerRight: "Outpost",
+      parts: [
+        { kind: "cover", content: [kicker("Sundial template · page 1 of 3 · the dial plate"), title(name), wholePage(one)] },
+        {
+          kind: "cover",
+          content: [kicker("Sundial template · page 2 of 3 · the gnomon"), title("The gnomon, and clock time"), wholePage(two), correction],
+        },
+        wordsPage(`${name} · Outpost`, howTo),
+      ],
+    }),
+  );
 }
 
 // ── The nocturnal ───────────────────────────────────────────────────────────
@@ -219,16 +245,18 @@ export function nocturnalDocument(input: NocturnalInput): TDocumentDefinitions {
     ),
     note("Print at 100% (actual size), not fitted to the page: the bar on pages 1 and 2 should measure 100 mm."),
   ];
-  return printDocument({
-    paper: "a4",
-    title: name,
-    made: made(input.year),
-    footerName: printable(name),
-    footerRight: "Outpost",
-    parts: [
-      { kind: "cover", content: [kicker("Nocturnal template · page 1 of 3 · the date disc"), title(name), wholePage(one)] },
-      { kind: "cover", content: [kicker("Nocturnal template · page 2 of 3"), title("The hour disc and the arm"), wholePage(two)] },
-      { kind: "plain", content: howTo },
-    ],
-  });
+  return withWordsPageFooter(
+    printDocument({
+      paper: "a4",
+      title: name,
+      made: made(input.year),
+      footerName: printable(name),
+      footerRight: "Outpost",
+      parts: [
+        { kind: "cover", content: [kicker("Nocturnal template · page 1 of 3 · the date disc"), title(name), wholePage(one)] },
+        { kind: "cover", content: [kicker("Nocturnal template · page 2 of 3"), title("The hour disc and the arm"), wholePage(two)] },
+        wordsPage(`${name} · Outpost`, howTo),
+      ],
+    }),
+  );
 }

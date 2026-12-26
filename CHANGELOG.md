@@ -573,7 +573,8 @@ entry below says so where it applies; in short:
   plan keeps; the page said only "Saved.".
 - **Solar clock**: the sun's position, sundial time and solar noon, clock time recovered
   from a shadow with an error range, and templates for a sundial and a nocturnal. Stars
-  are for the northern hemisphere only.
+  are for the northern hemisphere only. The templates' third page has the same footer as the first
+  two (the title and "Page 3 of 3"); it had the print kit's own.
 - **Compass**: magnetic north from the World Magnetic Model 2025 (to the end of 2029),
   grid north and conversions, and a live compass on phones over HTTPS. On the map, **Find
   where you are from bearings** takes a bearing from the phone's compass; with bearings

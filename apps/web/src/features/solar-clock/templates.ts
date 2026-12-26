@@ -138,6 +138,16 @@ function footer(items: Items, words: string, page: number, pages: number) {
 
 const sheet = (items: Items): Sheet => ({ width: PAGE.width, height: PAGE.height, items });
 
+/** A page with only the footer drawn on it, as pages 1 and 2 have it: for a page whose words are laid out round it. */
+export function footerSheet(words: string, page: number, pages: number): Sheet {
+  const items: Items = [];
+  footer(items, words, page, pages);
+  return sheet(items);
+}
+
+/** Where the footer's rule starts, in points from the top of the page: what is written above it must end before. */
+export const FOOTER_TOP = FOOT + mm(3);
+
 /** "51.5° N", "33.9° S". */
 export const latitudeWords = (latitude: number) => `${Math.abs(latitude).toFixed(1)}° ${latitude >= 0 ? "N" : "S"}`;
 export const longitudeWords = (longitude: number) => `${Math.abs(longitude).toFixed(1)}° ${longitude >= 0 ? "E" : "W"}`;
