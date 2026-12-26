@@ -135,7 +135,9 @@ entry below says so where it applies; in short:
 - **Highlights on reference pages**, with a note, from the reader: listed for the page
   and the collection, found by search, copied to Notes, and kept when a collection is
   updated or removed and added again. A passage whose words are gone from the page stays
-  listed but is not marked. Not yet tried in a real browser.
+  listed but is not marked. Not yet tried in a real browser. The address of a highlight
+  since deleted, and the reader opened at a collection since removed, say so as the
+  screen's heading with the way on, where they offered **Try again** and no way back.
 - **Learning.** Progress through reference collections is kept per learner (pages, time,
   done), through updates, and can be printed. **Library → Learning** asks who is
   learning before anything is recorded, lists collections not yet started by category,

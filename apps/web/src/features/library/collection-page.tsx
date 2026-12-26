@@ -18,6 +18,7 @@ import { DownloadDialog } from "../explore/download-dialog";
 import { useCatalog } from "../explore/use-catalog";
 import { BookContents, firstChapter, useBookContents } from "./book-contents";
 import { useCollection } from "./collection-data";
+import { CollectionMissing } from "./collection-missing";
 import { MoveCollectionDialog, RemoveCollectionDialog } from "./collection-dialogs";
 import { CollectionJobStatus, useCollectionActivity } from "./collection-job";
 import { chapterCount, filesReachable, isAudiobook, isBook, kindLabel, openTarget, plainText } from "./collection-meta";
@@ -204,21 +205,7 @@ export default function CollectionPage() {
       <Page width="reading">
         <BackToList />
         {missing ? (
-          <>
-            <h1 className="font-title text-title text-ink">This collection is not in the library</h1>
-            <p className="mt-2 text-ink-muted">
-              It may have been removed. Everything installed is listed under Collections, and anything in the catalogue can be downloaded
-              again from Explore.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button asChild variant="primary">
-                <Link to={collectionsTab}>See collections</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/explore">Open Explore</Link>
-              </Button>
-            </div>
-          </>
+          <CollectionMissing />
         ) : (
           <ErrorState error={query.error} onRetry={() => query.refetch()} />
         )}

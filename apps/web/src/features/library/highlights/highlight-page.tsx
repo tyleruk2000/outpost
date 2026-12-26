@@ -8,8 +8,9 @@ import type { HighlightLookupResponse } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 
 export default function HighlightPage() {
   const { id = "" } = useParams();
@@ -27,6 +28,23 @@ export default function HighlightPage() {
     );
   }
   if (found.isError) {
+    // Search results and pages in Notes keep the address after the highlight, or what it was marked in, is deleted.
+    if (found.error instanceof ApiError && found.error.status === 404) {
+      return (
+        <Page width="reading">
+          <h1 className="font-title text-title text-ink">This highlight is no longer here</h1>
+          <p className="mt-2 text-ink-muted">
+            It may have been deleted, or the document it was marked in removed from the library. Everything still kept can be found in the
+            Library or with search.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button asChild variant="primary">
+              <Link to="/library">Go to the Library</Link>
+            </Button>
+          </div>
+        </Page>
+      );
+    }
     return (
       <Page width="reading">
         <ErrorState error={found.error} onRetry={() => found.refetch()} />

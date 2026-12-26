@@ -32,10 +32,11 @@ import { Button } from "@/components/ui/button";
 import { Skeleton, Tooltip } from "@/components/ui/misc";
 import { ReaderLearning } from "@/features/learning/reader-controls";
 import { useLearningTracker } from "@/features/learning/tracker";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { useDebounced } from "@/lib/use-debounced";
 import { keepFieldFocus, useDismiss } from "@/lib/use-dismiss";
 import { cn, formatNumber } from "@/lib/utils";
+import { CollectionMissing } from "../library/collection-missing";
 import { ArchiveFile } from "./archive-file";
 import { ArchiveMedia } from "./archive-media";
 import { DocumentList } from "./document-list";
@@ -311,6 +312,14 @@ export default function ReaderPage() {
     );
   }
   if (book.isError) {
+    // An address kept from before (a bookmark, a link in a page in Notes) of a collection since removed.
+    if (book.error instanceof ApiError && book.error.status === 404) {
+      return (
+        <Page width="reading">
+          <CollectionMissing />
+        </Page>
+      );
+    }
     return (
       <Page width="reading">
         <ErrorState error={book.error} onRetry={() => book.refetch()} />
