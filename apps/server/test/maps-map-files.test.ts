@@ -614,8 +614,13 @@ describe("an export read back (outpost-b77z)", () => {
       [-0.325, 51.28],
       [-0.3106, 51.2556],
     ];
-    expect(track.distanceMeters).toBeCloseTo(trackStats({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } }] })
-        .distanceMeters, 0);
+    expect(track.distanceMeters).toBeCloseTo(
+      trackStats({
+        type: "FeatureCollection",
+        features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } }],
+      }).distanceMeters,
+      0,
+    );
     expect(track.pointCount).toBe(3);
     // The ends stay on the route, as any GPX file's waypoints do unless asked to be places.
     expect(back.body.markers).toEqual([]);

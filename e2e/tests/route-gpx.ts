@@ -94,7 +94,9 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     // The file is named after the route, with what a file name cannot hold (the comma before "via") left out (gpx.ts).
     expect(download.suggestedFilename()).toBe(`${from} to ${to} via ${via}.gpx`);
     const gpx = fs.readFileSync((await download.path())!, "utf8");
-    expect(gpx).toContain('<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">');
+    expect(gpx).toContain(
+      '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">',
+    );
     // Its turns are marked as the directions, so that reading it back gives the track alone as the route's line.
     expect(gpx).toContain("<extensions><outpost:directions/></extensions>");
     expect(gpx).toContain(`<name>Start: ${from}</name>`);
