@@ -258,6 +258,9 @@ describe("Settings, Mesh radio", () => {
     const password = within(meshtastic).getByLabelText(/Password/) as HTMLInputElement;
     expect(password.value).toMatch(/^[a-zA-Z2-9]{20}$/);
     expect(password).toHaveAttribute("type", "text");
+    // Never wider than the room there is: at 12rem the field and its row were wider than a 320 px phone at the largest text.
+    expect(password).toHaveClass("min-w-[min(12rem,100%)]");
+    expect(password).not.toHaveClass("min-w-[12rem]");
   });
 
   it("refuses a port that is not one", async () => {

@@ -415,7 +415,7 @@ describe("an emergency plan kept on this device", () => {
 });
 
 describe("the medical sheets kept on this device", () => {
-  async function keptSheets(householdName: string | null = null, id = "household") {
+  async function keptSheets(householdName: string | null = null, id = "household", armor = "-----BEGIN PGP MESSAGE-----") {
     const { emptyMedicalRecord } = await import("@outpost/shared");
     const sheets = [
       {
@@ -434,7 +434,7 @@ describe("the medical sheets kept on this device", () => {
         name: "Ben",
         encrypted: true,
         record: null,
-        armor: "-----BEGIN PGP MESSAGE-----",
+        armor,
         createdAt: 1,
         updatedAt: 1,
       },
@@ -486,6 +486,27 @@ describe("the medical sheets kept on this device", () => {
     const ben = screen.getByRole("region", { name: "Medical sheet: Ben" });
     expect(ben).not.toHaveTextContent("Blood group");
     expect(screen.queryByText(/^For /)).not.toBeInTheDocument();
+  });
+
+  it("gives a locked sheet's passphrase field no more than the room there is", async () => {
+    // The engine says the sheet needs a passphrase (a real one cannot run in this test's browser stand-in).
+    const encryption = await import("@/features/encryption/engine");
+    const engine = { messageNeeds: async () => ({ passphrase: true, keyIds: [] }) };
+    const spy = vi.spyOn(encryption, "getEngine").mockResolvedValue(engine as unknown as Awaited<ReturnType<typeof encryption.getEngine>>);
+    await keptSheets();
+    const { default: KeptMedicalScreen } = await import("./kept-medical-screen");
+    render(
+      <MemoryRouter>
+        <KeptMedicalScreen />
+      </MemoryRouter>,
+    );
+    const ben = await screen.findByRole("region", { name: "Medical sheet: Ben" });
+    // At 14rem it was wider than a 320 px phone at the largest text (a 24 px root), as By hand's cipher field was
+    // (e2e/tests/encryption-large-text.mobile.spec.ts). This screen is not in the end-to-end app, so the class is what is checked.
+    const passphrase = await within(ben).findByLabelText("Passphrase for this sheet", undefined, { timeout: 10_000 });
+    expect(passphrase.parentElement).toHaveClass("min-w-[min(14rem,100%)]");
+    expect(passphrase.parentElement).not.toHaveClass("min-w-[14rem]");
+    spy.mockRestore();
   });
 
   it("says which household the sheets are of when there were several", async () => {

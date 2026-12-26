@@ -249,7 +249,7 @@ function PasswordField({
               autoComplete="new-password"
               spellCheck={false}
               onChange={(event) => onChange(event.target.value)}
-              className={cn("min-w-[12rem] flex-1", shown && "font-mono")}
+              className={cn("min-w-[min(12rem,100%)] flex-1", shown && "font-mono")}
             />
             <Button
               onClick={() => {
