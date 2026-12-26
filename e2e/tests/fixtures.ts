@@ -104,8 +104,15 @@ function sameOrigin(text: string, pageUrl: string): boolean {
 export async function agreeClocks(page: Page, now: Date): Promise<void> {
   await page.route("**/api/device/clock", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), now: now.getTime() } });
+    // The app asks every so often, so a question may still be on its way as the test ends and its page is closed:
+    // the answer fetched is then disposed of, and there is nobody left to give one to. Anything else is a failure.
+    const gone = (error: unknown) => /has been disposed|has been closed|Test ended/i.test(String(error));
+    try {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), now: now.getTime() } });
+    } catch (error) {
+      if (!gone(error)) throw error;
+    }
   });
 }
 
