@@ -54,6 +54,7 @@ export function ChargingSection({
             label="Controller efficiency"
             value={draft.solar.mpptEfficiency}
             keepsWhenEmpty
+            keepsOnNought
             onChange={(value) => keep(value, (mpptEfficiency) => mpptEfficiency > 0 && solar({ mpptEfficiency }))}
             hint="From its data sheet. 95% is a starting figure."
           />
@@ -64,6 +65,7 @@ export function ChargingSection({
               unit="V"
               value={draft.solar.pwmBatteryVolts}
               keepsWhenEmpty
+              keepsOnNought
               onChange={(value) => keep(value, (pwmBatteryVolts) => pwmBatteryVolts > 0 && solar({ pwmBatteryVolts }))}
               min={0}
             />
@@ -72,6 +74,7 @@ export function ChargingSection({
               unit="V"
               value={draft.solar.pwmPanelVmp}
               keepsWhenEmpty
+              keepsOnNought
               onChange={(value) => keep(value, (pwmPanelVmp) => pwmPanelVmp > 0 && solar({ pwmPanelVmp }))}
               min={0}
               hint="On the panel's label."

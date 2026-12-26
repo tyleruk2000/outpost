@@ -57,6 +57,7 @@ export function BatterySection({
           unit="V"
           value={draft.battery.volts}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (volts) => volts > 0 && battery({ volts }))}
           min={0}
         />
@@ -65,6 +66,7 @@ export function BatterySection({
           unit="Ah"
           value={draft.battery.ampHours}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (ampHours) => ampHours > 0 && battery({ ampHours }))}
           min={0}
         />
@@ -88,6 +90,7 @@ export function BatterySection({
           label="Usable share"
           value={draft.battery.usableDod}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (usableDod) => usableDod > 0 && battery({ usableDod }))}
           hint={chemistryById(draft.battery.chemistry).basis}
         />
@@ -95,6 +98,7 @@ export function BatterySection({
           label="Round-trip efficiency"
           value={draft.battery.roundTrip}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (roundTrip) => roundTrip > 0 && battery({ roundTrip }))}
         />
         <NumberField

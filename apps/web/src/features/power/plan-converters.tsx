@@ -13,6 +13,7 @@ export function UsbConverterSection({ draft, set }: { draft: PowerPlanInput; set
           label="Efficiency"
           value={usbEfficiency(draft)}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (efficiency) => efficiency > 0 && set({ usb: { efficiency } }))}
           hint="From its data sheet, or the car charger's."
         />
@@ -38,6 +39,7 @@ export function InverterSection({
           label="Efficiency under load"
           value={draft.inverter.efficiency}
           keepsWhenEmpty
+          keepsOnNought
           onChange={(value) => keep(value, (efficiency) => efficiency > 0 && inverter({ efficiency }))}
           hint="From its data sheet."
         />

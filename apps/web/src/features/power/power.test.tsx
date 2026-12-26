@@ -280,6 +280,26 @@ describe("a power plan", () => {
     await waitFor(() => expect(server.put.at(-1)?.battery).toMatchObject({ volts: 24 }), { timeout: 3000 });
   });
 
+  it("says on a field given 0 where 0 cannot be that it was not taken and the last figure is kept", async () => {
+    const server = show("/tools/power/plans/p1");
+    const volts = await screen.findByLabelText("Voltage of one battery");
+    fireEvent.change(volts, { target: { value: "0" } });
+    expect(await screen.findByText("0 is not taken: the plan keeps 12.8 V.")).toBeInTheDocument();
+    expect(volts).toHaveAccessibleDescription(/0 is not taken: the plan keeps 12.8 V\./);
+    expect(volts).not.toHaveAttribute("aria-invalid");
+    const share = screen.getByLabelText("Round-trip efficiency");
+    fireEvent.change(share, { target: { value: "0.0" } });
+    expect(await screen.findByText(/^0 is not taken: the plan keeps \d+%\.$/)).toBeInTheDocument();
+    // Where 0 is a figure (no panels), nothing is said.
+    fireEvent.change(screen.getByLabelText("Panels"), { target: { value: "0" } });
+    expect(screen.getByLabelText("Panels")).not.toHaveAccessibleDescription(/is not taken/);
+    expect(screen.queryAllByText(/is not taken/)).toHaveLength(2);
+    // A figure typed again is taken, and the note goes.
+    fireEvent.change(volts, { target: { value: "24" } });
+    expect(screen.queryByText("0 is not taken: the plan keeps 12.8 V.")).not.toBeInTheDocument();
+    await waitFor(() => expect(server.put.at(-1)?.battery).toMatchObject({ volts: 24 }), { timeout: 3000 });
+  });
+
   it("starts the battery bank from a power station in the library", async () => {
     const server = show("/tools/power/plans/p1");
     fireEvent.click(await screen.findByRole("combobox", { name: "Start from" }));
