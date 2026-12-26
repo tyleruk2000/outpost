@@ -66,13 +66,14 @@ export function grabCards(c: Context): Section {
       ? cutCard([[...front, ...back]], { width: A6.width, height: A6.height, inset: 12 })
       : cutCard([front, back], { width: CARD_WIDTH, height: CARD_HEIGHT, inset: 8 });
   });
-  for (let index = 0; index < cards.length; index += 2)
-    content.push({ columns: [cards[index]!, cards[index + 1] ?? { text: "" }], columnGap: 20 } as Content);
+  // The note goes above the cards: under them, a page of cards left it a page of its own, or half of it.
   content.push(
     note(
       `${a6 ? "A6, 105 by 148 mm, two to a sheet laid across" : "Wallet size, 85.6 by 54 mm: fold along the broken line, front and back"}. Print at actual size (100%) and cut along the corner marks. A card holds medical lines from each person's medical sheet; a sheet kept encrypted and not open on this device leaves them off.`,
     ),
   );
+  for (let index = 0; index < cards.length; index += 2)
+    content.push({ columns: [cards[index]!, cards[index + 1] ?? { text: "" }], columnGap: 20 } as Content);
   c.summary["grab-cards"] = people.map((person) => person.name);
   return {
     subtitle: "A card for each person to carry, at its real size. Cut along the corner marks.",

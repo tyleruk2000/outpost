@@ -417,7 +417,24 @@ const street = planOf("p2", {
   },
 });
 
-describe("what Supplies holds, in the book", () => {
+describe("the book's pages as they print, with what Supplies holds", () => {
+  it("prints the grab cards' note with the cards, not on a page of its own after them", async () => {
+    const base = inputs();
+    const person = base.grab!.people[0]!;
+    const book = makeBook({
+      ...base,
+      answers: { ...base.answers, sections: ["grab-cards"], grabCardSize: "wallet", paper: "a4" },
+      grab: { ...base.grab!, people: ["Ada Fell", "Tom Fell", "Bea Fell"].map((name) => ({ ...person, name })) },
+    });
+    const pdf = await getDocument({ data: (await renderPdf(book.document)).bytes.slice() }).promise;
+    const pages: string[] = [];
+    for (let number = 1; number <= pdf.numPages; number += 1)
+      pages.push((await (await pdf.getPage(number)).getTextContent()).items.map((item) => ("str" in item ? item.str : "")).join(" "));
+    const tail = pages.find((words) => words.includes("leaves them off"));
+    expect(tail).toBeDefined();
+    expect(tail).toContain("In an emergency");
+  });
+
   it("draws each name in the litres a day whole inside the drawing, a long one or one in another script cut short", async () => {
     const names = ["Ana", "Βασιλική Παπαδοπούλου-Χατζηγεωργίου", "WOLFGANG MOZART-WIMBLEDON"];
     const drawn = waterNeedsDrawing(
@@ -994,16 +1011,16 @@ describe("the whole book, pinned", () => {
   };
 
   it("a household with the answers as they start", () => {
-    expect(prints.start).toMatchInlineSnapshot(`"375076 0c384139d61c01bdc955bbd94c85c7b2141785e450b12bc1b3be7e8a686ecb25"`);
+    expect(prints.start).toMatchInlineSnapshot(`"375076 aeffcc2c0578c50387e6a87b221a62cebaa62bfd8b35498be71794431ca41c4a"`);
   });
 
   it("every section, with two plans, a meeting point, hazards and an earlier book, on A4 and on US Letter", () => {
-    expect(prints.a4).toMatchInlineSnapshot(`"375525 a6274fd3ad2e903667796d9612067f6f8bb18ce9872ce0adf8d3224a2424eee5"`);
-    expect(prints.letter).toMatchInlineSnapshot(`"375825 7fd1f66b2ac94cc1f4c4f63b35feb4828815d0f6c251b349c96acffaf660ec6a"`);
+    expect(prints.a4).toMatchInlineSnapshot(`"375525 25b02edfdbd04ff07a166492913e68df9afd8d7c4cbfac60ae6d42c9ba416cfd"`);
+    expect(prints.letter).toMatchInlineSnapshot(`"375825 fb066db82d472f5651b2bff9b9672b0d7b69c18f00df70eb5dfbf0ea619c10a0"`);
   });
 
   it("a household that moves, with no position set, and one of several with no home", () => {
-    expect(prints.moving).toMatchInlineSnapshot(`"297405 bf992661605b95d3e90df0f6e6e1fbf3068adfbc64b4393f6b1ac16d29e348a8"`);
-    expect(prints.noHome).toMatchInlineSnapshot(`"296984 53ce94735dbd10ebc46c5b90bba17491d254218c874cc74cc92004e5e144a46a"`);
+    expect(prints.moving).toMatchInlineSnapshot(`"297405 368ef947a8543791addf0410c875c35e59b3f91cf9dc1a3342041b59a1e558aa"`);
+    expect(prints.noHome).toMatchInlineSnapshot(`"296984 fb76ad7bf92cba0dc0cc1d5995859990336e29cfd520105daf1c051fa54755d8"`);
   });
 });
