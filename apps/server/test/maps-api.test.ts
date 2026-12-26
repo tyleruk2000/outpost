@@ -951,6 +951,11 @@ describe("importing an archive that is already on disk", () => {
     const first = await app.api("POST", "/api/maps/import", body("imports/mine.pmtiles"));
     expect(first.status).toBe(200);
     expect(app.ctx.services.collections.absolutePath(first.body.collection.id)).toBe(file);
+    // Offline maps is told the file is the person's own, so that removing its place never deletes it.
+    const listed = (await app.api<MapDataResponse>("GET", "/api/maps/data")).body;
+    const items = [...listed.countries.flatMap((country) => country.rows.flatMap((row) => row.items)), ...listed.world, ...listed.other];
+    expect(items.find((each) => each.collectionId === first.body.collection.id)?.imported).toBe(true);
+    expect(items.find((each) => each.collectionId === asTerrain.body.collection.id)?.imported).toBe(true);
     const twice = await app.api("POST", "/api/maps/import", body("imports/mine.pmtiles"));
     expect(twice.status).toBe(409);
     expect(app.ctx.services.collections.list({ kind: "map" })).toHaveLength(1);

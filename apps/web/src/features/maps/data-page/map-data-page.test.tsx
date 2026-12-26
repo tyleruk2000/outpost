@@ -2132,6 +2132,55 @@ describe("removing and updating by place", () => {
     );
   });
 
+  it("never deletes a file the person imported when a place is removed: the map, its hills and nearby places stop being used, the files stay", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("GB", "United Kingdom", {
+            map: [item({ key: "m", collectionId: "m", title: "Llyn valley", sizeBytes: 2_000_000, imported: true })],
+            terrain: [item({ key: "t", kind: "terrain", collectionId: "t", title: "Llyn valley terrain", sizeBytes: 1_000_000, imported: true })],
+            places: [
+              item({
+                key: "p",
+                kind: "places",
+                collectionId: null,
+                packId: "p",
+                title: "My shelters",
+                sizeBytes: 500_000,
+                imported: true,
+                layers: ["shelters"],
+              }),
+            ],
+          }),
+        ],
+      }),
+      {
+        "DELETE /api/collections/m": { ok: true },
+        "DELETE /api/collections/t": { ok: true },
+        "DELETE /api/reference/packs/p": { ok: true },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: "Actions for United Kingdom" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove United Kingdom?" });
+    // Nothing is freed on disk: the files are the person's, and are said to stay.
+    expect(dialog).toHaveTextContent("Files of your own stay where they are: Llyn valley, Llyn valley terrain and My shelters.");
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(
+        (fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } }).mock.calls
+          .filter(([, init]) => init?.method === "DELETE")
+          .map(([url]) => {
+            const at = new URL(String(url), "http://x");
+            return `${at.pathname}${at.search}`;
+          }),
+      ).toEqual(["/api/collections/m?deleteFiles=false", "/api/collections/t?deleteFiles=false", "/api/reference/packs/p?deleteFiles=0",
+      ]),
+    );
+  });
+
   it("offers to repair a damaged source file by fetching only the damaged part, saying from where", async () => {
     const user = userEvent.setup();
     serve(

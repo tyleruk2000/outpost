@@ -838,9 +838,11 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
 
     async remove(id, deleteFiles) {
       const row = collections.get(id);
-      if (!row || !packMetaOf(row)) throw notFound("That reference pack is not installed.");
+      const meta = row ? packMetaOf(row) : null;
+      if (!row || !meta) throw notFound("That reference pack is not installed.");
       if (collections.isBusy(id)) throw conflict("That pack is being moved or checked. Try again when that has finished.");
-      await collections.remove(id, { deleteFiles: deleteFiles && storage.isAvailable(row.locationId) });
+      // A file the person imported is theirs and stays where it is, whatever the request asks.
+      await collections.remove(id, { deleteFiles: deleteFiles && meta.origin === "download" && storage.isAvailable(row.locationId) });
     },
 
     async removeLayer(id, layer) {

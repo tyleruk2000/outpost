@@ -182,4 +182,37 @@ describe("removing one kind of nearby place", () => {
     expect((await packs()).some((pack) => pack.id === imported!.id)).toBe(false);
     expect(fs.existsSync(filePath)).toBe(true);
   });
+
+  it("never deletes a file the person imported when its set is removed whole, whatever the request asks", async () => {
+    const location = app.ctx.services.storage.getDefault();
+    const relPath = "imports/meeting-points.csv";
+    const filePath = app.ctx.services.storage.resolve(location.id, relPath);
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(
+      filePath,
+      [
+        "name,lat,lon,layer,kind,country,provenance,publisher,license,accuracy",
+        "Meeting point (test),43.73,7.42,shelters,Meeting point,MC,public-record,Example Council,Open Government Licence v3.0,To the building",
+      ].join("\n"),
+    );
+    const started = await app.api("POST", "/api/reference/imports/from-storage", {
+      format: "features-csv",
+      locationId: location.id,
+      relPath,
+      title: "Meeting points",
+      options: {},
+    });
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    await app.ctx.jobs.whenIdle();
+    const imported = (await packs()).find((pack) => pack.title === "Meeting points");
+    expect(imported?.origin).toBe("import");
+    const data = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    const listed = [...data.countries.flatMap((country) => country.rows.flatMap((row) => row.items)), ...data.world].find(
+      (each) => each.packId === imported!.id,
+    );
+    expect(listed?.imported).toBe(true);
+    expect((await app.api("DELETE", `/api/reference/packs/${imported!.id}?deleteFiles=1`)).status).toBe(200);
+    expect((await packs()).some((pack) => pack.id === imported!.id)).toBe(false);
+    expect(fs.existsSync(filePath)).toBe(true);
+  });
 });

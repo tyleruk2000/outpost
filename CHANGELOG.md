@@ -255,6 +255,9 @@ entry below says so where it applies; in short:
   what to do. Check size says where there is not room, with the figures, before Download.
   A repair, a walking and cycling build's **Try again** or **Cancel**, or reading the list
   of a country's parts that fails says so as an alert, so a screen reader reads it out.
+  Removing a place never deletes a file you imported (a map, hills and heights, nearby
+  places): it says they stay where they are, and counts only what it frees; it deleted
+  them.
 - **Finding places** offline from GeoNames; for Great Britain from OS Open Names, with
   postcodes however typed; and by street name from OpenStreetMap, read from a country's
   source file. Street names only: no list holds house numbers, and a whole address finds

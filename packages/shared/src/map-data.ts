@@ -120,7 +120,10 @@ export interface MapDataItem {
   provider?: string;
   /** For a set of nearby places: each kind it holds, with how many places and about what they take. */
   byLayer?: Array<{ layer: string; records: number; sizeBytes: number }>;
-  /** For a set of nearby places: brought by the person from a file of their own (never deleted by Outpost). */
+  /**
+   * Brought by the person from a file of their own: a set of nearby places, a map or hills and heights. The file is
+   * theirs, and is never deleted by Outpost as a side effect of removing it.
+   */
   imported?: boolean;
   /**
    * For a set of nearby places: what it covers, said by the server from the request that made it and Geofabrik's list of

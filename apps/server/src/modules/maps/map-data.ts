@@ -371,6 +371,8 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
         regionId: typeof row.meta.regionId === "string" ? row.meta.regionId : null,
         taskId: jobs[0]?.id ?? null,
         update: updateWay(row, kind),
+        // A map or hills and heights brought from a file of the person's own: the file is theirs, and Outpost never deletes it.
+        ...(row.meta.imported === true ? { imported: true } : {}),
       };
     }
 

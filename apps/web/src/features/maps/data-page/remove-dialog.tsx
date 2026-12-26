@@ -16,7 +16,7 @@ import { useRemovePlaces, useRemoveRegion } from "../data";
 import { useRemoveRoadNetwork } from "../road-route/data";
 import { useRemoveStreets } from "../road-route/streets-data";
 import { useMapData } from "./use-map-data";
-import { BUNDLE_NAMES, BUNDLE_STOPS, isStreetNames, keptFileFor } from "./words";
+import { BUNDLE_NAMES, BUNDLE_STOPS, isStreetNames, keptFileFor, namesText } from "./words";
 
 /** "Frees 30 MB on NAS." */
 export function freesLine(item: MapDataItem): string {
@@ -273,8 +273,20 @@ export interface RemoveLine {
   name: string;
   items: MapDataItem[];
   bytes: number;
+  /** What removing it frees on disk: not the size of a file the person imported, which stays where it is. */
+  frees: number;
   /** Ticked when the dialog opens: everything but the source file, which is kept unless asked. */
   ticked: boolean;
+}
+
+/** Whether removing it deletes its file: not where the file is the person's own, nor on a drive that is not connected. */
+function deletesFile(item: MapDataItem): boolean {
+  return item.imported !== true && item.state !== "location-offline";
+}
+
+/** The bytes removing these frees on disk. */
+function freedBy(items: MapDataItem[]): number {
+  return items.filter(deletesFile).reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0);
 }
 
 /** What "Remove France…" offers: each bundle with something here, and the source file, with sizes. */
@@ -288,6 +300,7 @@ export function removeLines(place: MapDataPlace): RemoveLine[] {
       name: BUNDLE_NAMES[bundle.kind],
       items,
       bytes: items.reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0),
+      frees: freedBy(items),
       ticked: true,
     });
   }
@@ -298,6 +311,7 @@ export function removeLines(place: MapDataPlace): RemoveLine[] {
       name: "Source file",
       items: files,
       bytes: files.reduce((sum, item) => sum + (item.sizeBytes ?? 0), 0),
+      frees: freedBy(files),
       ticked: false,
     });
   return lines;
@@ -305,7 +319,7 @@ export function removeLines(place: MapDataPlace): RemoveLine[] {
 
 /** "Remove · frees 3.1 GB". */
 export function freesTotal(lines: RemoveLine[], ticked: Set<string>): number {
-  return lines.filter((line) => ticked.has(line.key)).reduce((sum, line) => sum + line.bytes, 0);
+  return lines.filter((line) => ticked.has(line.key)).reduce((sum, line) => sum + line.frees, 0);
 }
 
 /** Removing a place, or some of what it has: ticks, what stops working, and what is freed. */
@@ -345,7 +359,7 @@ export function RemovePlaceDialog({
   ];
 
   async function removeOne(item: MapDataItem) {
-    const deleteFiles = item.state !== "location-offline";
+    const deleteFiles = deletesFile(item);
     if (item.kind === "streets") return removeStreets.mutateAsync(undefined);
     if (item.kind === "roads" && item.networkId) return removeRoads.mutateAsync(item.networkId);
     if (item.kind === "places" && item.packId) return removePack.mutateAsync({ id: item.packId, deleteFiles });
@@ -357,6 +371,8 @@ export function RemovePlaceDialog({
   const frees = freesTotal(lines, ticked);
   const chosen = lines.filter((line) => ticked.has(line.key));
   const everything = chosen.length === lines.length;
+  // Files the person brought of their own: Outpost stops using them, and leaves them where they are.
+  const own = chosen.flatMap((line) => line.items).filter((item) => item.imported === true);
   // Removing the map takes the street names read for it too, and says so.
   const stops = chosen
     .filter((line) => line.key !== "source")
@@ -371,7 +387,7 @@ export function RemovePlaceDialog({
       onOpenChange={onOpenChange}
       title={`Remove ${place?.name ?? ""}?`}
       description={stops.length > 0 ? stops.join(" ") : "Choose what to remove."}
-      confirmLabel={chosen.length === 0 ? "Remove" : `Remove · frees ${formatBytes(frees)}`}
+      confirmLabel={chosen.length === 0 || frees === 0 ? "Remove" : `Remove · frees ${formatBytes(frees)}`}
       loading={busy}
       onConfirm={async () => {
         if (!place || chosen.length === 0) return;
@@ -391,9 +407,8 @@ export function RemovePlaceDialog({
             await removeOne(item);
           }
           onOpenChange(false);
-          toast.success(
-            everything ? `Removed ${place.name}. Freed ${formatBytes(frees)}.` : `Removed from ${place.name}. Freed ${formatBytes(frees)}.`,
-          );
+          const freed = frees > 0 ? ` Freed ${formatBytes(frees)}.` : "";
+          toast.success(everything ? `Removed ${place.name}.${freed}` : `Removed from ${place.name}.${freed}`);
         } catch (error) {
           setFailed(errorMessage(error));
         } finally {
@@ -429,6 +444,11 @@ export function RemovePlaceDialog({
       {lines.some((line) => line.key === "source") ? (
         <p className="mt-2 text-small text-ink-muted">
           Without the source file, building routes, nearby places or street names again downloads it again.
+        </p>
+      ) : null}
+      {own.length > 0 ? (
+        <p className="mt-2 text-small text-ink-muted">
+          Files of your own stay where they are: {namesText(own.map((item) => item.title))}.
         </p>
       ) : null}
       {away.length > 0 ? (
