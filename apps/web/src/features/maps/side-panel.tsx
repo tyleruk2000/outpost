@@ -29,14 +29,17 @@ export type PanelTab = (typeof PANEL_TABS)[number];
  * After a press or a choice that takes away what had the keyboard (a row of a list, a search result, a button that hides
  * its own panel), the keyboard goes to what takes its place once that is drawn, found by `find`: otherwise it fell to the
  * page, and Tab started again at the top of the app (WCAG 2.4.3). Nothing is moved if something else has the keyboard
- * meanwhile (a dialog that asks first, a field that took it as it opened).
+ * meanwhile (a dialog that asks first, a field that took it as it opened). What had it as this was called is waited out
+ * while it is still drawn (a render that lands a frame or two late), and keeps the keyboard if it stays.
  */
 export function focusWhenDrawn(find: () => HTMLElement | null, frames = 30): void {
+  const from = document.activeElement;
   let left = frames;
   const step = () => {
     const held = document.activeElement;
-    if (held && held !== document.body && held.isConnected) return;
-    const target = find();
+    const waiting = held !== null && held === from && held !== document.body && held.isConnected;
+    if (!waiting && held && held !== document.body && held.isConnected) return;
+    const target = waiting ? null : find();
     if (target) return target.focus();
     left -= 1;
     if (left > 0) requestAnimationFrame(step);
@@ -70,9 +73,11 @@ export function DesktopPanel({ onCollapse, children, ref }: { onCollapse: () => 
             size="icon"
             aria-label="Hide this panel"
             data-panel-toggle=""
-            onClick={() => {
+            onClick={(event) => {
               onCollapse();
-              focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
+              // From the keyboard (a click with no pointer behind it): a press of the mouse leaves the keyboard where the
+              // browser puts it, rather than opening the other button's tooltip under the pointer's nose.
+              if (event.detail === 0) focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
             }}
           >
             <PanelLeftClose />

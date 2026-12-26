@@ -9,9 +9,9 @@ import type { LatLon } from "@/lib/map/geo";
 import { phoneTarget, type StoredTab } from "./browse/sheet-page";
 import type { useBrowse } from "./browse/use-browse";
 import { draftOf } from "./panels/places";
+import { focusWhenDrawn, panelBack } from "./side-panel";
 import type { AskState } from "./state/asks";
 import type { HandState } from "./state/hand";
-import { focusWhenDrawn, panelBack } from "./side-panel";
 import type { LayerState } from "./state/layers";
 import type { SheetState } from "./state/sheet";
 

@@ -95,7 +95,10 @@ test.describe("Maps on a wide screen, kept work", () => {
     await panel.getByRole("button", { name: /^Kept spec bothy/ }).click();
     await panel.getByRole("textbox", { name: "Note" }).fill("A note not saved");
     await panel.getByRole("button", { name: "Places", exact: true }).click();
-    await page.getByRole("alertdialog", { name: "Discard the changes to “Kept spec bothy”?" }).getByRole("button", { name: "Discard changes" }).click();
+    await page
+      .getByRole("alertdialog", { name: "Discard the changes to “Kept spec bothy”?" })
+      .getByRole("button", { name: "Discard changes" })
+      .click();
     await expect(panel.getByRole("button", { name: /^Kept spec bothy/ })).toBeVisible();
     expect(errors).toEqual([]);
   });

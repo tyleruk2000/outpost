@@ -92,11 +92,12 @@ export function MapSearchBar({
                 variant="ghost"
                 size="icon"
                 aria-label="Show places, routes and offline maps"
-                // The two buttons take turns: each takes itself away, and the other has the keyboard.
+                // The two buttons take turns: each takes itself away, and from the keyboard the other has it.
                 data-panel-toggle=""
-                onClick={() => {
+                onClick={(event) => {
                   setPanel((current) => ({ ...current, open: true }));
-                  focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
+                  // From the keyboard only, as Hide this panel (side-panel.tsx).
+                  if (event.detail === 0) focusWhenDrawn(() => document.querySelector<HTMLElement>("[data-panel-toggle]"));
                 }}
               >
                 <PanelLeftOpen />
