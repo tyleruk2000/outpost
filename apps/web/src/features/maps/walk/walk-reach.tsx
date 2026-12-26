@@ -124,7 +124,7 @@ export function useWalkArea({
     const key = `${where_}|${shown.minutes}|${shown.pace}`;
     if (fitted.current === key) return;
     fitted.current = key;
-    engine.fitBounds(walkBounds(shown), { clearBottom: clear.current(), maxZoom: 15, keepClear: { bottom: docked.current() } });
+    engine.fitBounds(walkBounds(shown), { clearBottom: clear.current(), maxZoom: 15, dockedBottom: docked.current() });
   }, [engine, shown, where_, at]);
 
   const share = progress.data?.share ?? null;

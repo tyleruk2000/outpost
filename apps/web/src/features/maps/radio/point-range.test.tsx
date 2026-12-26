@@ -257,7 +257,7 @@ describe("an estimated radio range from any point", () => {
       vi.spyOn(screen.getByTestId("foot-block"), "getBoundingClientRect").mockReturnValue(box(360, 154) as DOMRect);
       act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
       await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
-      expect(fitBounds.mock.calls[0]![1]).toMatchObject({ keepClear: { bottom: 514 - 360 + 8 } });
+      expect(fitBounds.mock.calls[0]![1]).toMatchObject({ dockedBottom: 514 - 360 + 8 });
     } finally {
       map.remove();
     }

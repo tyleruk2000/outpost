@@ -817,8 +817,9 @@ export class MapEngine {
   /**
    * `clearBottom` keeps that many more pixels at the foot of the map free, for a card that lies over it;
    * `keepClear` is a measured card's room instead: pixels from each edge of the map that the fit stays inside,
-   * counted from the edge itself (not added to what the camera keeps), for a card whose place is measured. At the foot it
-   * replaces what the camera keeps there; at the top and the right the camera's room is kept as well.
+   * counted from the edge itself (not added to what the camera keeps), for a card whose place is measured.
+   * `dockedBottom` is the measured room of a card in a phone's sheet's place (use-map-padding.ts, `dockedCardRoom`): it
+   * replaces what the camera keeps at the foot, the lowered sheet and the readout, which that card has put away.
    */
   fitBounds(
     bbox: Bbox,
@@ -827,6 +828,7 @@ export class MapEngine {
       animate?: boolean;
       clearBottom?: number;
       keepClear?: { top?: number; right?: number; bottom?: number };
+      dockedBottom?: number;
     } = {},
   ): void {
     this.lastFit = { bbox, options };
@@ -842,10 +844,11 @@ export class MapEngine {
     // The space to keep at the foot gives way before the fit does: at least 72 px of map stay to fit into.
     const asked = Math.max(
       edge > 0 ? this.padding.bottom + edge : 0,
-      // A measured card's room is all there is to keep at the foot, even when it is less than the camera keeps: on a phone
-      // the camera keeps the lowered sheet and the readout, which a card in the sheet's place has put away, and a range
-      // was fitted into the strip above both and the card (outpost-co2e).
-      keep.bottom ?? this.paddingWith(options.clearBottom ?? 0).bottom,
+      // A card in the sheet's place: its room is all there is to keep at the foot, even when it is less than the camera
+      // keeps. Added to the camera's room, a range was fitted into a strip above the sheet and the readout the card had
+      // put away, as well as the card (outpost-co2e).
+      options.dockedBottom ??
+        (keep.bottom !== undefined ? Math.max(this.padding.bottom, keep.bottom) : this.paddingWith(options.clearBottom ?? 0).bottom),
     );
     const bottom = Math.max(0, Math.min(asked, canvas.clientHeight - top - 72));
     const right = Math.max(this.padding.right, Math.min(Math.max(keep.right ?? 0, this.fitRight), canvas.clientWidth - left - 72));

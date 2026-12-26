@@ -176,11 +176,15 @@ describe("a fit", () => {
     // that has come up in the sheet's place, with the credits over it, takes 160 px from the foot.
     const { engine, fitBounds } = fitting(320, 514);
     engine.setPadding({ top: 66, right: 0, bottom: 286, left: 0 }, false, 41, 56);
-    engine.fitBounds(box, { keepClear: { top: 0, bottom: 160 } });
+    engine.fitBounds(box, { keepClear: { top: 0 }, dockedBottom: 160 });
     const { padding } = fitBounds.mock.calls[0]![1] as { padding: { top: number; bottom: number } };
     // The card's room and the same margin as at the top, not the camera's room for the sheet.
     expect(padding.bottom - 160).toBe(padding.top - 66);
     expect(padding.bottom - 160).toBeGreaterThanOrEqual(16);
+    // A card's room measured elsewhere (a repeater's, above it) is still kept with the camera's own.
+    engine.fitBounds(box, { keepClear: { bottom: 160 } });
+    const kept = fitBounds.mock.calls[1]![1] as { padding: { bottom: number } };
+    expect(kept.padding.bottom).toBeGreaterThanOrEqual(286);
   });
 
   it("is made again when the map changes size, until something else moves the map (outpost-dz4h)", () => {

@@ -300,7 +300,8 @@ export function usePointRange({
     engine.fitBounds(rangeFitBounds(shown), {
       clearBottom,
       maxZoom: 13,
-      keepClear: { top: keysFoot(), bottom: dockedCardRoom(card.current) },
+      keepClear: { top: keysFoot() },
+      dockedBottom: dockedCardRoom(card.current),
     });
   }, [engine, shown, at]);
 

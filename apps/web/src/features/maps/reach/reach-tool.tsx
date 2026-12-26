@@ -269,7 +269,7 @@ export function useReach({
   useEffect(() => {
     if (!engine || !shown || fitted.current === shown.madeAt) return;
     fitted.current = shown.madeAt;
-    engine.fitBounds(reachBounds(shown), { clearBottom: clearBottom(), maxZoom: 14, keepClear: { bottom: dockedRoom() } });
+    engine.fitBounds(reachBounds(shown), { clearBottom: clearBottom(), maxZoom: 14, dockedBottom: dockedRoom() });
   }, [engine, shown, clearBottom, dockedRoom]);
 
   const stop = () => {
