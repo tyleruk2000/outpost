@@ -198,6 +198,27 @@ test.describe("Prepare at 320 with the Largest text", () => {
     }
   });
 
+  test("a line of the log puts its time above its words, which keep the width of the row", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/");
+    const { line } = await api(page, "POST", "/api/event-log", { author: "Sam", text: "Layout test: the water main is off at the stopcock." });
+    try {
+      await page.goto("/prepare/log");
+      const words = page.getByText("Layout test: the water main is off at the stopcock.");
+      await expect(words).toBeVisible();
+      const row = words.locator("xpath=ancestor::li[1]");
+      const time = (await row.locator("time").boundingBox())!;
+      const text = (await words.boundingBox())!;
+      const width = (await row.boundingBox())!.width;
+      // Before 26 December 2026 the words had a column about one word wide beside the time and the icon.
+      expect(text.y, "the words start under the time").toBeGreaterThanOrEqual(time.y + time.height - 1);
+      expect(text.width).toBeGreaterThan(width * 0.75);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    } finally {
+      await api(page, "DELETE", `/api/event-log/${line.id}`);
+    }
+  });
+
   test("a household's figure fields show the table's kcal whole, not cut to three figures", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
     await page.goto("/");

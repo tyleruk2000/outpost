@@ -532,6 +532,8 @@ entry below says so where it applies; in short:
   hint.
 - **Offline drill.** Start again clears what was written under What to put right along
   with the answers, so it is not kept with the next drill's result.
+- **The log.** Where a line's words would have only a narrow column beside its time (the
+  smallest phone with the largest text), the time goes above them.
 - **The household book.** A printed book for a household. Each place you would go to has
   a page with the straight line from home drawn on the offline map, on A4 and US Letter;
   where no offline map covers the journey the page says so. A route saved under

@@ -45,14 +45,15 @@ function LineRow({ line, onEdit, onRemove }: { line: EventLogLine; onEdit: () =>
       <span aria-hidden className="size-4 shrink-0" />
     );
   return (
-    // With large text on a small phone the line takes the row and its two buttons go under it.
+    // With large text on a small phone the line takes the row and its two buttons go under it; where even then the
+    // words would have too narrow a column beside the time, they go under the time (owner's review, 26 Dec 2026).
     <li className="flex flex-wrap items-start justify-end gap-x-3 gap-y-1 py-2.5">
-      <div className="flex min-w-[min(100%,14rem)] flex-1 items-start gap-3">
+      <div className="flex min-w-[min(100%,14rem)] flex-1 flex-wrap items-start gap-x-3 gap-y-1">
         <time dateTime={new Date(line.at).toISOString()} className="tabular w-14 shrink-0 pt-px text-small font-medium text-ink">
           {formatTimeOfDay(line.at)}
         </time>
         {icon}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[min(100%,10rem)] flex-1">
           <p className="break-words text-ink">{line.text}</p>
           <p className="text-small text-ink-muted">
             <Joined
