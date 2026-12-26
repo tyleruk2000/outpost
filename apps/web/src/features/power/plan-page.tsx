@@ -11,7 +11,7 @@ import { ErrorState, Notice, Page, PageHeader, Section } from "@/components/page
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/misc";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/lib/pdf/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
@@ -82,6 +82,21 @@ export default function PowerPlanPage() {
         <Skeleton className="h-10 w-72" />
         <Skeleton className="mt-8 h-40 w-full" />
         <Skeleton className="mt-6 h-64 w-full" />
+      </Page>
+    );
+  }
+  if (plan.error instanceof ApiError && plan.error.status === 404) {
+    // A link from a page in Notes, or a tab left open, keeps the address after the plan is deleted.
+    return (
+      <Page>
+        <h1 className="font-title text-title text-ink">This power plan is no longer here</h1>
+        <p className="mt-2 text-ink-muted">
+          It may have been deleted, here or from another device. The plans still kept are listed on{" "}
+          <Link to="/tools/power" className="text-primary underline underline-offset-2">
+            Power and batteries
+          </Link>
+          .
+        </p>
       </Page>
     );
   }

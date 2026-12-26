@@ -197,7 +197,8 @@ describe("the Power and batteries screen", () => {
 
   it("invites the first plan when there is none, and the calculators work without one", async () => {
     show("/tools/power", { plans: [] });
-    expect(await screen.findByText("No power plans yet")).toBeInTheDocument();
+    // Under the section's own heading, a level 2.
+    expect(await screen.findByRole("heading", { level: 3, name: "No power plans yet" })).toBeInTheDocument();
     fireEvent.click(screen.getByText("Battery runtime"));
     fireEvent.click(screen.getByRole("radio", { name: "A load in watts" }));
     // 100 Ah × 12.8 V × 80% ÷ 20 W = 51.2 hours.
@@ -269,9 +270,10 @@ describe("a power plan", () => {
     });
   });
 
-  it("shows an error with a way back when the plan is not there", async () => {
+  it("says a plan that is not there is no longer here, with a way back and no Try again", async () => {
     show("/tools/power/plans/missing");
-    expect(await screen.findByText("Not here.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "This power plan is no longer here" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Power and batteries" })).toHaveAttribute("href", "/tools/power");
   });
 

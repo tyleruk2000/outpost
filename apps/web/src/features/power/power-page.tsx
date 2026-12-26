@@ -184,6 +184,7 @@ export default function PowerPage() {
         ) : worked.length === 0 ? (
           <EmptyState
             title="No power plans yet"
+            level={3}
             action={
               <>
                 {fromFile}
