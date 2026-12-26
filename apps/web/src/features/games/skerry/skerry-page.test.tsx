@@ -85,6 +85,25 @@ describe("Skerry", () => {
     expect(screen.getByText("1 of 12 solved.", { exact: false })).toBeInTheDocument();
   });
 
+  it("offers the next level on a level solved before, after a reload too, and none on a level not solved", async () => {
+    const user = userEvent.setup();
+    const first = show();
+    await user.type(prompt(), "cat welcome.txt{Enter}");
+    first.unmount();
+    // Reloaded on the level just solved: the next one is still offered.
+    const second = show();
+    expect(screen.getByRole("heading", { name: "Level 1 of 12: Arrival" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next level: The key board" })).toBeInTheDocument();
+    second.unmount();
+    // The same when it is chosen again from the list; a level not solved offers none.
+    show();
+    const list = screen.getByRole("list");
+    await user.click(within(list).getByRole("button", { name: /The key board/ }));
+    expect(screen.queryByRole("button", { name: /^Next level/ })).not.toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: /Arrival/ }));
+    expect(screen.getByRole("button", { name: "Next level: The key board" })).toBeInTheDocument();
+  });
+
   it("plays any level from the list", async () => {
     const user = userEvent.setup();
     show();

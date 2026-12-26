@@ -158,6 +158,7 @@ function Skerry({ levels }: { levels: Level[] }) {
     },
   });
 
+  // A level solved now or before (a reload, or chosen again from the list) offers the next one.
   const next = levels[index + 1];
   const allSolved = levels.every((each) => solved.has(each.id));
 
@@ -171,7 +172,7 @@ function Skerry({ levels }: { levels: Level[] }) {
         <h2 className="text-lead text-ink">
           Level {index + 1} of {levels.length}: {level.title}
         </h2>
-        {session.solved &&
+        {(session.solved || solved.has(level.id)) &&
           (next ? (
             <Button variant="primary" onClick={() => goTo(next)}>
               Next level: {next.title}
