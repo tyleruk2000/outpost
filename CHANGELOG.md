@@ -209,8 +209,8 @@ entry below says so where it applies; in short:
   23.7 MB) is small and English-only, runs in WebAssembly and downloads nothing at run
   time. Reference articles cannot be read by meaning at all. On a Raspberry Pi, Settings
   gives the Pi's time to build the index first (about four minutes a thousand passages),
-  not a laptop's. While the index is being built, a search by meaning says how many
-  passages it has read so far, also when it finds nothing.
+  not a laptop's. While the index is being built, or after a build stopped part-way, a
+  search by meaning says how many passages it has read, also when it finds nothing.
 - **Answers from your library.** A model you run yourself (Ollama, llama.cpp's server,
   LM Studio) writes a short answer from passages of your documents, notes and chapters,
   with citations, the passages listed and a warning on medical, first-aid and
