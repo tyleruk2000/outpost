@@ -447,9 +447,7 @@ export function RemovePlaceDialog({
         </p>
       ) : null}
       {own.length > 0 ? (
-        <p className="mt-2 text-small text-ink-muted">
-          Files of your own stay where they are: {namesText(own.map((item) => item.title))}.
-        </p>
+        <p className="mt-2 text-small text-ink-muted">Files of your own stay where they are: {namesText(own.map((item) => item.title))}.</p>
       ) : null}
       {away.length > 0 ? (
         <p className="mt-2 text-small text-warning">
