@@ -193,6 +193,23 @@ describe("Directions at the head of the wide panel", () => {
     await waitFor(() => expect(within(head()).getByRole("button", { name: "To: not chosen. Change" })).toHaveFocus());
   });
 
+  it("after End directions, a row pressed brings back the route kept for the tab and asks for that row's point", async () => {
+    sessionStorage.clear();
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(head()).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(head()).getByRole("button", { name: "End directions" }));
+    // To pressed: the list opens for To, as the guide says, over the route as it was left (kept.ts), not the route alone.
+    await userEvent.click(within(head()).getByRole("button", { name: "To: not chosen. Change" }));
+    expect(screen.getByRole("dialog", { name: "Where to?" })).toBeInTheDocument();
+    expect(within(head()).getByRole("button", { name: "From: Home. Change" })).toBeInTheDocument();
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Chamonix/ }));
+    expect(within(head()).getByRole("button", { name: "To: Chamonix. Change" })).toBeInTheDocument();
+    sessionStorage.clear();
+  });
+
   it("names its two buttons in the head by what they do: Start again, and End directions (outpost-ocam)", async () => {
     serve();
     show();

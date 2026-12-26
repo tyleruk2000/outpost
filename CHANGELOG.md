@@ -297,7 +297,10 @@ entry below says so where it applies; in short:
   Such a file imported again gives back the route's own line: its directions were read
   as a second line of straight strokes from junction to junction, and the distance came
   out about twice as long. The list of saved routes gives each distance in kilometres or
-  miles as chosen, as each route's own page does; it was always in kilometres.
+  miles as chosen, as each route's own page does; it was always in kilometres. On a wide
+  screen, **From** or **To** pressed after **End directions** opens its list over the route
+  as it was left; it brought the route back and opened nothing, so To had to be pressed
+  twice.
 - **Walking and cycling**, built by a separate streets service (Valhalla), with the area
   reachable from a point. A build asked for while another runs waits behind it as a task.
   Where hills and heights are installed a build uses them, so walks and rides prefer

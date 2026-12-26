@@ -45,11 +45,14 @@ export function DirectionsPanel({
   const open = (target: PickerTarget) => {
     opened.current = target.adding ? count : target.index;
     // Not begun yet: as it was kept for the tab (kept.ts), or begun from here or home, as on a phone, and then the point
-    // asked for.
+    // asked for. A row pressed asks for its own point, kept route or not: the rows said "Not chosen" for a route that
+    // came back, and To pressed opened no list.
     if (!active) {
-      const kept = readKept() !== null;
+      const kept = readKept();
       directions.start({ here: hereNow() });
-      if (!kept && target.index === 0) directions.openPicker({ index: 0, adding: false });
+      // Before it is begun there are two rows: To is the kept route's end, after any stops.
+      const index = kept && target.index > 0 ? kept.points.length - 1 : target.index;
+      if (kept || index === 0) directions.openPicker({ index, adding: false });
       return;
     }
     directions.openPicker(target);
