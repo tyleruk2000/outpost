@@ -8,7 +8,8 @@ clock. **Now** follows the device's clock; **Another time** takes a date and tim
 
 ## The Moon
 
-The phase, how much is lit, moonrise and moonset between midday and the next midday, and the
+The phase, how much is lit, moonrise and moonset between the place's own midday and its next
+(on local mean time, whatever clock the times are shown on), and the
 next new, first quarter, full and last quarter moons. Rise and set are for a level horizon:
 hills and buildings make the Moon appear later and vanish sooner.
 

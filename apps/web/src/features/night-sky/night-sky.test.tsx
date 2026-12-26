@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeApi, renderScreen } from "../manage/test-support";
 import { toolScreens } from "../tools/screens";
-import { chartPoint, poleView } from "./model";
+import { chartPoint, poleView, tonightStart } from "./model";
 import NightSkyPage, { instantOf } from "./night-sky-page";
 
 const marker = (over: Record<string, unknown> = {}) => ({
@@ -130,6 +130,18 @@ describe("the screen", () => {
     expect(await screen.findByText(/Sets at 20:17, rises at 09:51 on 12 Jan between midday and midday\./)).toBeInTheDocument();
   });
 
+  it("takes tonight from the place's own midday when the clock is far from it", async () => {
+    // A made-up harbour at 71° W shown on a UTC clock: its midday on 26 December is 16:44 UTC, so the
+    // Moon's setting at 14:27 UTC that morning (09:27 there) is not tonight's; the next day's is.
+    fakeApi({ "GET /api/maps/markers": { markers: [marker({ name: "Harbour", lat: 42.36, lon: -71.06 })] } });
+    renderScreen(<NightSkyPage />, "/tools/night-sky");
+    await userEvent.click(await screen.findByRole("radio", { name: "Another time" }));
+    const date = screen.getByLabelText("Date");
+    await userEvent.clear(date);
+    await userEvent.type(date, "2026-12-26");
+    expect(await screen.findByText(/Rises at 00:40 on 27 Dec, sets at 14:57 on 27 Dec between midday and midday\./)).toBeInTheDocument();
+  });
+
   it("says the rising first when the Moon rises before it sets", async () => {
     // On 24 January 2027 it rises at 19:37 and sets at 09:02 the next morning.
     fakeApi({ "GET /api/maps/markers": { markers: [marker()] } });
@@ -139,5 +151,18 @@ describe("the screen", () => {
     await userEvent.clear(date);
     await userEvent.type(date, "2027-01-24");
     expect(await screen.findByText(/Rises at 19:37, sets at 09:02 on 25 Jan between midday and midday\./)).toBeInTheDocument();
+  });
+});
+
+describe("tonight", () => {
+  it("runs from the place's own midday, not the chosen clock's", () => {
+    // 22:00 UTC on 26 December: at longitude 71° W that is late afternoon, and its midday was at 16:44 UTC.
+    expect(tonightStart(Date.UTC(2026, 11, 26, 22), -71.06)).toBe(Date.UTC(2026, 11, 26, 16, 44, 14, 400));
+    // 10:00 UTC is before that place's midday, so tonight began at the midday before.
+    expect(tonightStart(Date.UTC(2026, 11, 26, 10), -71.06)).toBe(Date.UTC(2026, 11, 25, 16, 44, 14, 400));
+    // At Greenwich it is midday UTC.
+    expect(tonightStart(Date.UTC(2026, 11, 26, 13), 0)).toBe(Date.UTC(2026, 11, 26, 12));
+    // East of Greenwich midday comes first: at 120° E it is 04:00 UTC.
+    expect(tonightStart(Date.UTC(2026, 11, 26, 3), 120)).toBe(Date.UTC(2026, 11, 25, 4));
   });
 });

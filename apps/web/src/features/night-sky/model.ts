@@ -9,6 +9,20 @@ import { CONSTELLATION_FIGURES, type PoleFinding, poleFinding, type SkyObject, s
 
 const DEG = Math.PI / 180;
 
+const HOUR_MS = 3_600_000;
+
+/**
+ * Where "tonight" starts for a place: its own last midday, on local mean time (12:00 less four
+ * minutes for each degree east), whatever clock the times are then shown on. A place far from the
+ * chosen clock still gets its own night, not the clock's.
+ */
+export function tonightStart(ms: number, longitude: number): number {
+  const ahead = longitude * 4 * 60_000;
+  const local = ms + ahead;
+  const midday = Math.floor(local / (24 * HOUR_MS)) * 24 * HOUR_MS + 12 * HOUR_MS;
+  return (local < midday ? midday - 24 * HOUR_MS : midday) - ahead;
+}
+
 /**
  * A point on the round chart, radius 1: the zenith at the centre, the horizon at the rim,
  * north at the top. Held overhead and looked up at, east is then on the left and west on

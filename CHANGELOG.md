@@ -492,7 +492,9 @@ entry below says so where it applies; in short:
   geostationary satellite in the list of passes is **Up all the time**; it read as a pass
   from now to now ("10:05 UTC to 10:05 UTC"). The Moon's rising and setting are given in
   the order they happen: on the days it set before it rose again, the rising was put
-  first, as if it set after it.
+  first, as if it set after it. The Moon's "tonight" runs from the place's own
+  midday to its next, whatever clock its times are shown on: for a place far from that
+  clock it ran from the clock's midday, which there could be early morning.
 
 **Prepare**
 

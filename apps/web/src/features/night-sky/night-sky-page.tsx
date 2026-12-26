@@ -16,7 +16,7 @@ import { HowWorkedOut } from "@/lib/tool-kit";
 import { useMinuteClock } from "../solar-clock/now-tab";
 import { NoPlaceYet, usePlaceAndZone } from "../solar-clock/place";
 import { clockAt, offsetAt, reading, type ZoneChoice } from "../solar-clock/zone";
-import { chartModel, constellationsUp, poleView, upNow } from "./model";
+import { chartModel, constellationsUp, poleView, tonightStart, upNow } from "./model";
 import { PoleFindingPlate, SkyChartPlate } from "./plates";
 import { ALMANAC_ACCURACY, SKY_SOURCES as S } from "./sources";
 
@@ -97,10 +97,8 @@ function Sky({
   const pole = useMemo(() => poleView(at, place.lat, place.lon), [at, place.lat, place.lon]);
   const moon = useMemo(() => moonState(at), [at]);
   const { date: day } = reading(zone, at);
-  // "Tonight": from midday on the chosen clock's day (the day before, in the small hours) to the next midday.
-  const local = reading(zone, at);
-  const noon = instantOf(local.date, "12:00", zone) ?? at;
-  const start = local.minutes < 12 * 60 ? noon - 24 * HOUR : noon;
+  // "Tonight": from the place's own last midday to its next, whatever clock the times are shown on.
+  const start = tonightStart(at, place.lon);
   const riseSet = useMemo(() => moonRiseSet(start, start + 24 * HOUR, place.lat, place.lon), [start, place.lat, place.lon]);
   const phases = useMemo(() => nextPhases(at).slice(0, 4), [at]);
   const when = `${clockAt(at, zone, style)} on ${formatIsoDay(day)}`;
