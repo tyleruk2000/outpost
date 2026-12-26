@@ -106,6 +106,9 @@ entry below says so where it applies; in short:
   headings, and only its first 4 million characters are kept.
 - **OCR for scanned PDFs and images**, optional and off by default: Tesseract in
   WebAssembly as a resumable task, English built in, other languages from a data file.
+  Its offer above a page or picture takes at most half the room and scrolls beyond that:
+  on a small phone with the largest text it left the picture no height and its viewing
+  controls under the bar of screens.
 - **Save a web page.** One page is fetched and its article kept as a searchable document
   with its address and date, previewed first. Nothing is crawled or fetched again, and
   pages drawn by script are refused.

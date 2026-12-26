@@ -202,7 +202,10 @@ export function ScanStrip({
   if (stage === "none" || (!offering && stage !== "reading" && !ocr.hasOcrText)) return null;
   if (stage === "offer" && hidden) return null;
 
-  const band = "shrink-0 border-b border-border bg-page px-4 py-2.5 md:px-5";
+  // At most half the reading area, scrolling inside beyond that: on a small phone with large text its words and buttons
+  // would otherwise take all of it, leaving the page or picture no height and pushing the viewing controls under the
+  // bar of screens at the foot.
+  const band = "max-h-[50%] shrink-0 overflow-y-auto border-b border-border bg-page px-4 py-2.5 md:px-5";
 
   if (stage === "reading") {
     return (

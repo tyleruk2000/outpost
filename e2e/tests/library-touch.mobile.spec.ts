@@ -80,3 +80,33 @@ test.describe("a tablet on its side, touched", () => {
     await api(page, "DELETE", `/api/notes/${made.id}`);
   });
 });
+
+test.describe("a picture on a small phone with the text at its largest", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+  });
+
+  test("leaves room for the picture and its viewing controls under the offer to read its text", async ({ page }) => {
+    // Eight by eight pixels with no writing: Outpost offers to read text from it, in a band above the picture.
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC",
+      "base64",
+    );
+    const upload = await page.request.post("/api/documents", {
+      headers: { "X-Outpost-Request": "1" },
+      multipart: { file: { name: "Small sketch.png", mimeType: "image/png", buffer: png } },
+    });
+    const id = (await upload.json()).results[0].document.id as string;
+    await page.goto(`/library/documents/${id}`);
+    await expect(page.getByRole("button", { name: "Read text from this image" })).toBeVisible();
+    const nav = (await page.getByRole("navigation", { name: "Main" }).last().boundingBox())!;
+    const zoomIn = (await page.getByRole("toolbar", { name: "Viewing controls" }).getByRole("button", { name: "Zoom in" }).boundingBox())!;
+    // Above the bar of screens at the foot, not under it.
+    expect(zoomIn.y + zoomIn.height).toBeLessThanOrEqual(nav.y + 1);
+    const picture = (await page.getByRole("region", { name: "Small sketch" }).boundingBox())!;
+    // What is left between the band (which scrolls beyond half the room) and the bar; before, nothing at all.
+    expect(picture.height).toBeGreaterThan(40);
+    await api(page, "DELETE", `/api/documents/${id}`);
+  });
+});
