@@ -179,3 +179,27 @@ describe("a radio channel step", () => {
     expect(screen.queryByText(/No radio plan is kept/)).toBeNull();
   });
 });
+
+describe("writing the plan", () => {
+  it("offers “Phones down” for the first situation, selected the first time it takes the focus, so typing replaces it", async () => {
+    show({ ...answer([]), plan: { ...emptyCommsPlan(), updatedAt: 5, situations: [] } }, []);
+    await userEvent.click(await screen.findByRole("button", { name: "Add a situation" }));
+    const name = await screen.findByLabelText("Situation");
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveValue("Phones down");
+    await userEvent.keyboard("Power cut");
+    expect(name).toHaveValue("Power cut");
+    // Only the untouched suggestion is selected: coming back to it later puts the caret where it is clicked, as anywhere.
+    await userEvent.tab();
+    await userEvent.click(name);
+    await userEvent.keyboard("s");
+    expect(name).toHaveValue("Power cuts");
+  });
+
+  it("names a step's own time apart from the plan-wide one", async () => {
+    show(answer([step({ means: "phone", level: "primary" })]), []);
+    expect(await screen.findByRole("textbox", { name: /^When, for this step/ })).toHaveValue("On the hour");
+    expect(screen.getAllByRole("textbox", { name: /^When/ })).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: /^When ?\(optional\)$/ })).toBeInTheDocument();
+  });
+});

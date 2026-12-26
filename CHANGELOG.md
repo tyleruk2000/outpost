@@ -520,7 +520,10 @@ entry below says so where it applies; in short:
   Canada's Get Prepared, whose terms allow non-commercial copies only. A new plan reads
   "Not opened before" rather than "Last opened never before".
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
-  screen and on paper; it replaces none of the household's own words.
+  screen and on paper; it replaces none of the household's own words. The first
+  situation's suggested name, "Phones down", is selected when it first takes the focus,
+  so typing replaces it. A step's own time is "When, for this step", apart from the
+  plan-wide "When".
 - **Medical sheets.** An allergy, medicine or condition just added takes the focus, and
   one left empty is named in plain words ("Allergy 1: say what the allergy is to") before
   anything is sent.

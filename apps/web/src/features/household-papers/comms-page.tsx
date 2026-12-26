@@ -22,7 +22,7 @@ import {
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert, Plus, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
@@ -226,7 +226,7 @@ function StepEditor({
           )}
         </Field>
         {step ? (
-          <Field label="When" optional className="min-w-[min(100%,10rem)] flex-1">
+          <Field label="When, for this step" optional className="min-w-[min(100%,10rem)] flex-1">
             {(ids) => (
               <Input
                 {...ids}
@@ -370,6 +370,9 @@ function StepEditor({
   );
 }
 
+/** The name the first situation starts with. */
+const FIRST_SITUATION = "Phones down";
+
 function SituationEditor({
   situation,
   resolved,
@@ -378,6 +381,7 @@ function SituationEditor({
   onChange,
   onMove,
   onRemove,
+  takeSuggestion,
 }: {
   situation: CommsSituation;
   resolved: CommsResolved;
@@ -386,6 +390,8 @@ function SituationEditor({
   onChange(next: CommsSituation): void;
   onMove(by: -1 | 1): void;
   onRemove(): void;
+  /** Whether the name still holds the suggestion it was added with and has not yet had the focus: asked once. */
+  takeSuggestion(): boolean;
 }) {
   const [picking, setPicking] = useState(false);
   const setStep = (level: PaceLevel, step: PaceStep | null) =>
@@ -399,7 +405,11 @@ function SituationEditor({
               {...ids}
               value={situation.name}
               maxLength={120}
-              placeholder="Phones down"
+              placeholder={FIRST_SITUATION}
+              // The suggestion is selected the first time the name takes the focus, so typing replaces it (owner's review, 26 Dec 2026).
+              onFocus={(event) => {
+                if (takeSuggestion() && event.currentTarget.value === FIRST_SITUATION) event.currentTarget.select();
+              }}
               onChange={(event) => onChange({ ...situation, name: event.target.value })}
             />
           )}
@@ -478,6 +488,8 @@ export default function CommsPage() {
   const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Situations added with the suggested name whose name has not yet had the focus.
+  const suggested = useRef(new Set<string>());
   const checkIn = hasCheckIn();
   const data = comms.data;
 
@@ -622,6 +634,7 @@ export default function CommsPage() {
                   onChange={(next) => change({ situations: replaceAt(draft.situations, index, next) })}
                   onMove={(by) => change({ situations: move(draft.situations, index, by) })}
                   onRemove={() => change({ situations: removeAt(draft.situations, index) })}
+                  takeSuggestion={() => suggested.current.delete(situation.id)}
                 />
               ))}
             </ul>
@@ -629,12 +642,14 @@ export default function CommsPage() {
               className="mt-4"
               onClick={(event) => {
                 const list = event.currentTarget.previousElementSibling;
+                const id = localId();
                 change({
                   situations: [
                     ...draft.situations,
-                    { id: localId(), name: draft.situations.length === 0 ? "Phones down" : "", steps: [], checkIn: "", contactIds: [] },
+                    { id, name: draft.situations.length === 0 ? FIRST_SITUATION : "", steps: [], checkIn: "", contactIds: [] },
                   ],
                 });
+                if (draft.situations.length === 0) suggested.current.add(id);
                 // The new situation's name takes the focus, which brings it into view (owner's review, 24 Nov 2026).
                 requestAnimationFrame(() => list?.lastElementChild?.querySelector<HTMLElement>("input")?.focus());
               }}
