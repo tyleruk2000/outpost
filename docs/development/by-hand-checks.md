@@ -340,22 +340,19 @@ Thirty-nine questions were left by these units. The owner answered ten on 26 Dec
 left the rest to judgement; what was decided is in the changelog. These are still open:
 some were found not to be what they seemed, and some came up while the decisions were made.
 
-- [ ] **Weather**: Update now fetches GDACS and the USGS in every country, and MeteoAlarm in
-  the UK, not only in a UK plan; it is no longer greyed out before a place is chosen. Keep
-  it worldwide, or the UK only?
-- [ ] **Supplies**: the Change dialog asks before throwing away what was typed, as Add now
-  does (they are one dialog). Keep it asking?
-- [ ] **Printed pages**: the plan's "Which band for each pair" is in a new plain box (grey
-  border, no mark), a fourth kind beside the red, blue and amber ones. Keep the new kind?
-- [ ] **PDF file names**: a radio plan's now has its date before its name. Eight others can
-  still lose the date behind a long name (HF prediction, comparison and coverage, power
-  plan, medical sheet, satellite pass, Sun times, learning progress). Fix them the same way?
-- [ ] **The Moon's "tonight"** now runs from the place's own midday. The sentence still says
-  "between midday and midday" beside times on another clock. Say whose midday?
-- [ ] **Recipe scaling** at exactly 1 writes a pack as "1 × 400 g tin". Leave the line as
-  typed there instead?
-- [ ] **Power plan**: a figure of 0 (0 V, say) is dropped without a word; an emptied field
-  now says the last figure is kept. Say the same for 0?
+- [ ] **Check-in**: the roll call lists this household's people, everyone in an emergency
+  plan and whoever has checked in. Someone in another household who is in no plan and has
+  not checked in is not listed. Should it list every household's people?
+- [ ] **HF coverage PDF**: the hour ("at 12:00 UTC") still comes after the transmitter's
+  name in the file name, so a very long name can cut it off and two maps at different hours
+  get one name. Move the hour forward too?
+- [ ] **Recipe scaling** below 1 writes a pack in the plural ("0.5 × 400 g tins"). Singular
+  there?
+
+Kept, by judgement, after the second round: Weather's Update now fetches the worldwide feeds
+in every country; the Supplies Change dialog asks as Add does; the plain print box stays as
+a fourth kind. Learning progress keeps its file name: a learner's name is cut to 40
+characters, so the date cannot be lost.
 
 Left as they were, by judgement, unless the owner says otherwise: the contact editor's Cancel
 and Save bar at the largest text; the NHS credit's "as at 211126" (their terms ask for it);
