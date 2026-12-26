@@ -7,10 +7,27 @@ import CleanupView from "./cleanup-view";
 import ItemsView from "./items-view";
 import { JobAccount } from "./job-account";
 import LeftoversView from "./leftovers-view";
+import ManagePage from "./manage-page";
 import SpaceView from "./space-view";
 import { fakeApi, item, job, leftover, plan, renderScreen, sampleItems, status, usage } from "./test-support";
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("the page", () => {
+  it("says offline maps can also be updated where they were downloaded", async () => {
+    fakeApi({ "GET /api/manage/usage": usage(), "GET /api/manage/cleanup": status() });
+    renderScreen(
+      <TooltipProvider>
+        <ManagePage />
+      </TooltipProvider>,
+    );
+    expect(
+      await screen.findByText((_, element) =>
+        Boolean(element?.tagName === "P" && element.textContent?.includes("can also be updated where they were downloaded: Offline maps.")),
+      ),
+    ).toBeInTheDocument();
+  });
+});
 
 describe("everything installed", () => {
   it("adds up the selection as things are ticked, and keeps it while the list is narrowed", async () => {

@@ -647,6 +647,7 @@ entry below says so where it applies; in short:
   **Storage → Manage and clean up** shows space by kind and location. "Erase everything"
   needs a typed phrase and offers a backup first. A supply or plan it could not remove stays
   findable (it was lost from search until Outpost restarted), and the vectors held in memory for search by meaning go with it.
+  It says offline maps can also be updated "where they were downloaded", not "where it was".
 - **The database in plain words**: its size and what is in it, a quick or full check, and
   **Reclaim unused space**.
 - **Backups.** One file holding the database, attachments and extracted text. A restore

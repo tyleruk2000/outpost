@@ -43,7 +43,7 @@ export default function ManagePage() {
         description="Everything Outpost is storing, in one place. See what takes the space, remove or move what is installed, and clear what is left over. Nothing here is removed until you choose it and confirm."
       />
       <p className="-mt-2 mb-4 text-small text-ink-muted">
-        Offline maps (maps, routes, nearby places and source files) are listed here with the rest, and can also be updated where it was
+        Offline maps (maps, routes, nearby places and source files) are listed here with the rest, and can also be updated where they were
         downloaded:{" "}
         <Link to="/maps/data" className="text-primary underline underline-offset-2">
           Offline maps
