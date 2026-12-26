@@ -321,3 +321,34 @@ test.describe("Large text on a wide screen and the smallest phone", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   });
 });
+
+test.describe("A medical sheet's fields on a wide screen", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+  test("a button and the fields beside a field with a hint sit level with its input, not with the foot of the hint", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/prepare/medical");
+    const other = page.getByRole("textbox", { name: "Someone else" });
+    await expect(other).toBeVisible();
+    const make = page.getByRole("button", { name: "Make a sheet", exact: true });
+    const top = async (locator: typeof other) => (await locator.boundingBox())!.y;
+    const bottom = async (locator: typeof other) => {
+      const box = (await locator.boundingBox())!;
+      return box.y + box.height;
+    };
+    expect(Math.abs((await bottom(make)) - (await bottom(other)))).toBeLessThanOrEqual(1);
+
+    const { sheet } = await api(page, "POST", "/api/medical-sheets", { name: "Alignment test", record: {} });
+    try {
+      await page.goto(`/prepare/medical/${sheet.id}`);
+      const name = page.getByRole("textbox", { name: "Name", exact: true });
+      await expect(name).toBeVisible();
+      const blood = page.getByRole("combobox", { name: /^Blood group/ });
+      const born = page.getByRole("textbox", { name: /^Born/ });
+      expect(Math.abs((await top(name)) - (await top(blood)))).toBeLessThanOrEqual(1);
+      expect(Math.abs((await top(born)) - (await top(blood)))).toBeLessThanOrEqual(1);
+    } finally {
+      await api(page, "DELETE", `/api/medical-sheets/${sheet.id}`);
+    }
+    expect(errors).toEqual([]);
+  });
+});

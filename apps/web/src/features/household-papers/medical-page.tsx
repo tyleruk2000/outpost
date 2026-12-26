@@ -180,18 +180,22 @@ export default function MedicalPage() {
                 className="min-w-[min(100%,14rem)] flex-1"
               >
                 {(ids) => (
-                  <Input
-                    {...ids}
-                    value={other}
-                    maxLength={120}
-                    onChange={(event) => setOther(event.target.value)}
-                    placeholder="Their name"
-                  />
+                  // The button is beside the name, level with it, and the hint under both.
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      {...ids}
+                      value={other}
+                      maxLength={120}
+                      onChange={(event) => setOther(event.target.value)}
+                      placeholder="Their name"
+                      className="min-w-[10rem] flex-1"
+                    />
+                    <Button type="submit" disabled={!other.trim() || household.moved !== null} loading={save.isPending}>
+                      Make a sheet
+                    </Button>
+                  </div>
                 )}
               </Field>
-              <Button type="submit" disabled={!other.trim() || household.moved !== null} loading={save.isPending}>
-                Make a sheet
-              </Button>
               {household.notice}
             </form>
           </Section>

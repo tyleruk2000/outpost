@@ -527,7 +527,9 @@ entry below says so where it applies; in short:
   plan-wide "When".
 - **Medical sheets.** An allergy, medicine or condition just added takes the focus, and
   one left empty is named in plain words ("Allergy 1: say what the allergy is to") before
-  anything is sent.
+  anything is sent. **Make a sheet** beside **Someone else**, and the name and birth date
+  beside the blood group, sit level with the field beside them, not with the foot of its
+  hint.
 - **Offline drill.** Start again clears what was written under What to put right along
   with the answers, so it is not kept with the next drill's result.
 - **The household book.** A printed book for a household. Each place you would go to has

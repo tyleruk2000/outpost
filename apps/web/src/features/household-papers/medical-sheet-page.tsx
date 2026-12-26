@@ -256,7 +256,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
             </Field>
           </div>
         ) : null}
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid items-start gap-4 sm:grid-cols-3">
           <Field label="Name">
             {(ids) => (
               <Input
