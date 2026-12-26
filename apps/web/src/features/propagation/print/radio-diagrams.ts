@@ -327,8 +327,9 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
     body += `<path d="${piece}" fill="none" stroke="#ffffff" stroke-width="3"/><path d="${piece}" fill="none" stroke="${C.act}" stroke-width="1.5"/>`;
   }
   // Each name beside its place where it clears the other names and places: stations a few kilometres apart are one
-  // point on the world, and their names were written one over another. A name with no clear place is left out; the
-  // paper's table of stations has every one.
+  // point on the world, and their names were written one over another. The two ends of the path are always named, where
+  // they always were if nowhere is clear; a further station's name with no clear place is left out, and the paper's
+  // table of stations has every one.
   const font = 7;
   const measured = font * 1.1; // bold letters are about a tenth wider than textWidth's plain ones
   const taken: Box[] = places.map((place) => ({ x: px(place.lon) - 3, y: py(place.lat) - 3, width: 6, height: 6 }));
@@ -345,7 +346,8 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
     ];
     const placed =
       firstFree([first], place.name, measured, taken, { width, height }) ??
-      placeLabel([cx, cy], place.name, measured, taken, { width, height }, 3);
+      placeLabel([cx, cy], place.name, measured, taken, { width, height }, 3) ??
+      (index < 2 ? { at: [first[0], first[1]], anchor: first[2] } : null);
     if (placed) body += svgText(placed.at[0], placed.at[1] + font * 0.35, place.name, { size: font, bold: true, anchor: placed.anchor });
   });
   body += "</g>";

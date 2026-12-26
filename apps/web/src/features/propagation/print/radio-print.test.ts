@@ -105,6 +105,23 @@ describe("the drawings of how HF travels", () => {
     for (const [index, a] of boxes.entries())
       for (const b of boxes.slice(index + 1)) expect(overlaps(a.box, b.box), `${a.text} over ${b.text}`).toBe(false);
   });
+
+  it("always names the two ends of the path, even where no clear place is left for a name", () => {
+    // Two stations at one point in the plate's top right corner: the first name goes below and to the left, and the
+    // second has nowhere clear. It is written where it always was rather than left out.
+    const sketch = greyLineSketch(
+      500,
+      Date.UTC(2026, 10, 16, 8),
+      [
+        { name: "Far north station", lat: 79.9, lon: 179.9 },
+        { name: "Its neighbour", lat: 79.9, lon: 179.8 },
+        { name: "A third close by", lat: 79.8, lon: 179.85 },
+      ],
+      null,
+    );
+    expect(words(sketch.svg)).toContain("Far north station");
+    expect(words(sketch.svg)).toContain("Its neighbour");
+  });
 });
 
 describe("the usable frequencies chart", () => {
