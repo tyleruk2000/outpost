@@ -47,6 +47,22 @@ describe("Rations", () => {
     expect(within(lasts).getByText("2,250 kcal")).toBeTruthy();
   });
 
+  it("never says food lasts longer than it does: days are rounded down, as the last day is", async () => {
+    show();
+    const lasts = section("How long food lasts");
+    // 60,000 kcal at 3,375 kcal a day is 17.8 days, and at 2,250 kcal 26.7: the 17th and the 26th days are the last full ones.
+    const today = new Date();
+    const on = (days: number) =>
+      new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(
+        new Date(today.getFullYear(), today.getMonth(), today.getDate() + days - 1),
+      );
+    const row = (kcal: string) => within(lasts).getByText(kcal).closest("tr")!;
+    expect(within(row("3,375 kcal")).getByText("17 days")).toBeTruthy();
+    expect(within(row("3,375 kcal")).getByText(on(17))).toBeTruthy();
+    expect(within(row("2,250 kcal")).getByText("26 days")).toBeTruthy();
+    expect(within(row("2,250 kcal")).getByText(on(26))).toBeTruthy();
+  });
+
   it("keeps a child on full at every level", async () => {
     localStorage.setItem(
       "outpost.tools.rations.people",

@@ -541,7 +541,8 @@ entry below says so where it applies; in short:
   2099 is said to be outside the years worked out, on the field; it showed the server's
   check ("expected number to be <=4102444800000") with Try again.
 - **Calculators** for water, outdoors, radio, building and cooking, each with units, a
-  sentence answer, its formula and dated source.
+  sentence answer, its formula and dated source. Rations' days food lasts are rounded
+  down, as the day it runs out is: 17.8 days said "18 days, to" the 17th.
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the
   computer's private networks, with one ping and two ports per address and no port
   scanning.

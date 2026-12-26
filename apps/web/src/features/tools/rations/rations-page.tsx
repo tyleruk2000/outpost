@@ -80,7 +80,15 @@ const kg = (grams: number) =>
   grams >= 1000
     ? `${formatFigure(grams / 1000, { significant: 3, decimals: 1 })} kg`
     : `${formatFigure(grams, { significant: 2, decimals: 0 })} g`;
-const days = (value: number) => `${formatFigure(value, { significant: 2, decimals: 1 })} ${value === 1 ? "day" : "days"}`;
+/**
+ * How many days food lasts, to two figures and rounded down, as the day it runs out is: 17.8 days is "17 days", to the
+ * 17th. Rounded to the nearest it said "18 days, to" the 17th, a day more than the food gives.
+ */
+const days = (value: number) => {
+  const step = value > 0 ? Math.max(0.1, 10 ** (Math.floor(Math.log10(value)) - 1)) : 1;
+  const shown = Math.floor(value / step + 1e-9) * step;
+  return `${formatFigure(shown, { decimals: 1 })} ${shown === 1 ? "day" : "days"}`;
+};
 const dayWords = (iso: string) => formatDate(Date.parse(`${iso}T12:00:00Z`));
 
 export const WHO_NOT_REDUCED =
