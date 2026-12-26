@@ -63,6 +63,17 @@ describe("Rations", () => {
     expect(within(row("2,250 kcal")).getByText(on(26))).toBeTruthy();
   });
 
+  it("gives whole days beyond ten, so that a long store's figure and its date agree", async () => {
+    show();
+    const lasts = section("How long food lasts");
+    const energy = within(lasts).getByRole("textbox", { name: "Energy in the food you have" });
+    await userEvent.clear(energy);
+    // 707,850 kcal at 4,500 kcal a day is 157.3 days.
+    await userEvent.type(energy, "707850");
+    expect((await within(lasts).findAllByText("157 days")).length).toBeGreaterThan(0);
+    expect(within(lasts).queryByText("150 days")).toBeNull();
+  });
+
   it("keeps a child on full at every level", async () => {
     localStorage.setItem(
       "outpost.tools.rations.people",
