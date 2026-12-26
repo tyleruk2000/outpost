@@ -20,8 +20,12 @@ export interface DrillProgress {
 const KEY = "outpost.readiness.drill";
 const listeners = new Set<() => void>();
 let memory: string | null = null;
+// Set while the browser's storage refuses the drill (full, or turned off): what was last written is then the copy in
+// memory, not an older one still kept in storage.
+let refused = false;
 
 function read(): string | null {
+  if (refused) return memory;
   try {
     return localStorage.getItem(KEY) ?? memory;
   } catch {
@@ -52,8 +56,10 @@ export function setDrillProgress(next: DrillProgress | null): void {
   try {
     if (raw) localStorage.setItem(KEY, raw);
     else localStorage.removeItem(KEY);
+    refused = false;
   } catch {
     // Storage refused: kept for this visit only.
+    refused = true;
   }
   for (const listener of listeners) listener();
 }

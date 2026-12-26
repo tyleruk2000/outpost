@@ -153,6 +153,21 @@ describe("the drill on this device", () => {
     expect(drillProgress()?.startedAt).toBe(NOW);
   });
 
+  it("reads back what was last written when the browser's storage refuses it, not an older copy kept there", () => {
+    setDrillProgress({ startedAt: NOW, answers: { map: "worked" }, notes: "" });
+    const refuse = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Full", "QuotaExceededError");
+    });
+    try {
+      setDrillProgress({ startedAt: NOW, answers: { map: "worked" }, notes: "The map" });
+      expect(drillProgress()?.notes).toBe("The map");
+    } finally {
+      refuse.mockRestore();
+    }
+    setDrillProgress({ startedAt: NOW, answers: {}, notes: "" });
+    expect(drillProgress()?.notes).toBe("");
+  });
+
   it("says what this device keeps, and that a plain http page keeps nothing", () => {
     expect(thisDeviceLine(false, undefined).state).toBe("missing");
     expect(thisDeviceLine(true, [{ kind: "area" }, { kind: "plan" }, { kind: "plan" }]).summary).toBe("1 map area, 2 plans.");
