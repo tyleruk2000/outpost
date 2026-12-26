@@ -52,7 +52,7 @@ const station = z.object({
     .default("")
     .transform(normaliseCallsign)
     .refine((value) => value === "" || (value.length <= PLAN_CALLSIGN_MAX && isCallsign(value)), {
-      message: `A call sign is letters, figures and strokes (G4XYZ/P), at most ${PLAN_CALLSIGN_MAX}.`,
+      message: `A callsign is letters, figures and strokes (G4XYZ/P), at most ${PLAN_CALLSIGN_MAX}.`,
     }),
 });
 

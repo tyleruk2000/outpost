@@ -385,7 +385,7 @@ describe("a station's call sign", () => {
       stations: [station("home", "Home base", 51.5, -0.13, { callsign: "not a call sign!" })],
     });
     expect(refused.status).toBe(400);
-    expect(JSON.stringify(refused.body.error)).toContain("A call sign is letters, figures and");
+    expect(JSON.stringify(refused.body.error)).toContain("A callsign is letters, figures and");
     // The one rule for a callsign (`isCallsign`): spaces are taken out, as Settings does; a
     // tactical call with no figure will do; a stroke stands only between two parts.
     const saveWith = (callsign: string) =>

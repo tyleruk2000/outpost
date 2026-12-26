@@ -471,10 +471,10 @@ describe("a plan", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Add station" }));
     expect(within(dialog).getByRole("alert").textContent).toContain("Give the station a name");
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Gran's house" } });
-    fireEvent.change(within(dialog).getByLabelText("Call sign"), { target: { value: "not one!" } });
+    fireEvent.change(within(dialog).getByLabelText("Callsign"), { target: { value: "not one!" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add station" }));
-    expect(within(dialog).getByRole("alert").textContent).toContain("A call sign is letters, figures and strokes");
-    fireEvent.change(within(dialog).getByLabelText("Call sign"), { target: { value: " g4xyz/p " } });
+    expect(within(dialog).getByRole("alert").textContent).toContain("A callsign is letters, figures and strokes");
+    fireEvent.change(within(dialog).getByLabelText("Callsign"), { target: { value: " g4xyz/p " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add station" }));
     expect(within(dialog).getByRole("alert").textContent).toContain("Say where the station is");
     fireEvent.change(within(dialog).getByLabelText("Where it is"), { target: { value: "IO92BL" } });

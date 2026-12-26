@@ -1,6 +1,6 @@
 /**
- * Switzerland: the two kinds of amateur certificate (CEPT, call signs HB9, and NOVICE,
- * call signs HB3) and the licence-free services, as the Federal Office of Communications
+ * Switzerland: the two kinds of amateur certificate (CEPT, callsigns HB9, and NOVICE,
+ * callsigns HB3) and the licence-free services, as the Federal Office of Communications
  * (OFCOM, BAKOM in German) and the Federal Council give them.
  *
  * The certificates and what they allow are in Articles 44 to 47 and 51 of the Verordnung
@@ -81,12 +81,12 @@ export const RULES_CH: CountryRadioRules = {
   regulator: "Federal Office of Communications (OFCOM)",
   regulatorUrl: OFCOM_AMATEUR.url,
   summary:
-    "OFCOM sets the exams and assigns call signs; no individual licence is issued, but a certificate and a call sign are needed. There are two kinds: the full certificate (CEPT, HB9 call signs) and the entry certificate (Einsteigerausweis, NOVICE, HB3 call signs).",
+    "OFCOM sets the exams and assigns callsigns; no individual licence is issued, but a certificate and a callsign are needed. There are two kinds: the full certificate (CEPT, HB9 callsigns) and the entry certificate (Einsteigerausweis, NOVICE, HB3 callsigns).",
   classes: [
     {
       id: "ch-cept",
       name: "Fähigkeitszeugnis für den Amateurfunk (CEPT, HB9)",
-      how: "Pass OFCOM's CEPT exam, then apply for a call sign; the radiotelegraphist's and radiotelephonist's certificates for amateur radio give the same rights. A call sign needs residence in Switzerland for at least three months.",
+      how: "Pass OFCOM's CEPT exam, then apply for a callsign; the radiotelegraphist's and radiotelephonist's certificates for amateur radio give the same rights. A callsign needs residence in Switzerland for at least three months.",
       privileges: [
         { band: "2200 m", fromKhz: 135.7, toKhz: 137.8, power: "1 W ERP", note: `secondary; ${NO_SAT}` },
         { band: "630 m", fromKhz: 472, toKhz: 479, power: "5 W EIRP", note: `secondary; ${NO_SAT}` },
@@ -153,15 +153,15 @@ export const RULES_CH: CountryRadioRules = {
         "Holders may use all amateur bands for Morse telegraphy, telephony, facsimile and television, and may build and modify their own equipment without OFCOM's consent. Digital modes are allowed where the transmission method is publicly available.",
         "Unattended stations may be put into operation only by amateur radio clubs, and unattended and remote-controlled stations must be notified to OFCOM before use.",
         "Holders must keep documentation of their station (transmitters and receivers, bands, modes, power, antennas, and circuit diagrams of home-built equipment) and show it to OFCOM on request.",
-        'Operating in Liechtenstein, put "HBØ/" before the call sign.',
-        "OFCOM applies CEPT T/R 61-01: HB9 holders may operate for up to three months in other countries that apply it, carrying the call sign assignment and the certificate.",
+        'Operating in Liechtenstein, put "HBØ/" before the callsign.',
+        "OFCOM applies CEPT T/R 61-01: HB9 holders may operate for up to three months in other countries that apply it, carrying the callsign assignment and the certificate.",
       ],
       sources: [VNF, VVNF, OFCOM_MERKBLATT, OFCOM_AMATEUR],
     },
     {
       id: "ch-novice",
       name: "Einsteigerausweis für Funkamateurinnen und Funkamateure (NOVICE, HB3)",
-      how: "Pass OFCOM's NOVICE exam, then apply for a call sign. A call sign needs residence in Switzerland for at least three months.",
+      how: "Pass OFCOM's NOVICE exam, then apply for a callsign. A callsign needs residence in Switzerland for at least three months.",
       privileges: [
         { band: "160 m", fromKhz: 1810, toKhz: 1850, power: "100 W PEP", note: `primary; ${NO_SAT}` },
         { band: "160 m", fromKhz: 1850, toKhz: 2000, power: "100 W PEP", note: `secondary; ${NO_SAT}` },
@@ -177,9 +177,9 @@ export const RULES_CH: CountryRadioRules = {
         '"Secondary" means the band is also open to other users, who have priority.',
         "Holders may use Morse telegraphy, telephony and facsimile (not television) on these bands; digital modes are allowed where the transmission method is publicly available.",
         "Holders may operate only commercially available equipment; changes are allowed if they do not touch the transmitter.",
-        "A NOVICE holder may use a club's station under the club call sign only under the supervision of a CEPT (HB9) holder with access to all bands and modes.",
-        'Operating in Liechtenstein, put "HBØY/" before the call sign.',
-        "OFCOM applies CEPT ECC/REC/(05)06 for HB3 holders on short stays abroad, carrying the call sign assignment and the certificate.",
+        "A NOVICE holder may use a club's station under the club callsign only under the supervision of a CEPT (HB9) holder with access to all bands and modes.",
+        'Operating in Liechtenstein, put "HBØY/" before the callsign.',
+        "OFCOM applies CEPT ECC/REC/(05)06 for HB3 holders on short stays abroad, carrying the callsign assignment and the certificate.",
       ],
       sources: [VNF, VVNF, OFCOM_MERKBLATT, OFCOM_AMATEUR],
     },
@@ -199,7 +199,7 @@ export const RULES_CH: CountryRadioRules = {
       frequencies: "26.960 to 27.410 MHz, 10 kHz channels, excluding the centre frequencies 26.995, 27.045, 27.095, 27.145 and 27.195 MHz",
       power: "4 W on FM and AM, 12 W PEP on SSB (conducted)",
       licence: "No licence since 1 January 2013 (a general authorisation is needed in Liechtenstein).",
-      note: "External antennas are allowed; with an internal antenna the same figures apply as e.r.p. No external power amplifiers, no music or broadcast programmes. Packet radio on CB needs a call sign from OFCOM.",
+      note: "External antennas are allowed; with an internal antenna the same figures apply as e.r.p. No external power amplifiers, no music or broadcast programmes. Packet radio on CB needs a callsign from OFCOM.",
       frequencyEntryId: "lf-cb-cept",
       sources: [RIR_CB, OFCOM_CB],
     },

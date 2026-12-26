@@ -111,7 +111,7 @@ const BANDS: BandPrivilege[] = [
 ];
 
 const NOTES = [
-  "Mobile operation (in a vehicle, call sign /M): at most 17 dBW at the transmitter or amplifier output, and 14 dBW on 70.125 to 70.450 MHz. Give your location at the start and end of each contact or every 30 minutes, whichever is more often.",
+  "Mobile operation (in a vehicle, callsign /M): at most 17 dBW at the transmitter or amplifier output, and 14 dBW on 70.125 to 70.450 MHz. Give your location at the start and end of each contact or every 30 minutes, whichever is more often.",
   "Maritime mobile (/MM, which includes rivers and lakes): at most 10 dBW, with the master's or owner's approval.",
   "On islands within harbour areas (for example Spike Island in Cork harbour): at most 17 dBW PEP.",
   "Where the table sets no mode or bandwidth, ComReg sets none, but asks licensees to follow the Irish and IARU Region 1 band plans.",
@@ -139,7 +139,7 @@ export const RULES_IE: CountryRadioRules = {
       how: `Pass the HAREC exam and a Morse test at 5 words a minute (both run by the IRTS). ${HOW_FEE}`,
       privileges: BANDS,
       notes: [
-        "The bands and powers are the same as for CEPT Class 2. Moving from Class 2 to Class 1 is the only time ComReg changes a call sign.",
+        "The bands and powers are the same as for CEPT Class 2. Moving from Class 2 to Class 1 is the only time ComReg changes a callsign.",
         ...NOTES,
       ],
       sources: [COMREG_0945],

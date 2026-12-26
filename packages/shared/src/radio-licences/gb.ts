@@ -237,15 +237,15 @@ const COMMON_NOTES = [
 const FOUNDATION_NOTES = ["Beacons, gateways and data stations up to 5 W ERP are allowed. Repeaters are not.", ...COMMON_NOTES];
 
 const INTERMEDIATE_NOTES = [
-  "Repeaters up to 5 W ERP, above 28 MHz only. Beacons and data stations up to 25 W ERP with a call sign from the RSGB (or another body Ofcom names).",
-  'A call sign beginning with "2" must carry a regional secondary locator as its second character ("E" for England, "M" for Scotland, "W" for Wales, "I" for Northern Ireland).',
+  "Repeaters up to 5 W ERP, above 28 MHz only. Beacons and data stations up to 25 W ERP with a callsign from the RSGB (or another body Ofcom names).",
+  'A callsign beginning with "2" must carry a regional secondary locator as its second character ("E" for England, "M" for Scotland, "W" for Wales, "I" for Northern Ireland).',
   "Ofcom's guidance (October 2025) says Intermediate holders may also run repeaters of 5 to 25 W ERP; the licence conditions booklet gives that only to Full licences.",
   ...COMMON_NOTES,
 ];
 
 const FULL_NOTES = [
   "5 MHz (60 m) conditions: double sideband at most 6 kHz wide; at most 200 W EIRP; antenna no higher than 20 m above ground; you must not interfere with the Ministry of Defence and must close down if you do; only at the main station address or a temporary location in the UK or Crown Dependencies, giving your location every 30 minutes to within 5 km when away; you must be reachable by a telephone close by.",
-  "Repeaters above 28 MHz up to 25 W ERP, and beacons and data stations up to 25 W ERP, with a call sign from the RSGB (or another body Ofcom names).",
+  "Repeaters above 28 MHz up to 25 W ERP, and beacons and data stations up to 25 W ERP, with a callsign from the RSGB (or another body Ofcom names).",
   "Ofcom's guidance: 70.5 to 71.5 MHz, 146 to 147 MHz and frequencies above 275 GHz are available by applying for a notice of variation.",
   "Only the Full licence is a HAREC-level licence for operating abroad under CEPT arrangements.",
   ...COMMON_NOTES,

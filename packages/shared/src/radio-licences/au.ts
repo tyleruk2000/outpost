@@ -45,7 +45,7 @@ const ADVANCED_POWER = "400 W pX (C3F, J3E or R3E); 120 W pY otherwise";
 
 const CLASS_NOTES = [
   "The class licence covers anyone who holds an ACMA recognition certificate or a recognised qualification, and anyone they supervise. There is no licence in your own name.",
-  "Give your call sign at the start and end of each transmission, and at least every 10 minutes during a long one (every 30 minutes in emergency services operations or training).",
+  "Give your callsign at the start and end of each transmission, and at least every 10 minutes during a long one (every 30 minutes in emergency services operations or training).",
   "Repeaters and beacons are not covered: they need a transmitter licence.",
   "Encoding to hide the meaning is not allowed, except to control a satellite or an unattended station, or in emergency services operations and training.",
   "A station left running unattended must be in an automatic or computer controlled mode, with a timer that shuts it down after 10 minutes of unintended transmission.",
@@ -57,7 +57,7 @@ export const RULES_AU: CountryRadioRules = {
   regulator: "Australian Communications and Media Authority",
   regulatorUrl: "https://www.acma.gov.au/amateur-class-licence",
   summary:
-    "The ACMA authorises amateur operation through a class licence, by qualification: Foundation, Standard or Advanced. You need an ACMA recognition certificate or a recognised qualification, and a call sign.",
+    "The ACMA authorises amateur operation through a class licence, by qualification: Foundation, Standard or Advanced. You need an ACMA recognition certificate or a recognised qualification, and a callsign.",
   classes: [
     {
       id: "au-foundation",

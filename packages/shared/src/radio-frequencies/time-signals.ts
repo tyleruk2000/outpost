@@ -405,7 +405,7 @@ export const TIME_SIGNALS: FrequencyEntry[] = [
     timeGiven: "Brazilian legal time (Hora Legal Brasileira); the format is not described in the source read.",
     status: "not-verified",
     notes: [
-      'The only primary source found is an ON presentation from 2022 that lists "Transmissão por Ondas Curtas 10MHz" with NTP, web time and a speaking clock by telephone (given as 25806037). Its present state, hours and format could not be confirmed. Hobbyist reports call it PPE; that call sign is not in the ON source.',
+      'The only primary source found is an ON presentation from 2022 that lists "Transmissão por Ondas Curtas 10MHz" with NTP, web time and a speaking clock by telephone (given as 25806037). Its present state, hours and format could not be confirmed. Hobbyist reports call it PPE; that callsign is not in the ON source.',
     ],
     sources: [
       {
@@ -634,7 +634,7 @@ export const TIME_SIGNALS: FrequencyEntry[] = [
     expect: "Nothing useful by ear. A radio-controlled clock reads it.",
     layout: [
       "Each second the carrier is at full strength for a set time: 0.2 s for a marker, 0.5 s for a 1, 0.8 s for a 0. Position markers fall at seconds 9, 19, 29, 39 and 49, and a 60-bit code a minute gives the hour, minute, day of the year, year, day of the week and leap-second warnings.",
-      "At 15 and 45 minutes past each hour the call sign is sent; the code then carries outage warnings (bits ST1 to ST6) ahead of planned interruptions.",
+      "At 15 and 45 minutes past each hour the callsign is sent; the code then carries outage warnings (bits ST1 to ST6) ahead of planned interruptions.",
     ],
     timeGiven: "Japan Standard Time (UTC+9).",
     reception: "Japan; each station covers its half of the country, and many clocks try both.",

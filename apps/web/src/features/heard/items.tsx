@@ -40,7 +40,7 @@ function more(station: HeardStation) {
           <Joined
             parts={[
               `MMSI ${ship.mmsi}`,
-              ship.callsign ? `call sign ${ship.callsign}` : null,
+              ship.callsign ? `callsign ${ship.callsign}` : null,
               ship.lengthM ? `${ship.lengthM} m long` : null,
               ship.draughtM ? `draught ${ship.draughtM} m` : null,
               ship.destination ? `bound for ${ship.destination}` : null,

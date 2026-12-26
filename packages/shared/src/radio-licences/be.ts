@@ -67,12 +67,12 @@ export const RULES_BE: CountryRadioRules = {
   regulator: "Belgian Institute for Postal Services and Telecommunications (BIPT)",
   regulatorUrl: BIPT_RADIOAMATEURS.url,
   summary:
-    "Radio amateurs pass an exam at the BIPT in Brussels for an operator's certificate, valid for five years with a call sign, and also need a station authorisation. There are three classes: A (HAREC), B (novice) and C (basic).",
+    "Radio amateurs pass an exam at the BIPT in Brussels for an operator's certificate, valid for five years with a callsign, and also need a station authorisation. There are three classes: A (HAREC), B (novice) and C (basic).",
   classes: [
     {
       id: "be-a",
       name: "Class A operator's certificate (HAREC)",
-      how: "Pass examination A at the BIPT: 48 multiple-choice questions (30 technical, 10 legislation, 8 procedures), at least 50 % in each part. Call signs start ON1, ON4, ON5, ON6, ON7, ON8 or ON9.",
+      how: "Pass examination A at the BIPT: 48 multiple-choice questions (30 technical, 10 legislation, 8 procedures), at least 50 % in each part. Callsigns start ON1, ON4, ON5, ON6, ON7, ON8 or ON9.",
       privileges: [
         { band: "2200 m", fromKhz: 135.7, toKhz: 137.8, power: "1 W ERP", note: "secondary" },
         { band: "630 m", fromKhz: 472, toKhz: 479, power: "5 W EIRP", note: "secondary" },
@@ -182,7 +182,7 @@ export const RULES_BE: CountryRadioRules = {
     {
       id: "be-b",
       name: "Class B operator's certificate (novice)",
-      how: "Pass examination B at the BIPT: 38 multiple-choice questions (20 technical, 10 legislation, 8 procedures), at least 50 % in each part. Call signs start ON2.",
+      how: "Pass examination B at the BIPT: 38 multiple-choice questions (20 technical, 10 legislation, 8 procedures), at least 50 % in each part. Callsigns start ON2.",
       privileges: [
         { band: "160 m", fromKhz: 1810, toKhz: 1830, power: "100 W", note: ON_160_SHARED },
         { band: "160 m", fromKhz: 1830, toKhz: 1850, power: "100 W", note: PEX },
@@ -216,7 +216,7 @@ export const RULES_BE: CountryRadioRules = {
     {
       id: "be-c",
       name: "Class C operator's certificate (basic)",
-      how: "Hold a certificate from a practical test run by a radio amateur association the BIPT recognises, then pass examination C at the BIPT: 30 multiple-choice questions, 80 % to pass. Call signs start ON3.",
+      how: "Hold a certificate from a practical test run by a radio amateur association the BIPT recognises, then pass examination C at the BIPT: 30 multiple-choice questions, 80 % to pass. Callsigns start ON3.",
       privileges: [
         { band: "80 m", fromKhz: 3500, toKhz: 3800, power: "25 W", note: "primary" },
         { band: "40 m", fromKhz: 7000, toKhz: 7100, power: "25 W", note: PEX },

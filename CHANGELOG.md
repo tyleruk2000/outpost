@@ -462,6 +462,8 @@ entry below says so where it applies; in short:
   written one over another. On a narrow phone at the largest text, the band in the
   planner and in coverage, and a plan's first and last hours, are shown in full, each
   drop-down a line to itself: they read "4…" and "0…".
+  "Callsign" is one word on every radio screen, Contacts and their PDFs: a plan's station
+  dialog, its notes and the licence pages said "call sign".
 - **A second HF model (ITU P.533)**, optional: built on your computer from the ITU's
   source, with its 137 MB of maps downloaded on request. Nothing of the ITU's ships with
   Outpost.

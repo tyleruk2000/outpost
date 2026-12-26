@@ -754,7 +754,7 @@ export default function PlanPage() {
         )}
       </Section>
 
-      <Section title="Notes" description="Call signs, times to listen, what to do if nothing is heard. Printed with the plan.">
+      <Section title="Notes" description="Callsigns, times to listen, what to do if nothing is heard. Printed with the plan.">
         <Field label="Notes for this plan">
           {(ids) => (
             <Textarea
