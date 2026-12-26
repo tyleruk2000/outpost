@@ -713,6 +713,35 @@ describe("areas kept inside a country, and what is on its way", () => {
     await user.click(within(ask).getByRole("button", { name: "Cancel the download" }));
     await waitFor(() => expect(postedTimes("/api/downloads/r1/cancel")).toBe(1));
   });
+
+  it("says once what a waiting download waits for: retrying after the source's error, not also 'Waiting to start'", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        summary: { totalBytes: 0, locations: [], active: 1 },
+        countries: [
+          country("LU", "Luxembourg", {
+            map: [
+              item({ key: "download:l1", title: "Luxembourg", state: "waiting", downloadId: "l1", collectionId: null, sizeBytes: 1418 }),
+            ],
+          }),
+        ],
+      }),
+      {
+        "GET /api/downloads": {
+          downloads: [
+            download({ id: "l1", kind: "map", title: "Map: Luxembourg", state: "queued", error: "The map source answered with HTTP 500." }),
+          ],
+        },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^Luxembourg/ }));
+    const details = screen.getByRole("region", { name: "Luxembourg in detail" });
+    expect(details).toHaveTextContent("Waiting to retry");
+    expect(details).toHaveTextContent("The map source answered with HTTP 500.");
+    expect(details).not.toHaveTextContent("Waiting to start");
+  });
 });
 
 describe("nearby places held for less than the whole place", () => {
@@ -2139,7 +2168,9 @@ describe("removing and updating by place", () => {
         countries: [
           country("GB", "United Kingdom", {
             map: [item({ key: "m", collectionId: "m", title: "Llyn valley", sizeBytes: 2_000_000, imported: true })],
-            terrain: [item({ key: "t", kind: "terrain", collectionId: "t", title: "Llyn valley terrain", sizeBytes: 1_000_000, imported: true })],
+            terrain: [
+              item({ key: "t", kind: "terrain", collectionId: "t", title: "Llyn valley terrain", sizeBytes: 1_000_000, imported: true }),
+            ],
             places: [
               item({
                 key: "p",
@@ -2176,8 +2207,7 @@ describe("removing and updating by place", () => {
             const at = new URL(String(url), "http://x");
             return `${at.pathname}${at.search}`;
           }),
-      ).toEqual(["/api/collections/m?deleteFiles=false", "/api/collections/t?deleteFiles=false", "/api/reference/packs/p?deleteFiles=0",
-      ]),
+      ).toEqual(["/api/collections/m?deleteFiles=false", "/api/collections/t?deleteFiles=false", "/api/reference/packs/p?deleteFiles=0"]),
     );
   });
 

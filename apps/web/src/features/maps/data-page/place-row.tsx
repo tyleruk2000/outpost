@@ -231,7 +231,10 @@ export function ItemState({
     return (
       <div className="grid gap-1">
         {heading ? <p className="text-small">{heading}</p> : null}
-        {item.state === "waiting" && line ? <p className="text-small text-ink-muted">{line}</p> : null}
+        {/* What it waits behind, or for, where the server says: the download's own line says "Waiting to start" or why it waits. */}
+        {item.state === "waiting" && line && (item.ahead || item.progress?.message) ? (
+          <p className="text-small text-ink-muted">{line}</p>
+        ) : null}
         <DownloadProgress download={download} />
         <DownloadControls download={download} className="-ml-2" confirmCancel={shown?.question.get(download.id) ?? null} />
       </div>
