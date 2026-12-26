@@ -137,7 +137,8 @@ entry below says so where it applies; in short:
   plan's are: a file's name is cut at 80 characters, and a long name cut the day off.
   A coverage map's hour comes with its day, before the transmitter's name ("HF coverage
   for 16 Nov 2026 at 12:00 UTC, London, 40 m, reliability"), so that two maps at different
-  hours never share a file name.
+  hours never share a file name. The key to the shares of days keeps each entry on one
+  line ("10 to 29%" broke after "to").
 - **Reference collections.** Kiwix (ZIM) archives such as Wikipedia are read through
   kiwix-serve behind a sandboxing proxy, with search and title suggestions. PDFs inside a
   collection open in the viewer and can be copied into the library, where they stay when

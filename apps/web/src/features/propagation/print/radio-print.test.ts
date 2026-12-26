@@ -8,10 +8,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { type Anchor, labelBox, overlaps } from "@/features/diagrams/geometry";
 import { frequenciesPrint } from "@/features/frequencies/print";
-import { contentText, renderPdf } from "@/lib/print-kit";
+import { contentText, measureOf, printDocument, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
 import { comparisonOf, dayOfPrediction, mapOf, matrixOf, planOf } from "../print-fixtures";
 import { comparisonPrint } from "./comparison-print";
@@ -19,7 +20,7 @@ import { coveragePrint, gridDrawing } from "./coverage-print";
 import { planPrint } from "./plan-print";
 import { predictionPrint } from "./prediction-print";
 import { greatCircle, greyLineSketch, nvisDiagram, pathSection, REGIONS, skyWaveDiagram } from "./radio-diagrams";
-import { darkSpans, shareLevel, usableFrequencyChart } from "./radio-parts";
+import { darkSpans, heatKey, shareLevel, usableFrequencyChart } from "./radio-parts";
 import { readPdf } from "./read-pdf";
 
 const words = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((match) => match[1]).join(" | ");
@@ -135,6 +136,39 @@ describe("the usable frequencies chart", () => {
     expect(dark.some((span) => span.from <= 24 && span.to >= 24)).toBe(true);
     expect(dark.some((span) => span.from <= 12 && span.to >= 12)).toBe(false);
   });
+
+  it("keeps each entry of the key to the shares on one line, on both papers", async () => {
+    // "10 to 29%" was set as "10 to" with "29%" on a second line under it.
+    const entries = ["Share of days:", "under 10%", "10 to 29%", "30 to 49%", "50 to 69%", "70 to 89%", "90% or more"];
+    for (const paper of ["a4", "letter"] as const) {
+      const made = await renderPdf(
+        printDocument({
+          paper,
+          title: "Key",
+          made: new Date(Date.UTC(2026, 10, 16)),
+          footerName: "Key",
+          parts: [{ kind: "section", running: "Key", content: [heatKey(measureOf(paper))] }],
+        }),
+      );
+      const document = await getDocument({ data: made.bytes.slice() }).promise;
+      const items = (await (await document.getPage(1)).getTextContent()).items.flatMap((item) =>
+        "str" in item && item.str.trim()
+          ? [{ text: item.str.trim(), x: item.transform[4] as number, y: Math.round(item.transform[5] as number), width: item.width }]
+          : [],
+      );
+      const key = items.slice(items.findIndex((item) => item.text === entries[0]));
+      expect(
+        key.slice(0, entries.length).map((item) => item.text),
+        paper,
+      ).toEqual(entries);
+      expect(new Set(key.slice(0, entries.length).map((item) => item.y)).size, paper).toBe(1);
+      // Side by side, each clear of the next, and all within the measure.
+      for (const [index, item] of key.slice(1, entries.length).entries())
+        expect(item.x, `${item.text} on ${paper}`).toBeGreaterThan(key[index]!.x + key[index]!.width);
+      const last = key[entries.length - 1]!;
+      expect(last.x + last.width).toBeLessThan(key[0]!.x + measureOf(paper));
+    }
+  }, 60_000);
 
   it("puts a share of days in the coverage map's classes", () => {
     expect([null, 0.05, 0.1, 0.35, 0.55, 0.75, 0.95].map(shareLevel)).toEqual([null, 0, 1, 2, 3, 4, 5]);

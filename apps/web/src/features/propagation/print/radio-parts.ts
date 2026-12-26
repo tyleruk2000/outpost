@@ -115,7 +115,7 @@ export function heatKey(measure: number): Content {
   const classes = coverageClasses("reliability");
   return {
     columns: [
-      { text: "Share of days:", fontSize: T.small, color: C.muted, width: "auto", margin: [0, 1, 4, 0] },
+      { text: "Share of days:", fontSize: T.small, color: C.muted, width: "auto", noWrap: true, margin: [0, 1, 4, 0] },
       ...[{ from: 0, label: "under 10%" }, ...classes].map((each, index) => ({
         width: "auto",
         columns: [
@@ -134,7 +134,9 @@ export function heatKey(measure: number): Content {
             ],
             width: 12,
           },
-          { text: each.label, fontSize: T.small, width: "auto", margin: [0, 1, 6, 0] },
+          // An auto column is measured to the width of its words and then set in that width, and the measure and the
+          // setting can differ by a hair: "10 to 29%" broke after "to". Each entry is a few words, never wrapped.
+          { text: each.label, fontSize: T.small, width: "auto", noWrap: true, margin: [0, 1, 6, 0] },
         ],
       })),
     ],
