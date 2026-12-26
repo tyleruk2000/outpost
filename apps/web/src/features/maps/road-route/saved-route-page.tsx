@@ -429,6 +429,8 @@ function SavedRoute({
 
 export function SavedRoutesList({ onOpen }: { onOpen: (id: string) => void }) {
   const routes = useSavedRoadRoutes();
+  // In the units chosen now, as each route's page and card say it (outpost-immx).
+  const units = useRoadUnits();
   return (
     <section aria-labelledby="saved-road-routes" className="grid gap-2 border-t border-border pt-4">
       <h4 id="saved-road-routes" className="text-body font-semibold text-ink">
@@ -459,7 +461,7 @@ export function SavedRoutesList({ onOpen }: { onOpen: (id: string) => void }) {
                   </span>
                 </span>
                 <span className="tabular shrink-0 text-right text-small text-ink">
-                  {roadDistanceText(route.distanceM)}
+                  {roadDistanceText(route.distanceM, units)}
                   <span className="block text-ink-muted">{roadDurationText(route.durationS)}</span>
                 </span>
               </button>

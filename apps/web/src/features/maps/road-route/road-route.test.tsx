@@ -3,7 +3,14 @@
  * the owner writes them, the condensed plain text, Directions with the roads a route needs, and
  * the printed route card.
  */
-import type { RoadCoverageCountry, RoadCoverageResponse, RoadCrossingDto, RoadNetworksResponse, RoadRouteResult } from "@outpost/shared";
+import type {
+  RoadCoverageCountry,
+  RoadCoverageResponse,
+  RoadCrossingDto,
+  RoadNetworksResponse,
+  RoadRouteResult,
+  SavedRoadRoutesResponse,
+} from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,11 +21,13 @@ import { contentText } from "@/lib/print-kit";
 import { DirectionsPanel } from "../directions/directions-panel";
 import { DirectionsPicker } from "../directions/picker";
 import { useDirections } from "../directions/use-directions";
+import { roadsKeys } from "./data";
 import { DirectionsList } from "./directions";
 import { roadRouteData } from "./layers";
 import { PlainTextBox } from "./plain-text";
 import { routeCardDocument } from "./route-card";
 import { routeOverlay } from "./route-map";
+import { SavedRoutesList } from "./saved-route-page";
 import { addRoadsLink, missingTitle, namesText, partText, progressText } from "./route-needs";
 import { CHANNEL_TRIP } from "./test-route";
 import { crossingOptions, endLine, legLines, startLine, suggestedName } from "./words";
@@ -564,5 +573,35 @@ describe("the printed route card", () => {
     expect(svg).toContain("Via 1: Reims");
     expect(svg).toContain("End: Chamonix");
     expect(svg).toContain("Eurotunnel");
+  });
+});
+
+describe("the saved routes", () => {
+  it("give each distance in the units chosen now, as a saved route's page does (outpost-immx)", async () => {
+    localStorage.setItem("outpost.maps.roadRoute.units", JSON.stringify("miles"));
+    const queries = client();
+    queries.setQueryData<SavedRoadRoutesResponse>(roadsKeys.routes, {
+      routes: [
+        {
+          id: "r1",
+          name: "To Reims",
+          mode: "drive",
+          plannedAt: 0,
+          fromTo: "Leatherhead to Reims",
+          distanceM: 412_000,
+          durationS: 16_000,
+          createdAt: 0,
+          updatedAt: 0,
+        },
+      ],
+    });
+    render(
+      <QueryClientProvider client={queries}>
+        <SavedRoutesList onOpen={() => {}} />
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByRole("button", { name: /To Reims/ });
+    expect(row).toHaveTextContent("256 miles");
+    expect(row).not.toHaveTextContent("412 km");
   });
 });
