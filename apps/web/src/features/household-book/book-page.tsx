@@ -336,7 +336,7 @@ export default function BookPage() {
               the printed copy.
             </Notice>
           ) : null}
-          <Summary answers={answers} madeAt={book.data?.made?.madeAt ?? null} pages={book.data?.made?.pages ?? null} />
+          <BookSummary answers={answers} madeAt={book.data?.made?.madeAt ?? null} pages={book.data?.made?.pages ?? null} />
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="primary" loading={making} onClick={() => void make()}>
               <BookOpen /> {drawing ? "Drawing the map" : "Make the book"}
@@ -372,13 +372,15 @@ export default function BookPage() {
   );
 }
 
-function Summary({ answers, madeAt, pages }: { answers: BookAnswers; madeAt: number | null; pages: number | null }) {
+export function BookSummary({ answers, madeAt, pages }: { answers: BookAnswers; madeAt: number | null; pages: number | null }) {
+  // The children's cards are left out of the book when nobody is given one (sections/children.ts), so they are not counted.
+  const printed = answers.sections.filter((id) => id !== "children" || answers.people.some((person) => person.childCard));
   const lines = [
     `${answers.days} days to be ready for`,
     answers.destinations.length > 0 ? plural(answers.destinations.length, "place to go to", "places to go to") : "No places to go to",
     answers.meetingPoints.length > 0 ? plural(answers.meetingPoints.length, "meeting point") : "No meeting points",
     plural(answers.hazards.length, "hazard"),
-    `${plural(answers.sections.length, "section")}, on ${answers.paper === "letter" ? "US Letter" : "A4"}`,
+    `${plural(printed.length, "section")}, on ${answers.paper === "letter" ? "US Letter" : "A4"}`,
   ];
   return (
     <div className="grid gap-2">

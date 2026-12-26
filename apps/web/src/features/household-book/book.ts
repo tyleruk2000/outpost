@@ -100,7 +100,8 @@ export function emergencyNumberFor(answers: BookAnswers, country: string | null,
 
 // ── The book ────────────────────────────────────────────────────────────────
 
-const SECTION_MAKERS: Record<Exclude<BookSectionId, "notes">, (c: Context) => Section> = {
+// A maker that gives back null has nothing to print: the book leaves it out, from the contents too.
+const SECTION_MAKERS: Record<Exclude<BookSectionId, "notes">, (c: Context) => Section | null> = {
   "first-minutes": firstMinutes,
   people,
   "keeping-in-touch": keepingInTouch,
@@ -261,7 +262,9 @@ export function makeBook(inputs: BookInputs): MadeBook {
   };
   for (const section of BOOK_SECTIONS) {
     if (!inputs.answers.sections.includes(section.id) || section.id === "notes") continue;
-    numbered(section.id, section.label, section.about, SECTION_MAKERS[section.id](c));
+    const made = SECTION_MAKERS[section.id](c);
+    if (!made) continue;
+    numbered(section.id, section.label, section.about, made);
     sections.push(section.id);
   }
   numbered("sources", "Sources", "Every source, with the date it was read.", sourcesSection(c));

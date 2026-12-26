@@ -36,7 +36,7 @@ import { contentText, figure, printDocument, renderPdf } from "@/lib/print-kit";
 import { type BookInputs, emergencyNumberFor, type MadeBook, makeBook } from "./book";
 import { waterNeedsDrawing } from "./book-figures";
 import { BookHomeLine, BookPlansLine } from "./book-line";
-import BookPage from "./book-page";
+import BookPage, { BookSummary } from "./book-page";
 import { FIRST_AID_PAGES, NHS_CREDIT, RECOVERY_POSITION } from "./first-aid";
 import { FM_21_76 } from "./water-words";
 import { BookWizard } from "./wizard";
@@ -347,6 +347,18 @@ describe("the book's pages", () => {
   it("makes a card for each child asked for, and lists the stations the household's radio can hear", () => {
     expect(all).toContain("My name is Kit.");
     expect(all).toContain("BBC Radio 4");
+  });
+
+  it("leaves the children's cards out, contents and all, when nobody is given one", () => {
+    const base = inputs();
+    const none = makeBook(inputs({ answers: { ...base.answers, people: base.answers.people.map((p) => ({ ...p, childCard: false })) } }));
+    expect(book.contents.map((entry) => entry.label)).toContain("Cards for the children");
+    expect(none.contents.map((entry) => entry.label)).not.toContain("Cards for the children");
+    expect(none.sections).not.toContain("children");
+    expect(texts(none)).not.toMatch(/Cards for the children|No one was given a card/);
+    expect(none.contents.map((entry) => entry.number)).toEqual(none.contents.map((_, index) => index + 1));
+    // Kept as an empty list, so that the next book can say a child's card has gone.
+    expect(none.summary.children).toEqual([]);
   });
 
   it("lists its sources with the dates read", () => {
@@ -840,6 +852,17 @@ describe("what stands round the handheld for the repeaters' reach", () => {
     fireEvent.click(screen.getByRole("button", { name: /Save the answers/ }));
     await vi.waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toMatchObject({ repeaterAmong: "suburban", sections: ["frequencies"] });
+  });
+});
+
+describe("the book's summary on screen", () => {
+  it("does not count the children's cards when nobody is given one, as the book leaves them out", () => {
+    const sections = DEFAULT_BOOK_ANSWERS.sections;
+    const kit = { memberId: "m1", needs: "", carries: "", childCard: true };
+    const { container, rerender } = render(<BookSummary answers={{ ...DEFAULT_BOOK_ANSWERS, people: [kit] }} madeAt={null} pages={null} />);
+    expect(container.textContent).toContain(`${sections.length} sections, on`);
+    rerender(<BookSummary answers={{ ...DEFAULT_BOOK_ANSWERS, people: [{ ...kit, childCard: false }] }} madeAt={null} pages={null} />);
+    expect(container.textContent).toContain(`${sections.length - 1} sections, on`);
   });
 });
 

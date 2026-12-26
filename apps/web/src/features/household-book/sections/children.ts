@@ -1,21 +1,22 @@
 import type { Content } from "pdfmake/interfaces";
-import { card, note, PRINT_COLOURS, para, twoColumns } from "@/lib/print-kit";
+import { card, PRINT_COLOURS, para, twoColumns } from "@/lib/print-kit";
 import { type Context, type Section, steps } from "./context";
 
-export function childCards(c: Context): Section {
+/** The children's own cards; none (and no page) when nobody was given one in the questions. */
+export function childCards(c: Context): Section | null {
   const subtitle = "A card for each child to carry. Cut along the broken line.";
   const content: Content[] = [];
   const children = c.answers.people
     .filter((person) => person.childCard)
     .map((person) => c.household?.members.find((member) => member.id === person.memberId))
     .filter((member): member is NonNullable<typeof member> => !!member);
+  if (children.length === 0) {
+    // Kept as none, so that the next book can say a child's card has gone.
+    c.summary.children = [];
+    return null;
+  }
   const teach = steps(["shelter-at-home.before.6"], c.used);
   content.push(para(`${teach.join(" ")} Cut each card out, talk it through, and keep it in a coat or bag.`));
-  if (children.length === 0) {
-    content.push(note("No one was given a card in the questions (People and pets: “A card of their own”)."));
-    c.summary.children = [];
-    return { subtitle, content };
-  }
   const meet = c.answers.meetingPoints
     .map((point) => ({ point, marker: c.markers.find((marker) => marker.id === point.markerId) }))
     .filter((entry) => entry.marker);

@@ -69,7 +69,7 @@ foot.
 | Supplies | What is kept, where and until when, and how long food and water last drawn against the days you want |
 | Local risks | Flood and emergency planning zones at home where a layer is held, and the climate's extremes |
 | Grab cards | A card for each person at its real size, wallet (folded) or A6, with marks to cut along: medical lines, who to call, where to meet, home's position |
-| Cards for the children | A card each, to cut out |
+| Cards for the children | A card each, to cut out, for each person given "A card of their own"; left out when nobody is |
 | Pages for notes | Ruled pages |
 
 Each emergency plan's steps are your own and are printed as your plan. Steps that came
