@@ -43,7 +43,7 @@ test.describe("PDFs made in Outpost, on a phone", () => {
     await add.tap();
     const status = block.getByTestId("pdf-status");
     await expect(status).toContainText("Added to the library under “Made in Outpost” as");
-    const link = status.getByRole("link", { name: "HF prediction, London to Birmingham, 60 m, for 16 Nov 2026" });
+    const link = status.getByRole("link", { name: "HF prediction for 16 Nov 2026, London to Birmingham, 60 m" });
     expect(await overflow(), "sideways overflow once it is in the library").toBeLessThanOrEqual(0);
     await keep(testInfo, "added to the library.png", await page.screenshot(), "image/png");
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
@@ -53,7 +53,7 @@ test.describe("PDFs made in Outpost, on a phone", () => {
 
     // Found by a search for words in the PDF, and opened in the reader.
     await page.goto(`/search?q=${encodeURIComponent('"5.33 MHz hour by hour"')}`);
-    const result = page.getByRole("link", { name: /HF prediction, London to Birmingham, 60 m, for 16 Nov 2026/ }).first();
+    const result = page.getByRole("link", { name: /HF prediction for 16 Nov 2026, London to Birmingham, 60 m/ }).first();
     await expect(result).toBeVisible();
     await result.tap();
     await expect(page).toHaveURL(new RegExp(`/library/documents/${documentId}`));

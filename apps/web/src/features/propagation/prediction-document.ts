@@ -106,10 +106,14 @@ function frequencyName(result: PredictionResult): string {
   return band ? band.label : mhz(result.request.frequencyMhz);
 }
 
-/** "HF prediction, London to Edinburgh, 20 m, for 16 Nov 2026": what the file is, and for when. */
+/**
+ * "HF prediction for 16 Nov 2026, London to Edinburgh, 20 m": what the file is, and for when.
+ * The file is named from it, and a file's name is cut at 80 characters (`pdfFileName`), so the
+ * day comes before the places: a long name is cut, never the day.
+ */
 export function predictionTitle(result: PredictionResult): string {
   const { tx, rx, date } = result.request;
-  return `HF prediction, ${tx.name} to ${rx.name}, ${frequencyName(result)}, for ${formatShortDate(dateOf(date), { utc: true })}`;
+  return `HF prediction for ${formatShortDate(dateOf(date), { utc: true })}, ${tx.name} to ${rx.name}, ${frequencyName(result)}`;
 }
 
 const BASIS_TITLE: Record<string, string> = {

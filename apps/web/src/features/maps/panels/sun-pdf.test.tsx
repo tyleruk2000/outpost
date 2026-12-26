@@ -78,7 +78,7 @@ describe("sun times on paper", () => {
     // The button that opened it is gone; its heading has the keyboard, not the page.
     expect(within(block).getByRole("heading", { name: "Sun times on paper" })).toHaveFocus();
     const save = await within(block).findByRole("link", { name: "Save as PDF" });
-    expect(save).toHaveAttribute("download", "sun-times-51-48000-0-00000-14-days-from-21-jun-2026.pdf");
+    expect(save).toHaveAttribute("download", "sun-times-for-14-days-from-21-jun-2026-51-48000-0-00000.pdf");
     expect(within(block).getByRole("button", { name: "Add to library" })).toBeEnabled();
     expect(block).toHaveTextContent("14 days from 21 Jun 2026, a day to a line, on the clock shown above: 2 pages of A4.");
 
@@ -107,7 +107,7 @@ describe("sun times on paper", () => {
 
     await user.click(within(block).getByRole("button", { name: "Add to library" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]!.get("title")).toBe("Sun times, 51.48000, 0.00000, June 2026");
+    expect(sent[0]!.get("title")).toBe("Sun times for June 2026, 51.48000, 0.00000");
     expect(sent[0]!.get("tags")).toBe("Sun times");
     expect(sent[0]!.get("source")).toBe("Made in Outpost from the map: /maps?lat=51.4800&lon=0.0000&z=12.0");
   });
@@ -120,7 +120,7 @@ describe("sun times on paper", () => {
     await within(block).findByRole("link", { name: "Save as PDF" });
     await user.click(within(block).getByRole("button", { name: "Add to library" }));
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]!.get("title")).toBe("Sun times, Royal Observatory, 14 days from 21 Jun 2026");
+    expect(sent[0]!.get("title")).toBe("Sun times for 14 days from 21 Jun 2026, Royal Observatory");
     expect(sent[0]!.get("source")).toBe(
       "Made in Outpost from the saved place “Royal Observatory” on the map: /maps?lat=51.4800&lon=0.0000&z=12.0",
     );

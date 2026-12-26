@@ -7,7 +7,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
 import { toMarkdown, toSheets } from "@/lib/pdf/blocks";
 import { PAPERS } from "@/lib/pdf/paper";
-import { writePdfPages } from "@/lib/pdf/pdf";
+import { pdfFileName, writePdfPages } from "@/lib/pdf/pdf";
 import { wordsOf } from "../prediction-fixture";
 import { cellMarks, coverageDocument, coverageFooter, coverageTitle, gridBox, mapBox, quantityMeaning } from "./coverage-document";
 import { EXAMPLE_AREA } from "./data";
@@ -82,8 +82,14 @@ describe("a coverage map written out", () => {
   });
 
   it("is named for the transmitter, the band, what it shades by, the hour and the day", () => {
-    expect(coverageTitle(mapOf(), "reliability", 12)).toBe("HF coverage, London, 40 m, reliability at 12:00 UTC, for 16 Nov 2026");
-    expect(coverageTitle(mapOf(), "signal", 3)).toBe("HF coverage, London, 40 m, signal strength at 03:00 UTC, for 16 Nov 2026");
+    expect(coverageTitle(mapOf(), "reliability", 12)).toBe("HF coverage for 16 Nov 2026, London, 40 m, reliability at 12:00 UTC");
+    expect(coverageTitle(mapOf(), "signal", 3)).toBe("HF coverage for 16 Nov 2026, London, 40 m, signal strength at 03:00 UTC");
+  });
+
+  it("names the file with its day first, so that a long transmitter name never cuts the day off", () => {
+    const map = mapOf();
+    map.request.tx.name = "The farmhouse at the top of the valley road past the church";
+    expect(pdfFileName(coverageTitle(map, "reliability", 12))).toMatch(/^hf-coverage-for-16-nov-2026-the-farmhouse-/);
   });
 
   it("puts each cell in the screen's class, and gives no figure to a cell that has none", () => {

@@ -3,11 +3,13 @@ import type { MedicalSheet } from "@outpost/shared";
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
+import { formatShortDate } from "@/lib/utils";
 import { grabPerson } from "./household-data";
 import { comms, household, MADE, record, resolvedComms, TODAY } from "./kit-fixtures.test-data";
-import { commsDocument, grabCardsDocument, grabOverflow, medicalSheetDocument } from "./kit-papers";
+import { commsDocument, grabCardsDocument, grabOverflow, medicalSheetDocument, medicalSheetTitle } from "./kit-papers";
 
 async function pdfText(bytes: Uint8Array): Promise<{ text: string; pages: number }> {
   const loading = getDocument({ data: bytes.slice() });
@@ -54,6 +56,13 @@ describe("the medical sheet with the print kit", () => {
       "gives no medical advice",
     ])
       expect(words).toContain(expected);
+  });
+
+  it("names the PDF with the day it was saved before the name, so that a long name never cuts the day off", () => {
+    const day = formatShortDate(MADE);
+    expect(medicalSheetTitle(sheet())).toBe(`Medical sheet, ${day}, Sam Okafor`);
+    const long = sheet({ name: "Samuel Oluwaseun Okafor-Whitfield of the cottage up the valley road" });
+    expect(pdfFileName(medicalSheetTitle(long))).toMatch(new RegExp(`^medical-sheet-${pdfFileName(day).slice(0, -4)}-samuel-`));
   });
 
   it("names a linked contact as it is now, and one deleted as gone", () => {

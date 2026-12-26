@@ -45,8 +45,12 @@ export interface PassSheet {
   ground?: PassGround;
 }
 
+/**
+ * "Satellite pass, 16 Nov 2026 14:05 UTC, ISS (ZARYA)". The file is named from it and cut at 80
+ * characters (`pdfFileName`), and a satellite's name can be long, so the time comes first.
+ */
 export const passTitle = (sheet: Pick<PassSheet, "name" | "pass">) =>
-  `Satellite pass, ${sheet.name}, ${formatDate(sheet.pass.aos.getTime())} ${utcTime(sheet.pass.aos)} UTC`;
+  `Satellite pass, ${formatDate(sheet.pass.aos.getTime())} ${utcTime(sheet.pass.aos)} UTC, ${sheet.name}`;
 
 /** The points the tuning tables are worked at: where it rises, its highest, where it sets. */
 function marks(path: SatelliteState[]): SatelliteState[] {

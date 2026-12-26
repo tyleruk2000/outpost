@@ -3,6 +3,7 @@ import path from "node:path";
 import { parseCelestrakCsv, type SatelliteTransmitter } from "@outpost/shared";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
 import { elevationChart, overTheGround, skyPlot } from "./diagrams";
@@ -113,6 +114,10 @@ describe("the pass sheet", () => {
     expect(words).toContain("437.8084 MHz");
     expect(words).toContain("Uplink (licence needed to send)");
     expect(doc.info?.title).toBe(passTitle(sheet()));
+    expect(passTitle(sheet())).toMatch(/^Satellite pass, \d+ [A-Z][a-z]{2} \d{4} \d\d:\d\d UTC, ISS \(ZARYA\)$/);
+    // A name can be long (SatNOGS's go to 100 letters): it is cut from the file's name, the time of the pass never is.
+    const long = { ...sheet(), name: "International Space Station (ZARYA) with its Russian and American segments" };
+    expect(pdfFileName(passTitle(long))).toMatch(/^satellite-pass-\d+-[a-z]{3}-\d{4}-\d\d-\d\d-utc-international-/);
 
     const printed = await renderPdf(doc);
     writeSample("pass-after", printed.bytes);

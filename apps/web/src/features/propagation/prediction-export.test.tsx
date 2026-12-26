@@ -6,6 +6,7 @@ import type { CompareResult } from "@outpost/shared";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { renderPdf } from "@/lib/print-kit";
 import { comparisonDocument, comparisonTitle } from "./comparison-document";
 import { ComparisonExport, PredictionExport } from "./prediction-export";
@@ -65,7 +66,7 @@ describe("the prediction's PDF on the planner", () => {
     const block = screen.getByRole("region", { name: "This prediction as a PDF" });
     await waitFor(() => expect(block).toHaveTextContent(/\d pages of A4, made on this device/), { timeout: 15_000 });
     const save = await within(block).findByRole("link", { name: "Save as PDF" });
-    expect(save).toHaveAttribute("download", "hf-prediction-london-to-edinburgh-20-m-for-16-nov-2026.pdf");
+    expect(save).toHaveAttribute("download", "hf-prediction-for-16-nov-2026-london-to-edinburgh-20-m.pdf");
     expect(within(block).getByRole("button", { name: "Add to library" })).toBeEnabled();
     expect((await made.at(-1)!.text()).startsWith("%PDF-1.")).toBe(true);
     const a4 = made.at(-1)!.size;
@@ -80,7 +81,7 @@ describe("the prediction's PDF on the planner", () => {
 
     fireEvent.click(within(block).getByRole("button", { name: "Export as Markdown" }));
     expect(saved[0]).toMatchObject({
-      name: "hf-prediction-london-to-edinburgh-20-m-for-16-nov-2026.md",
+      name: "hf-prediction-for-16-nov-2026-london-to-edinburgh-20-m.md",
       type: "text/markdown;charset=utf-8",
     });
     expect(saved[0]!.content).toContain("# HF prediction: London to Edinburgh, 14.2 MHz (20 m)");
@@ -114,7 +115,7 @@ describe("the prediction's PDF on the planner", () => {
     await screen.findByRole("link", { name: "Save as PDF" }, { timeout: 15_000 });
     fireEvent.click(screen.getByRole("button", { name: "Add to library" }));
     expect(sent[0]!.get("source")).toBe("Made in Outpost from the saved HF prediction “Evening sked”: /radio/propagation");
-    expect(sent[0]!.get("title")).toBe("HF prediction, London to Москва, 20 m, for 16 Nov 2026");
+    expect(sent[0]!.get("title")).toBe("HF prediction for 16 Nov 2026, London to Москва, 20 m");
     expect(sent[0]!.get("tags")).toBe("HF prediction");
   });
 });
@@ -123,7 +124,11 @@ describe("the comparison's PDF", () => {
   it("is named for what was changed, and gives every series its figures by hour", () => {
     const result = prediction();
     const compared = comparison();
-    expect(comparisonTitle(result, compared)).toBe("HF comparison, London to Edinburgh, 20 m, transmitter power, for 16 Nov 2026");
+    expect(comparisonTitle(result, compared)).toBe("HF comparison for 16 Nov 2026, London to Edinburgh, 20 m, transmitter power");
+    const long = prediction();
+    long.request.tx.name = "The farmhouse at the top of the valley road past the church";
+    // A long place name is cut from the file's name; the day, before it, never is.
+    expect(pdfFileName(comparisonTitle(long, compared))).toMatch(/^hf-comparison-for-16-nov-2026-the-farmhouse-/);
     const blocks = comparisonDocument(result, compared);
     const words = wordsOf(blocks);
     expect(words).toContain("HF comparison: London to Edinburgh, 14.2 MHz (20 m), transmitter power");
@@ -165,10 +170,10 @@ describe("the comparison's PDF", () => {
     const block = await screen.findByRole("region", { name: "This comparison as a PDF" });
     expect(await within(block).findByRole("link", { name: "Save as PDF" }, { timeout: 15_000 })).toHaveAttribute(
       "download",
-      "hf-comparison-london-to-edinburgh-20-m-transmitter-power-for-16-nov-2026.pdf",
+      "hf-comparison-for-16-nov-2026-london-to-edinburgh-20-m-transmitter-power.pdf",
     );
     expect(within(block).getByRole("button", { name: "Add to library" })).toBeEnabled();
     fireEvent.click(within(block).getByRole("button", { name: "Export as Markdown" }));
-    expect(saved[0]!.name).toBe("hf-comparison-london-to-edinburgh-20-m-transmitter-power-for-16-nov-2026.md");
+    expect(saved[0]!.name).toBe("hf-comparison-for-16-nov-2026-london-to-edinburgh-20-m-transmitter-power.md");
   });
 });

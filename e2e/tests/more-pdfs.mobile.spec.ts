@@ -126,10 +126,10 @@ test.describe("more PDFs made in Outpost, on a phone", () => {
     const status = block.getByTestId("pdf-status");
     await expect(status).toContainText("Added to the library under “Made in Outpost” as");
     expect(await overflow(page), "sideways overflow once it is in the library").toBeLessThanOrEqual(1);
-    const link = status.getByRole("link", { name: "Sun times, 51.4800, 0.0000, June 2026" });
+    const link = status.getByRole("link", { name: "Sun times for June 2026, 51.4800, 0.0000" });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     try {
-      await readAndOpen(page, documentId, '"Sun times: 51.4800, 0.0000"', /Sun times, 51\.4800, 0\.0000, June 2026/);
+      await readAndOpen(page, documentId, '"Sun times: 51.4800, 0.0000"', /Sun times for June 2026, 51\.4800, 0\.0000/);
       await keep(testInfo, "sun times in the reader.png", await page.screenshot(), "image/png");
     } finally {
       await api(page, "DELETE", `/api/documents/${documentId}`);

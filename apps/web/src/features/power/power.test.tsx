@@ -5,9 +5,11 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ONE_HOUSEHOLD, oneHouseholdOf, TWO_HOUSEHOLDS } from "@/features/households/test-support";
 import { toMarkdown } from "@/lib/pdf/blocks";
+import { pdfFileName } from "@/lib/pdf/pdf";
+import { formatShortDate } from "@/lib/utils";
 import { workOut } from "./calc/plan";
 import { planBlocks } from "./document";
-import PowerPlanPage from "./plan-page";
+import PowerPlanPage, { powerPlanTitle } from "./plan-page";
 import PowerPage from "./power-page";
 
 afterEach(() => {
@@ -538,6 +540,16 @@ describe("the plan written out", () => {
     expect(text).toContain("HF radio: 20 W transmitting");
     expect(text).toContain("## Notes\n\nCheck the fuses.");
     expect(text).toContain("Peak sun hours typed in.");
+  });
+
+  it("names the PDF with the day it was saved before the plan's name, so that a long name never cuts the day off", () => {
+    const updatedAt = Date.UTC(2026, 10, 16, 12);
+    const day = formatShortDate(new Date(updatedAt));
+    expect(powerPlanTitle({ ...planOf(), updatedAt })).toBe(`Power plan, ${day}, Shack`);
+    const name = "Shack at the bottom of the garden, with the van's leisure battery and the solar panels";
+    expect(pdfFileName(powerPlanTitle({ ...planOf({ name }), updatedAt }))).toMatch(
+      new RegExp(`^power-plan-${pdfFileName(day).slice(0, -4)}-shack-at-`),
+    );
   });
 });
 

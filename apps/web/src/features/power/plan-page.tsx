@@ -29,8 +29,12 @@ import { LoadsSection } from "./plan-loads";
 import { NameSection } from "./plan-name";
 import { useDraft } from "./use-plan-draft";
 
-/** "Power plan, Shack, 16 Nov 2026" */
-export const powerPlanTitle = (plan: PowerPlan) => `Power plan, ${plan.name}, ${formatShortDate(new Date(plan.updatedAt))}`;
+/**
+ * "Power plan, 16 Nov 2026, Shack": the day it was saved before its name, because the file is
+ * named from it and cut at 80 characters (`pdfFileName`): a long name is cut, never the day.
+ */
+export const powerPlanTitle = (plan: Pick<PowerPlan, "name" | "updatedAt">) =>
+  `Power plan, ${formatShortDate(new Date(plan.updatedAt))}, ${plan.name}`;
 
 export default function PowerPlanPage() {
   const { id = "" } = useParams();

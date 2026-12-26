@@ -1,5 +1,6 @@
 /** Sun times on paper: the same times as the Sun section, to the minute, and what the page says about them. */
 import { describe, expect, it } from "vitest";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { moonPhase } from "./moon";
 import { dayLengthChange, sunDay } from "./sun";
 import { dayCells, type SunSheetInput, spanDays, spanWords, sunTitle } from "./sun-document";
@@ -78,9 +79,17 @@ describe("sun times on paper", () => {
   });
 
   it("names the sheet by its place, or its position, and its span", () => {
-    expect(sunTitle(london)).toBe("Sun times, 51°30'27\"N 0°07'40\"W, 14 days from 16 Nov 2026");
+    expect(sunTitle(london)).toBe("Sun times for 14 days from 16 Nov 2026, 51°30'27\"N 0°07'40\"W");
     expect(sunTitle({ ...london, place: { ...london.place, name: "Helvellyn" }, span: "month" })).toBe(
-      "Sun times, Helvellyn, November 2026",
+      "Sun times for November 2026, Helvellyn",
+    );
+    expect(sunTitle({ ...london, place: { ...london.place, name: "Helvellyn" }, span: "year" })).toBe("Sun times for 2026, Helvellyn");
+  });
+
+  it("names the file with its span first, so that a long place name never cuts the span off", () => {
+    const name = "The bothy below the ridge at the head of the long valley, past the old quarry";
+    expect(pdfFileName(sunTitle({ ...london, place: { ...london.place, name } }))).toMatch(
+      /^sun-times-for-14-days-from-16-nov-2026-the-bothy-/,
     );
   });
 

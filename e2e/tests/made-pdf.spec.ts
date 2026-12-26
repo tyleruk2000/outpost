@@ -55,7 +55,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
     const downloading = page.waitForEvent("download");
     await block.getByRole("link", { name: "Save as PDF" }).click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toBe("hf-prediction-london-to-birmingham-40-m-for-16-nov-2026.pdf");
+    expect(download.suggestedFilename()).toBe("hf-prediction-for-16-nov-2026-london-to-birmingham-40-m.pdf");
     const bytes = fs.readFileSync(await download.path());
     await keep(testInfo, "prediction.pdf", bytes, "application/pdf");
     const file = bytes.toString("latin1");
@@ -72,13 +72,13 @@ test.describe("PDFs made in Outpost, in the library", () => {
     await block.getByRole("button", { name: "Add to library" }).click();
     const status = block.getByTestId("pdf-status");
     await expect(status).toContainText("Added to the library under “Made in Outpost” as");
-    const link = status.getByRole("link", { name: "HF prediction, London to Birmingham, 40 m, for 16 Nov 2026" });
+    const link = status.getByRole("link", { name: "HF prediction for 16 Nov 2026, London to Birmingham, 40 m" });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     added.push(documentId);
     const { document, text, prose } = await readByLibrary(page, documentId);
     expect(document).toMatchObject({
-      title: "HF prediction, London to Birmingham, 40 m, for 16 Nov 2026",
-      originalName: "hf-prediction-london-to-birmingham-40-m-for-16-nov-2026.pdf",
+      title: "HF prediction for 16 Nov 2026, London to Birmingham, 40 m",
+      originalName: "hf-prediction-for-16-nov-2026-london-to-birmingham-40-m.pdf",
       category: "Made in Outpost",
       tags: ["HF prediction"],
       source: "Made in Outpost from the HF propagation planner: /radio/propagation",
@@ -108,7 +108,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
 
     // Found by search, by words that are in the PDF and not in its title.
     await page.goto(`/search?q=${encodeURIComponent('"bearing 313° out and 131° back"')}`);
-    const result = page.getByRole("link", { name: /HF prediction, London to Birmingham, 40 m, for 16 Nov 2026/ }).first();
+    const result = page.getByRole("link", { name: /HF prediction for 16 Nov 2026, London to Birmingham, 40 m/ }).first();
     await expect(result).toBeVisible();
     await expect(page.getByText(/Page \d/).first()).toBeVisible();
     await result.click();
@@ -127,10 +127,12 @@ test.describe("PDFs made in Outpost, in the library", () => {
     const again = page.getByRole("region", { name: "This prediction as a PDF" });
     await again.getByRole("button", { name: "Add to library" }).click();
     await expect(again.getByTestId("pdf-status")).toContainText(
-      "Already in the library as HF prediction, London to Birmingham, 40 m, for 16 Nov 2026",
+      "Already in the library as HF prediction for 16 Nov 2026, London to Birmingham, 40 m",
     );
     await expect(again.getByTestId("pdf-status")).toContainText("Nothing was added again.");
-    expect((await api(page, "GET", `/api/documents?q=${encodeURIComponent("HF prediction, London to Birmingham, 40 m")}`)).total).toBe(1);
+    expect(
+      (await api(page, "GET", `/api/documents?q=${encodeURIComponent("HF prediction for 16 Nov 2026, London to Birmingham, 40 m")}`)).total,
+    ).toBe(1);
     expect(errors).toEqual([]);
   });
 
@@ -146,7 +148,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
     await block.getByRole("button", { name: "Add to library" }).click();
     const link = block
       .getByTestId("pdf-status")
-      .getByRole("link", { name: /^HF comparison, London to Birmingham, 40 m, months of the year/ });
+      .getByRole("link", { name: /^HF comparison for \d+ [A-Z][a-z]{2} \d{4}, London to Birmingham, 40 m, months of the year/ });
     await expect(link).toBeVisible({ timeout: 20_000 });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     added.push(documentId);
@@ -180,7 +182,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
     const downloading = page.waitForEvent("download");
     await save.click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toMatch(/^hf-coverage-london-40-m-reliability-at-12-00-utc-for-\d+-[a-z]{3}-\d{4}\.pdf$/);
+    expect(download.suggestedFilename()).toMatch(/^hf-coverage-for-\d+-[a-z]{3}-\d{4}-london-40-m-reliability-at-12-00-utc\.pdf$/);
     const bytes = fs.readFileSync(await download.path());
     await keep(testInfo, "coverage.pdf", bytes, "application/pdf");
     const file = bytes.toString("latin1");
@@ -189,7 +191,9 @@ test.describe("PDFs made in Outpost, in the library", () => {
     expect(await pdfWords(bytes)).toContain("The same grid, cell by cell");
 
     await block.getByRole("button", { name: "Add to library" }).click();
-    const link = block.getByTestId("pdf-status").getByRole("link", { name: /^HF coverage, London, 40 m, reliability at 12:00 UTC/ });
+    const link = block
+      .getByTestId("pdf-status")
+      .getByRole("link", { name: /^HF coverage for \d+ [A-Z][a-z]{2} \d{4}, London, 40 m, reliability at 12:00 UTC/ });
     await expect(link).toBeVisible({ timeout: 20_000 });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     added.push(documentId);

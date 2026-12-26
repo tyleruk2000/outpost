@@ -33,7 +33,7 @@ export interface MadeFrom {
 export interface MadePdf {
   /** The bytes, under the name they are saved and shared by. */
   file: File;
-  /** What the library calls it: "HF prediction, London to Edinburgh, 20 m, for 16 Nov 2026". */
+  /** What the library calls it: "HF prediction for 16 Nov 2026, London to Edinburgh, 20 m". */
   title: string;
   /** The kind of thing it is, in a word or two. Becomes a tag: "HF prediction", "Map". */
   kind: string;

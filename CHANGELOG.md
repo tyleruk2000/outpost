@@ -131,6 +131,10 @@ entry below says so where it applies; in short:
   communication plans, the contacts sheet and sun times offer **Save as PDF**, **Add to
   library** and, where possible, **Share**. The PDFs carry their words as hidden text so
   search finds them, and Arabic and Hebrew paragraphs wrap in the right order.
+  An HF prediction, comparison or coverage map, a power plan, a medical sheet, a satellite
+  pass and a sheet of sun times are titled, and their files named, with the day before the
+  names ("hf-prediction-for-16-nov-2026-london-to-edinburgh-20-m.pdf"), as a communication
+  plan's are: a file's name is cut at 80 characters, and a long name cut the day off.
 - **Reference collections.** Kiwix (ZIM) archives such as Wikipedia are read through
   kiwix-serve behind a sandboxing proxy, with search and title suggestions. PDFs inside a
   collection open in the viewer and can be copied into the library, where they stay when

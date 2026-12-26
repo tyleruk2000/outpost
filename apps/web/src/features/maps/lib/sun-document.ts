@@ -72,9 +72,13 @@ const plainPrimes = (text: string) => text.replace(/′/g, "'").replace(/″/g, 
 const placeWords = (place: SunSheetPlace) =>
   place.name?.trim() || (place.coordinates ? plainPrimes(place.coordinates) : `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`);
 
-/** What the library calls it: "Sun times, Helvellyn, November 2026". */
+/**
+ * What the library calls it: "Sun times for November 2026, Helvellyn". The file is named from
+ * it and cut at 80 characters (`pdfFileName`), so the span comes before the place: a long
+ * name is cut, never the span.
+ */
 export const sunTitle = (input: Pick<SunSheetInput, "place" | "date" | "span">) =>
-  `Sun times, ${placeWords(input.place)}, ${spanWords(input.date, input.span)}`;
+  `Sun times for ${spanWords(input.date, input.span)}, ${placeWords(input.place)}`;
 
 /**
  * The cells of a day, in the table's order: first light, sunrise, solar noon, sunset,

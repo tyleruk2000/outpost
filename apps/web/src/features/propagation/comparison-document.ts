@@ -19,11 +19,11 @@ const isNumber = (value: unknown): value is number => typeof value === "number" 
 
 const chosenOf = (comparison: CompareResult) => COMPARISONS.find((item) => item.id === comparison.what);
 
-/** "HF comparison, London to Edinburgh, 20 m, months of the year, for 16 Nov 2026" */
+/** "HF comparison for 16 Nov 2026, London to Edinburgh, 20 m, months of the year": the day first, as `predictionTitle` has it. */
 export function comparisonTitle(result: PredictionResult, comparison: CompareResult): string {
   const { tx, rx, date, frequencyMhz } = result.request;
   const what = (chosenOf(comparison)?.label ?? comparison.what).toLowerCase();
-  return `HF comparison, ${tx.name} to ${rx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${what}, for ${formatShortDate(dateOf(date), { utc: true })}`;
+  return `HF comparison for ${formatShortDate(dateOf(date), { utc: true })}, ${tx.name} to ${rx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${what}`;
 }
 
 export function comparisonDocument(result: PredictionResult, comparison: CompareResult): Block[] {

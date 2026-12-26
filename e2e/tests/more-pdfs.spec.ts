@@ -190,7 +190,7 @@ test.describe("more PDFs made in Outpost, in the library", () => {
     const downloading = page.waitForEvent("download");
     await block.getByRole("link", { name: "Save as PDF" }).click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toBe("sun-times-51-4800-0-0000-14-days-from-21-jun-2026.pdf");
+    expect(download.suggestedFilename()).toBe("sun-times-for-14-days-from-21-jun-2026-51-4800-0-0000.pdf");
     const bytes = fs.readFileSync(await download.path());
     await keep(testInfo, "sun-times-fortnight.pdf", bytes, "application/pdf");
     expect(bytes.toString("latin1")).not.toContain("/Subtype /Image");
@@ -207,7 +207,7 @@ test.describe("more PDFs made in Outpost, in the library", () => {
     await block.getByRole("button", { name: "Add to library" }).click();
     const status = block.getByTestId("pdf-status");
     await expect(status).toContainText("Added to the library under “Made in Outpost” as");
-    const link = status.getByRole("link", { name: "Sun times, 51.4800, 0.0000, 14 days from 21 Jun 2026" });
+    const link = status.getByRole("link", { name: "Sun times for 14 days from 21 Jun 2026, 51.4800, 0.0000" });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     added.push(documentId);
     const { document, text, prose } = await readByLibrary(page, documentId);
@@ -225,7 +225,7 @@ test.describe("more PDFs made in Outpost, in the library", () => {
     expect(prose).toContain("hills make sunrise later and sunset earlier");
 
     await page.goto(`/search?q=${encodeURIComponent('"Sun times: 51.4800, 0.0000"')}`);
-    const result = page.getByRole("link", { name: /Sun times, 51\.4800, 0\.0000, 14 days from 21 Jun 2026/ }).first();
+    const result = page.getByRole("link", { name: /Sun times for 14 days from 21 Jun 2026, 51\.4800, 0\.0000/ }).first();
     await expect(result).toBeVisible();
     await result.click();
     await expect(page).toHaveURL(new RegExp(`/library/documents/${documentId}`));

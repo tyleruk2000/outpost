@@ -28,7 +28,7 @@ import { PdfActions } from "@/lib/pdf/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/lib/print-kit/use-kit-pdf";
 import { formatShortDate, localId } from "@/lib/utils";
 import { useContactsById, useMedicalSheet, useMedicalSheets, useRemoveSheet, useSaveSheet } from "./data";
-import { medicalSheetDocument } from "./kit-papers";
+import { medicalSheetDocument, medicalSheetTitle } from "./kit-papers";
 import { holdOpened, lockSheet, type OpenedSheet, sealSheet, touchOpened, useOpenedSheets } from "./medical-crypto";
 import { EncryptSheetDialog, OpenSheet } from "./medical-lock";
 import { type ContactsNow, contactIdsOf, medicineLeftWords, reach } from "./medical-words";
@@ -220,7 +220,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
     [sheet.name, sheet.id],
   );
   const printed = useKitPdf(make, {
-    title: `Medical sheet, ${sheet.name}, ${formatShortDate(sheet.updatedAt)}`,
+    title: medicalSheetTitle(sheet),
     kind: "Medical sheet",
     from,
   });

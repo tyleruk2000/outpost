@@ -16,6 +16,7 @@ import {
   type GridFormat,
   MEDICAL_CAVEAT,
   type MedicalRecord,
+  type MedicalSheet,
   PACE_LEVELS,
   type PaceLevel,
 } from "@outpost/shared";
@@ -90,6 +91,14 @@ function factBand(facts: Array<[string, string]>): Content {
 }
 
 /** One person's medical sheet, in the order a paramedic asks: who, allergies, medicines, conditions, who to tell. */
+/**
+ * What the library and the file call a medical sheet: "Medical sheet, 16 Nov 2026, Sam Okafor",
+ * dated by when it was saved. The file's name is cut at 80 characters (`pdfFileName`), so the
+ * day comes before the name: a long name is cut, never the day.
+ */
+export const medicalSheetTitle = (sheet: Pick<MedicalSheet, "name" | "updatedAt">) =>
+  `Medical sheet, ${formatShortDate(sheet.updatedAt)}, ${sheet.name}`;
+
 export function medicalSheetDocument(input: {
   name: string;
   record: MedicalRecord;

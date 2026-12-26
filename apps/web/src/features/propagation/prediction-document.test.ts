@@ -5,6 +5,7 @@
 import { HF_BANDS, type PredictionCell, type PredictionResult } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import type { Block } from "@/lib/pdf/blocks";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { bestHourOf, NO_FIGURE, NOT_MODELLED, predictionDocument, predictionMarkdown, predictionTitle } from "./prediction-document";
 import { noPath, prediction, wordsOf } from "./prediction-fixture";
@@ -20,10 +21,17 @@ const tableAfter = (blocks: Block[], heading: string) => {
 
 describe("what the prediction says", () => {
   it("is named for what it is and for when", () => {
-    expect(predictionTitle(prediction())).toBe("HF prediction, London to Edinburgh, 20 m, for 16 Nov 2026");
+    expect(predictionTitle(prediction())).toBe("HF prediction for 16 Nov 2026, London to Edinburgh, 20 m");
     const offBand = prediction();
     offBand.request.frequencyMhz = 6.5;
-    expect(predictionTitle(offBand)).toBe("HF prediction, London to Edinburgh, 6.50 MHz, for 16 Nov 2026");
+    expect(predictionTitle(offBand)).toBe("HF prediction for 16 Nov 2026, London to Edinburgh, 6.50 MHz");
+  });
+
+  it("names the file with its day first, so that long place names never cut the day off", () => {
+    const result = prediction();
+    result.request.tx.name = "The farmhouse at the top of the valley road past the church";
+    result.request.rx.name = "Gran's cottage by the harbour wall on the far side of the bay";
+    expect(pdfFileName(predictionTitle(result))).toMatch(/^hf-prediction-for-16-nov-2026-the-farmhouse-/);
   });
 
   it("gives the path, both stations as run, the sunspot number and its source, and every caveat", () => {
@@ -249,7 +257,7 @@ describe("the prediction as a PDF", () => {
     const result = prediction();
     const { pages, info, text } = await readPdf((await renderPdf(predictionPrint(result, "a4"))).bytes);
     expect(pages[0]).toMatchObject({ width: 595.28, height: 841.89 });
-    expect(info.Title).toBe("HF prediction, London to Edinburgh, 20 m, for 16 Nov 2026");
+    expect(info.Title).toBe("HF prediction for 16 Nov 2026, London to Edinburgh, 20 m");
     const order = [
       "London to Edinburgh, 14.2 MHz (20 m)",
       "For 16 November 2026",
