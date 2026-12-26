@@ -267,3 +267,69 @@ or left out.
   without being asked. Delete them by hand, or keep them?
 - [ ] **Power devices without a datasheet** (AnyTone current draw, PMR446, Samsung 25R and
   40T, LG HG2, iPhone 15, Anker): find the datasheets on the web, or leave them out?
+
+### From the page-by-page review of 26 December (first seven units)
+
+Left as they were; each is a matter of taste or design, not a fault.
+
+Maps on a wide screen:
+- [ ] At 1024×768 with the largest text and the panel opened again, the map is about 240 px
+  wide: the search field shrinks to about 24 px and Tools and Where I am overlap the cross.
+  Should a reopened panel give way there?
+- [ ] Browser Back with the place form open leaves Maps altogether (panel pages are not Back
+  steps on a wide screen). Should they be? Forward after Back does not reopen a closed card.
+- [ ] Escape does nothing in the wide place form; a reload part-way through a new place
+  loses it without asking.
+- [ ] Cancel on a new place nobody has touched now asks "Discard this place?", as the phone
+  does. Should an untouched new place close at once on both?
+- [ ] After End directions the From and To rows read "Not chosen"; pressing To brings the
+  kept route back but opens no list. Show the kept route in the rows, or open the list too?
+
+Maps on a phone:
+- [ ] At the largest text on a 320 px phone a place card's title wraps a word or two a line
+  and pushes Directions, Edit and Move below the fold.
+- [ ] A phone held sideways (844×390) gets the tablet layout, and the Tools sheet opens over
+  the navigation rail.
+
+Directions and routes:
+- [ ] Country names are written without "the" ("through United Kingdom and France").
+- [ ] A planned route's GPX and PDF are named without its stop; the saved route's name has it.
+- [ ] "Change the end" is the first button for every error, a server error included.
+- [ ] A very short drive is headed "0 km, about 1 min".
+- [ ] A 6 km walk is a small line in the middle of a large map on its route card.
+- [ ] Stops cannot be reordered in Directions: only added, removed, and the ends swapped.
+
+Offline maps:
+- [ ] At 320×568 with the largest text the Keep a map dialog's stacked buttons take about
+  half its height.
+- [ ] The empty state shows "Keep a map of…" twice (header and card).
+- [ ] Cancelling a download that has received nothing removes the place without asking.
+- [ ] Skeleton bars barely show in the dark theme (the shared component).
+
+Radio and sky on Maps:
+- [ ] Magnetic north lines are drawn at the centre's declination across the whole view:
+  about 11° out at the coasts at continent zoom. Hide them below some zoom, or give each
+  line its own declination?
+- [ ] Line of sight loses both ends on a reload; a radio range survives.
+- [ ] Line of sight from an aircraft's card uses the ground under it and ignores its altitude.
+- [ ] With nothing heard, Layers shows no "Heard on the radio" group at all.
+- [ ] "Phone's compass" is offered on a desktop, and ends with "was not allowed".
+
+Home and search:
+- [ ] Results from an unplugged drive are not marked as unopenable in the list.
+- [ ] Home with only pages leaves the left column empty (recent documents are listed, not
+  recent pages).
+- [ ] In quick search every item under "Available to download" repeats those words.
+- [ ] "51 results" on Everything counts catalogue entries that are listed apart.
+- [ ] Ranking oddities, unchanged: "AND OR NOT" returns 30 results; a run of single letters
+  returns catalogue entries.
+
+Library:
+- [ ] A few links in running text are small touch targets on a phone (Packs on Explore,
+  "Set a home", the LibriVox link, "Download the original").
+- [ ] On the phone bar "More" lights up together with "Library" on the Calibre screen.
+
+Only a real device can show: a real GPS reading the GPX with Outpost's own mark on its
+directions; Back after a reload in real Safari and Chrome, and whether Safari flashes an
+error screen as it leaves; a real phone compass taking a bearing for true north; a pulled
+USB drive; imported map files on the NAS staying put after Remove.
