@@ -1,4 +1,10 @@
 #!/usr/bin/env sh
+# Outpost's own, above the part beads manages: a linked worktree (a worker's checkout) leaves the
+# tracker alone. core.hooksPath names these hooks for every worktree, and bd writes its export
+# into the main checkout whichever one the commit is made in (outpost-9fxb).
+if [ "$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" != "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ]; then
+  exit 0
+fi
 # --- BEGIN BEADS INTEGRATION v1.0.4 ---
 # This section is managed by beads. Do not remove these markers.
 if command -v bd >/dev/null 2>&1; then
