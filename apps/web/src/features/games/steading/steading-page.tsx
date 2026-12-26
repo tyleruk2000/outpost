@@ -224,7 +224,7 @@ function Settlement({ view }: { view: SteadingView }) {
         <BuildingList state={settlement} flows={flows} onChoose={setSelected} />
       </div>
 
-      <div className="grid gap-8 lg:col-span-2 md:grid-cols-2">
+      <div className="grid items-start gap-8 lg:col-span-2 md:grid-cols-2">
         <Ledger state={settlement} flows={flows} />
         <Households state={settlement} flows={flows} />
         <Power state={settlement} flows={flows} busy={busy} act={act} />

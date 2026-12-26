@@ -533,7 +533,9 @@ entry below says so where it applies; in short:
 - **Games**: Allotment, Solitaire, Peg solitaire, Sudoku, Draughts and Pairs, playable by
   touch, mouse and keyboard with spoken names. With the largest text on a laptop, the
   allotment's stall and the Steading's column keep a readable width beside the plot or
-  map: they were squeezed to a word a line and stuck out past the page.
+  map: they were squeezed to a word a line and stuck out past the page. The Steading's
+  Ledger and Trade keep their words under their headings beside a taller panel, with no
+  blank bands between.
 - **Fishing**, a game that teaches: fresh water and the sea in any region, eight kinds of
   fishing, visits paced from quick to hours on the wall clock, and a page of sourced
   facts for each fish. The 481 fish were read against Wikipedia and GBIF and 178
