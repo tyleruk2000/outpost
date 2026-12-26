@@ -72,6 +72,7 @@ import { useStoredState } from "../hooks";
 import type { MapEngine } from "../map/engine";
 import { MapCard, useCardKeys } from "../map-chrome";
 import { mapCard } from "../ui";
+import { dockedCardRoom } from "../use-map-padding";
 import { downloadText, rangeFileName, rangeShapes } from "./range-files";
 import { GPS_TRACK_POINTS_WARNING, prepareRangeFiles } from "./range-files-worker";
 import { RangeRepeaters } from "./range-repeaters";
@@ -296,7 +297,11 @@ export function usePointRange({
     if (fitted.current === key) return;
     fitted.current = key;
     const clearBottom = (card.current?.closest(".outpost-map-card")?.getBoundingClientRect().height ?? 0) + 16;
-    engine.fitBounds(rangeFitBounds(shown), { clearBottom, maxZoom: 13, keepClear: { top: keysFoot() } });
+    engine.fitBounds(rangeFitBounds(shown), {
+      clearBottom,
+      maxZoom: 13,
+      keepClear: { top: keysFoot(), bottom: dockedCardRoom(card.current) },
+    });
   }, [engine, shown, at]);
 
   const name = at?.name ?? "Estimated range";

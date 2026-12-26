@@ -171,6 +171,18 @@ describe("a fit", () => {
     expect(padding.bottom).toBeGreaterThanOrEqual(100 + 16);
   });
 
+  it("keeps a measured card's room at the foot in place of the camera's, which counts a sheet the card has replaced (outpost-co2e)", () => {
+    // A 320 by 568 phone: the camera keeps the lowered sheet, the readout and a fifth for a card (286 px), but the card
+    // that has come up in the sheet's place, with the credits over it, takes 160 px from the foot.
+    const { engine, fitBounds } = fitting(320, 514);
+    engine.setPadding({ top: 66, right: 0, bottom: 286, left: 0 }, false, 41, 56);
+    engine.fitBounds(box, { keepClear: { top: 0, bottom: 160 } });
+    const { padding } = fitBounds.mock.calls[0]![1] as { padding: { top: number; bottom: number } };
+    // The card's room and the same margin as at the top, not the camera's room for the sheet.
+    expect(padding.bottom - 160).toBe(padding.top - 66);
+    expect(padding.bottom - 160).toBeGreaterThanOrEqual(16);
+  });
+
   it("is made again when the map changes size, until something else moves the map (outpost-dz4h)", () => {
     const { engine, fitBounds, fire } = fitting(390, 500);
     engine.setPadding({ top: 120, right: 0, bottom: 100, left: 0 }, false, 0, 56);

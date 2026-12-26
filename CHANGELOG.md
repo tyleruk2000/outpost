@@ -384,6 +384,11 @@ entry below says so where it applies; in short:
   the panel. Whatever was fitted last (a route, a range) is fitted again when the map
   changes size until the map is moved: a stop added on a phone gives Directions' bar a
   third row, and the start lay under it and the end under the credits. On a
+  third row, and the start lay under it and the end under the credits. On a phone a
+  point's range, or what is reachable from a point, is fitted into the map above its card
+  where the card has taken the lowered sheet's place: on a 320 by 568 phone it was fitted
+  into a strip under the search bar, a disc the size of a fingertip.
+  once it is drawn again: on a slow device it could fall to the start of the page. On a
   wide screen a fitted route keeps clear of the search box and the readout by as much at
   the top as at the foot, so its middle is still the centre the cross marks, as a fly's
   and an opened place's are: it landed some 26 px below it. On a wide screen a saved place

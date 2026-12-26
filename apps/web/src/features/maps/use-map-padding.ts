@@ -95,3 +95,16 @@ export function useMapPadding(input: PaddingInput): number | undefined {
   }, [engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight]);
   return dockRoom;
 }
+
+/**
+ * On a phone, the room a card in the sheet's place takes at the foot of the map, with the credits over it and a gap; or
+ * undefined for a card that is not there (over a raised sheet, or on a wide screen). The camera keeps the lowered sheet
+ * and the readout clear as well, which that card has put away: its height added to them, what was fitted (a range, a
+ * reach) was squeezed into a strip at the top of a small phone's map (outpost-co2e).
+ */
+export function dockedCardRoom(inside: Element | null): number | undefined {
+  const block = inside?.closest(".outpost-furniture-dock")?.parentElement?.getBoundingClientRect();
+  const map = document.querySelector(".outpost-map")?.getBoundingClientRect();
+  if (!block || !map) return undefined;
+  return Math.max(0, Math.round(map.bottom - block.top + 8));
+}

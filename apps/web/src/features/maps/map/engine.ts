@@ -817,7 +817,8 @@ export class MapEngine {
   /**
    * `clearBottom` keeps that many more pixels at the foot of the map free, for a card that lies over it;
    * `keepClear` is a measured card's room instead: pixels from each edge of the map that the fit stays inside,
-   * counted from the edge itself (not added to what the camera keeps), for a card whose place is measured.
+   * counted from the edge itself (not added to what the camera keeps), for a card whose place is measured. At the foot it
+   * replaces what the camera keeps there; at the top and the right the camera's room is kept as well.
    */
   fitBounds(
     bbox: Bbox,
@@ -841,7 +842,10 @@ export class MapEngine {
     // The space to keep at the foot gives way before the fit does: at least 72 px of map stay to fit into.
     const asked = Math.max(
       edge > 0 ? this.padding.bottom + edge : 0,
-      keep.bottom !== undefined ? Math.max(this.padding.bottom, keep.bottom) : this.paddingWith(options.clearBottom ?? 0).bottom,
+      // A measured card's room is all there is to keep at the foot, even when it is less than the camera keeps: on a phone
+      // the camera keeps the lowered sheet and the readout, which a card in the sheet's place has put away, and a range
+      // was fitted into the strip above both and the card (outpost-co2e).
+      keep.bottom ?? this.paddingWith(options.clearBottom ?? 0).bottom,
     );
     const bottom = Math.max(0, Math.min(asked, canvas.clientHeight - top - 72));
     const right = Math.max(this.padding.right, Math.min(Math.max(keep.right ?? 0, this.fitRight), canvas.clientWidth - left - 72));

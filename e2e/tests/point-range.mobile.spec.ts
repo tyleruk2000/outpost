@@ -96,3 +96,34 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
     await api(page, "DELETE", `/api/collections/${collectionId}?deleteFiles=true`);
   }
 });
+
+test.describe("on a 320 by 568 phone", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test("the range from a long press is fitted into the map above the card, not into a strip under the search bar (outpost-co2e)", async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page);
+    const { repeaterId, collectionId } = await ridgesAndRepeater(page, "e2e-point-range-small-phone");
+    try {
+      await page.goto("/maps?lat=57&lon=-3.4&z=10");
+      await idle(page);
+      const map = (await page.locator("canvas").first().boundingBox())!;
+      await hold(page, { x: Math.round(map.x + 90), y: Math.round(map.y + map.height * 0.25) }, 900);
+      await page.getByRole("menu", { name: "At this point" }).getByRole("menuitem", { name: "Estimated radio range from here" }).tap();
+      const folded = page.getByRole("region", { name: "Estimated radio range" });
+      await expect(folded).toContainText(/2 m handheld: .* in reach/, { timeout: 20_000 });
+      await mapAtRest(page);
+      // The range reaches about 10 km: across the 200 px the map has beside its buttons that is about zoom 8.5, as on a
+      // 390 px phone. Fitted above the lowered sheet and the readout as well as the card, which has put both away, it
+      // was zoom 6.2, a disc the size of a fingertip under the search bar.
+      const zoom = Number(new URL(page.url()).searchParams.get("z"));
+      expect(zoom).toBeGreaterThan(8);
+      await folded.getByRole("button", { name: "Stop showing this range" }).tap();
+      expect(errors).toEqual([]);
+    } finally {
+      await api(page, "DELETE", `/api/repeaters/${repeaterId}`);
+      await api(page, "DELETE", `/api/collections/${collectionId}?deleteFiles=true`);
+    }
+  });
+});

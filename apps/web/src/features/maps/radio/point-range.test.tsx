@@ -114,17 +114,24 @@ function answer(coverage: SightRange["coverage"]) {
 const fitBounds = vi.fn();
 const engine = { fitBounds } as unknown as MapEngine;
 let latest: PointRange;
-function Harness({ onReady }: { onReady?: () => void }) {
+function Harness({ onReady, docked = false }: { onReady?: () => void; docked?: boolean }) {
   latest = usePointRange({ engine, where: (position) => `${position.lat.toFixed(5)}, ${position.lon.toFixed(5)}` });
   useEffect(() => onReady?.(), [onReady]);
+  // On a phone a card in the sheet's place is at the foot of the map, under the credits (map-furniture.tsx).
+  if (docked)
+    return (
+      <div data-testid="foot-block">
+        <div className="outpost-furniture-dock">{latest.card}</div>
+      </div>
+    );
   return <div>{latest.card}</div>;
 }
 /** The card starts folded to two lines; this opens it out. */
 const unfold = () => fireEvent.click(screen.getByRole("button", { name: "Show the details" }));
-const show = () =>
+const show = (docked = false) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Harness />
+      <Harness docked={docked} />
     </QueryClientProvider>,
   );
 
@@ -223,6 +230,34 @@ describe("an estimated radio range from any point", () => {
       act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
       await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
       expect(fitBounds.mock.calls[0]![1]).toMatchObject({ keepClear: { top: 200 } });
+    } finally {
+      map.remove();
+    }
+  });
+
+  it("on a phone fits the reach above the card in the sheet's place and its credits, not above a sheet it has put away (outpost-co2e)", async () => {
+    const map = document.createElement("div");
+    map.className = "outpost-map";
+    document.body.append(map);
+    const box = (top: number, height: number) => ({
+      top,
+      bottom: top + height,
+      height,
+      left: 0,
+      right: 320,
+      width: 320,
+      x: 0,
+      y: top,
+      toJSON() {},
+    });
+    vi.spyOn(map, "getBoundingClientRect").mockReturnValue(box(0, 514) as DOMRect);
+    try {
+      asked.mockImplementation(answer("terrain"));
+      show(true);
+      vi.spyOn(screen.getByTestId("foot-block"), "getBoundingClientRect").mockReturnValue(box(360, 154) as DOMRect);
+      act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
+      await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
+      expect(fitBounds.mock.calls[0]![1]).toMatchObject({ keepClear: { bottom: 514 - 360 + 8 } });
     } finally {
       map.remove();
     }

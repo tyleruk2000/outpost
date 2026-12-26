@@ -58,6 +58,7 @@ export function useWalkArea({
   onPace,
   onOpenOffline,
   clearBottom,
+  dockedRoom = () => undefined,
 }: {
   engine: MapEngine | null;
   /** The start, or null when the walk is not being shown. */
@@ -68,6 +69,8 @@ export function useWalkArea({
   onOpenOffline?: () => void;
   /** How much of the map at the bottom the card covers, to bring the walk into view above it. */
   clearBottom: () => number;
+  /** On a phone, the room the card takes at the foot of the map in the sheet's place, measured (use-map-padding.ts). */
+  dockedRoom?: () => number | undefined;
 }): WalkArea {
   const [details, setDetails] = useState(false);
   const where_ = at ? `${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : "";
@@ -113,13 +116,15 @@ export function useWalkArea({
   const fitted = useRef<string | null>(null);
   const clear = useRef(clearBottom);
   clear.current = clearBottom;
+  const docked = useRef(dockedRoom);
+  docked.current = dockedRoom;
   useEffect(() => {
     if (!at) fitted.current = null;
     if (!engine || !shown || shown.coverage === "none") return;
     const key = `${where_}|${shown.minutes}|${shown.pace}`;
     if (fitted.current === key) return;
     fitted.current = key;
-    engine.fitBounds(walkBounds(shown), { clearBottom: clear.current(), maxZoom: 15 });
+    engine.fitBounds(walkBounds(shown), { clearBottom: clear.current(), maxZoom: 15, keepClear: { bottom: docked.current() } });
   }, [engine, shown, where_, at]);
 
   const share = progress.data?.share ?? null;

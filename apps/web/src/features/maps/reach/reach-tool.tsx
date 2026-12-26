@@ -39,6 +39,7 @@ import { useRoadCoverage } from "../road-route/data";
 import { AddRoadsButton, CountryProgress, progressText } from "../road-route/route-needs";
 import { addStreetsLabel, reachTimeShort, reachTimeText, streetsMissFor, unavailableLine } from "../road-route/street-words";
 import { useStreetsReach, useStreetsStatus } from "../road-route/streets-data";
+import { dockedCardRoom } from "../use-map-padding";
 import { formatWalkTime, walkReaches } from "../walk/walk-map";
 import { useWalkArea } from "../walk/walk-reach";
 import { REACH_DASHES, REACH_FILL_OPACITY, REACH_SOURCE, reachBounds, reachData, setReachShown } from "./reach-map";
@@ -238,6 +239,7 @@ export function useReach({
   const shown = at && request ? reach.data : undefined;
   const card = useRef<HTMLDivElement>(null);
   const clearBottom = useCallback(() => (card.current?.closest(".outpost-map-card")?.getBoundingClientRect().height ?? 0) + 16, []);
+  const dockedRoom = useCallback(() => dockedCardRoom(card.current), []);
   const walk = useWalkArea({
     engine,
     at: at && mode === "walk" ? at.position : null,
@@ -246,6 +248,7 @@ export function useReach({
     onPace: (next) => setPrefs((current) => ({ ...current, pace: next })),
     ...(onOpenOffline ? { onOpenOffline } : {}),
     clearBottom,
+    dockedRoom,
   });
 
   // On the map while the card is open, and kept for the print overlays.
@@ -266,8 +269,8 @@ export function useReach({
   useEffect(() => {
     if (!engine || !shown || fitted.current === shown.madeAt) return;
     fitted.current = shown.madeAt;
-    engine.fitBounds(reachBounds(shown), { clearBottom: clearBottom(), maxZoom: 14 });
-  }, [engine, shown, clearBottom]);
+    engine.fitBounds(reachBounds(shown), { clearBottom: clearBottom(), maxZoom: 14, keepClear: { bottom: dockedRoom() } });
+  }, [engine, shown, clearBottom, dockedRoom]);
 
   const stop = () => {
     setAt(null);
