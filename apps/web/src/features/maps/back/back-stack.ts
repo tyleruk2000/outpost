@@ -154,9 +154,10 @@ export class BackStack {
    * `arrival.back`: the page itself was loaded by a Back from an entry on Maps' own address. A browser may answer a Back
    * onto an entry of a visit before a reload with a new page instead of a popstate; landed on such an entry, this visit
    * passes over it and that visit's entries under it, as `popped` does, rather than taking it as its own. Taken as its
-   * own, Maps came back, and the next Back stopped on it again (outpost-08b0).
+   * own, Maps came back, and the next Back stopped on it again (outpost-08b0). Only where there is somewhere to go
+   * (`arrival.below`, the entries under this one): with nothing under that visit's, the entry is Maps' own after all.
    */
-  attach(mount: string, arrival: { back: boolean } = { back: false }): void {
+  attach(mount: string, arrival: { back: boolean; below?: number | null } = { back: false }): void {
     this.mount = mount;
     this.entries = [];
     this.asking.clear();
@@ -167,7 +168,7 @@ export class BackStack {
     const state = asState(this.history.state);
     this.here = indexOf(state);
     const left = markOf(state);
-    if (arrival.back && left && left.mount !== mount) {
+    if (arrival.back && left && left.mount !== mount && (arrival.below ?? 0) > left.depth) {
       // Leaving: nothing is pushed in the meantime (`expecting`), and the entry keeps its mark.
       this.expecting = 0;
       this.history.go(-(left.depth + 1));
@@ -208,7 +209,9 @@ export class BackStack {
     const mark = markOf(state);
     const landed = indexOf(state);
     if (!mark) {
-      // The router's own entry on this address: an ordinary one.
+      // The router's own entry on this address: an ordinary one. A `go` asked for that lands here has landed: nothing of
+      // Maps' own is under it to wait for.
+      this.expecting = null;
       this.adopt();
       return;
     }

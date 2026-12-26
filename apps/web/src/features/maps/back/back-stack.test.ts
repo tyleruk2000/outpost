@@ -479,9 +479,37 @@ describe("Back on Maps", () => {
     second.stack.detach(false);
     history.index -= 1;
     const third = setUp(history);
-    third.stack.attach("third", { back: true });
+    third.stack.attach("third", { back: true, below: 2 });
     third.idle();
     expect(history.page).toBe("/library");
+  });
+
+  it("a page loaded by Back on the tab's first entry stays on Maps, and Back still closes what is opened then", () => {
+    const history = new FakeHistory();
+    const first = setUp(history);
+    first.stack.attach("before");
+    first.idle();
+    thing(first.stack, "card").show();
+    first.idle();
+    first.stack.detach(false);
+    const second = setUp(history);
+    second.stack.attach("after");
+    second.idle();
+    // Back, answered with a new page on the first visit's own entry, with nothing under it to go to.
+    second.stack.detach(false);
+    history.index -= 1;
+    const third = setUp(history);
+    third.stack.attach("third", { back: true, below: 0 });
+    third.idle();
+    expect(history.index).toBe(0);
+    expect(depth(history)).toBe(0);
+    const card = thing(third.stack, "card");
+    card.show();
+    third.idle();
+    expect(history.index).toBe(1);
+    history.person(-1);
+    third.idle();
+    expect(card.open).toBe(false);
   });
 
   it("a page that arrives by Back from another screen on an entry an earlier visit left stays on Maps", () => {

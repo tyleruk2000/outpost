@@ -37,7 +37,7 @@ let firstVisit = true;
 /** The parts of the Navigation API read here. */
 interface NavigationLike {
   currentEntry?: { key: string; index: number } | null;
-  activation?: { navigationType: string; entry: { key: string } } | null;
+  activation?: { navigationType: string; entry: { key: string }; from: { key: string; index: number } | null } | null;
 }
 const navigationApi = () => (window as { navigation?: NavigationLike }).navigation;
 
@@ -45,10 +45,20 @@ const navigationApi = () => (window as { navigation?: NavigationLike }).navigati
  * Where the history is: the browser's own index of the entry where it has one (the Navigation API), which a page loaded
  * without the router's state (`idx`) still has right; else the router's.
  */
-function whereInHistory(): { nav: number | null; idx: number | null } {
+function whereInHistory(): { key: string | null; nav: number | null; idx: number | null } {
   const entry = navigationApi()?.currentEntry;
   const idx = (window.history.state as { idx?: unknown } | null)?.idx;
-  return { nav: entry && entry.index >= 0 ? entry.index : null, idx: typeof idx === "number" ? idx : null };
+  return {
+    key: entry?.key ?? null,
+    nav: entry && entry.index >= 0 ? entry.index : null,
+    idx: typeof idx === "number" ? idx : null,
+  };
+}
+
+/** How many entries are under this one, as far as is known. */
+function entriesBelow(): number | null {
+  const here = whereInHistory();
+  return here.nav ?? here.idx;
 }
 
 /**
@@ -59,7 +69,7 @@ function whereInHistory(): { nav: number | null; idx: number | null } {
 function arrivedByBack(page: string): boolean {
   if (!firstVisit) return false;
   firstVisit = false;
-  let left: { nav: number | null; idx: number | null; at: number } | null = null;
+  let left: { key: string | null; nav: number | null; idx: number | null; at: number } | null = null;
   try {
     const kept = sessionStorage.getItem(LEFT_AT);
     sessionStorage.removeItem(LEFT_AT);
@@ -68,19 +78,25 @@ function arrivedByBack(page: string): boolean {
     return false;
   }
   if (!left || typeof left.at !== "number" || Date.now() - left.at > LEFT_FOR_MS) return false;
-  if (!loadedByTraversal(page)) return false;
-  const here = whereInHistory();
-  if (typeof left.nav === "number" && here.nav !== null) return left.nav > here.nav;
-  return typeof left.idx === "number" && here.idx !== null && left.idx > here.idx;
-}
-
-/** The page was loaded by Back or Forward, and is still on the entry it was loaded on (`page`, Maps' address). */
-function loadedByTraversal(page: string): boolean {
   const navigation = navigationApi();
   const activation = navigation?.activation;
-  if (activation) return activation.navigationType === "traverse" && activation.entry.key === navigation?.currentEntry?.key;
+  if (activation) {
+    // The page came from the very entry Maps was put away on, further on, and is still on the one it was loaded on.
+    const from = activation.from;
+    const current = navigation?.currentEntry;
+    return (
+      activation.navigationType === "traverse" &&
+      activation.entry.key === current?.key &&
+      from !== null &&
+      from.key === left.key &&
+      from.index > current.index
+    );
+  }
+  // Without the Navigation API: the page's own load, and the router's index.
   const loaded = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
-  return loaded?.type === "back_forward" && new URL(loaded.name).pathname === page;
+  if (loaded?.type !== "back_forward" || new URL(loaded.name).pathname !== page) return false;
+  const here = whereInHistory().idx;
+  return typeof left.idx === "number" && here !== null && left.idx > here;
 }
 
 /** The page is put away while Maps is on it: where it was, for the page that comes next (`arrivedByBack`). */
@@ -101,7 +117,7 @@ export function useBackStack(enabled: boolean): void {
     if (!enabled) return;
     const own = theStack();
     const page = window.location.pathname;
-    own.attach(visitName(), { back: arrivedByBack(page) });
+    own.attach(visitName(), { back: arrivedByBack(page), below: entriesBelow() });
     const onPop = (event: PopStateEvent) => {
       if (window.location.pathname === page) own.popped(event.state);
     };
