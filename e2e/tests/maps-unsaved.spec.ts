@@ -49,6 +49,9 @@ test.describe("Maps on a wide screen, kept work", () => {
 
     // Ended, then a reload: opened again, it is as it was, the picker asking nothing.
     await panel.getByRole("button", { name: "End directions" }).click();
+    // Ending takes Directions' own history entry back with it, a moment later; a reload asked for
+    // while that is on its way is aborted by it.
+    await expect.poll(() => page.evaluate(() => history.state?.outpostMaps?.depth ?? 0)).toBe(0);
     await page.reload();
     await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
     await panel.getByRole("button", { name: "To: not chosen. Change" }).click();
