@@ -2211,6 +2211,30 @@ describe("removing and updating by place", () => {
     );
   });
 
+  it("says that deleting a map imported from the person's own file deletes their file, which cannot be downloaded again", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("GB", "United Kingdom", {
+            // Two maps: each has its own Remove….
+            map: [
+              item({ key: "m", collectionId: "m", title: "Llyn valley", sizeBytes: 2_000_000, imported: true }),
+              item({ key: "w", collectionId: "w", title: "Wales", sizeBytes: 9_000_000 }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^United Kingdom/ }));
+    await user.click(await screen.findByRole("button", { name: /^Remove Llyn valley/ }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “Llyn valley”?" });
+    expect(within(dialog).getByRole("radio", { name: /Delete the file/ })).toHaveAccessibleName(
+      /Your own file, imported from Internal storage: it is deleted there and cannot be downloaded again/,
+    );
+  });
+
   it("offers to repair a damaged source file by fetching only the damaged part, saying from where", async () => {
     const user = userEvent.setup();
     serve(

@@ -10,7 +10,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { Writable } from "node:stream";
-import type { ReferenceFeatureDetail, ReferenceOverlayResponse, ReferencePackDto } from "@outpost/shared";
+import type { MapDataResponse, ReferenceFeatureDetail, ReferenceOverlayResponse, ReferencePackDto } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DownloadRow } from "../src/modules/downloads/types.ts";
 import { WORLDPOP_CITATION } from "../src/modules/layers/adapters/worldpop.ts";
@@ -139,6 +139,32 @@ describe("imports a person brings", () => {
     }
     await app.ctx.jobs.whenIdle();
     expect(leftInImports().filter((name) => !before.includes(name))).toEqual([expect.stringMatching(/-figures\.csv$/)]);
+  });
+
+  it("deletes its own copy of an uploaded file when the set is removed: the file is not the person's original", async () => {
+    const csv = {
+      file: "uploaded-shelters.csv",
+      content: [
+        "name,lat,lon,layer,kind,country,provenance,publisher,license,accuracy",
+        "Uploaded rest centre (test),51.5,-0.12,shelters,Rest centre,GB,public-record,Example Council,Open Government Licence v3.0,To the building",
+      ].join("\n"),
+    };
+    const { payload, headers } = form([["format", "features-csv"], ["title", "Uploaded shelters"], csv]);
+    expect((await app.api("POST", "/api/reference/imports", payload, { headers })).status).toBe(200);
+    await app.ctx.jobs.whenIdle();
+    const pack = ((await app.api("GET", "/api/reference/packs")).body.packs as Array<{ id: string; title: string }>).find(
+      (each) => each.title === "Uploaded shelters",
+    )!;
+    const copy = app.ctx.services.collections.absolutePath(pack.id);
+    expect(copy).toContain(path.join("collections", "reference", "imports"));
+    // Offline maps does not take Outpost's copy for a file of the person's own.
+    const data = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    const listed = [...data.countries.flatMap((country) => country.rows.flatMap((row) => row.items)), ...data.world, ...data.other].find(
+      (each) => each.packId === pack.id,
+    );
+    expect(listed?.imported).toBe(false);
+    expect((await app.api("DELETE", `/api/reference/packs/${pack.id}?deleteFiles=1`)).status).toBe(200);
+    expect(fs.existsSync(copy)).toBe(false);
   });
 
   it("imports places from a CSV in British National Grid coordinates, converting them, and finds them by name on the map and in search", async () => {

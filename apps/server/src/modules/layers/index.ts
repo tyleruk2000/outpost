@@ -24,7 +24,7 @@ import { storageWriteStream } from "../../core/synced-write.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
 import { PROVIDERS } from "./providers.ts";
 import { createQueryFetcher, QUERY_FETCHER } from "./query-fetcher.ts";
-import { createLayersService, type ImportInput, isReferenceDownload, type LayersService } from "./service.ts";
+import { createLayersService, type ImportInput, isReferenceDownload, type LayersService, UPLOADED_IMPORTS } from "./service.ts";
 
 declare module "../../core/context.ts" {
   interface Services {
@@ -293,7 +293,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
           const location = ctx.services.storage.defaultFor("layers");
           const name = safeFileName(part.filename || "import.csv") || "import.csv";
           const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-          const folder = "collections/reference/imports";
+          const folder = UPLOADED_IMPORTS;
           await fs.promises.mkdir(await ctx.services.storage.resolveChecked(location.id, folder), { recursive: true });
           let relPath = `${folder}/${stamp}-${name}`;
           for (let n = 2; await entryExists(ctx.services.storage.resolve(location.id, relPath)); n += 1)

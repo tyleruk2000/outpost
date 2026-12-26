@@ -85,9 +85,11 @@ function RemoveFile({ item, open, onOpenChange }: { item: MapDataItem; open: boo
           {
             value: "delete",
             title: "Delete the file",
-            detail: available
-              ? `Frees ${formatBytes(item.sizeBytes)} on ${where}`
-              : `${where} is not connected, so the file cannot be deleted now`,
+            detail: !available
+              ? `${where} is not connected, so the file cannot be deleted now`
+              : item.imported
+                ? `Your own file, imported from ${where}: it is deleted there and cannot be downloaded again. Frees ${formatBytes(item.sizeBytes)}`
+                : `Frees ${formatBytes(item.sizeBytes)} on ${where}`,
             disabled: !available,
           },
           { value: "keep", title: "Keep the file", detail: `Outpost stops using it; the file stays on ${where}` },

@@ -164,6 +164,17 @@ function importCredit(row: Pick<CollectionRow, "title" | "publisher" | "license"
     : { text: `${row.title}: publisher and licence as stated in the file`, fileTitle: row.title };
 }
 
+/** Where a file sent to `POST /api/reference/imports` is written: Outpost's own copy, not the person's original. */
+export const UPLOADED_IMPORTS = "collections/reference/imports";
+
+/**
+ * Whether a set's file is Outpost's to delete: one it downloaded, or its copy of a file sent to it. A file the person
+ * imported from a storage location is theirs and stays where it is.
+ */
+export function fileIsOutposts(row: { relPath: string }, meta: { origin: "download" | "import" }): boolean {
+  return meta.origin === "download" || row.relPath.startsWith(`${UPLOADED_IMPORTS}/`);
+}
+
 export function createLayersService(ctx: AppContext, client: HttpClient): LayersService {
   const { collections, storage } = ctx.services;
   const providerNames = new Map(PROVIDERS.map((provider) => [provider.id, provider.name]));
@@ -842,7 +853,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       if (!row || !meta) throw notFound("That reference pack is not installed.");
       if (collections.isBusy(id)) throw conflict("That pack is being moved or checked. Try again when that has finished.");
       // A file the person imported is theirs and stays where it is, whatever the request asks.
-      await collections.remove(id, { deleteFiles: deleteFiles && meta.origin === "download" && storage.isAvailable(row.locationId) });
+      await collections.remove(id, { deleteFiles: deleteFiles && fileIsOutposts(row, meta) && storage.isAvailable(row.locationId) });
     },
 
     async removeLayer(id, layer) {
@@ -865,8 +876,9 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       const rest = kinds.filter((each) => each !== layer);
       if (rest.length === 0) {
         const before = toPack(row, meta);
-        // A file Outpost downloaded is its own to delete; a file the person imported is theirs and stays where it is.
-        await collections.remove(id, { deleteFiles: meta.origin === "download" && storage.isAvailable(row.locationId) });
+        // A file Outpost downloaded (or its copy of one sent to it) is its own to delete; a file the person imported is
+        // theirs and stays where it is.
+        await collections.remove(id, { deleteFiles: fileIsOutposts(row, meta) && storage.isAvailable(row.locationId) });
         return { removed: "set", records: of?.records ?? 0, freedBytes: before.sizeBytes, pack: null };
       }
       const records = await store.removeLayer(id, layer);

@@ -43,6 +43,7 @@ import type { HttpClient } from "../../core/http.ts";
 import type { JobRow } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow } from "../downloads/types.ts";
+import { fileIsOutposts } from "../layers/service.ts";
 import { countryLookup } from "../roads/plan.ts";
 import { DEFAULT_PLACE_LAYERS, isCountryFileDownload } from "./country-files.ts";
 import type { OsNamesService } from "./os-names/index.ts";
@@ -506,7 +507,8 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
         layers: pack.layers,
         provider: pack.provider,
         byLayer: pack.byLayer ?? [],
-        imported: pack.origin === "import",
+        // The person's own file, never deleted by Outpost; not Outpost's copy of a file sent to it.
+        imported: !fileIsOutposts(row, pack),
         covers: coverageOf(pack, regions?.regions ?? null, drawn),
         packId: pack.id,
         ageless: AGELESS_PROVIDERS.has(pack.provider),
