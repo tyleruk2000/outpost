@@ -98,6 +98,8 @@ describe("Keep a map of… on a phone", () => {
     await userEvent.click(screen.getByRole("button", { name: "Take it up" }));
     const sheet = screen.getByRole("region", { name: "Keep a map of…" });
     expect(await within(sheet).findByRole("button", { name: "Where the map is now: France" })).toBeInTheDocument();
+    // The screen a file is imported on is named as the menu names it.
+    expect(screen.getByRole("button", { name: /^Import a file/ })).toHaveTextContent("on Offline maps");
     for (const name of [/^Draw an area on the map/, /^The whole world/, /^Import a file/])
       expect(within(sheet).getByRole("button", { name })).toBeInTheDocument();
     await userEvent.click(within(sheet).getByRole("button", { name: /^The whole world/ }));

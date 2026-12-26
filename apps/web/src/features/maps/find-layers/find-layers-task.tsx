@@ -153,7 +153,7 @@ export function FindLayersSheet({
             <p className="text-small text-ink-muted">
               Hospitals, shelters, food and supplies and more for a country, and borders and airports for the world, are added on{" "}
               <Link to="/maps/data?get=places" className="font-medium text-primary underline underline-offset-2">
-                Map data
+                Offline maps
               </Link>
               .
             </p>

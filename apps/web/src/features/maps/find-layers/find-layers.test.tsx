@@ -203,7 +203,7 @@ describe("Find in layers on a phone", () => {
     expect(screen.getByRole("region", { name: "Find in layers" })).toHaveTextContent("Choose a row above to see its record on the map.");
     rerender(wrap(<FindLayersSheet card={null} held={false} ready nearHome={false} />));
     expect(screen.getByText("No layer data on this device yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Map data" })).toHaveAttribute("href", "/maps/data?get=places");
+    expect(screen.getByRole("link", { name: "Offline maps" })).toHaveAttribute("href", "/maps/data?get=places");
     rerender(wrap(<FindLayersSheet card={<p>The record's card</p>} held ready nearHome />));
     expect(within(screen.getByRole("region", { name: "Found in layers" })).getByText("The record's card")).toBeInTheDocument();
   });

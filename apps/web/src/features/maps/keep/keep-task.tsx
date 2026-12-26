@@ -169,7 +169,7 @@ export function KeepSheet({
   centre: LatLon | null;
   /** Draws an area on the map: the task gives way to it. */
   onDraw: () => void;
-  /** Imports a file, on Map data. */
+  /** Imports a file, on Offline maps. */
   onImport: () => void;
 }) {
   const data = useMapData();
@@ -257,7 +257,12 @@ export function KeepSheet({
             note="Countries, cities and main roads everywhere, at less detail; borders and airports"
             onChoose={() => keep.choose({ places: [WORLD] })}
           />
-          <Choice icon={<FileUp />} title="Import a file" note="GeoJSON, KML, GPX or a CSV of places, on Map data" onChoose={onImport} />
+          <Choice
+            icon={<FileUp />}
+            title="Import a file"
+            note="GeoJSON, KML, GPX or a CSV of places, on Offline maps"
+            onChoose={onImport}
+          />
         </ul>
         <p className="px-4 pt-3 text-small text-ink-muted">
           Or type a country, a region or a town in the bar. It is found on this device: nothing is looked up elsewhere.
