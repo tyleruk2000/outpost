@@ -275,6 +275,50 @@ describe("a household's page", () => {
     );
   });
 
+  it("still shows the people just saved when the People list is answered after the household", async () => {
+    // As in the built app: the household's new list of people comes back before the People list that names them.
+    let saved: string[] = [];
+    let people: PersonDto[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(String(input), "http://outpost.test");
+        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        const method = init?.method ?? "GET";
+        const body = init?.body ? JSON.parse(String(init.body)) : null;
+        const home = () => household({ personIds: saved });
+        if (method === "POST" && url.pathname === "/api/people") {
+          const made = person({ id: "bea", name: body.name, householdIds: ["household"] });
+          people = [made];
+          return json({ person: made });
+        }
+        if (method === "PUT" && url.pathname === "/api/households/household/people") {
+          saved = body.personIds;
+          return json({ household: home() });
+        }
+        if (url.pathname === "/api/households") return json({ households: [home()], currentId: "household" });
+        if (url.pathname === "/api/people") {
+          const answer = people;
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          return json({ people: answer });
+        }
+        if (url.pathname === "/api/maps/markers") return json({ markers: [] });
+        if (url.pathname === "/api/reference/catalogue") return json({ layers: [], countries: [] });
+        return json({ positions: [] });
+      }),
+    );
+    wrap(null, "/prepare/households/household");
+    await screen.findByRole("heading", { level: 1, name: "Home" });
+    await userEvent.click(await screen.findByRole("button", { name: "Add a person" }));
+    await userEvent.type(within(screen.getByRole("list", { name: "People of Home" })).getByLabelText(/^Name/), "Bea");
+    await userEvent.click(screen.getByRole("button", { name: "Save people" }));
+    await waitFor(() => expect(saved).toEqual(["bea"]));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const list = await screen.findByRole("list", { name: "People of Home" });
+    expect(within(list).getByLabelText(/^Name/)).toHaveValue("Bea");
+    expect(screen.queryByText("Not saved yet")).toBeNull();
+  });
+
   it("says what deleting it takes, then deletes it once confirmed", async () => {
     const server = serve({ households: [household({}), caravan], people });
     wrap(null, "/prepare/households/caravan");

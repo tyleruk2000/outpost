@@ -55,6 +55,8 @@ entry below says so where it applies; in short:
   opened for one household refuses to save into another made current since on a
   different device, keeps what was typed and offers to switch back. A portable
   household's mark on the map opens its card, with Directions and We're here now.
+  Someone just added to a household stays on its page once saved, rather than the list
+  reading "Nobody yet" until the page is opened again.
 - **Background tasks you can see.** Long work is a task that can be paused, resumed and
   cancelled, is retried, survives a restart and says what it counts ("3 of 12 files"). A
   power cut does not use up an attempt; a task running when the server died three times

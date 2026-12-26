@@ -549,6 +549,10 @@ export default function HouseholdPage() {
       </Page>
     );
   const current = household.id === households.data.currentId;
+  // After a save the household's new list can come back before the People list that names a person just added: the
+  // form is drawn again once it does, rather than starting from a list with that person missing.
+  const known = new Set(people.data.map((person) => person.id));
+  const allKnown = household.personIds.every((personId) => known.has(personId));
   return (
     <Page width="reading">
       <PageHeader
@@ -572,7 +576,7 @@ export default function HouseholdPage() {
       />
       {/* Drawn again when it is saved elsewhere, so that the form holds what is stored. */}
       <DetailsForm key={`details-${household.updatedAt}`} household={household} />
-      <PeopleForm key={`people-${household.personIds.join(",")}`} household={household} households={households.data.households} />
+      <PeopleForm key={`people-${household.personIds.join(",")}-${allKnown}`} household={household} households={households.data.households} />
       {household.kind === "portable" ? <Positions household={household} /> : null}
       <Things household={household} current={current} />
       <Remove household={household} last={households.data.households.length <= 1} onLeave={() => setLeaving(true)} />
