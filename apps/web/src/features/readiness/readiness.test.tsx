@@ -228,6 +228,8 @@ describe("the screens", () => {
     });
     renderScreen(<CheckInPage />);
     expect(await screen.findByText(/1 of 2 checked in since .*, when Ana asked\./)).toBeTruthy();
+    // Whose roll call it is: the whole Outpost's, not one household's.
+    expect(screen.getByText(/^Everyone on this Outpost, whichever household they are in\. 1 of 2 checked in since/)).toBeTruthy();
     expect(screen.getByText("Not checked in since then:", { exact: false })).toBeTruthy();
     expect(screen.getByRole("button", { name: /I'm safe/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Ask everyone to check in/ }));

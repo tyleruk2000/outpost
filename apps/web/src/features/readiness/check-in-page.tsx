@@ -210,13 +210,13 @@ export default function CheckInPage() {
 
       <Section
         title="Roll call"
-        description={
+        description={`Everyone on this Outpost, whichever household they are in.${
           roll.data
-            ? `${roll.data.answered} of ${roll.data.lines.length} checked in since ${sinceWords(roll.data.since, now)}${
+            ? ` ${roll.data.answered} of ${roll.data.lines.length} checked in since ${sinceWords(roll.data.since, now)}${
                 since === "ask" && lastAsk ? `, when ${lastAsk.askedBy} asked` : ""
               }.`
-            : undefined
-        }
+            : ""
+        }`}
       >
         <div className="grid gap-3">
           <Segmented
