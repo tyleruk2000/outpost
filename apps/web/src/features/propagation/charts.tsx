@@ -14,6 +14,8 @@ import { useWidth } from "@/lib/use-width";
 import { cn } from "@/lib/utils";
 
 const AXIS_TEXT = "tabular fill-ink-muted text-[11px]";
+/** The hour grid's figures: 11 px at ordinary text, and larger with it (`HourGrid` grows its rows and margins to match). */
+const GRID_TEXT = "tabular fill-ink-muted text-[0.6875rem]";
 /** The hours of the day as the engine numbers them: 1 is 01:00 UTC, 24 is midnight at the end of the day. */
 const HOURS = Array.from({ length: 24 }, (_, index) => index + 1);
 
@@ -151,7 +153,7 @@ export function HourGrid({
   hour,
   onHour,
   name,
-  rowHeight = 14,
+  rowHeight: baseRowHeight = 14,
   labelEvery = 1,
   line,
   what = "of days",
@@ -170,6 +172,11 @@ export function HourGrid({
   what?: string;
 }) {
   const [ref, width] = useWidth(640);
+  // The root font size, from a box 1rem wide: the grid's figures are in rem, so they grow with the text as the rest of
+  // the screen does, and its rows and margins grow with them. In pixels they stayed at 11 px beside 24 px text.
+  const [remRef, rem] = useWidth<HTMLSpanElement>(16);
+  const scale = rem / 16;
+  const rowHeight = baseRowHeight * scale;
   const [at, setAt] = useState<{ row: number; hour: number } | null>(null);
   const tableId = useId();
   const hatchId = useId();
@@ -186,11 +193,13 @@ export function HourGrid({
     else approximateRuns.push({ from: index, rows: 1 });
   });
   // Room for the longest label: "29 MHz" alone, or with the sign after it.
-  const left = anyApproximate ? 62 : 46;
+  const left = (anyApproximate ? 62 : 46) * scale;
   const right = 6;
   const top = 6;
-  const bottom = 20;
+  const bottom = 20 * scale;
   const cellWidth = (width - left - right) / 24;
+  // The hours are written every third one, or every sixth where three cells are narrower than two figures and a gap.
+  const hourStep = 3 * cellWidth >= 11 * scale * 1.3 + 4 ? 3 : 6;
   const height = top + rows.length * rowHeight + bottom;
   const x = (h: number) => left + (h - 1) * cellWidth;
   const y = (row: number) => top + row * rowHeight;
@@ -244,6 +253,7 @@ export function HourGrid({
         onKeyDown={onKey}
         onBlur={() => setAt(null)}
       >
+        <span ref={remRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 h-0 w-[1rem]" />
         <svg
           width={width}
           height={height}
@@ -270,9 +280,9 @@ export function HourGrid({
               (rowIndex % labelEvery === 0 && !(labelEvery > 1 && (rows[rowIndex - 1]?.marked || rows[rowIndex + 1]?.marked))) ? (
                 <text
                   x={left - 6}
-                  y={y(rowIndex) + rowHeight / 2 + 4}
+                  y={y(rowIndex) + rowHeight / 2 + 4 * scale}
                   textAnchor="end"
-                  className={cn(AXIS_TEXT, row.marked && "fill-ink font-semibold")}
+                  className={cn(GRID_TEXT, row.marked && "fill-ink font-semibold")}
                 >
                   {row.approximate && !row.notModelled ? `${row.label} ${APPROXIMATE_SIGN}` : row.label}
                 </text>
@@ -351,8 +361,8 @@ export function HourGrid({
               strokeWidth={2}
             />
           ) : null}
-          {[3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
-            <text key={h} x={x(h) + cellWidth / 2} y={height - 5} textAnchor="middle" className={AXIS_TEXT}>
+          {HOURS.filter((h) => h % hourStep === 0).map((h) => (
+            <text key={h} x={x(h) + cellWidth / 2} y={height - 5 * scale} textAnchor="middle" className={GRID_TEXT}>
               {String(h).padStart(2, "0")}
             </text>
           ))}

@@ -200,3 +200,80 @@ test.describe("the repeaters list on a 320 px phone at the largest text", () => 
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("the hour grids on a 320 px phone at the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  /**
+   * Each hour grid on the page: its figures (the hours, the bands or frequencies) grown with the text as everything
+   * else is, none overlapping another, and the grid within the screen. They stayed at 11 px beside 24 px text.
+   */
+  const gridProblems = (page: Page) =>
+    page.locator("section[aria-label*='Arrow keys read a cell']").evaluateAll((grids) => {
+      const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return grids.flatMap((grid, index) => {
+        const svg = grid.querySelector("svg")!;
+        const frame = svg.getBoundingClientRect();
+        const problems: string[] = [];
+        if (frame.right > document.documentElement.clientWidth + 1) problems.push(`grid ${index} reaches ${frame.right}`);
+        const texts = [...svg.querySelectorAll("text")].map((text) => ({
+          text: text.textContent ?? "",
+          box: text.getBoundingClientRect(),
+          size: Number.parseFloat(getComputedStyle(text).fontSize),
+        }));
+        for (const [i, a] of texts.entries()) {
+          if (a.size < root * 0.6875 - 0.01) problems.push(`grid ${index}: "${a.text}" is ${a.size}px with the text at ${root}px`);
+          if (a.box.left < frame.left - 1 || a.box.right > frame.right + 1) problems.push(`grid ${index}: "${a.text}" runs outside`);
+          for (const b of texts.slice(i + 1))
+            if (
+              Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left) > 0.5 &&
+              Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top) > 0.5
+            )
+              problems.push(`grid ${index}: "${a.text}" overlaps "${b.text}"`);
+        }
+        return problems;
+      });
+    });
+
+  test("a plan's grid and the planner's grids grow with the text and still fit the width", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/");
+    const { plan } = await api(page, "POST", "/api/radio/communication-plans", {
+      name: "Hour grid plan",
+      notes: "",
+      stations: [station("a", "Car park", 54.45, -3.02), station("b", "Summit shelter", 54.53, -3.21)],
+      date: "2026-11-16",
+      fromUtc: 8,
+      toUtc: 16,
+      bands: ["80m", "40m"],
+      mode: "ssb",
+      requiredSnrDb: null,
+      referenceBandwidthHz: null,
+      solar: { source: "table" },
+      links: [],
+    });
+    try {
+      const matrix = await page.request.post(`/api/radio/communication-plans/${plan.id}/matrix`, {
+        headers: { "X-Outpost-Request": "1" },
+        timeout: 90_000,
+      });
+      expect(matrix.ok(), await matrix.text()).toBe(true);
+      await page.goto(`/radio/plans/${plan.id}`);
+      await expect(page.locator("section[aria-label*='Arrow keys read a cell']").first()).toBeVisible({ timeout: 20_000 });
+      expect(await gridProblems(page), "the plan").toEqual([]);
+    } finally {
+      await api(page, "DELETE", `/api/radio/communication-plans/${plan.id}`);
+    }
+
+    await page.goto("/radio/propagation");
+    await page.getByRole("button", { name: /^Try London to/ }).click();
+    await page.getByRole("button", { name: "Predict", exact: true }).click();
+    await expect(page.locator("section[aria-label*='Arrow keys read a cell']").first()).toBeVisible({ timeout: 60_000 });
+    expect(await page.locator("section[aria-label*='Arrow keys read a cell']").count()).toBeGreaterThan(1);
+    expect(await gridProblems(page), "the planner").toEqual([]);
+    expect(await tooWide(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
