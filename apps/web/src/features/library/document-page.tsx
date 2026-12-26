@@ -267,7 +267,8 @@ export default function DocumentPage() {
 
   // Inside an EPUB the screen is named by the chapter being read, as a chapter of a book from the catalogue is.
   const epubChapter = document?.type === "epub" ? chapterInAddress(params) : null;
-  const epub = useEpubBook(id, epubChapter !== null);
+  // Not asked for while the book's drive is unplugged: it cannot be read, and the screen says why.
+  const epub = useEpubBook(id, epubChapter !== null && document?.locationAvailable === true);
   const title = (epubChapter !== null ? epub.data?.chapters[epubChapter - 1]?.title : undefined) ?? document?.title;
 
   useEffect(() => {
