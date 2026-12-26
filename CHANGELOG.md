@@ -605,7 +605,8 @@ entry below says so where it applies; in short:
   recipe counts a pack with its size: "400 g tin of tomatoes" for half as many again is
   "1.5 × 400 g tins of tomatoes", where it said "600 g tin". For as many people as the
   recipe serves, every line is left as it was typed: a pack read "1 × 400 g tin", and "1/2"
-  was written "0.5".
+  was written "0.5". One pack or less is written in the singular: "0.5 × 400 g tin",
+  and "2 × 400 g tins" for half as many is "1 × 400 g tin", where both said "tins".
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the
   computer's private networks, with one ping and two ports per address and no port
   scanning.
@@ -741,7 +742,8 @@ entry below says so where it applies; in short:
   in place. The reader for reference collections is for macOS and Linux; on Windows
   they cannot be opened. A drive pulled out while it is written is never written onto
   the computer's own disk instead, and every file copied is flushed to the drive before
-  the drive is marked complete.
+  the drive is marked complete. **Cancel writing** says why when it is refused, where it did
+  nothing.
 - **Get things for the drive only.** Catalogue items, maps, hills and heights, and place
   names not held at home are downloaded straight onto the drive, resumably, after the
   drive's free space and FAT32's 4 GB limit are checked; routes held at home travel when
