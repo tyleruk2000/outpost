@@ -8,7 +8,6 @@
 import type { DrillLine, DrillState } from "@outpost/shared";
 import { DRILL_STEPS } from "@outpost/shared";
 import { CircleAlert, CircleCheck, CircleDashed, Clock3 } from "lucide-react";
-import { useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
@@ -81,10 +80,11 @@ function KeepResult() {
   const name = useDeviceName();
   const progress = useDrillProgress();
   const record = useRecordDrill();
-  const [notes, setNotes] = useState(progress?.notes ?? "");
   const answered = Object.keys(progress?.answers ?? {}).length;
   if (!progress || answered === 0) return null;
   const failed = DRILL_STEPS.filter((step) => progress.answers[step.id] === "failed").length;
+  // What to put right is the drill's own, kept with its answers: Start again clears both.
+  const notes = progress.notes;
 
   const keep = () =>
     record.mutate(
@@ -92,7 +92,6 @@ function KeepResult() {
       {
         onSuccess: () => {
           setDrillProgress(null);
-          setNotes("");
           toast.success("The drill's result is kept.");
         },
         onError: (error) => notify.error(errorMessage(error)),
@@ -111,10 +110,7 @@ function KeepResult() {
             rows={3}
             value={notes}
             maxLength={4000}
-            onChange={(event) => {
-              setNotes(event.target.value);
-              setDrillProgress({ ...progress, notes: event.target.value });
-            }}
+            onChange={(event) => setDrillProgress({ ...progress, notes: event.target.value })}
           />
         )}
       </Field>

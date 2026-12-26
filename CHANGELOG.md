@@ -488,6 +488,8 @@ entry below says so where it applies; in short:
   "Not opened before" rather than "Last opened never before".
 - **Keeping in touch.** A radio channel step can link one of the communication plans, on
   screen and on paper; it replaces none of the household's own words.
+- **Offline drill.** Start again clears what was written under What to put right along
+  with the answers, so it is not kept with the next drill's result.
 - **The household book.** A printed book for a household. Each place you would go to has
   a page with the straight line from home drawn on the offline map, on A4 and US Letter;
   where no offline map covers the journey the page says so. A route saved under

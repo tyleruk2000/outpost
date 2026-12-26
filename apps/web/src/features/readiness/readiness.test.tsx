@@ -302,6 +302,18 @@ describe("the screens", () => {
     fireEvent.click(screen.getByRole("button", { name: "Step 3 worked" }));
     expect(await screen.findByRole("button", { name: "Keep the result" })).toBeTruthy();
   });
+
+  it("starts the drill again with nothing in What to put right", async () => {
+    serve({ "/api/offline-drill": { checkedAt: Date.now(), lines: [], lastRun: null } });
+    renderScreen(<DrillPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Step 1 did not work" }));
+    fireEvent.change(await screen.findByLabelText(/What to put right/), { target: { value: "The map did not open." } });
+    fireEvent.click(screen.getByRole("button", { name: "Start again" }));
+    expect(screen.queryByRole("button", { name: "Keep the result" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Step 1 worked" }));
+    expect(await screen.findByLabelText(/What to put right/)).toHaveValue("");
+    expect(drillProgress()?.notes).toBe("");
+  });
 });
 
 describe("marking a check done", () => {
