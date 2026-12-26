@@ -366,6 +366,27 @@ describe("alerts worldwide", () => {
     await waitFor(() => expect(posted).toEqual([{ path: "POST /api/weather/update", body: { kinds: ["gdacs", "quakes", "meteoalarm"] } }]));
   });
 
+  it("names only the press that fetches what has not been fetched: Update now does not ask GDACS, the USGS or, for the UK, MeteoAlarm", async () => {
+    show({ alerts: plan }, "?view=world");
+    expect(
+      await screen.findByText("GDACS's disasters have not been fetched yet. Press Fetch alerts when there is a connection."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("MeteoAlarm's warnings have not been fetched yet. Press Fetch alerts when there is a connection."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/or Update now/)).not.toBeInTheDocument();
+  });
+
+  it("outside the UK names the Warnings tab's own button and Update now, which asks the national service", async () => {
+    const germany = { ...plan, homeCountry: "DE", homeCountryName: "Germany", country: "DE", countryName: "Germany" };
+    show({ alerts: germany }, "?view=warnings");
+    expect(
+      await screen.findByText(
+        "MeteoAlarm's warnings have not been fetched yet. Press Fetch warnings or Update now when there is a connection.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("shows MeteoAlarm's warnings covering Home with its time of issue and its disclaimer, word for word", async () => {
     show({ alerts: plan, kept: [meteoalarm] }, "?view=world");
     expect(await screen.findByRole("heading", { name: "Covering Home (1)" })).toBeInTheDocument();

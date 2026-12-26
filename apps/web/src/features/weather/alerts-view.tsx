@@ -76,6 +76,10 @@ export function AlertsView({
   const homeName = plan.home ? homeLabel({ name: plan.home.name, at: plan.home.at ?? null }, now) : "";
   const kept = plan.national ? copyOf(plan.national) : null;
   const movedSince = plan.home?.at != null && kept !== null && kept.fetchedAt < plan.home.at;
+  // The press that fetches what is not yet here: this view's own button, and Update now only for what it asks (liveKindsFor:
+  // a national service outside the UK, never GDACS or the USGS).
+  const button = part === "national" ? "Fetch warnings" : "Fetch alerts";
+  const nationalPress = plan.country !== "GB" ? `${button} or Update now` : button;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
@@ -123,16 +127,22 @@ export function AlertsView({
       </div>
 
       {national && plan.national === "meteoalarm" ? (
-        <MeteoalarmSection copy={copyOf("meteoalarm")} source={source("meteoalarm")} now={now} />
+        <MeteoalarmSection copy={copyOf("meteoalarm")} source={source("meteoalarm")} now={now} press={nationalPress} />
       ) : null}
-      {national && plan.national === "nws" ? <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} /> : null}
-      {national && plan.national === "eccc" ? <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} /> : null}
+      {national && plan.national === "nws" ? (
+        <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} press={nationalPress} />
+      ) : null}
+      {national && plan.national === "eccc" ? (
+        <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} press={nationalPress} />
+      ) : null}
       {national && plan.national === "metservice" ? (
-        <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} />
+        <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} press={nationalPress} />
       ) : null}
-      {national && plan.national === "jma" ? <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} plan={plan} /> : null}
-      {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} /> : null}
-      {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} home={plan.home} /> : null}
+      {national && plan.national === "jma" ? (
+        <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} press={nationalPress} plan={plan} />
+      ) : null}
+      {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} press={button} /> : null}
+      {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} press={button} home={plan.home} /> : null}
     </div>
   );
 }
@@ -162,15 +172,25 @@ function CountryChoice({ plan }: { plan: AlertsPlan }) {
   );
 }
 
-function NotFetched({ what }: { what: string }) {
+function NotFetched({ what, press }: { what: string; press: string }) {
   return (
     <p className="mt-1 text-body text-ink-muted">
-      {what} have not been fetched yet. Press Fetch alerts or Update now when there is a connection.
+      {what} have not been fetched yet. Press {press} when there is a connection.
     </p>
   );
 }
 
-function EcccSection({ copy, source, now }: { copy: KeptCopy<"eccc"> | null; source: WeatherSourceInfo | undefined; now: number }) {
+function EcccSection({
+  copy,
+  source,
+  now,
+  press,
+}: {
+  copy: KeptCopy<"eccc"> | null;
+  source: WeatherSourceInfo | undefined;
+  now: number;
+  press: string;
+}) {
   const alerts = copy?.data.alerts ?? [];
   const inForce = alerts.filter((alert) => alert.status !== "ended");
   const ended = alerts.filter((alert) => alert.status === "ended");
@@ -180,7 +200,7 @@ function EcccSection({ copy, source, now }: { copy: KeptCopy<"eccc"> | null; sou
         Alerts for the area that holds Home
       </h3>
       {!copy ? (
-        <NotFetched what="Environment and Climate Change Canada's alerts" />
+        <NotFetched what="Environment and Climate Change Canada's alerts" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />
@@ -233,10 +253,12 @@ function MetserviceSection({
   copy,
   source,
   now,
+  press,
 }: {
   copy: KeptCopy<"metservice"> | null;
   source: WeatherSourceInfo | undefined;
   now: number;
+  press: string;
 }) {
   const alerts = copy?.data.alerts ?? [];
   const here = alerts.filter((alert) => alert.coversHome === true);
@@ -247,7 +269,7 @@ function MetserviceSection({
         National warnings for New Zealand
       </h3>
       {!copy ? (
-        <NotFetched what="MetService's warnings" />
+        <NotFetched what="MetService's warnings" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />
@@ -351,11 +373,13 @@ function JmaSection({
   copy,
   source,
   now,
+  press,
   plan,
 }: {
   copy: KeptCopy<"jma"> | null;
   source: WeatherSourceInfo | undefined;
   now: number;
+  press: string;
   plan: AlertsPlan;
 }) {
   // Only for a home in Japan: a household elsewhere reading Japan's warnings has no prefecture there.
@@ -376,7 +400,7 @@ function JmaSection({
         Weather warnings and advisories in Japan
       </h3>
       {!copy ? (
-        <NotFetched what="The Japan Meteorological Agency's warnings" />
+        <NotFetched what="The Japan Meteorological Agency's warnings" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />
@@ -459,10 +483,12 @@ function MeteoalarmSection({
   copy,
   source,
   now,
+  press,
 }: {
   copy: KeptCopy<"meteoalarm"> | null;
   source: WeatherSourceInfo | undefined;
   now: number;
+  press: string;
 }) {
   const items = copy?.data.items ?? [];
   const here = items.filter((item) => item.coversHome === true);
@@ -474,7 +500,7 @@ function MeteoalarmSection({
         National warnings{copy ? ` for ${copy.data.countryName}` : ""}
       </h3>
       {!copy ? (
-        <NotFetched what="MeteoAlarm's warnings" />
+        <NotFetched what="MeteoAlarm's warnings" press={press} />
       ) : (
         <>
           {meteoalarmNotCurrent(copy, now) ? <NotCurrent fetchedAt={copy.fetchedAt} /> : null}
@@ -568,14 +594,24 @@ function MeteoalarmList({ items }: { items: NonNullable<KeptCopy<"meteoalarm">["
   );
 }
 
-function NwsSection({ copy, source, now }: { copy: KeptCopy<"nws"> | null; source: WeatherSourceInfo | undefined; now: number }) {
+function NwsSection({
+  copy,
+  source,
+  now,
+  press,
+}: {
+  copy: KeptCopy<"nws"> | null;
+  source: WeatherSourceInfo | undefined;
+  now: number;
+  press: string;
+}) {
   return (
     <section aria-labelledby="nws-heading">
       <h3 id="nws-heading" className="text-lead font-semibold text-ink">
         Alerts in force at Home
       </h3>
       {!copy ? (
-        <NotFetched what="The National Weather Service's alerts" />
+        <NotFetched what="The National Weather Service's alerts" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />
@@ -611,7 +647,17 @@ function NwsSection({ copy, source, now }: { copy: KeptCopy<"nws"> | null; sourc
   );
 }
 
-function GdacsSection({ copy, source, now }: { copy: KeptCopy<"gdacs"> | null; source: WeatherSourceInfo | undefined; now: number }) {
+function GdacsSection({
+  copy,
+  source,
+  now,
+  press,
+}: {
+  copy: KeptCopy<"gdacs"> | null;
+  source: WeatherSourceInfo | undefined;
+  now: number;
+  press: string;
+}) {
   const order = { Red: 0, Orange: 1, Green: 2 } as const;
   const events = [...(copy?.data.events ?? [])].sort((a, b) => (a.level ? order[a.level] : 3) - (b.level ? order[b.level] : 3));
   const serious = events.filter((event) => event.level === "Red" || event.level === "Orange");
@@ -622,7 +668,7 @@ function GdacsSection({ copy, source, now }: { copy: KeptCopy<"gdacs"> | null; s
         Disasters worldwide
       </h3>
       {!copy ? (
-        <NotFetched what="GDACS's disasters" />
+        <NotFetched what="GDACS's disasters" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />
@@ -680,11 +726,13 @@ function QuakesSection({
   copy,
   source,
   now,
+  press,
   home,
 }: {
   copy: KeptCopy<"quakes"> | null;
   source: WeatherSourceInfo | undefined;
   now: number;
+  press: string;
   home: AlertsPlan["home"];
 }) {
   const quakes = (copy?.data.quakes ?? []).map((quake) => ({
@@ -698,7 +746,7 @@ function QuakesSection({
         Earthquakes of magnitude 4.5 and over, past week
       </h3>
       {!copy ? (
-        <NotFetched what="The USGS's earthquakes" />
+        <NotFetched what="The USGS's earthquakes" press={press} />
       ) : (
         <>
           <AgeLine copy={copy} source={source} now={now} />

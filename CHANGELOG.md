@@ -496,7 +496,9 @@ entry below says so where it applies; in short:
   **Update now** or on opening the screen if ticked. Positions are rounded to two
   decimals. River and sea levels are for England only. A barometer log is included. The
   forecast's days are the place's own days, and "today" is today there. **Update now**,
-  greyed out before a place is chosen, says why beside it.
+  greyed out before a place is chosen, says why beside it. A feed not yet fetched names
+  the button that fetches it: **Update now** only where it asks that feed, never for
+  disasters and earthquakes worldwide.
 - **Emergency plans** from templates whose steps quote dated official sources where
   their terms allow it, or blank: steps, people, places, communication, supplies and
   power, a "Use now" view, and wallet cards, a fridge sheet and a grab list to print.
