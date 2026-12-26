@@ -101,7 +101,7 @@ fuel, vitamins and minerals, and anyone's own medical needs.
 | Timer | Counts down on the device | | A locked phone may silence it. |
 | Boiling at altitude | ISA pressure and the Antoine equation for water | ISO 2533; [NIST WebBook](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7732185&Mask=4) | Sea level to 8,000 m. No official factor for longer cooking times was found, so none is given. |
 | Weights, measures, oven temperatures | Legal unit definitions; nearest gas mark (1 to 9) | Weights and Measures Act 1985; NIST Handbook 44; [Which?](https://www.which.co.uk/reviews/built-in-ovens/article/oven-temperature-conversion-table-aA5Ol9b157On) | No weight-to-volume conversion. |
-| Scaling a recipe | amount × wanted ÷ serves | | Times and temperatures do not scale. |
+| Scaling a recipe | amount × wanted ÷ serves; a pack with its size ("400 g tin") is counted, its size kept | | Times and temperatures do not scale. |
 
 ## Elsewhere under Tools
 

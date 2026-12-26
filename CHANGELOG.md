@@ -585,7 +585,9 @@ entry below says so where it applies; in short:
 - **Calculators** for water, outdoors, radio, building and cooking, each with units, a
   sentence answer, its formula and dated source. Rations' days food lasts are rounded
   down, as the day it runs out is: 17.8 days said "18 days, to" the 17th. The rations
-  sheet's "Kept on full" says "no" for someone who is not, rather than nothing.
+  sheet's "Kept on full" says "no" for someone who is not, rather than nothing. Scaling a
+  recipe counts a pack with its size: "400 g tin of tomatoes" for half as many again is
+  "1.5 × 400 g tins of tomatoes", where it said "600 g tin".
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the
   computer's private networks, with one ping and two ports per address and no port
   scanning.

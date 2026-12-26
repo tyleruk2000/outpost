@@ -467,7 +467,7 @@ function ScaleCalculator() {
         <Field
           label="Ingredients, one a line"
           className="sm:col-span-2"
-          hint="Amounts at the start of a line are scaled: 200, 1.5, 1/2, 1½."
+          hint="Amounts at the start of a line are scaled: 200, 1.5, 1/2, 1½. A pack with its size, such as a 400 g tin, is counted instead."
         >
           {(ids) => <Textarea {...ids} rows={6} value={text} onChange={(event) => setText(event.target.value)} />}
         </Field>

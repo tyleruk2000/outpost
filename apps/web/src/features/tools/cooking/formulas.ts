@@ -56,15 +56,31 @@ export function writeQuantity(value: number): string {
 
 const LEADING = /^(\s*[-•*]?\s*)(\d+\s+\d+\/\d+|\d+\s*[¼½¾⅓⅔⅛]|[¼½¾⅓⅔⅛]|\d+\/\d+|\d+(?:\.\d+)?)(.*)$/;
 
+/** A pack with its size before it ("400 g tin", "500ml carton"): the size's unit, the space after it and the pack's word. */
+const PACK =
+  /^(\s*(?:g|kg|mg|ml|cl|l|litres?|liters?|oz|lb|fl\.?\s?oz))(\s+)(tin|can|jar|packet|pack|carton|bottle|bag|box|pouch|sachet|pot|tub)(s|es)?\b(.*)$/i;
+
+/** "tin" to "tins", "box" to "boxes", "pouch" to "pouches", keeping the word's own capitals. */
+function packPlural(word: string): string {
+  return /(x|ch)$/i.test(word) ? `${word}es` : `${word}s`;
+}
+
 /**
  * Each line of a recipe's ingredients with the quantity at its start multiplied by
- * `factor`. A line with no quantity at its start is left as it is, and said to be.
+ * `factor`. A pack with its size before it is scaled as a count, its size kept as written:
+ * "400 g tin of tomatoes" by 1.5 is "1.5 × 400 g tins of tomatoes", not a 600 g tin no shop
+ * sells. A line with no quantity at its start is left as it is, and said to be.
  */
 export function scaleRecipe(text: string, factor: number): Array<{ line: string; scaled: boolean }> {
   return text.split("\n").map((line) => {
     const match = LEADING.exec(line);
     const value = match ? readQuantity(match[2]!) : null;
     if (!match || value === null) return { line, scaled: false };
+    const pack = PACK.exec(match[3]!);
+    if (pack) {
+      const word = factor === 1 ? `${pack[3]}${pack[4] ?? ""}` : packPlural(pack[3]!);
+      return { line: `${match[1]}${writeQuantity(factor)} × ${match[2]}${pack[1]}${pack[2]}${word}${pack[5]}`, scaled: true };
+    }
     return { line: `${match[1]}${writeQuantity(value * factor)}${match[3]}`, scaled: true };
   });
 }
