@@ -177,7 +177,12 @@ export function water(c: Context): Section {
                 callout(
                   "know",
                   "What is kept",
-                  para(`The water kept, as entered in Supplies, lasts the household ${daysWords(c.outlook.water.days)}.`, 0),
+                  para(
+                    c.outlook.water.days > 0
+                      ? `The water kept, as entered in Supplies, lasts the household ${daysWords(c.outlook.water.days)}.`
+                      : "Supplies counts no water kept for the household.",
+                    0,
+                  ),
                 ),
               ]
             : []),

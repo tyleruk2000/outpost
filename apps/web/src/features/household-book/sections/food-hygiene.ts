@@ -16,7 +16,11 @@ export function foodHygiene(c: Context): Section {
     left.push(
       para(
         `The household needs about **${Math.round(n.kcal).toLocaleString("en-GB")} kcal a day**, ${Math.round(n.kcal * n.days).toLocaleString("en-GB")} kcal for ${n.days} days${n.petKcal > 0 ? `, and the pets ${Math.round(n.petKcal * n.days).toLocaleString("en-GB")} kcal` : ""}: from the energy figures in Supplies (a person's own figure where one is set). Planning figures, not dietary advice.${
-          c.outlook?.food.days !== null && c.outlook ? ` The food kept lasts ${daysWords(c.outlook.food.days)}.` : ""
+          c.outlook?.food.days !== null && c.outlook
+            ? c.outlook.food.days > 0
+              ? ` The food kept lasts ${daysWords(c.outlook.food.days)}.`
+              : " Supplies counts no food kept for the household."
+            : ""
         }`,
       ),
     );

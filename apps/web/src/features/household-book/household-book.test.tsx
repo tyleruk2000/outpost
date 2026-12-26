@@ -22,6 +22,8 @@ import {
   planFromTemplate,
   type RepeaterDto,
   type SuppliesResponse,
+  type SupplyItem,
+  supplyOutlook,
   templateById,
 } from "@outpost/shared";
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
@@ -412,6 +414,38 @@ const street = planOf("p2", {
     supplies: [{ id: "s1", name: "Head torch", quantity: 2, unit: "", perPerson: false, perDay: false, origin: null, category: null }],
     notes: "Meet by the post box.",
   },
+});
+
+describe("what Supplies holds, in the book", () => {
+  it('says no water is counted when none is, rather than that it lasts "none"', () => {
+    const soup = {
+      id: "i2",
+      name: "Soup",
+      category: "food",
+      quantity: 12,
+      unit: "tin",
+      kcalPerUnit: 200,
+      kcalPer100g: null,
+      gramsPerUnit: null,
+      litresPerUnit: null,
+      location: "",
+      dateKind: null,
+      date: null,
+      minimum: null,
+      barcode: null,
+      notes: "",
+      updatedAt: 1,
+      createdAt: 1,
+    } as unknown as SupplyItem;
+    const outlook = supplyOutlook([soup], household, "2026-11-21");
+    expect(outlook.water.days).toBe(0);
+    const words = texts(
+      makeBook(inputs({ outlook, answers: { ...inputs().answers, sections: BOOK_SECTIONS.map((section) => section.id) } })),
+    );
+    expect(words).not.toMatch(/lasts the household none|water for none|lasts none/);
+    expect(words).toContain("Supplies counts no water kept for the household.");
+    expect(words).toMatch(/Food for about [\d.]+ days?, no water counted, for the household as set in Supplies\./);
+  });
 });
 
 describe("the household's emergency plans in the book", () => {

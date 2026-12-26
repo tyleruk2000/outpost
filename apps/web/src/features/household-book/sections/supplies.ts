@@ -6,6 +6,10 @@ import type { LastingRow } from "../book-figures";
 import { lastingDrawing } from "../book-figures";
 import type { Context, Section } from "./context";
 
+/** "food for about 2 days", or "no food counted" where Supplies counts none: never "food for none". */
+const lastsFor = (what: string, days: number | null) =>
+  days !== null && days <= 0 ? `no ${what} counted` : `${what} for ${daysWords(days)}`;
+
 export function supplies(c: Context): Section {
   const items = c.supplies?.items ?? [];
   const content: Content[] = [];
@@ -15,7 +19,10 @@ export function supplies(c: Context): Section {
         "know",
         "How long it lasts",
         para(
-          `Food for ${daysWords(c.outlook.food.days)}, water for ${daysWords(c.outlook.water.days)}, for the household as set in Supplies. Planning figures, not dietary advice.`,
+          `${lastsFor("food", c.outlook.food.days)}, ${lastsFor("water", c.outlook.water.days)}, for the household as set in Supplies. Planning figures, not dietary advice.`.replace(
+            /^./,
+            (first) => first.toUpperCase(),
+          ),
           0,
         ),
         { keep: true },
