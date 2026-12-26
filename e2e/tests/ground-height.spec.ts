@@ -22,7 +22,8 @@ test("the readout gives the height of the ground at the centre and under a movin
     const height = readout.locator("[data-ground-height]");
     // With the mouse nowhere near the map: the centre's height, as the coordinates are the centre's.
     await expect(readout).toContainText("Centre");
-    await expect(height).toHaveText("· 100 m");
+    // ", height" is read in place of the dot, which a screen reader does not see (outpost-6dsx).
+    await expect(height).toHaveText(", height · 100 m");
     expect(asked).toHaveLength(1);
 
     const box = (await page.locator(".outpost-map").boundingBox())!;
@@ -33,7 +34,7 @@ test("the readout gives the height of the ground at the centre and under a movin
       await expect(height).toBeVisible();
     }
     await expect(readout).toContainText("Pointer");
-    await expect(height).toHaveText("· 100 m");
+    await expect(height).toHaveText(", height · 100 m");
     expect(asked.length).toBeGreaterThan(1);
     expect(asked.length).toBeLessThan(15);
     await expect(height).toHaveAttribute("title", /not a surveyed spot height\. Above mean sea level, as the terrain data gives it\./);
@@ -46,7 +47,7 @@ test("the readout gives the height of the ground at the centre and under a movin
     await page.mouse.move(middle.x, middle.y);
     await page.mouse.move(middle.x + 2, middle.y);
     // 100 m is 328 ft: 330 to the nearest 5 feet.
-    await expect(height).toHaveText("· 330 ft");
+    await expect(height).toHaveText(", height · 330 ft");
     expect(errors).toEqual([]);
   } finally {
     await remove();
