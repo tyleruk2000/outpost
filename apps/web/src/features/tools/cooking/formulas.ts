@@ -69,16 +69,19 @@ function packPlural(word: string): string {
  * Each line of a recipe's ingredients with the quantity at its start multiplied by
  * `factor`. A pack with its size before it is scaled as a count, its size kept as written:
  * "400 g tin of tomatoes" by 1.5 is "1.5 × 400 g tins of tomatoes", not a 600 g tin no shop
- * sells. A line with no quantity at its start is left as it is, and said to be.
+ * sells. A line with no quantity at its start is left as it is, and said to be. By exactly 1
+ * every line is left as it was typed: "400 g tin" stays, not "1 × 400 g tin", and "1/2" is
+ * not written "0.5".
  */
 export function scaleRecipe(text: string, factor: number): Array<{ line: string; scaled: boolean }> {
   return text.split("\n").map((line) => {
     const match = LEADING.exec(line);
     const value = match ? readQuantity(match[2]!) : null;
     if (!match || value === null) return { line, scaled: false };
+    if (factor === 1) return { line, scaled: true };
     const pack = PACK.exec(match[3]!);
     if (pack) {
-      const word = factor === 1 ? `${pack[3]}${pack[4] ?? ""}` : packPlural(pack[3]!);
+      const word = packPlural(pack[3]!);
       return { line: `${match[1]}${writeQuantity(factor)} × ${match[2]}${pack[1]}${pack[2]}${word}${pack[5]}`, scaled: true };
     }
     return { line: `${match[1]}${writeQuantity(value * factor)}${match[3]}`, scaled: true };

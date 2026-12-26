@@ -73,7 +73,14 @@ describe("scaling a recipe", () => {
       { line: "4 × 400 g tins of beans", scaled: true },
       { line: "2 × 1 l Boxes of juice", scaled: true },
     ]);
-    expect(scaleRecipe("400 g tin of tomatoes", 1)).toEqual([{ line: "1 × 400 g tin of tomatoes", scaled: true }]);
+    // By exactly 1 every line is as it was typed: no "1 × 400 g tin", no "0.5" for "1/2".
+    expect(scaleRecipe("400 g tin of tomatoes\n1/2 tsp cumin\n1½ onions\n2 × 400 g tins of beans\nSalt to taste", 1)).toEqual([
+      { line: "400 g tin of tomatoes", scaled: true },
+      { line: "1/2 tsp cumin", scaled: true },
+      { line: "1½ onions", scaled: true },
+      { line: "2 × 400 g tins of beans", scaled: true },
+      { line: "Salt to taste", scaled: false },
+    ]);
     // A word that only begins like a pack is not one.
     expect(scaleRecipe("100 g tinned fish", 2)).toEqual([{ line: "200 g tinned fish", scaled: true }]);
   });
