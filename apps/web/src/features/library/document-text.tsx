@@ -80,6 +80,22 @@ function PlainTable({ rows }: { rows: string[][] }) {
   );
 }
 
+/** A Markdown document drawn with its formatting, read from its file. Shared with the screen's header (one request). */
+export function useMarkdownView(documentId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: documentKeys.markdown(documentId),
+    queryFn: () => api.get<DocumentMarkdownResponse>(`/api/documents/${documentId}/markdown`),
+    enabled,
+    retry: false,
+  });
+}
+
+/**
+ * The document is in the library but its Markdown file could not be found where it was kept: moved or deleted outside
+ * Outpost. The text read from it before is still shown; the original cannot be downloaded.
+ */
+export const markdownFileMissing = (error: unknown) => error instanceof ApiError && error.status === 404;
+
 /**
  * The text Outpost read from a Markdown, text, HTML, EPUB, CSV or JSON file. The
  * original is never drawn here: an uploaded page must not be able to act inside Outpost.
@@ -91,16 +107,9 @@ export function TextViewer({ document, downloadUrl }: { document: DocumentDto; d
   // A Markdown file is shown with its formatting, straight from the file. When that
   // cannot be had (its drive is unplugged, or it is very large) the text read for
   // search is shown instead, as for every other type.
-  const formatted = useQuery({
-    queryKey: documentKeys.markdown(document.id),
-    queryFn: () => api.get<DocumentMarkdownResponse>(`/api/documents/${document.id}/markdown`),
-    enabled: markdown,
-    retry: false,
-  });
+  const formatted = useMarkdownView(document.id, markdown);
   const plain = !markdown || formatted.isError;
-  // The document is in the library but its Markdown file could not be found where it was kept: moved or deleted
-  // outside Outpost. The text read from it before is still shown; the original cannot be downloaded.
-  const fileMissing = formatted.error instanceof ApiError && formatted.error.status === 404;
+  const fileMissing = markdownFileMissing(formatted.error);
   const text = useQuery({
     queryKey: documentKeys.text(document.id),
     queryFn: () => api.get<DocumentTextResponse>(`/api/documents/${document.id}/text`),

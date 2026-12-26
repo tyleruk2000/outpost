@@ -100,3 +100,70 @@ describe("a chapter of an EPUB whose drive is unplugged", () => {
     expect(asked).not.toContain("/api/documents/b1/epub");
   });
 });
+
+describe("a Markdown document whose file has gone from a connected drive", () => {
+  it("offers no download of the original in the header either", async () => {
+    const json = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "http://outpost.test");
+        if (url.pathname === "/api/documents/m1")
+          return json({
+            document: {
+              id: "m1",
+              title: "Kit list",
+              originalName: "kit.md",
+              type: "markdown",
+              mime: "text/markdown",
+              ext: "md",
+              sizeBytes: 100,
+              sha256: "a".repeat(64),
+              locationId: "internal",
+              locationAvailable: true,
+              relPath: "documents/m1/kit.md",
+              ownFile: true,
+              category: null,
+              description: null,
+              author: null,
+              source: null,
+              language: null,
+              tags: [],
+              pageCount: null,
+              extraction: "done",
+              extractionDetail: null,
+              textChars: 10,
+              scanPages: 0,
+              ocrPages: null,
+              ocrDetail: null,
+              fileUrl: "/api/documents/m1/file",
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          });
+        if (url.pathname === "/api/documents/m1/markdown") return json({ error: { code: "not_found", message: "Missing." } }, 404);
+        if (url.pathname === "/api/documents/m1/text")
+          return json({ sections: [{ page: null, heading: "Kit", text: "Stove.", ocr: false }] });
+        return json({}, 404);
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <ThemeProvider>
+        <TooltipProvider>
+          <QueryClientProvider client={client}>
+            <MemoryRouter initialEntries={["/library/documents/m1"]}>
+              <Routes>
+                <Route path="/library/documents/:id" element={<DocumentPage />} />
+              </Routes>
+            </MemoryRouter>
+          </QueryClientProvider>
+        </TooltipProvider>
+      </ThemeProvider>,
+    );
+    expect(await screen.findByText("Stove.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download original" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Download original" })).toHaveAttribute("aria-disabled", "true");
+  });
+});

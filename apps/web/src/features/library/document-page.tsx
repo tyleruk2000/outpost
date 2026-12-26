@@ -15,7 +15,7 @@ import { DocumentDetails } from "./document-details";
 import { ImageViewer } from "./document-image";
 import { documentKeys } from "./document-meta";
 import { OcrTextView, ScanStrip, useDocumentOcr } from "./document-ocr";
-import { TextViewer } from "./document-text";
+import { markdownFileMissing, TextViewer, useMarkdownView } from "./document-text";
 import { ViewerToolbar } from "./document-toolbar";
 import type { ViewerControls, ViewerState } from "./document-viewer";
 import { ViewerMessage } from "./document-viewer-message";
@@ -263,6 +263,9 @@ export default function DocumentPage() {
   const query = useQuery({ queryKey: documentKeys.detail(id), queryFn: () => api.get<DocumentResponse>(`/api/documents/${id}`) });
   const storage = useStorage();
   const document = query.data?.document;
+  // Asked by the text viewer as well (one request): a Markdown file gone from its drive cannot be downloaded either.
+  const markdownView = useMarkdownView(id, document?.type === "markdown" && document.locationAvailable);
+  const fileMissing = document?.type === "markdown" && markdownFileMissing(markdownView.error);
   const locationName = storage.data?.locations.find((entry) => entry.id === document?.locationId)?.name ?? "its storage location";
 
   // Inside an EPUB the screen is named by the chapter being read, as a chapter of a book from the catalogue is.
@@ -387,9 +390,15 @@ export default function DocumentPage() {
         {readable ? <ReadingTextControl /> : null}
         <AskAboutButton kind="document" id={document.id} title={document.title} />
         <Tooltip
-          label={document.locationAvailable ? "Download original" : "The original cannot be downloaded while its storage is disconnected"}
+          label={
+            fileMissing
+              ? "The original file is missing from its storage location"
+              : document.locationAvailable
+                ? "Download original"
+                : "The original cannot be downloaded while its storage is disconnected"
+          }
         >
-          {document.locationAvailable ? (
+          {document.locationAvailable && !fileMissing ? (
             <Button asChild variant="ghost" size="icon-sm" className="max-md:size-11">
               <a href={`${document.fileUrl}?download=1`} aria-label="Download original">
                 <Download />
