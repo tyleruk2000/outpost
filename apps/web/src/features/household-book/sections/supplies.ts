@@ -1,6 +1,7 @@
 /** The household book's section “Supplies”. */
 import { categoryLabel, daysWords } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
+import { quantityWords } from "@/features/supplies/words";
 import { callout, dataTable, figure, para } from "@/lib/print-kit";
 import type { LastingRow } from "../book-figures";
 import { lastingDrawing } from "../book-figures";
@@ -54,7 +55,7 @@ export function supplies(c: Context): Section {
           .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
           .map((item) => [
             `**${item.name}** (${categoryLabel(item.category)})`,
-            `${item.quantity} ${item.unit}`.trim(),
+            quantityWords(item.quantity, item.unit),
             item.location,
             item.date ?? "",
           ]),

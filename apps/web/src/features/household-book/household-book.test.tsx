@@ -418,6 +418,24 @@ const street = planOf("p2", {
 });
 
 describe("the book's pages as they print, with what Supplies holds", () => {
+  it("counts what is kept and what to buy in the units' plurals, as Supplies does", () => {
+    const base = inputs();
+    const words = texts(
+      makeBook({
+        ...base,
+        answers: { ...base.answers, sections: ["supplies", "checklists"] },
+        supplies: {
+          ...base.supplies!,
+          items: [{ id: "i9", name: "Tinned soup", category: "food", quantity: 12, unit: "tin", location: "", date: null }],
+        } as unknown as SuppliesResponse,
+        missing: [{ key: "tinned soup|tin", itemId: "i9", name: "Tinned soup", quantity: 177, unit: "tin", reasons: ["energy"], note: "" }],
+      }),
+    );
+    expect(words).toContain("12 tins");
+    expect(words).toContain("177 tins");
+    expect(words).not.toMatch(/\b(12|177) tin\b/);
+  });
+
   it("prints the grab cards' note with the cards, not on a page of its own after them", async () => {
     const base = inputs();
     const person = base.grab!.people[0]!;

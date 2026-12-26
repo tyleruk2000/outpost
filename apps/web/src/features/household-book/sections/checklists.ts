@@ -1,4 +1,5 @@
 import type { Content } from "pdfmake/interfaces";
+import { quantityWords } from "@/features/supplies/words";
 import { bullets, type ChecklistGroup, checklist, heading, note } from "@/lib/print-kit";
 import { KIT_FROM_PAGES } from "../first-aid";
 import { type Context, needs, type Section, steps, supplyLines } from "./context";
@@ -40,7 +41,7 @@ export function checklists(c: Context): Section {
     heading: "What Supplies works out to buy, from what is kept now",
     rows: c.missing.map((line) => ({
       what: line.name,
-      amount: line.quantity === null ? line.note : `${line.quantity} ${line.unit}`.trim(),
+      amount: line.quantity === null ? line.note : quantityWords(line.quantity, line.unit),
     })),
   };
   content.push(heading("Shopping list for home"), checklist([food, house, extras, buy]));
