@@ -28,7 +28,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { BackLink, ErrorState } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,17 @@ import { ApiError, api, errorMessage } from "@/lib/api";
 import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
 import { cn, timeAgo } from "@/lib/utils";
-import { birthdayWords, exportHref, labelOr, mailHref, safeWebHref, useContact, useRemoveContact, useSaveContact } from "./contacts-data";
+import {
+  birthdayWords,
+  exportHref,
+  type FROM_LARGE_TYPE,
+  labelOr,
+  mailHref,
+  safeWebHref,
+  useContact,
+  useRemoveContact,
+  useSaveContact,
+} from "./contacts-data";
 import { usePaneHeading } from "./pane-heading";
 
 const action =
@@ -198,9 +208,16 @@ function Details({ contact }: { contact: ContactDto }) {
   // Opened from the list (or with the list hidden, on a phone), the focus comes to the
   // name, so that Tab goes on to this contact's actions rather than through the rest of
   // the list. Focus anywhere else, such as a field being typed in, is left where it is.
+  // Back from large type, it goes to the button that opened it.
   const heading = useRef<HTMLHeadingElement>(null);
+  const largeType = useRef<HTMLAnchorElement>(null);
+  const fromLargeType = (useLocation().state as Partial<typeof FROM_LARGE_TYPE> | null)?.fromLargeType === true;
   // biome-ignore lint/correctness/useExhaustiveDependencies: once for each contact opened
   useEffect(() => {
+    if (fromLargeType) {
+      largeType.current?.focus({ preventScroll: true });
+      return;
+    }
     const active = document.activeElement;
     if (active === null || active === document.body || active.closest("[data-contact-list]")) {
       heading.current?.focus({ preventScroll: true });
@@ -228,7 +245,7 @@ function Details({ contact }: { contact: ContactDto }) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button asChild>
-            <Link to={`/contacts/${contact.id}/large`}>
+            <Link ref={largeType} to={`/contacts/${contact.id}/large`}>
               <ALargeSmall /> Large type
             </Link>
           </Button>

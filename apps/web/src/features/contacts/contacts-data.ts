@@ -88,6 +88,9 @@ export function exportHref(selection: { ids?: string[]; emergency?: boolean } = 
 }
 
 /** A label as it is shown: what was typed, or the plain word for the kind of thing when nothing was. */
+/** The history state large type is closed with, so that the contact's screen gives the focus back to the button that opened it. */
+export const FROM_LARGE_TYPE = { fromLargeType: true } as const;
+
 export const labelOr = (label: string, fallback: string): string => label.trim() || fallback;
 
 /** A birthday as words: "9 March 1984", or "9 March" when the year is not known. Anything else is shown as written. */

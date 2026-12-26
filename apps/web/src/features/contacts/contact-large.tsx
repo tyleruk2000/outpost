@@ -5,20 +5,42 @@
  */
 import { addressLines, dialable } from "@outpost/shared";
 import { X } from "lucide-react";
-import { Link, useParams } from "react-router";
+import { useEffect } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { ErrorState, Page } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
-import { labelOr, useContact } from "./contacts-data";
+import { FROM_LARGE_TYPE, labelOr, useContact } from "./contacts-data";
 
 export default function LargeView() {
   const { id } = useParams();
   const contact = useContact(id);
   const data = contact.data;
+  const navigate = useNavigate();
+  // Escape closes it, as the button does, unless something over the page takes it first: a dialog or
+  // menu that is open, or the sidebar lying over the page on a tablet (which listens on the window and
+  // marks the Escape it takes). Whether it was taken is known only once every listener has had it.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]')) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!event.defaultPrevented) navigate(`/contacts/${id}`, { state: FROM_LARGE_TYPE });
+      });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      clearTimeout(timer);
+    };
+  }, [id, navigate]);
   return (
     <Page width="wide">
       <div className="flex justify-end">
         <Link
           to={`/contacts/${id}`}
+          state={FROM_LARGE_TYPE}
           className="inline-flex min-h-11 items-center gap-2 rounded-control px-3 text-body font-medium text-primary hover:bg-primary-soft"
         >
           <X aria-hidden className="size-5" /> Close large type
