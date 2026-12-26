@@ -26,7 +26,7 @@ const note = {
   breadcrumbs: [],
   backlinks: [],
   children: [],
-  trashedAt: null,
+  trashedAt: null as number | null,
   createdAt: now - 48 * HOUR,
   updatedAt: now - 60_000,
   lastViewedAt: null,
@@ -38,8 +38,13 @@ const versions = [
 
 let requests: Array<{ call: string; body?: unknown }> = [];
 
-function serve(list = versions) {
+function serve(list = versions, page: typeof note | null = note) {
   requests = [];
+  const missing = () =>
+    new Response(JSON.stringify({ error: "not_found", message: "Page was not found." }), {
+      status: 404,
+      headers: { "content-type": "application/json" },
+    });
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -49,7 +54,8 @@ function serve(list = versions) {
       requests.push({ call: `${method} ${url.pathname}`, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (method === "POST") return json({ note });
       if (method === "DELETE") return json({ cleared: 2 });
-      if (url.pathname === "/api/notes/n1") return json({ note });
+      if (url.pathname.startsWith("/api/notes/n1") && page === null) return missing();
+      if (url.pathname === "/api/notes/n1") return json({ note: page });
       if (url.pathname === "/api/notes/n1/versions") return json({ versions: list });
       if (url.pathname === "/api/notes/n1/versions/v2") return json({ version: { ...versions[0], content: doc("what it said then") } });
       if (url.pathname === "/api/notes/n1/versions/v1") return json({ version: { ...versions[1], content: doc("-----BEGIN PGP") } });
@@ -101,6 +107,23 @@ describe("earlier versions of a page", () => {
     serve([]);
     show(<NoteVersionsScreen id="n1" />);
     expect(await screen.findByText("No earlier versions yet")).toBeInTheDocument();
+  });
+
+  it("offers no restore while the page is in the trash, where the server would refuse it, and says why", async () => {
+    serve(versions, { ...note, trashedAt: now - 60_000 });
+    show(<NoteVersionsScreen id="n1" />);
+    expect(await screen.findByText("what it said then")).toBeInTheDocument();
+    expect(screen.getByText("This page is in the trash")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Restore this version" })).not.toBeInTheDocument();
+  });
+
+  it("says a page that is not there does not exist, rather than offering to try again", async () => {
+    serve(versions, null);
+    show(<NoteVersionsScreen id="n1" />);
+    expect(await screen.findByRole("heading", { name: "This page does not exist" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Try again/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "the page" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Notes" })).toHaveAttribute("href", "/notes");
   });
 });
 

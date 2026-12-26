@@ -14,14 +14,14 @@ import {
   type RestoreNoteVersionBody,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { LockKeyhole } from "lucide-react";
+import { ArchiveRestore, LockKeyhole } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Notice, Page, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton } from "@/components/ui/misc";
-import { api, errorMessage } from "@/lib/api";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, formatDateTime, plural, timeAgo } from "@/lib/utils";
 import { NoteEditor } from "./editor/note-editor";
@@ -168,6 +168,26 @@ export function NoteVersionsScreen({ id }: { id: string }) {
     />
   );
 
+  const failed = note.error ?? list.error;
+  if (failed instanceof ApiError && failed.status === 404) {
+    // As the page itself says when it is not there: trying again would not bring it back, and there is no page to go back to.
+    return (
+      <Page width="reading">
+        <h1 className="font-title text-title text-ink">This page does not exist</h1>
+        <p className="mt-2 text-ink-muted">
+          It may have been deleted for good, or the link may be wrong. Pages moved to the trash can still be restored.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button asChild variant="primary">
+            <Link to="/notes">Go to Notes</Link>
+          </Button>
+          <Button asChild>
+            <Link to="/notes?view=trash">Look in the trash</Link>
+          </Button>
+        </div>
+      </Page>
+    );
+  }
   if (note.isError || list.isError) {
     return (
       <Page>
@@ -231,7 +251,12 @@ export function NoteVersionsScreen({ id }: { id: string }) {
           </p>
         </nav>
         <div className="min-w-0">
-          {selected ? (
+          {note.data.note.trashedAt !== null ? (
+            // The server refuses to change a page in the trash, so no version can be put back until the page is.
+            <Notice tone="warning" icon={<ArchiveRestore />} title="This page is in the trash" className="mb-6">
+              Restore the page first, from the page or the trash; then an earlier version can be put back.
+            </Notice>
+          ) : selected ? (
             <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
               <Button
                 variant="primary"
