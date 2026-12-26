@@ -30,7 +30,7 @@ export function ChooseName({ people, current, onDone }: { people: string[]; curr
     <div>
       {people.length > 0 ? (
         <>
-          <p className="text-small text-ink-muted">The household, as Outpost holds it under Supplies and the emergency plans:</p>
+          <p className="text-small text-ink-muted">The household's people, from Households and the emergency plans:</p>
           <ul aria-label="The household's people" className="mt-2 flex flex-wrap gap-2">
             {people.map((person) => (
               <li key={person}>

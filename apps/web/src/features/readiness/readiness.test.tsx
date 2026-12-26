@@ -303,6 +303,19 @@ describe("the screens", () => {
     expect(await screen.findByRole("button", { name: "Keep the result" })).toBeTruthy();
   });
 
+  it("offers the household's people from Households, where they are kept now", async () => {
+    setDeviceName(null);
+    serve({
+      "/api/board/roll-call": { since: Date.now() - DAY, answered: 0, asks: [], lines: [] },
+      "/api/board/summary": { checkIns: [], people: ["Sam"], newSince: 0, newestAt: null, fileDays: 7, limits: {} },
+      "/api/mesh": { channels: [] },
+    });
+    renderScreen(<CheckInPage />);
+    expect(await screen.findByRole("button", { name: "Sam" })).toBeTruthy();
+    expect(screen.getByText(/The household's people, from Households and the emergency plans/)).toBeTruthy();
+    expect(screen.queryByText(/under Supplies/)).toBeNull();
+  });
+
   it("starts the drill again with nothing in What to put right", async () => {
     serve({ "/api/offline-drill": { checkedAt: Date.now(), lines: [], lastRun: null } });
     renderScreen(<DrillPage />);
