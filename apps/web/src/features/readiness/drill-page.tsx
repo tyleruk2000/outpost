@@ -30,15 +30,6 @@ const STATE: Record<DrillState, { words: string; icon: typeof CircleCheck; tone:
   untried: { words: "Not checked", icon: CircleDashed, tone: "text-ink-muted" },
 };
 
-/**
- * A line's own word for a state, where the common one would say the wrong thing: Frequencies' list comes with Outpost,
- * so with no radio channel of the household's own nothing is missing (owner's review, 26 Dec 2026). The server gives
- * it the quiet state of a line neither done nor missing, so it is not counted with what is missing or out of date.
- */
-const OWN_WORDS: Record<string, Partial<Record<DrillState, string>>> = {
-  frequencies: { untried: "No channel of your own chosen" },
-};
-
 /** This phone's own line: what it keeps, from the browser's own record. */
 export function thisDeviceLine(supported: boolean, kept: Array<{ kind: string }> | undefined): DrillLine {
   const link = { to: "/kept", label: "On this device" };
@@ -64,7 +55,8 @@ export function thisDeviceLine(supported: boolean, kept: Array<{ kind: string }>
 
 function LineRow({ line }: { line: DrillLine }) {
   const state = STATE[line.state];
-  const words = OWN_WORDS[line.id]?.[line.state] ?? state.words;
+  // A line's own word where the common one would say the wrong thing (Frequencies with no channel of the household's own).
+  const words = line.stateWords ?? state.words;
   const Icon = state.icon;
   return (
     <li className="flex items-start gap-3 py-3">

@@ -176,6 +176,12 @@ export interface DrillLine {
   id: string;
   title: string;
   state: DrillState;
+  /**
+   * The line's own word for its state, where the common one would say the wrong thing:
+   * Frequencies with no radio channel of the household's own is "untried", as nothing is
+   * missing, but it was checked.
+   */
+  stateWords?: string;
   /** What Outpost holds, in a sentence. */
   summary: string;
   /** The screen that fixes it. */

@@ -16,10 +16,11 @@ Check-ins and the roll call are the whole board's, for everyone.
   device's position. A check-in is a message on the household board, under the name this
   device uses on **Messages**.
 - **Roll call**: everyone in the household (the people of the current household, under
-  [Households](households.md), and in its emergency plans) and anyone else who has checked in, with their latest check-in and its
+  [Households](households.md), and in every emergency plan) and anyone else who has checked in, with their latest check-in and its
   age. Choose the time to count from: the last time someone asked, an hour ago, midnight,
-  or a time you give. The line under its title says whose it is ("Everyone on this Outpost,
-  whichever household they are in") and how many have checked in; the line above the list
+  or a time you give. The line under its title says whose it is ("For the whole Outpost:
+  whoever checks in, from any household, with this household's people and everyone in an
+  emergency plan") and how many have checked in; the line above the list
   says who has not checked in since.
 - **Ask everyone to check in** posts "Roll call: please check in" on the board, and the
   roll call counts from then. Where a mesh radio link is set up, tick its channels to ask

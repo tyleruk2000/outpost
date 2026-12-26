@@ -210,7 +210,7 @@ export default function CheckInPage() {
 
       <Section
         title="Roll call"
-        description={`Everyone on this Outpost, whichever household they are in.${
+        description={`For the whole Outpost: whoever checks in, from any household, with this household's people and everyone in an emergency plan.${
           roll.data
             ? ` ${roll.data.answered} of ${roll.data.lines.length} checked in since ${sinceWords(roll.data.since, now)}${
                 since === "ask" && lastAsk ? `, when ${lastAsk.askedBy} asked` : ""

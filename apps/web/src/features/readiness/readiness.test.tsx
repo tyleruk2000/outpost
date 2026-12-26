@@ -229,7 +229,11 @@ describe("the screens", () => {
     renderScreen(<CheckInPage />);
     expect(await screen.findByText(/1 of 2 checked in since .*, when Ana asked\./)).toBeTruthy();
     // Whose roll call it is: the whole Outpost's, not one household's.
-    expect(screen.getByText(/^Everyone on this Outpost, whichever household they are in\. 1 of 2 checked in since/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /^For the whole Outpost: whoever checks in, from any household, with this household's people and everyone in an emergency plan\. 1 of 2 checked in since/,
+      ),
+    ).toBeTruthy();
     expect(screen.getByText("Not checked in since then:", { exact: false })).toBeTruthy();
     expect(screen.getByRole("button", { name: /I'm safe/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Ask everyone to check in/ }));
@@ -350,6 +354,7 @@ describe("the screens", () => {
         id: "frequencies",
         title: "Frequencies",
         state: "untried",
+        stateWords: "No channel of your own chosen",
         summary: "The list of frequencies to listen to comes with Outpost. Keeping in touch names no radio channel of your own.",
         link: { to: "/prepare/keeping-in-touch", label: "Keeping in touch" },
       },
@@ -365,6 +370,23 @@ describe("the screens", () => {
     expect(row.querySelector(".text-danger")).toBeNull();
     // Only this device's line (nothing kept: no HTTPS here) is missing.
     expect(screen.getByText("1 thing missing or out of date.")).toBeTruthy();
+  });
+
+  it("says Frequencies was not checked, not that no channel is chosen, when Keeping in touch could not be read", async () => {
+    const lines: DrillLine[] = [
+      {
+        id: "frequencies",
+        title: "Frequencies",
+        state: "untried",
+        summary: "Outpost could not read this just now. Try again in a moment.",
+        link: null,
+      },
+    ];
+    serve({ "/api/offline-drill": { checkedAt: Date.now(), lines, lastRun: null } });
+    renderScreen(<DrillPage />);
+    const row = (await screen.findByText("Frequencies")).closest("li")!;
+    expect(row).toHaveTextContent("Not checked");
+    expect(row).not.toHaveTextContent("No channel of your own chosen");
   });
 
   it("starts the drill again with nothing in What to put right", async () => {

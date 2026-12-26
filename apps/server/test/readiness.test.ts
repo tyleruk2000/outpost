@@ -207,6 +207,7 @@ describe("the offline drill", () => {
     expect(drill.lines.find((line) => line.id === "radio-mains")?.summary).toMatch(/^No receiver is set up/);
     // No radio channel of the household's own is nothing missing: the list comes with Outpost.
     expect(state("frequencies")).toBe("untried");
+    expect(drill.lines.find((line) => line.id === "frequencies")?.stateWords).toBe("No channel of your own chosen");
     expect(drill.lastRun).toBeNull();
   });
 
