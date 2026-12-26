@@ -340,18 +340,6 @@ Thirty-nine questions were left by these units. The owner answered ten on 26 Dec
 left the rest to judgement; what was decided is in the changelog. These are still open:
 some were found not to be what they seemed, and some came up while the decisions were made.
 
-- [ ] **Storage** says "470 passages in the search index" beside "Your library is empty". The
-  passages are the catalogue's descriptions of what can be downloaded, not guides that come
-  with Outpost. Say so in the sentence, or leave it?
-- [ ] **Earlier versions**: rows saved in the same minute now show their seconds. Should the
-  heading of the comparison ("As it was on …") show them too?
-- [ ] **Check-in**: the roll call is the whole Outpost's, not one household's, so no
-  "For <household>" line was added. Should the page say whose roll call it is?
-- [ ] **Offline drill**: Frequencies now reads "No channel of your own chosen", but still
-  counts in "N things missing or out of date" and carries the red mark. Count it, or show it
-  more quietly?
-- [ ] **Keeping in touch**: a step's "When, for this step" field lines up with the foot of
-  its neighbour's hint, as the medical sheets' fields did. Give it the same fix?
 - [ ] **Weather**: Update now fetches GDACS and the USGS in every country, and MeteoAlarm in
   the UK, not only in a UK plan; it is no longer greyed out before a place is chosen. Keep
   it worldwide, or the UK only?
@@ -359,8 +347,6 @@ some were found not to be what they seemed, and some came up while the decisions
   does (they are one dialog). Keep it asking?
 - [ ] **Printed pages**: the plan's "Which band for each pair" is in a new plain box (grey
   border, no mark), a fourth kind beside the red, blue and amber ones. Keep the new kind?
-- [ ] **Heard**: the APRS tab's licence line says something different from the page's, so
-  both stay. The Aircraft and Ships tabs repeat the page's line word for word. Drop those two?
 - [ ] **PDF file names**: a radio plan's now has its date before its name. Eight others can
   still lose the date behind a long name (HF prediction, comparison and coverage, power
   plan, medical sheet, satellite pass, Sun times, learning progress). Fix them the same way?
