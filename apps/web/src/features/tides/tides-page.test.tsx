@@ -1,6 +1,6 @@
 /** Tide times against a stand-in server: its states, and what it says. The places and tides are made up. */
 import type { TidePredictionResponse, TideStationsResponse } from "@outpost/shared";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeApi, renderScreen } from "../manage/test-support";
 import { toolScreens } from "../tools/screens";
@@ -163,6 +163,26 @@ describe("tide times", () => {
     expect(screen.getByText(/Pettegrove Point, ME, 4,828 km away/)).toBeInTheDocument();
     expect(screen.getByText(/There is nothing to download: all 4,098 stations/)).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Tide station" })).not.toBeInTheDocument();
+  });
+
+  it("says in words which years it works out, for a start day outside them, and asks the server nothing for it", async () => {
+    fakeApi({
+      "GET /api/maps/markers": { markers: [home] },
+      "GET /api/tides/stations": { stations: [station()], nearest: station(), reachKm: 100, sources },
+      "GET /api/tides/stations/8518750/predictions": prediction(),
+    });
+    renderScreen(<TidesPage />, "/tools/tides");
+    expect(await screen.findByText("05:34")).toBeInTheDocument();
+    const from = screen.getByLabelText("From");
+    expect(from).toHaveAttribute("min", "1900-01-01");
+    expect(from).toHaveAttribute("max", "2099-12-31");
+    vi.mocked(fetch).mockClear();
+    fireEvent.change(from, { target: { value: "2150-01-01" } });
+    expect(await screen.findByText("Tides are worked out for days from 1900 to 2099.")).toBeInTheDocument();
+    expect(screen.queryByText("This could not be loaded")).not.toBeInTheDocument();
+    expect(screen.queryByText("05:34")).not.toBeInTheDocument();
+    const asked = vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+    expect(asked.filter((url) => url.includes("/predictions"))).toEqual([]);
   });
 
   it("says when the stations cannot be read, and offers to try again", async () => {

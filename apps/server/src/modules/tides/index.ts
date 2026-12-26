@@ -17,6 +17,8 @@
 import {
   type HarmonicStation,
   haversineMeters,
+  TIDE_FIRST_DAY,
+  TIDE_LAST_DAY,
   TIDE_MAX_DAYS,
   TIDE_REACH_KM,
   type TidePredictionResponse,
@@ -158,11 +160,12 @@ export async function registerTides(app: FastifyInstance, ctx: AppContext): Prom
     const query = z
       .object({
         // Milliseconds since 1970: the screen sends the start of a day on its own clock.
+        // The start of the first and last days on any clock, from 14 hours ahead of UTC to 12 behind.
         from: z.coerce
           .number()
           .int()
-          .min(Date.UTC(1900, 0, 1))
-          .max(Date.UTC(2100, 0, 1)),
+          .min(Date.parse(`${TIDE_FIRST_DAY}T00:00:00Z`) - 14 * 3_600_000)
+          .max(Date.parse(`${TIDE_LAST_DAY}T00:00:00Z`) + 12 * 3_600_000),
         days: z.coerce.number().int().min(1).max(TIDE_MAX_DAYS).default(7),
         lat: latitude.optional(),
         lon: longitude.optional(),

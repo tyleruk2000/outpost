@@ -5,7 +5,7 @@
  * (and remembered with it), or handed in by the address as a point on the map; the station,
  * the start day and the span here.
  */
-import { isIsoDate, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
+import { isIsoDate, TIDE_FIRST_DAY, TIDE_LAST_DAY, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
@@ -167,19 +167,27 @@ function Predictions({ station, place, zone }: { station: TideStationDto; place:
   // The start day is not remembered: a day chosen last week would be in the past by now.
   const [startText, setStartText] = useState("");
   const [spanText, setSpanText] = useText("tides.days", "7");
-  const start = isIsoDate(startText) ? startText : today;
+  // A day the predictions are not worked out for is said on the field, and nothing is asked for it.
+  const outside = isIsoDate(startText) && (startText < TIDE_FIRST_DAY || startText > TIDE_LAST_DAY);
+  const start = isIsoDate(startText) && !outside ? startText : today;
   const days = SPANS.includes(Number(spanText) as (typeof SPANS)[number]) ? Number(spanText) : 7;
   const from = midnightOn(start, zone);
-  const predictions = useTidePredictions(station.id, from, days, place);
+  const predictions = useTidePredictions(station.id, from, days, place, !outside);
 
   return (
     <Section title="High and low water" description={`Times on ${zoneWords(zone, from)}.`}>
       <div className="mb-5 grid gap-4 sm:grid-cols-2">
-        <Field label="From" hint="Today if left empty.">
+        <Field
+          label="From"
+          hint="Today if left empty."
+          error={outside ? `Tides are worked out for days from ${TIDE_FIRST_DAY.slice(0, 4)} to ${TIDE_LAST_DAY.slice(0, 4)}.` : undefined}
+        >
           {(ids) => (
             <input
               {...ids}
               type="date"
+              min={TIDE_FIRST_DAY}
+              max={TIDE_LAST_DAY}
               value={startText}
               onChange={(event) => setStartText(event.target.value)}
               className="h-9 w-full rounded-control border border-border-strong bg-page px-3 text-body text-ink focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-md:h-11 md:pointer-coarse:h-11"
@@ -198,7 +206,7 @@ function Predictions({ station, place, zone }: { station: TideStationDto; place:
           )}
         </Field>
       </div>
-      {predictions.isPending ? (
+      {outside ? null : predictions.isPending ? (
         <div role="status" className="grid gap-3" aria-label="Working out the tides">
           <Skeleton className="h-56" />
           <Skeleton className="h-32" />

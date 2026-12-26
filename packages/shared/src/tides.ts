@@ -413,3 +413,7 @@ export interface TidePredictionResponse {
 
 /** Most days a prediction may cover in one request. */
 export const TIDE_MAX_DAYS = 31;
+
+/** The first and last start days a prediction is worked out for, on the person's own clock. */
+export const TIDE_FIRST_DAY = "1900-01-01";
+export const TIDE_LAST_DAY = "2099-12-31";

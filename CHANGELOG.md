@@ -533,7 +533,9 @@ entry below says so where it applies; in short:
   (near Banff a bearing taken that way was 14° out).
 - **Tide times** at the stations nearest a place, worked out with no internet. **Tides
   here**, in the map's menu at a point (press and hold, or right-click), opens them for
-  that point without changing the place remembered.
+  that point without changing the place remembered. A start day before 1900 or after
+  2099 is said to be outside the years worked out, on the field; it showed the server's
+  check ("expected number to be <=4102444800000") with Try again.
 - **Calculators** for water, outdoors, radio, building and cooking, each with units, a
   sentence answer, its formula and dated source.
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the

@@ -219,4 +219,13 @@ describe("tide routes", () => {
     expect((await app.api("GET", `/api/tides/stations/8518750/predictions?from=${from}&days=400`)).status).toBe(400);
     expect((await app.api("GET", "/api/tides/stations?lat=95&lon=0")).status).toBe(400);
   });
+
+  it("works out the first and last days the screen offers on any clock, and nothing beyond them", async () => {
+    const at = (from: number) => app.api("GET", `/api/tides/stations/8518750/predictions?from=${from}&days=1`);
+    // Midnight on 1 January 1900 fourteen hours ahead of UTC, and on 31 December 2099 twelve hours behind.
+    expect((await at(Date.UTC(1899, 11, 31, 10))).status).toBe(200);
+    expect((await at(Date.UTC(2099, 11, 31, 12))).status).toBe(200);
+    expect((await at(Date.UTC(1899, 11, 30))).status).toBe(400);
+    expect((await at(Date.UTC(2100, 0, 1))).status).toBe(400);
+  });
 });
