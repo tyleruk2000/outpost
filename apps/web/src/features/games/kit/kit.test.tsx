@@ -233,7 +233,10 @@ describe("the Games page", () => {
       "Allotment",
       "Steading",
     ]);
-    expect(screen.getByText(/stays on the device it is being played on/)).toBeInTheDocument();
+    const note = screen.getByText(/stays on the device it is being played on/);
+    expect(note).toHaveTextContent("A game of Solitaire, Peg solitaire, Sudoku, Draughts, Chess or Pairs still being played stays");
+    // A game of Snake is lost on a reload: only its settings and best scores are kept, and the page says so.
+    expect(note).toHaveTextContent("Snake keeps its speed, its edges and its best scores on the device, but not a game being played.");
   });
 });
 
