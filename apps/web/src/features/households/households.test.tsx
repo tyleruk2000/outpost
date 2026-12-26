@@ -283,7 +283,8 @@ describe("a household's page", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(String(input), "http://outpost.test");
-        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        const json = (body: unknown) =>
+          new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
         const method = init?.method ?? "GET";
         const body = init?.body ? JSON.parse(String(init.body)) : null;
         const home = () => household({ personIds: saved });

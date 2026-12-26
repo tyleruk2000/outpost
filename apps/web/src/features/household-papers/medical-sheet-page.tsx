@@ -101,9 +101,21 @@ function emptyLine(record: MedicalRecord): { id: string; words: string } | null 
     return index < 0 ? null : { id: lines[index]!.id, words: words(index + 1) };
   };
   return (
-    find(record.allergies, (line) => line.what, (n) => `Allergy ${n}: say what the allergy is to, or remove the line.`) ??
-    find(record.medicines, (line) => line.name, (n) => `Medicine ${n}: name the medicine, or remove the line.`) ??
-    find(record.conditions, (line) => line.what, (n) => `Condition ${n}: name the condition, or remove the line.`)
+    find(
+      record.allergies,
+      (line) => line.what,
+      (n) => `Allergy ${n}: say what the allergy is to, or remove the line.`,
+    ) ??
+    find(
+      record.medicines,
+      (line) => line.name,
+      (n) => `Medicine ${n}: name the medicine, or remove the line.`,
+    ) ??
+    find(
+      record.conditions,
+      (line) => line.what,
+      (n) => `Condition ${n}: name the condition, or remove the line.`,
+    )
   );
 }
 
@@ -353,7 +365,13 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="Medicine" className="min-w-[min(100%,10rem)] flex-1">
                     {(ids) => (
-                      <Input {...ids} data-line={line.id} value={line.name} maxLength={120} onChange={(event) => set({ name: event.target.value })} />
+                      <Input
+                        {...ids}
+                        data-line={line.id}
+                        value={line.name}
+                        maxLength={120}
+                        onChange={(event) => set({ name: event.target.value })}
+                      />
                     )}
                   </Field>
                   <Field label="Dose" optional className="min-w-[min(100%,8rem)] flex-1">

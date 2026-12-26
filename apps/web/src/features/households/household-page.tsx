@@ -576,7 +576,11 @@ export default function HouseholdPage() {
       />
       {/* Drawn again when it is saved elsewhere, so that the form holds what is stored. */}
       <DetailsForm key={`details-${household.updatedAt}`} household={household} />
-      <PeopleForm key={`people-${household.personIds.join(",")}-${allKnown}`} household={household} households={households.data.households} />
+      <PeopleForm
+        key={`people-${household.personIds.join(",")}-${allKnown}`}
+        household={household}
+        households={households.data.households}
+      />
       {household.kind === "portable" ? <Positions household={household} /> : null}
       <Things household={household} current={current} />
       <Remove household={household} last={households.data.households.length <= 1} onLeave={() => setLeaving(true)} />

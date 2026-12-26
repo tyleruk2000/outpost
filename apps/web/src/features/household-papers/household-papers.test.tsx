@@ -420,12 +420,14 @@ describe("a medical sheet being changed", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const { pathname } = new URL(String(input), "http://outpost.test");
-        const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+        const json = (body: unknown) =>
+          new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
         if (init?.method === "PUT") {
           sent.push(JSON.parse(String(init.body)));
           return json({ sheet: sheet() });
         }
-        if (pathname === "/api/medical-sheets") return json({ sheets: [sheet({ record: emptyMedicalRecord() })], inSearch: false, inTools: false });
+        if (pathname === "/api/medical-sheets")
+          return json({ sheets: [sheet({ record: emptyMedicalRecord() })], inSearch: false, inTools: false });
         return json({});
       }),
     );
