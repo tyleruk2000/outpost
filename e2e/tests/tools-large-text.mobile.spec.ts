@@ -4,6 +4,7 @@
  * The unit switches and tab names are at least 44 px each way, and a checkbox or a switch can be pressed
  * anywhere in the 44 px square around it on a touch screen, though it is drawn smaller.
  */
+import { checkDiagrams } from "./diagrams";
 import { expect, test, watchForErrors } from "./fixtures";
 
 const TOOLS = [
@@ -132,5 +133,26 @@ test.describe("tools with large text, on a phone", () => {
     const toggle = "main button[role=switch]";
     await expect(page.locator(toggle).first()).toBeVisible();
     expect((await reach(toggle)).filter((point) => !point.hits)).toEqual([]);
+  });
+});
+
+test.describe("the radio calculators' drawings on a 320 px phone with the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test('each antenna\'s drawing keeps its words inside it: "coax to the radio" ran past the edge', async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/tools/radio");
+    await expect(page.getByRole("heading", { level: 1, name: "Radio calculators" })).toBeVisible();
+    for (const kind of ["Half-wave dipole", "End-fed half-wave", "Quarter-wave vertical"]) {
+      await page.getByRole("combobox", { name: "Antenna", exact: true }).click();
+      await page.getByRole("option", { name: kind, exact: true }).click();
+      await expect(page.getByRole("combobox", { name: "Antenna", exact: true })).toContainText(kind);
+      const drawn = await checkDiagrams(page);
+      expect(drawn.map((each) => each.name)).toContain(
+        kind === "Half-wave dipole" ? "antenna-dipole" : kind === "End-fed half-wave" ? "antenna-efhw" : "antenna-quarter",
+      );
+    }
+    expect(errors).toEqual([]);
   });
 });
