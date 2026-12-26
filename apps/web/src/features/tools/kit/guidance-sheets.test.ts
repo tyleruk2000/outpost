@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
 import { safetyDocument } from "../cooking/safety-sheet";
-import { rationDocument } from "../rations/sheet";
+import { rationBlocks, rationDocument } from "../rations/sheet";
 import { purificationDocument } from "../water/purification-sheet";
 
 /** Makes the sheet twice on both papers: the same bytes each time, and its words found in the PDF. Answers the A4 one's words. */
@@ -102,6 +102,15 @@ describe("the rations sheet", () => {
     expect(text).toContain("8,000 kcal a day from it");
     // Enough for everyone: no warning.
     expect(contentText(rations(400000)("a4").content)).toContain("The stock gives everyone their whole need");
+  });
+
+  it("says \"no\" in Kept on full for someone not kept on full, rather than leaving it blank", () => {
+    const blocks = rationBlocks({ title: "Rations", needs: household, shared: shareByNeed(80000, 10, household), whoNot: "" });
+    const table = blocks.find((block) => block.kind === "table" && block.head.includes("Kept on full"));
+    const kept = table && table.kind === "table" ? table.rows.map((row) => [row[0], row.at(-1)]) : [];
+    expect(kept.find(([who]) => who === "Sam")?.[1]).toBe("no");
+    expect(kept.find(([who]) => who === "Alex")?.[1]).toMatch(/^yes: /);
+    expect(contentText(rations(80000)("a4").content)).toMatch(/Sam .{0,120}\bno\b.{0,20}Alex/);
   });
 
   it("is a PDF a reader can search", async () => {
