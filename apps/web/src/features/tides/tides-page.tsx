@@ -5,7 +5,15 @@
  * (and remembered with it), or handed in by the address as a point on the map; the station,
  * the start day and the span here.
  */
-import { isIsoDate, TIDE_FIRST_DAY, TIDE_LAST_DAY, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
+import {
+  isIsoDate,
+  TIDE_FIRST_DAY,
+  TIDE_LAST_DAY,
+  TIDE_MAX_DAYS,
+  type TidePredictionResponse,
+  type TideSource,
+  type TideStationDto,
+} from "@outpost/shared";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
