@@ -3,8 +3,8 @@
  * national warnings for the country Home is in, or the one a person chooses near a
  * border (MeteoAlarm in Europe, the US National Weather Service, Environment and Climate
  * Change Canada, MetService in New Zealand, the Japan Meteorological Agency). Fetched on
- * this view's own press, kept, and shown with their age and each publisher's words as
- * written.
+ * this view's own press or by Update now, kept, and shown with their age and each
+ * publisher's words as written.
  */
 import {
   ALERT_COUNTRIES,
@@ -76,10 +76,9 @@ export function AlertsView({
   const homeName = plan.home ? homeLabel({ name: plan.home.name, at: plan.home.at ?? null }, now) : "";
   const kept = plan.national ? copyOf(plan.national) : null;
   const movedSince = plan.home?.at != null && kept !== null && kept.fetchedAt < plan.home.at;
-  // The press that fetches what is not yet here: this view's own button, and Update now only for what it asks (liveKindsFor:
-  // a national service outside the UK, never GDACS or the USGS).
+  // The presses that fetch what is not yet here: this view's own button, and Update now, which asks every feed shown (liveKindsFor).
   const button = part === "national" ? "Fetch warnings" : "Fetch alerts";
-  const nationalPress = plan.country !== "GB" ? `${button} or Update now` : button;
+  const press = `${button} or Update now`;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
@@ -98,12 +97,12 @@ export function AlertsView({
                 ? `Outpost knows no open national warning feed for ${plan.countryName}. Follow your national weather service's warnings; disasters and earthquakes worldwide are under Worldwide.`
                 : "Outpost does not know which country's warnings to fetch. Mark home on the map, or choose a country below."
             : part === "world"
-              ? "Fetch alerts asks GDACS and the USGS for the whole world. Your country's own warnings are under Warnings."
+              ? "Update now and Fetch alerts ask GDACS and the USGS for the whole world. Your country's own warnings are under Warnings."
               : nationalName
-                ? `Fetch alerts asks GDACS and the USGS for the whole world, and ${nationalName} for ${plan.countryName}.`
+                ? `Update now and Fetch alerts ask GDACS and the USGS for the whole world, and ${nationalName} for ${plan.countryName}.`
                 : plan.country
-                  ? `Outpost knows no open national warning feed for ${plan.countryName}, so Fetch alerts asks GDACS and the USGS for the whole world.`
-                  : "Fetch alerts asks GDACS and the USGS for the whole world."}
+                  ? `Outpost knows no open national warning feed for ${plan.countryName}, so Update now and Fetch alerts ask GDACS and the USGS for the whole world.`
+                  : "Update now and Fetch alerts ask GDACS and the USGS for the whole world."}
         </p>
         {plan.home ? null : <NoHome />}
         {national && movedSince ? (
@@ -127,22 +126,22 @@ export function AlertsView({
       </div>
 
       {national && plan.national === "meteoalarm" ? (
-        <MeteoalarmSection copy={copyOf("meteoalarm")} source={source("meteoalarm")} now={now} press={nationalPress} />
+        <MeteoalarmSection copy={copyOf("meteoalarm")} source={source("meteoalarm")} now={now} press={press} />
       ) : null}
       {national && plan.national === "nws" ? (
-        <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} press={nationalPress} />
+        <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} press={press} />
       ) : null}
       {national && plan.national === "eccc" ? (
-        <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} press={nationalPress} />
+        <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} press={press} />
       ) : null}
       {national && plan.national === "metservice" ? (
-        <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} press={nationalPress} />
+        <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} press={press} />
       ) : null}
       {national && plan.national === "jma" ? (
-        <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} press={nationalPress} plan={plan} />
+        <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} press={press} plan={plan} />
       ) : null}
-      {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} press={button} /> : null}
-      {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} press={button} home={plan.home} /> : null}
+      {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} press={press} /> : null}
+      {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} press={press} home={plan.home} /> : null}
     </div>
   );
 }

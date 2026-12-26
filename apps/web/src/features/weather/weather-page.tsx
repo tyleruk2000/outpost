@@ -179,7 +179,6 @@ export default function WeatherPage() {
       places: data?.places.length ?? 0,
     });
   const liveKinds = kindsFor(weather.data);
-  const nothingToUpdate = weather.data !== undefined && liveKinds.length === 0;
   const uk = plan.country === "GB";
   const ukPlace = places.some((candidate) => candidate.country === "GB");
   // What is opened most first: what the weather will do and what is warned of, then levels and the barometer read on
@@ -294,18 +293,12 @@ export default function WeatherPage() {
               variant="primary"
               loading={update.isPending}
               onClick={() => runUpdate(liveKinds)}
-              disabled={!weather.data || liveKinds.length === 0}
-              aria-describedby={nothingToUpdate ? "update-now-why" : undefined}
+              // Never empty: the disasters and earthquakes worldwide need no place.
+              disabled={!weather.data}
             >
               <RefreshCw />
               Update now
             </Button>
-            {/* Greyed out with no reason beside it, the reason was only further down the screen. */}
-            {nothingToUpdate ? (
-              <p id="update-now-why" className="text-small text-ink-muted">
-                Nothing to update yet: choose a place first.
-              </p>
-            ) : null}
           </div>
         }
       />

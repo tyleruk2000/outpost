@@ -506,10 +506,10 @@ entry below says so where it applies; in short:
   saved places, kept for reading offline with their source and age, and fetched only on
   **Update now** or on opening the screen if ticked. Positions are rounded to two
   decimals. River and sea levels are for England only. A barometer log is included. The
-  forecast's days are the place's own days, and "today" is today there. **Update now**,
-  greyed out before a place is chosen, says why beside it. A feed not yet fetched names
-  the button that fetches it: **Update now** only where it asks that feed, never for
-  disasters and earthquakes worldwide.
+  forecast's days are the place's own days, and "today" is today there. One press of
+  **Update now** fetches every feed the screen shows, the disasters and earthquakes
+  worldwide and MeteoAlarm included, so it works before a place is chosen; a feed not
+  yet fetched names both buttons that fetch it.
 - **Emergency plans** from templates whose steps quote dated official sources where
   their terms allow it, or blank: steps, people, places, communication, supplies and
   power, a "Use now" view, and wallet cards, a fridge sheet and a grab list to print.

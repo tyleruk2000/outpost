@@ -181,13 +181,13 @@ describe("the Weather and hazards screen", () => {
     expect(posted).toEqual([]);
   });
 
-  it("says beside Update now why it cannot be pressed yet", async () => {
-    show({});
+  it("with no place yet, Update now still fetches the disasters and earthquakes worldwide", async () => {
+    const posted = show({});
     await screen.findByRole("heading", { name: "Choose a place for forecasts" });
     const button = screen.getByRole("button", { name: "Update now" });
-    expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription("Nothing to update yet: choose a place first.");
-    expect(screen.getByText("Nothing to update yet: choose a place first.")).toBeVisible();
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    await waitFor(() => expect(posted).toEqual([{ path: "POST /api/weather/update", body: { kinds: ["gdacs", "quakes"] } }]));
   });
 
   it("says once that a place is needed, and offers no units before there is anything to show in them", async () => {
@@ -241,7 +241,7 @@ describe("the Weather and hazards screen", () => {
   it("fetches once on opening when the tick is on, and only then", async () => {
     const posted = show({ places: [home], updateOnOpen: true, alerts: UK_PLAN });
     await waitFor(() => expect(posted.filter((call) => call.path === "POST /api/weather/update")).toHaveLength(1));
-    expect(posted[0]!.body).toEqual({ kinds: ["forecast", "warnings", "flood", "rivers"] });
+    expect(posted[0]!.body).toEqual({ kinds: ["forecast", "warnings", "flood", "rivers", "meteoalarm", "gdacs", "quakes"] });
   });
 
   it("asks a home in Germany's own service, never the UK's, and says who each press asks", async () => {
@@ -264,7 +264,7 @@ describe("the Weather and hazards screen", () => {
     expect(screen.getByTestId("update-asks")).not.toHaveTextContent(/Environment Agency|environment\.data\.gov\.uk/);
     await userEvent.click(screen.getByRole("button", { name: "Update now" }));
     await waitFor(() =>
-      expect(posted.find((call) => call.path === "POST /api/weather/update")?.body).toEqual({ kinds: ["forecast", "meteoalarm"] }),
+      expect(posted.find((call) => call.path === "POST /api/weather/update")?.body).toEqual({ kinds: ["forecast", "meteoalarm", "gdacs", "quakes"] }),
     );
   });
 
@@ -366,15 +366,21 @@ describe("alerts worldwide", () => {
     await waitFor(() => expect(posted).toEqual([{ path: "POST /api/weather/update", body: { kinds: ["gdacs", "quakes", "meteoalarm"] } }]));
   });
 
-  it("names only the press that fetches what has not been fetched: Update now does not ask GDACS, the USGS or, for the UK, MeteoAlarm", async () => {
-    show({ alerts: plan }, "?view=world");
+  it("in the UK names both presses that fetch what has not been fetched: Update now asks GDACS, the USGS and MeteoAlarm too", async () => {
+    const posted = show({ alerts: plan, places: [home] }, "?view=world");
     expect(
-      await screen.findByText("GDACS's disasters have not been fetched yet. Press Fetch alerts when there is a connection."),
+      await screen.findByText("GDACS's disasters have not been fetched yet. Press Fetch alerts or Update now when there is a connection."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("MeteoAlarm's warnings have not been fetched yet. Press Fetch alerts when there is a connection."),
+      screen.getByText("MeteoAlarm's warnings have not been fetched yet. Press Fetch alerts or Update now when there is a connection."),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/or Update now/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Update now and Fetch alerts ask GDACS and the USGS for the whole world/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Update now" }));
+    await waitFor(() =>
+      expect(posted.find((call) => call.path === "POST /api/weather/update")?.body).toEqual({
+        kinds: ["forecast", "warnings", "flood", "rivers", "meteoalarm", "gdacs", "quakes"],
+      }),
+    );
   });
 
   it("outside the UK names the Warnings tab's own button and Update now, which asks the national service", async () => {

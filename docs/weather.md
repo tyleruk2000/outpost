@@ -19,10 +19,13 @@ What **Update now** asks depends on the household's country (or the one chosen f
 national warnings):
 
 - **In the UK**: the forecast for every place, the Met Office's warnings (no position
-  sent), and the Environment Agency's flood warnings and river levels for each place in
-  England.
+  sent), the Environment Agency's flood warnings and river levels for each place in
+  England, and MeteoAlarm's warnings for the UK.
 - **Elsewhere**: the forecast for every place, and the country's own national warnings
-  (below) where Outpost knows a service. No UK service is asked. The Flood and River and
+  (below) where Outpost knows a service. No UK service is asked.
+- **Everywhere**: GDACS's disasters and the USGS's earthquakes worldwide (nothing about
+  you is sent). One press fetches every feed the screen shows, so Update now is never
+  greyed out, even before a place is chosen. The Flood and River and
   sea levels tabs are not shown, and a place outside England is never sent to the
   Environment Agency: Kept and sources says it was not asked.
 
@@ -95,8 +98,9 @@ here, asking before replacing figures you typed, and fetch one if none is held. 
 ## Worldwide alerts
 
 Outside the UK, the **Warnings** tab holds the national warnings for the household's
-country, fetched by Update now; the **Worldwide** tab holds GDACS and the USGS. In the
-UK, Warnings holds the Met Office's and Worldwide all of these:
+country; the **Worldwide** tab holds GDACS and the USGS. In the UK, Warnings holds the
+Met Office's and Worldwide all of these. Update now fetches them all, and each tab's own
+button fetches what that tab holds:
 
 - **Disasters worldwide** from GDACS (European Commission and United Nations), orange and
   red first. Its alerts are automatic and do not replace the authorities'.

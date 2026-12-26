@@ -70,8 +70,10 @@ export const UPDATE_KINDS = [
  * What "Update now" asks, by the country warnings are for (the household's, or the one
  * chosen for national warnings): the forecast for the places in the list; in the UK the
  * Met Office's warnings and, for the places, the Environment Agency's flood warnings and
- * river levels; elsewhere the country's own national service where Outpost knows one. No
- * UK service is asked for a home outside the UK.
+ * river levels; the country's own national service where Outpost knows one (MeteoAlarm
+ * for the UK as well); and GDACS's disasters and the USGS's earthquakes worldwide. One
+ * press fetches every feed the screen shows. No UK service is asked for a home outside
+ * the UK.
  */
 export function liveKindsFor(input: { country: string | null; national: WeatherKind | null; places: number }): WeatherKind[] {
   const uk = input.country === "GB";
@@ -79,7 +81,8 @@ export function liveKindsFor(input: { country: string | null; national: WeatherK
   if (input.places > 0) kinds.push("forecast");
   if (uk) kinds.push("warnings");
   if (uk && input.places > 0) kinds.push("flood", "rivers");
-  if (!uk && input.national) kinds.push(input.national);
+  if (input.national) kinds.push(input.national);
+  kinds.push(...WORLD_KINDS);
   return kinds;
 }
 

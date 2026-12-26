@@ -641,7 +641,7 @@ registry is fetched only on a press from the IEEE's host, capped at 20 MB.
 | `www.metoffice.gov.uk` | The same | Nothing about you: one UK feed |
 | `environment.data.gov.uk` | The same; **Fetch the last 3 days** on a station | A place's position to two decimals and a distance; then stations' measures |
 | `power.larc.nasa.gov`, `re.jrc.ec.europa.eu` | **Fetch the averages for this place** | A place's position to two decimals |
-| `www.gdacs.org`, `earthquake.usgs.gov` | **Fetch alerts** under Worldwide | Nothing about you: world feeds |
+| `www.gdacs.org`, `earthquake.usgs.gov` | **Update now** (or opening the screen with the tick on), or **Fetch alerts** under Worldwide | Nothing about you: world feeds |
 | `feeds.meteoalarm.org` | The same, when the country for national warnings is one of its 38 | The country |
 | `api.weather.gov` | The same, when it is in the US NWS area | Home's position to two decimals, and the generic client name |
 | `api.weather.gc.ca` | The same, when it is Canada | A box 0.02° across round Home's position to two decimals |
@@ -1081,7 +1081,7 @@ server opens:
 | Saving a link or web page | The address's host and its redirects |
 | **Get the list** for a repeater source | The source's host |
 | Weather **Update now**; climate averages | `api.open-meteo.com`, `www.metoffice.gov.uk`, `environment.data.gov.uk`; `power.larc.nasa.gov`, `re.jrc.ec.europa.eu` |
-| **Fetch alerts** | `www.gdacs.org`, `earthquake.usgs.gov`; one of `feeds.meteoalarm.org`, `api.weather.gov`, `api.weather.gc.ca`, `alerts.metservice.com`, `www.data.jma.go.jp` |
+| Weather **Update now**; **Fetch alerts** | `www.gdacs.org`, `earthquake.usgs.gov`; one of `feeds.meteoalarm.org`, `api.weather.gov`, `api.weather.gc.ca`, `alerts.metservice.com`, `www.data.jma.go.jp` |
 | HF conditions; a newer solar cycle table | `services.swpc.noaa.gov` (`OUTPOST_SOLAR_TABLE_URL`) |
 | VOACAP coefficients; P.533 maps | `raw.githubusercontent.com` |
 | **Build the P.533 engine** | `raw.githubusercontent.com`, `github.com`, `release-assets.githubusercontent.com` |
