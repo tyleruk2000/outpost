@@ -53,7 +53,7 @@ function LineRow({ line, onEdit, onRemove }: { line: EventLogLine; onEdit: () =>
           {formatTimeOfDay(line.at)}
         </time>
         {icon}
-        <div className="min-w-[min(100%,10rem)] flex-1">
+        <div className="min-w-[min(100%,8rem)] flex-1">
           <p className="break-words text-ink">{line.text}</p>
           <p className="text-small text-ink-muted">
             <Joined

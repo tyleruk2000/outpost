@@ -201,7 +201,10 @@ test.describe("Prepare at 320 with the Largest text", () => {
   test("a line of the log puts its time above its words, which keep the width of the row", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
     await page.goto("/");
-    const { line } = await api(page, "POST", "/api/event-log", { author: "Sam", text: "Layout test: the water main is off at the stopcock." });
+    const { line } = await api(page, "POST", "/api/event-log", {
+      author: "Sam",
+      text: "Layout test: the water main is off at the stopcock.",
+    });
     try {
       await page.goto("/prepare/log");
       const words = page.getByText("Layout test: the water main is off at the stopcock.");
@@ -214,6 +217,13 @@ test.describe("Prepare at 320 with the Largest text", () => {
       expect(text.y, "the words start under the time").toBeGreaterThanOrEqual(time.y + time.height - 1);
       expect(text.width).toBeGreaterThan(width * 0.75);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
+      // On an ordinary phone with the default text the words stay beside the time, the buttons on the row.
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.addInitScript(() => localStorage.setItem("outpost.textSize", "default"));
+      await page.reload();
+      await expect(words).toBeVisible();
+      const time2 = (await row.locator("time").boundingBox())!;
+      expect((await words.boundingBox())!.y, "the words beside the time").toBeLessThan(time2.y + time2.height);
     } finally {
       await api(page, "DELETE", `/api/event-log/${line.id}`);
     }
