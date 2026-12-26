@@ -151,6 +151,11 @@ export interface SearchSource {
   weight(): number;
   /** For a semantic source: the full id of the model it uses now, or null. */
   modelId?(): string | null;
+  /**
+   * For a semantic source: while its index is being built, how many passages it has read of how many; null once it has
+   * read them all, or when no build is under way.
+   */
+  reading?(): { done: number; total: number } | null;
   search(params: {
     q: string;
     kinds?: string[];
@@ -702,6 +707,19 @@ export function createSearchService(ctx: AppContext): SearchService {
           message: "Search by meaning is not set up, so this is a keyword search. It needs no internet once set up.",
         });
         mode = "keyword";
+      }
+      if (mode !== "keyword") {
+        // Asked for by meaning while the library is still being read: what is not read yet cannot be found that way.
+        const reading = sources
+          .filter((source) => source.layer === "semantic" && source.isAvailable())
+          .map((source) => source.reading?.())
+          .find((progress) => progress);
+        if (reading && reading.done < reading.total) {
+          warnings.push({
+            source: "semantic-reading",
+            message: `Search by meaning is still reading your library: ${reading.done.toLocaleString("en-GB")} of ${reading.total.toLocaleString("en-GB")} passages so far. Until it has finished, some things are not found by meaning.`,
+          });
+        }
       }
 
       // Whatever kinds were asked for: the caller shows reference results beside any of them.

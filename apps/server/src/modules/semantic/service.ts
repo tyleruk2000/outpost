@@ -277,6 +277,13 @@ export function createSemanticService(ctx: AppContext): SemanticParts {
     },
     weight: () => settings.get("search.hybrid.semanticWeight"),
     modelId: () => currentProvider()?.modelId ?? null,
+    reading: () => {
+      const provider = currentProvider();
+      if (!provider || !isIndexing()) return null;
+      const total = countChunks();
+      const done = index.count(provider.modelId);
+      return done < total ? { done, total } : null;
+    },
     async searchPassages({ q, kinds, limit, within, exclude, signal }) {
       const provider = currentProvider();
       if (!provider) return [];

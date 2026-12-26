@@ -334,3 +334,39 @@ describe("words and meaning together", () => {
     expect(blended[3]!.score).toBeLessThanOrEqual(0.6);
   });
 });
+
+describe("search by meaning while the library is still being read", () => {
+  const meaningSource = (reading: { done: number; total: number } | null) => ({
+    id: "test-meaning",
+    layer: "semantic" as const,
+    isAvailable: () => true,
+    weight: () => 1,
+    reading: () => reading,
+    search: async () => [],
+  });
+
+  it("says how far it has got, so that a page not yet read is not taken to be missing", async () => {
+    const test = await app();
+    const { search } = test.ctx.services;
+    search.upsert({ kind: "note", entityId: "n", title: "Water kit", url: "/notes/n", sections: [{ text: "Carry water." }] });
+    search.addSource(meaningSource({ done: 240, total: 1501 }));
+    for (const mode of ["semantic", "hybrid"]) {
+      const body = (await test.api("GET", `/api/search?q=water&mode=${mode}`)).body;
+      expect(body.warnings).toEqual([
+        {
+          source: "semantic-reading",
+          message:
+            "Search by meaning is still reading your library: 240 of 1,501 passages so far. Until it has finished, some things are not found by meaning.",
+        },
+      ]);
+    }
+    // Searching by words alone loses nothing to it.
+    expect((await test.api("GET", "/api/search?q=water&mode=keyword")).body.warnings).toEqual([]);
+  });
+
+  it("says nothing once every passage has been read", async () => {
+    const test = await app();
+    test.ctx.services.search.addSource(meaningSource(null));
+    expect((await test.api("GET", "/api/search?q=water&mode=semantic")).body.warnings).toEqual([]);
+  });
+});
