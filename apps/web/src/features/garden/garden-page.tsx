@@ -350,10 +350,20 @@ function Record({ sowings }: { sowings: GardenSowing[] }) {
                 {sowing.notes ? <p className="mt-1 whitespace-pre-wrap text-small text-ink">{sowing.notes}</p> : null}
               </div>
               <div className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(sowing)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Change the sowing of ${sowing.name}, sown ${dayText(sowing.sownOn)}`}
+                  onClick={() => setEditing(sowing)}
+                >
                   Change
                 </Button>
-                <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(sowing)}>
+                <Button
+                  size="sm"
+                  variant="danger-ghost"
+                  aria-label={`Remove the sowing of ${sowing.name}, sown ${dayText(sowing.sownOn)}`}
+                  onClick={() => setRemoving(sowing)}
+                >
                   Remove
                 </Button>
               </div>

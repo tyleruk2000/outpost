@@ -594,6 +594,8 @@ entry below says so where it applies; in short:
 - **QR codes** made in the browser, and **Devices on this network**: what answers on the
   computer's private networks, with one ping and two ports per address and no port
   scanning.
+- **Garden.** Each sowing's **Change** and **Remove** name the sowing to a screen reader
+  ("Change the sowing of Carrots, sown 12 Apr 2026"); every row's were read the same.
 
 **Contacts, messages and games**
 

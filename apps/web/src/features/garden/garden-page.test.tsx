@@ -149,7 +149,10 @@ describe("the record", () => {
       "GET /api/reference/catalogue": catalogue,
     });
     renderScreen(<GardenPage />, "/tools/garden");
-    await screen.findByRole("button", { name: "Change" });
+    // Each row's buttons name their sowing, so a list of them does not read "Change, Remove, Change, Remove".
+    await screen.findByRole("button", { name: "Change the sowing of Carrots, sown 12 Apr 2026" });
+    expect(screen.getByRole("button", { name: "Remove the sowing of Carrots, sown 12 Apr 2026" })).toHaveTextContent(/^Remove$/);
+    expect(screen.getByRole("button", { name: /^Change the sowing of/ })).toHaveTextContent(/^Change$/);
     const section = await region("What you sowed");
     expect(await within(section).findByText("Carrots")).toBeInTheDocument();
     expect(sowingParts(sowing)).toEqual(["Sown 12 Apr 2026", "Bed 3", "the RHS harvests it May to November"]);
@@ -179,7 +182,7 @@ describe("the record", () => {
       "PUT /api/garden/sowings/s1": { sowing },
     });
     renderScreen(<GardenPage />, "/tools/garden");
-    fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Change the sowing of Carrots/ }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() => expect(api.bodiesOf("PUT /api/garden/sowings/s1")).toHaveLength(1));
