@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 import { ErrorState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { MarkdownDocument } from "@/lib/markdown/document-markdown";
 import { DataTable } from "@/lib/markdown/document-table";
 import { ChapterPlace, ChapterTurn, useChapter } from "./chapter-nav";
@@ -98,6 +98,9 @@ export function TextViewer({ document, downloadUrl }: { document: DocumentDto; d
     retry: false,
   });
   const plain = !markdown || formatted.isError;
+  // The document is in the library but its Markdown file could not be found where it was kept: moved or deleted
+  // outside Outpost. The text read from it before is still shown; the original cannot be downloaded.
+  const fileMissing = formatted.error instanceof ApiError && formatted.error.status === 404;
   const text = useQuery({
     queryKey: documentKeys.text(document.id),
     queryFn: () => api.get<DocumentTextResponse>(`/api/documents/${document.id}/text`),
@@ -189,17 +192,24 @@ export function TextViewer({ document, downloadUrl }: { document: DocumentDto; d
       className="scroll-quiet min-h-0 flex-1 overflow-y-auto bg-page focus-visible:outline-offset-[-2px]"
     >
       <div className={`${markdown ? "max-w-[68rem]" : "max-w-[48rem]"} px-5 pt-6 pb-16 md:px-10 md:pt-8`}>
-        <p className="mb-8 max-w-[48rem] border-b border-border pb-4 text-small text-ink-muted">
-          This is the text Outpost read from the {document.ext === "txt" ? "text" : kind.label} file, without its original layout.{" "}
-          {/* What a person should know of the reading (cut short, read as plain text) is said where they read it. */}
-          {document.extraction === "done" && document.extractionDetail ? <>{document.extractionDetail} </> : null}
-          <a
-            href={downloadUrl}
-            className="inline-flex min-h-6 items-center font-medium text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2 pointer-coarse:min-h-11"
-          >
-            Download the original
-          </a>
-        </p>
+        {fileMissing ? (
+          <p className="mb-8 max-w-[48rem] border-b border-border pb-4 text-small text-ink-muted">
+            The original file is missing from its storage location: it may have been moved or deleted outside Outpost. This is the text
+            Outpost read from it when it was added.
+          </p>
+        ) : (
+          <p className="mb-8 max-w-[48rem] border-b border-border pb-4 text-small text-ink-muted">
+            This is the text Outpost read from the {document.ext === "txt" ? "text" : kind.label} file, without its original layout.{" "}
+            {/* What a person should know of the reading (cut short, read as plain text) is said where they read it. */}
+            {document.extraction === "done" && document.extractionDetail ? <>{document.extractionDetail} </> : null}
+            <a
+              href={downloadUrl}
+              className="inline-flex min-h-6 items-center font-medium text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2 pointer-coarse:min-h-11"
+            >
+              Download the original
+            </a>
+          </p>
+        )}
         {text.isPending ? (
           <div className="grid gap-3" aria-busy>
             <Skeleton className="h-7 w-64 max-w-full" />

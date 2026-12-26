@@ -97,6 +97,9 @@ entry below says so where it applies; in short:
 - **Markdown documents and books.** Markdown is shown formatted, with `mermaid` diagrams
   and signal figures drawn as images that follow the theme. A book can be a folder of
   chapters with contents and previous and next links; chapters are found by search.
+  When a Markdown file has gone from its drive behind Outpost's back, the text read from it
+  is shown with a line saying the original is missing, in place of a download link that
+  could only fail.
 - **Word documents.** Words, headings, lists and tables are read for search and shown as
   text, and a picture as its description (alt text); hidden, deleted and moved-away text
   and comments are not. A carriage return, and a page or column break inside a

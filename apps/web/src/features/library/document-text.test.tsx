@@ -65,3 +65,35 @@ describe("the text of a document", () => {
     expect(await screen.findByText("Words.")).toBeInTheDocument();
   });
 });
+
+describe("a Markdown document whose file has gone from its drive", () => {
+  it("shows the text read before, says the original is missing, and offers no download that cannot work", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input), "http://outpost.test");
+        const json = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+        if (url.pathname === "/api/documents/d1/text")
+          return json({ sections: [{ page: null, heading: "Kit", text: "Stove.", ocr: false }] });
+        if (url.pathname === "/api/documents/d1/markdown")
+          return json({ error: { code: "not_found", message: "The file is missing from its storage location." } }, 404);
+        return json({}, 404);
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <TextViewer
+            document={{ ...document, type: "markdown", ext: "md", originalName: "kit.md", extractionDetail: null }}
+            downloadUrl="/api/documents/d1/file?download=1"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Stove.")).toBeInTheDocument();
+    expect(screen.getByText(/The original file is missing from its storage location/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download the original" })).toBeNull();
+  });
+});
