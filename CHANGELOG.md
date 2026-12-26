@@ -301,7 +301,10 @@ entry below says so where it applies; in short:
   twilight and moon phase for any place and date, worked out on the device; the grey line
   over the map; and sun times on paper for two weeks, a month or a year.
 - **Line of sight** between two points over installed terrain, with the Earth's curve and
-  the first Fresnel zone. It is geometry, not a coverage prediction.
+  the first Fresnel zone. It is geometry, not a coverage prediction. From the keyboard,
+  Enter on the map puts the point being chosen at the centre, as it adds a point when
+  measuring; with any tool in hand the map's spoken name no longer offers Shift F10, which
+  opens the map's menu only while browsing.
 - **Estimated radio range from a point.** Line of sight alone, or the reach of one of
   five radios (2 m and 70 cm handhelds, PMR446, CB, Meshtastic at 868 MHz), coloured by
   strength with a key in words, and counting the repeaters held inside it. The shading

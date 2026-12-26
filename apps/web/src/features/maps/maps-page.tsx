@@ -10,12 +10,13 @@
  */
 import "./maps.css";
 import { ACTIVE_DOWNLOAD_STATES, type MarkerDto } from "@outpost/shared";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHome } from "@/features/households/home";
+import type { LatLon } from "@/lib/map/geo";
 import { useBackLayer, useBackStack } from "./back/use-back";
 import { phonePage } from "./browse/sheet-page";
 import { toolListsOf } from "./browse/tool-lists";
@@ -155,6 +156,9 @@ export default function MapsPage() {
   const greyLine = useGreyLine(engine);
   const satellite = useSatellite({ engine, imagery: sources.data?.imagery, onGetImagery: () => openOffline({ type: "imagery" }) });
   const sight = useSight({ engine, active: tool === "sight", markers: markers.data ?? [], start: sightStart });
+  // Enter on the map puts the end being chosen at the centre, as "Use the centre of the map" does (use-map-gestures.ts).
+  const placeSight = sight.place;
+  const sightAtCentre = useCallback((position: LatLon) => placeSight({ position }), [placeSight]);
 
   // ── The map itself ──
 
@@ -253,6 +257,7 @@ export default function MapsPage() {
   useMapGestures({
     ...{ sheet, hand, asks, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack, startPlace },
     ...{ startMove, saveMove, cancelMoveNow, leaveTool, measureAdd: measure.add, addRoutePoint, closeDrawing, stepRoute },
+    ...{ sightPicking: sight.picking, sightAdd: sightAtCentre },
     ...{ addAtCentre, latestDraft, setRouteDraft },
   });
 

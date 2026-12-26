@@ -106,6 +106,34 @@ test.describe("maps from the keyboard", () => {
     await expect(page.getByRole("heading", { name: "New place" })).toBeVisible();
   });
 
+  test("line of sight takes its ends from Enter at the centre, and the map never offers a menu a tool has put away", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await open(page);
+    const map = page.locator(".maplibregl-canvas");
+    await takeUpTool(page, "Line of sight");
+    const panel = page.getByRole("region", { name: "Line of sight" });
+    // Shift F10 opens the map's menu only while browsing: with a tool in hand the map's name had still said it did.
+    await expect(map).toHaveAccessibleName(/Enter puts point A at the centre/);
+    await expect(map).not.toHaveAccessibleName(/Shift F10/);
+    await focusOnMap(page);
+    await page.keyboard.press("Enter");
+    await expect(panel.getByText("53.07000, -4.07000")).toBeVisible();
+    await expect(map).toHaveAccessibleName(/Enter puts point B at the centre/);
+    for (let step = 0; step < 4; step += 1) await page.keyboard.press("ArrowRight");
+    await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(panel.getByText(/^A to B 90° E \(true\)$/)).toBeVisible();
+    // Both ends chosen, Enter has nothing to put down, and the name says nothing of it.
+    await expect(map).not.toHaveAccessibleName(/Enter|Shift F10/);
+    await panel.getByRole("button", { name: "Done" }).click();
+
+    await takeUpTool(page, "Find where you are from bearings");
+    await expect(map).not.toHaveAccessibleName(/Shift F10/);
+    await page.getByRole("button", { name: "Stop finding where you are" }).click();
+    await expect(map).toHaveAccessibleName(/Shift F10 opens the menu for the point at the centre/);
+    expect(errors).toEqual([]);
+  });
+
   test("a search result chosen from the keyboard gives its card the keyboard", async ({ page }) => {
     await open(page);
     const search = page.getByLabel("Search the map");

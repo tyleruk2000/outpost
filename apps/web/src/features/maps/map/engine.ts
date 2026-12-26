@@ -889,12 +889,16 @@ export class MapEngine {
   /** The map's name for a screen reader: how to move it, and what Enter or Shift F10 does with the tool in hand. */
   private canvasLabel(): string {
     if (this.route) return MAP_LABEL_DRAWING;
-    return `${MAP_LABEL} ${this.keyHint ?? MAP_KEY_MENU}`;
+    const hint = this.keyHint ?? MAP_KEY_MENU;
+    return hint ? `${MAP_LABEL} ${hint}` : MAP_LABEL;
   }
 
   private keyHint: string | null = null;
 
-  /** Says what a key does at the centre with the tool in hand (Enter adds a point), in place of the menu's key. */
+  /**
+   * Says what a key does at the centre with the tool in hand (Enter adds a point), in place of the menu's key: null for
+   * the menu's key (Shift F10, while browsing), "" for no key at all.
+   */
   setKeyHint(hint: string | null): void {
     this.keyHint = hint;
     this.map.getCanvas().setAttribute("aria-label", this.canvasLabel());

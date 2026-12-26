@@ -39,6 +39,8 @@ export function useMapGestures({
   cancelMoveNow,
   leaveTool,
   measureAdd,
+  sightPicking,
+  sightAdd,
   addRoutePoint,
   closeDrawing,
   stepRoute,
@@ -67,6 +69,9 @@ export function useMapGestures({
   leaveTool: () => void;
   /** The measuring tool's "add a point". */
   measureAdd: (position: LatLon) => void;
+  /** The end of the line of sight being chosen, if one is (radio/use-sight.ts), and what puts it at a position. */
+  sightPicking: "from" | "to" | null;
+  sightAdd: (position: LatLon) => void;
   addRoutePoint: Drawing["addRoutePoint"];
   closeDrawing: Drawing["closeDrawing"];
   stepRoute: Drawing["stepRoute"];
@@ -157,9 +162,10 @@ export function useMapGestures({
           setContextMenu({ position: centre, point: engine.project(centre), hit: null, keyboard: true });
           return;
         }
-        if (event.key === "Enter" && (tool === "measure" || tool === "add-place")) {
+        if (event.key === "Enter" && (tool === "measure" || tool === "add-place" || (tool === "sight" && sightPicking))) {
           event.preventDefault();
           if (tool === "measure") measureAdd(centre);
+          else if (tool === "sight") sightAdd(centre);
           else startPlace(centre);
           return;
         }
@@ -190,15 +196,26 @@ export function useMapGestures({
     engine,
     startPlace,
     measureAdd,
+    sightPicking,
+    sightAdd,
     latestDraft,
     setRouteDraft,
     setContextMenu,
   ]);
 
-  // The map's name says what Enter does at the centre with the tool in hand.
+  // The map's name says what Enter does at the centre with the tool in hand. Shift F10 opens the menu only while
+  // browsing, so with any other tool in hand the name does not offer it (it did, and the key did nothing).
   useEffect(() => {
     engine?.setKeyHint(
-      tool === "measure" ? "Enter adds a point at the centre." : tool === "add-place" ? "Enter saves a place at the centre." : null,
+      tool === "browse"
+        ? null
+        : tool === "measure"
+          ? "Enter adds a point at the centre."
+          : tool === "add-place"
+            ? "Enter saves a place at the centre."
+            : tool === "sight" && sightPicking
+              ? `Enter puts point ${sightPicking === "from" ? "A" : "B"} at the centre.`
+              : "",
     );
-  }, [engine, tool]);
+  }, [engine, tool, sightPicking]);
 }
