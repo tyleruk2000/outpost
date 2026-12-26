@@ -292,7 +292,8 @@ entry below says so where it applies; in short:
   OpenStreetMap source file, downloaded or one of your own, and planned as soon as both
   ends are known, with stops. A damaged source file can have only its damaged part
   fetched again. A point that cannot be joined to a kept road is told it is too far from
-  a main road.
+  a main road. In a drive's GPX file the line for a stop ("Via Reims") is where the route
+  meets the roads at that stop; it was at latitude 0, longitude 0, off the coast of Africa.
 - **Walking and cycling**, built by a separate streets service (Valhalla), with the area
   reachable from a point. A build asked for while another runs waits behind it as a task.
   Where hills and heights are installed a build uses them, so walks and rides prefer

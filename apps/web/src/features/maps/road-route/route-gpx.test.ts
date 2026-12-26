@@ -53,6 +53,11 @@ describe("a planned route as GPX", () => {
     expect(all(drive, "trkseg")).toHaveLength(CHANNEL_TRIP.geometry.coordinates.filter((line) => line.length >= 2).length);
     expect(all(drive, "metadata")[0]!.textContent).toContain(CHANNEL_TRIP.credit.line);
 
+    // A via point's line is a point of no road, which the server places at 0, 0: in the file it is where the route
+    // met the roads there, not in the Gulf of Guinea.
+    const viaPoint = all(drive, "rtept").find((el) => el.getElementsByTagNameNS(GPX_NS, "name")[0]?.textContent === "Via Reims")!;
+    expect([viaPoint.getAttribute("lat"), viaPoint.getAttribute("lon")]).toEqual(["49.266000", "4.045000"]);
+
     const door = parse(buildRouteGpx(DOOR_TRIP, "Door to door").gpx);
     const turns = names(door, "rtept");
     expect(turns[0]).toBe("Drive north-east on Bell Lane");

@@ -68,8 +68,17 @@ const streetPoints = (directions: StreetDirections | null): GpxPoint[] =>
     type: line.kind,
   }));
 
+/**
+ * Where a leg's line happens. A via point's line covers no road, and the server gives it 0, 0 for its ends (saved
+ * routes keep that): it is put where the route met the roads at that point.
+ */
+function legAt(route: RoadRouteResult, leg: RoadRouteResult["legs"][number]): LonLat {
+  const via = leg.kind === "via" && leg.via ? route.snapped[leg.via.index] : undefined;
+  return via ? [via.lon, via.lat] : leg.start;
+}
+
 const roadPoints = (route: RoadRouteResult): GpxPoint[] =>
-  route.legs.map((leg) => ({ at: leg.start, name: leg.title, desc: leg.detail, type: leg.kind }));
+  route.legs.map((leg) => ({ at: legAt(route, leg), name: leg.title, desc: leg.detail, type: leg.kind }));
 
 /** Every line of the directions, in order, where it happens. */
 function turnsOf(route: SavedRouteResult): GpxPoint[] {
