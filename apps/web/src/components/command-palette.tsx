@@ -5,7 +5,7 @@
  * and the whole library is searched underneath as you type. What would have to be
  * downloaded comes last of all.
  */
-import type { SearchResponse, SearchResult } from "@outpost/shared";
+import { SEARCH_QUERY_MAX, type SearchResponse, type SearchResult } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { CornerDownLeft, Eraser, FolderInput, Globe, ListChecks, type LucideIcon, Moon, Plus, Search, Sun, Upload, X } from "lucide-react";
@@ -69,7 +69,7 @@ function ResultItem({ result, onSelect }: { result: SearchResult; onSelect: () =
 }
 
 const groupClass =
-  "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-micro [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-faint";
+  "[&_[cmdk-group-heading]]:[overflow-wrap:anywhere] [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-micro [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-faint";
 
 export function CommandPalette({
   open,
@@ -187,6 +187,7 @@ export function CommandPalette({
                 onValueChange={setQuery}
                 placeholder="Search, or go to a screen"
                 enterKeyHint="search"
+                maxLength={SEARCH_QUERY_MAX}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -282,7 +283,8 @@ export function CommandPalette({
                       </Command.Item>
                     </Command.Group>
                   ) : searching && results.isSuccess && !stillSearching && referenceShown.length === 0 ? (
-                    <p className="px-3 py-4 text-small text-ink-muted">
+                    // A long word typed breaks rather than running out of the box.
+                    <p className="px-3 py-4 text-small text-ink-muted [overflow-wrap:anywhere]">
                       Nothing in your library matches “{debounced}”. Check the spelling, or try fewer words.
                     </p>
                   ) : searching && results.isError ? (

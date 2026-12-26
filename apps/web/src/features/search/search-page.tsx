@@ -1,6 +1,16 @@
-import type { SearchCard, SearchMode, SearchResponse, SearchResult, SearchSuggestion } from "@outpost/shared";
+import {
+  formatDecimal,
+  parseCoordinates,
+  SEARCH_MODES,
+  SEARCH_QUERY_MAX,
+  type SearchCard,
+  type SearchMode,
+  type SearchResponse,
+  type SearchResult,
+  type SearchSuggestion,
+} from "@outpost/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronRight, LoaderCircle, Search as SearchIcon, X } from "lucide-react";
+import { ChevronRight, LoaderCircle, MapPin, Search as SearchIcon, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
 import { ANSWER_CARD_LABEL, AnswerCardContent } from "@/components/answer-card";
@@ -36,7 +46,7 @@ const PLACES_SHOWN = 3;
  * The screens of Outpost that match the words, as the quick search finds them: "safe drinking water" offers
  * Tools: Water, which holds the treatment tables. Above the results, since it is a place to go, not a match.
  */
-function GoTo({ places }: { places: Place[] }) {
+function GoTo({ places }: { places: Array<Place & { about?: string }> }) {
   return (
     <section aria-labelledby="go-to" className="mt-4 max-w-[46rem]">
       <h2 id="go-to" className="text-small font-medium text-ink-muted">
@@ -67,6 +77,24 @@ function GoTo({ places }: { places: Place[] }) {
       </ul>
     </section>
   );
+}
+
+/**
+ * A position typed as the search ("54.4542, -3.2116", "NY 215 072"): the map, opened there. The empty screen promises
+ * it, and no passage holds such words.
+ */
+function mapAt(q: string): (Place & { about?: string }) | null {
+  const position = parseCoordinates(q);
+  if (!position) return null;
+  const typed = q.trim();
+  const decimal = formatDecimal(position.lat, position.lon);
+  return {
+    to: `/maps?lat=${position.lat.toFixed(5)}&lon=${position.lon.toFixed(5)}&z=15`,
+    label: typed,
+    icon: MapPin,
+    parent: { to: "/maps", label: "Maps" },
+    about: position.format === "decimal" ? "Open the map here." : `Open the map here: ${decimal}.`,
+  };
 }
 
 /** The one place in Outpost that is plainly the answer (components/answer-card.tsx), above the results. */
@@ -290,6 +318,26 @@ function PlacesStrip({ places }: { places: SearchResult[] }) {
   );
 }
 
+/** What the server says about the search itself: search by meaning not set up, or still reading the library. */
+function Warnings({ warnings }: { warnings: SearchResponse["warnings"] }) {
+  return warnings.map((warning) => (
+    <Notice
+      key={warning.source}
+      tone="info"
+      className="mt-3 max-w-[46rem]"
+      action={
+        warning.source === "semantic" ? (
+          <Link to="/settings#semantic" className="text-primary underline underline-offset-2">
+            Set up search by meaning
+          </Link>
+        ) : undefined
+      }
+    >
+      {warning.message}
+    </Notice>
+  ));
+}
+
 function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
   return (
     <nav aria-label="Result pages" className="mt-6 flex flex-wrap items-center gap-3">
@@ -463,9 +511,13 @@ function AboutTheseResults({ children }: { children: ReactNode }) {
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams();
-  const q = params.get("q") ?? "";
-  const kind = params.get("kind") ?? "";
-  const mode = (params.get("mode") as SearchMode | null) ?? undefined;
+  // No longer than the server takes: a longer one, pasted or in an address, was refused with its error in code words.
+  const q = (params.get("q") ?? "").slice(0, SEARCH_QUERY_MAX);
+  // A filter or way of searching the app does not know (an old or mistyped address) is Everything, as it would be asked.
+  const kindParam = params.get("kind") ?? "";
+  const kind = kindParam in kindMeta ? kindParam : "";
+  const modeParam = params.get("mode");
+  const mode = SEARCH_MODES.find((known) => known === modeParam);
   const page = Math.max(1, Number(params.get("page")) || 1);
   /** Only what was typed: no other spellings or ways of saying it. */
   const exact = params.get("exact") === "1";
@@ -554,6 +606,22 @@ export default function SearchPage() {
     });
 
   const data = search.data;
+  // An address past the last page (results gone since it was made, or a number typed by hand) shows the last page there
+  // is: it said "Nothing matches" over tabs that counted the results.
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+  const pastTheEnd = kind !== "reference" && data !== undefined && !search.isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (!pastTheEnd) return;
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (lastPage > 1) next.set("page", String(lastPage));
+        else next.delete("page");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [pastTheEnd, lastPage, setParams]);
   /** The address of a search for `query`, with the same filters. */
   const searchFor = (query: string) => {
     const next = new URLSearchParams(params);
@@ -564,7 +632,12 @@ export default function SearchPage() {
     next.delete("loose");
     return `/search?${next}`;
   };
-  const facets = Object.entries(data?.facets ?? {})
+  const facets = Object.entries({
+    // The filter chosen stays a tab, at 0, when the words typed since find nothing of its kind: otherwise no tab was
+    // chosen, none could be reached with Tab, and "clear the filter" named something not on the screen.
+    ...(kind && kind !== "reference" && data ? { [kind]: 0 } : {}),
+    ...(data?.facets ?? {}),
+  })
     .filter(([key]) => key !== "reference")
     // Most first, and what would have to be downloaded after every kind that is on this device.
     .sort((a, b) => Number(a[0] === "catalog") - Number(b[0] === "catalog") || b[1] - a[1]);
@@ -613,7 +686,9 @@ export default function SearchPage() {
   // The answer card is not offered twice.
   const places =
     everything && page === 1 && q.trim()
-      ? [...findPlaces(q), ...findGuides(q, guides)].filter((place) => place.to !== card?.url).slice(0, PLACES_SHOWN)
+      ? [mapAt(q), ...findPlaces(q), ...findGuides(q, guides)]
+          .filter((place): place is Place & { about?: string } => place !== null && place.to !== card?.url)
+          .slice(0, PLACES_SHOWN)
       : [];
   const semanticOffered = data && !data.warnings.some((warning) => warning.source === "semantic") && data.mode !== "keyword";
 
@@ -632,6 +707,7 @@ export default function SearchPage() {
             placeholder="Search everything you keep"
             aria-label="Search your library"
             enterKeyHint="search"
+            maxLength={SEARCH_QUERY_MAX}
             className="h-13 w-full rounded-panel border border-border-strong bg-page pr-12 pl-12 text-lead text-ink placeholder:text-ink-faint hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-search-cancel-button]:hidden"
           />
           {draft ? (
@@ -855,6 +931,8 @@ export default function SearchPage() {
                 </>
               ) : null}
               {data.didYouMean ? <DidYouMean suggestion={data.didYouMean} to={searchFor(data.didYouMean.query)} /> : null}
+              {/* Why nothing may have been found: by meaning while the library is still being read, say. */}
+              <Warnings warnings={data.warnings} />
               {/* On a narrow column the switch is folded with the results' explanations; with no results it is here. */}
               {narrow && (semanticOffered || mode) ? (
                 <Segmented
@@ -891,7 +969,8 @@ export default function SearchPage() {
           ) : data ? (
             <>
               <div className={cn("transition-opacity", search.isPlaceholderData && "opacity-60")}>
-                {own.length === 0 ? (
+                {/* Only on the first page: a later one holding only what is to download follows pages of a person's own. */}
+                {own.length === 0 && page === 1 ? (
                   <p className="mt-4 text-small text-ink-muted" aria-live="polite">
                     Nothing of your own matches “{data.query}”.
                     {data.looseHeld ? (
@@ -970,22 +1049,7 @@ export default function SearchPage() {
                 {data.placesFirst && data.places.length > 0 ? <PlacesStrip places={data.places} /> : null}
                 {referenceBelow ? <ReferenceLine reference={reference} inList={inList} firstPage={page === 1} /> : null}
                 {referenceBelow && reference.instead ? <Instead suggestion={reference.instead} className="mt-1" /> : null}
-                {data.warnings.map((warning) => (
-                  <Notice
-                    key={warning.source}
-                    tone="info"
-                    className="mt-3 max-w-[46rem]"
-                    action={
-                      warning.source === "semantic" ? (
-                        <Link to="/settings#semantic" className="text-primary underline underline-offset-2">
-                          Set up search by meaning
-                        </Link>
-                      ) : undefined
-                    }
-                  >
-                    {warning.message}
-                  </Notice>
-                ))}
+                <Warnings warnings={data.warnings} />
                 {list.shown.length > 0 && data.apart && data.notInLibrary?.length ? (
                   // Not about the question: the words left only say what to do. Apart, under a heading that says so.
                   <section aria-labelledby="apart-results" className="mt-4">

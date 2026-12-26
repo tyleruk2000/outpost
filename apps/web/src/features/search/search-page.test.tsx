@@ -562,3 +562,102 @@ describe("persona tests: nonsense, and a written answer", () => {
     expect(screen.getByRole("button", { name: "Look for Ollama on this computer" })).toBeEnabled();
   });
 });
+
+describe("addresses and searches out of the ordinary", () => {
+  it("opens the map at a position typed as the search, as the empty screen promises", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false }));
+    show("/search?q=54.4542%2C%20-3.2116");
+    const goTo = await screen.findByRole("region", { name: "Go to" });
+    expect(within(goTo).getByRole("link", { name: /Maps: 54\.4542, -3\.2116/ })).toHaveAttribute(
+      "href",
+      "/maps?lat=54.45420&lon=-3.21160&z=15",
+    );
+  });
+
+  it("opens the map at a grid reference, saying where that is in degrees", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false }));
+    show("/search?q=NY%20215%20072");
+    const link = within(await screen.findByRole("region", { name: "Go to" })).getByRole("link", { name: /Maps: NY 215 072/ });
+    expect(link.getAttribute("href")).toMatch(/^\/maps\?lat=54\.4\d+&lon=-3\.2\d+&z=15$/);
+    expect(link).toHaveTextContent(/Open the map here: 54\.4\d+, -3\.2\d+\./);
+  });
+
+  it("keeps the filter chosen as a tab, at 0, when the words typed find nothing of its kind", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false, facets: { catalog: 3 } }));
+    show("/search?q=wikipedia&kind=note");
+    const pages = await screen.findByRole("tab", { name: /^Pages/ });
+    expect(pages).toHaveAttribute("aria-selected", "true");
+    // The one stop for Tab in the row of tabs.
+    expect(pages).toHaveAttribute("tabindex", "0");
+    expect(pages).toHaveAccessibleName(/^Pages, ?0$/);
+  });
+
+  it("treats a filter or way of searching it does not know as Everything, and asks the server nothing it would refuse", async () => {
+    const server = serveSearch(() => ownAnswer(OWN, { referenceToCome: false }));
+    show("/search?q=water&kind=bogus&mode=nonsense");
+    expect(await screen.findByRole("link", { name: "Water kit" })).toBeInTheDocument();
+    expect(tab(/^Everything/)).toHaveAttribute("aria-selected", "true");
+    expect(server.asked.at(-1)?.get("kinds")).toBeNull();
+    expect(server.asked.at(-1)?.get("mode")).toBeNull();
+  });
+
+  it("asks for no more than the server takes, and the box takes no more", async () => {
+    const server = serveSearch(() => ownAnswer(OWN, { referenceToCome: false }));
+    show(`/search?q=${"water ".repeat(100)}`);
+    expect(await screen.findByRole("link", { name: "Water kit" })).toBeInTheDocument();
+    expect(server.asked.at(-1)?.get("q")).toHaveLength(500);
+    expect(screen.getByRole("searchbox", { name: "Search your library" })).toHaveAttribute("maxlength", "500");
+  });
+
+  it("goes to the last page there is from an address past it", async () => {
+    const many = Array.from({ length: 25 }, (_, index) => ownResult(`n${index}`, `Water log ${index + 1}`, "note"));
+    const server = serveSearch((query) => {
+      const offset = Number(query.get("offset"));
+      return ownAnswer(many.slice(offset, offset + 20), { referenceToCome: false, total: 25, facets: { note: 25 } });
+    });
+    show("/search?q=water&page=9");
+    expect(await screen.findByRole("link", { name: "Water log 21" })).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(server.asked.at(-1)?.get("offset")).toBe("20");
+  });
+});
+
+describe("a later page of results", () => {
+  it("holding only what is to download does not say nothing of a person's own matches", async () => {
+    serveSearch(() =>
+      ownAnswer([ownResult("c1", "Water Treatment Library", "catalog")], {
+        referenceToCome: false,
+        total: 21,
+        facets: { note: 20, catalog: 1 },
+      }),
+    );
+    show("/search?q=water&page=2");
+    expect(await screen.findByRole("link", { name: "Water Treatment Library" })).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing of your own matches/)).not.toBeInTheDocument();
+    expect(screen.getByText(/21 results, found by their words/)).toBeInTheDocument();
+  });
+});
+
+describe("what the server says about the search", () => {
+  const READING = {
+    source: "semantic-reading",
+    message:
+      "Search by meaning is still reading your library: 240 of 1,501 passages so far. Until it has finished, some things are not found by meaning.",
+  };
+
+  it("is said when nothing was found, where it may be why", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false, mode: "semantic", warnings: [READING] }));
+    show("/search?q=snowshoe&mode=semantic");
+    expect(await screen.findByRole("heading", { name: "Nothing matches “snowshoe”" })).toBeInTheDocument();
+    expect(screen.getByText(READING.message)).toBeInTheDocument();
+    // Search by meaning is set up: nothing offers to set it up.
+    expect(screen.queryByRole("link", { name: "Set up search by meaning" })).not.toBeInTheDocument();
+  });
+
+  it("is said above the results too", async () => {
+    serveSearch(() => ownAnswer(OWN, { referenceToCome: false, mode: "hybrid", warnings: [READING] }));
+    show("/search?q=water");
+    expect(await screen.findByRole("link", { name: "Water kit" })).toBeInTheDocument();
+    expect(screen.getByText(READING.message)).toBeInTheDocument();
+  });
+});

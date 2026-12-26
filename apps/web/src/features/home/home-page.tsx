@@ -12,6 +12,7 @@ import {
   formatDuration,
   type NoteListResponse,
   type NoteTreeResponse,
+  SEARCH_QUERY_MAX,
 } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -228,6 +229,7 @@ export default function HomePage() {
               enterKeyHint="search"
               autoCapitalize="none"
               aria-label="Search everything you keep"
+              maxLength={SEARCH_QUERY_MAX}
               className="h-12 w-full rounded-panel border border-border-strong bg-page pr-4 pl-12 text-body text-ink placeholder:text-ink-faint hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus [&::-webkit-search-cancel-button]:hidden"
             />
           </form>

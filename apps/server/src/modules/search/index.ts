@@ -1,4 +1,9 @@
-import type { ReferenceSearchEvent, SearchSuggestion as ReferenceSearchInstead, SearchResponse } from "@outpost/shared";
+import {
+  type ReferenceSearchEvent,
+  type SearchSuggestion as ReferenceSearchInstead,
+  SEARCH_QUERY_MAX,
+  type SearchResponse,
+} from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -11,7 +16,7 @@ const exact = z
   .transform((value) => value === "1" || value === "true");
 
 const query = z.object({
-  q: z.string().max(500).default(""),
+  q: z.string().max(SEARCH_QUERY_MAX).default(""),
   kinds: z
     .string()
     .optional()
@@ -55,7 +60,9 @@ export async function registerSearch(app: FastifyInstance, ctx: AppContext): Pro
       q,
       exact: asTyped,
       scope,
-    } = z.object({ q: z.string().max(500).default(""), exact, scope: z.enum(["routed", "all"]).default("routed") }).parse(request.query);
+    } = z
+      .object({ q: z.string().max(SEARCH_QUERY_MAX).default(""), exact, scope: z.enum(["routed", "all"]).default("routed") })
+      .parse(request.query);
     const started = performance.now();
     const raw = reply.raw;
     const controller = new AbortController();

@@ -66,6 +66,32 @@ test.describe("the shell", () => {
     expect(await ring()).toContain(`${focus} 0px 0px 0px 2px`);
   });
 
+  test("keeps a long word that matches nothing inside quick search, and takes a position on to the map", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Search and go to" });
+    await palette.getByRole("combobox").fill("x".repeat(120));
+    const nothing = palette.getByText(/^Nothing in your library matches/);
+    await expect(nothing).toBeVisible();
+    // It ran out of the box, past its right edge, before the word could break.
+    const [box, said] = await Promise.all([palette.boundingBox(), nothing.boundingBox()]);
+    expect(said!.x + said!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(await nothing.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+    // "See all results" for a position: the search page offers the map there, as its empty screen promises.
+    await palette.getByRole("combobox").fill("54.4542, -3.2116");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=54\.4542/);
+    await page
+      .getByRole("region", { name: "Go to" })
+      .getByRole("link", { name: /Maps: 54\.4542, -3\.2116/ })
+      .click();
+    await expect(page).toHaveURL(/\/maps\?lat=54\.45420&lon=-3\.21160&z=15/);
+    expect(errors).toEqual([]);
+  });
+
   test("goes from quick search to a place inside a screen: a section of Settings, the map's Layers tab", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

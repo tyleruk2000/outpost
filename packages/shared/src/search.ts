@@ -69,6 +69,11 @@ export interface SearchSuggestion {
 
 export type SearchMode = "keyword" | "semantic" | "hybrid";
 
+export const SEARCH_MODES: readonly SearchMode[] = ["keyword", "semantic", "hybrid"];
+
+/** The longest search `GET /api/search` takes, in characters; every search box stops there. */
+export const SEARCH_QUERY_MAX = 500;
+
 /**
  * One line of `GET /api/search/reference`, which sends what reference collections hold
  * a collection at a time. `start` comes first and `end` last; between them there is

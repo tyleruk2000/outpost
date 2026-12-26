@@ -204,3 +204,11 @@ describe("the palette's search field", () => {
     expect(row.className).toContain("has-[input:focus-visible]:ring-focus");
   });
 });
+
+describe("the palette's box", () => {
+  it("takes no more than the server will search, so a long paste is searched and not refused", () => {
+    serveSearch(() => ownAnswer(OWN));
+    show();
+    expect(screen.getByPlaceholderText(/Search, or go to a screen/)).toHaveAttribute("maxlength", "500");
+  });
+});

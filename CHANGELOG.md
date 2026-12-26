@@ -182,7 +182,10 @@ entry below says so where it applies; in short:
 - **Search across everything**: documents, notes, collections, catalogue entries, places
   and tracks, with phrases, exclusions, prefixes, English word forms and no need for
   accents. Titles, tags and headings weigh more; passages are highlighted and PDFs open
-  at the matching page.
+  at the matching page. A position typed as the search ("54.4542, -3.2116", a grid
+  reference) offers the map there. A search longer than 500 characters is cut there
+  instead of refused; a filter that finds nothing stays chosen, at 0; an address past the
+  last page of results opens the last page.
 - **Questions in plain words.** Irregular word forms and other names for a thing are
   joined ("bicarbonate of soda" finds "baking soda"). When no page holds every word, the
   closest are shown under "No result has every word; showing results with some", and the
