@@ -118,11 +118,12 @@ function VersionRow({
   );
 }
 
-function Comparison({ id, version, now }: { id: string; version: NoteVersionDetail; now: NoteResponse["note"] }) {
+/** `time` is the version's date and time as its row gives it, so the heading matches the row chosen. */
+function Comparison({ id, version, time, now }: { id: string; version: NoteVersionDetail; time: string; now: NoteResponse["note"] }) {
   const [shown, setShown] = useState<"then" | "now">("then");
   const then = (
-    <section aria-label={`As it was on ${formatDateTime(version.savedAt)}`} className={cn("min-w-0", shown !== "then" && "max-lg:hidden")}>
-      <p className="mb-3 text-small text-ink-muted max-lg:hidden">As it was on {formatDateTime(version.savedAt)}</p>
+    <section aria-label={`As it was on ${time}`} className={cn("min-w-0", shown !== "then" && "max-lg:hidden")}>
+      <p className="mb-3 text-small text-ink-muted max-lg:hidden">As it was on {time}</p>
       {version.encrypted ? (
         <EncryptedVersion />
       ) : (
@@ -310,7 +311,12 @@ export function NoteVersionsScreen({ id }: { id: string }) {
           {version.isError ? (
             <ErrorState error={version.error} onRetry={() => version.refetch()} />
           ) : version.data ? (
-            <Comparison id={id} version={version.data.version} now={note.data.note} />
+            <Comparison
+              id={id}
+              version={version.data.version}
+              time={times.get(version.data.version.id) ?? formatDateTime(version.data.version.savedAt)}
+              now={note.data.note}
+            />
           ) : (
             <div className="space-y-3" aria-busy>
               <Skeleton className="h-8 w-1/2" />

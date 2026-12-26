@@ -60,6 +60,8 @@ function serve(list = versions, page: typeof note | null = note) {
       if (url.pathname === "/api/notes/n1/versions") return json({ versions: list });
       if (url.pathname === "/api/notes/n1/versions/v2") return json({ version: { ...versions[0], content: doc("what it said then") } });
       if (url.pathname === "/api/notes/n1/versions/v1") return json({ version: { ...versions[1], content: doc("-----BEGIN PGP") } });
+      const other = list.find((entry) => url.pathname === `/api/notes/n1/versions/${entry.id}`);
+      if (other) return json({ version: { ...other, content: doc(`what ${other.id} said`) } });
       if (url.pathname === "/api/notes/versions/space") return json({ versions: 2, pages: 1, bytes: 3000 });
       return new Response("{}", { status: 404 });
     }),
@@ -130,6 +132,16 @@ describe("earlier versions of a page", () => {
       formatDateTime(close[3]!.savedAt),
     ]);
     expect(new Set(names).size).toBe(4);
+
+    // The comparison's heading gives the time as the row chosen gives it: with seconds here...
+    await userEvent.click(rows[1]!);
+    expect(await screen.findByText("what v3 said")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: `As it was on ${withSeconds(close[1]!.savedAt)}` })).toBeInTheDocument();
+    expect(screen.getByText(`As it was on ${withSeconds(close[1]!.savedAt)}`)).toBeInTheDocument();
+    // ...and to the minute where the row is.
+    await userEvent.click(rows[3]!);
+    expect(await screen.findByText("This version is encrypted")).toBeInTheDocument();
+    expect(screen.getByText(`As it was on ${formatDateTime(close[3]!.savedAt)}`)).toBeInTheDocument();
   });
 
   it("invites editing when there are none", async () => {
