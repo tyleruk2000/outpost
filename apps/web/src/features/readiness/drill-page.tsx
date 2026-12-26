@@ -30,6 +30,15 @@ const STATE: Record<DrillState, { words: string; icon: typeof CircleCheck; tone:
   untried: { words: "Not checked", icon: CircleDashed, tone: "text-ink-muted" },
 };
 
+/**
+ * A line's own word for a state, where the common one would say the wrong thing: Frequencies' list comes with Outpost,
+ * so with no radio channel of the household's own nothing is missing (owner's review, 26 Dec 2026). It is still
+ * counted with what is missing or out of date.
+ */
+const OWN_WORDS: Record<string, Partial<Record<DrillState, string>>> = {
+  frequencies: { missing: "No channel of your own chosen" },
+};
+
 /** This phone's own line: what it keeps, from the browser's own record. */
 export function thisDeviceLine(supported: boolean, kept: Array<{ kind: string }> | undefined): DrillLine {
   const link = { to: "/kept", label: "On this device" };
@@ -55,13 +64,14 @@ export function thisDeviceLine(supported: boolean, kept: Array<{ kind: string }>
 
 function LineRow({ line }: { line: DrillLine }) {
   const state = STATE[line.state];
+  const words = OWN_WORDS[line.id]?.[line.state] ?? state.words;
   const Icon = state.icon;
   return (
     <li className="flex items-start gap-3 py-3">
       <Icon aria-hidden className={cn("mt-1 size-4 shrink-0", state.tone)} />
       <div className="min-w-0 flex-1">
         <p className="text-body text-ink">
-          <span className="font-medium">{line.title}</span> <span className={cn("text-small", state.tone)}>{state.words}</span>
+          <span className="font-medium">{line.title}</span> <span className={cn("text-small", state.tone)}>{words}</span>
         </p>
         <p className="text-small text-ink-muted">
           {line.summary}{" "}

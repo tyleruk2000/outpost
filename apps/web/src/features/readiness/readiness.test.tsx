@@ -342,6 +342,23 @@ describe("the screens", () => {
     expect(empty.closest(".rounded-panel")).toHaveClass("mt-4");
   });
 
+  it("says no radio channel of the household's own is chosen, not that Frequencies is missing", async () => {
+    const lines: DrillLine[] = [
+      {
+        id: "frequencies",
+        title: "Frequencies",
+        state: "missing",
+        summary: "The list of frequencies to listen to comes with Outpost. Keeping in touch names no radio channel of your own.",
+        link: { to: "/prepare/keeping-in-touch", label: "Keeping in touch" },
+      },
+    ];
+    serve({ "/api/offline-drill": { checkedAt: Date.now(), lines, lastRun: null } });
+    renderScreen(<DrillPage />);
+    const row = (await screen.findByText("Frequencies")).closest("li")!;
+    expect(row).toHaveTextContent("No channel of your own chosen");
+    expect(row).not.toHaveTextContent("Missing");
+  });
+
   it("starts the drill again with nothing in What to put right", async () => {
     serve({ "/api/offline-drill": { checkedAt: Date.now(), lines: [], lastRun: null } });
     renderScreen(<DrillPage />);

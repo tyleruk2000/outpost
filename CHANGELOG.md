@@ -533,7 +533,9 @@ entry below says so where it applies; in short:
   beside the blood group, sit level with the field beside them, not with the foot of its
   hint.
 - **Offline drill.** Start again clears what was written under What to put right along
-  with the answers, so it is not kept with the next drill's result.
+  with the answers, so it is not kept with the next drill's result. Frequencies, whose
+  list comes with Outpost, says "No channel of your own chosen" rather than "Missing"
+  when Keeping in touch names no radio channel.
 - **The log.** Where a line's words would have only a narrow column beside its time (the
   smallest phone with the largest text), the time goes above them.
 - **The household book.** A printed book for a household. Each place you would go to has
