@@ -314,6 +314,9 @@ describe("a household's page", () => {
     await userEvent.type(within(screen.getByRole("list", { name: "People of Home" })).getByLabelText(/^Name/), "Bea");
     await userEvent.click(screen.getByRole("button", { name: "Save people" }));
     await waitFor(() => expect(saved).toEqual(["bea"]));
+    // Until the People list names her, no form is offered that could be saved without her.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save people" })).toBeNull());
+    expect(screen.queryByText(/Nobody yet/)).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 400));
     const list = await screen.findByRole("list", { name: "People of Home" });
     expect(within(list).getByLabelText(/^Name/)).toHaveValue("Bea");
