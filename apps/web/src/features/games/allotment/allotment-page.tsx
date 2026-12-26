@@ -60,7 +60,7 @@ function PlotSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading the allotment"
-      className="grid gap-8 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
+      className="grid gap-8 lg:grid-cols-[minmax(0,32rem)_minmax(min(18rem,40%),1fr)]"
     >
       <div>
         <Skeleton className="mb-3 h-5 w-56" />
@@ -167,7 +167,7 @@ function Allotment({ view }: { view: AllotmentView }) {
   const away = view.started && view.awayMs > AWAY_AFTER_MS;
 
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
+    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,32rem)_minmax(min(18rem,40%),1fr)]">
       <div className="min-w-0">
         <div className="mb-3 grid gap-2">
           {away ? <p className="text-body text-ink">You were away {awayWords(view.awayMs)}. Everything waited for you.</p> : null}

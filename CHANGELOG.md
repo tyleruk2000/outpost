@@ -531,7 +531,9 @@ entry below says so where it applies; in short:
   a name on it proves nothing.
 - **Mesh radio.** The board reaches a LoRa radio running Meshtastic or MeshCore.
 - **Games**: Allotment, Solitaire, Peg solitaire, Sudoku, Draughts and Pairs, playable by
-  touch, mouse and keyboard with spoken names.
+  touch, mouse and keyboard with spoken names. With the largest text on a laptop, the
+  allotment's stall and the Steading's column keep a readable width beside the plot or
+  map: they were squeezed to a word a line and stuck out past the page.
 - **Fishing**, a game that teaches: fresh water and the sea in any region, eight kinds of
   fishing, visits paced from quick to hours on the wall clock, and a page of sourced
   facts for each fish. The 481 fish were read against Wikipedia and GBIF and 178

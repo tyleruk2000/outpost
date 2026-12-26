@@ -62,7 +62,7 @@ function ValleySkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading the settlement"
-      className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]"
+      className="grid gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(min(18rem,40%),1fr)]"
     >
       <div>
         <Skeleton className="mb-3 h-5 w-56" />
@@ -161,7 +161,7 @@ function Settlement({ view }: { view: SteadingView }) {
   };
 
   return (
-    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,26rem)_minmax(min(18rem,40%),1fr)]">
       <div className="min-w-0">
         <div className="mb-3 grid gap-2">
           {firstVisit ? (
