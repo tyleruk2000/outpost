@@ -1029,16 +1029,16 @@ describe("the whole book, pinned", () => {
   };
 
   it("a household with the answers as they start", () => {
-    expect(prints.start).toMatchInlineSnapshot(`"375076 aeffcc2c0578c50387e6a87b221a62cebaa62bfd8b35498be71794431ca41c4a"`);
+    expect(prints.start).toMatchInlineSnapshot(`"374986 327db5f803f082f97c11c5502981c9ef50589f2d4afa6e6dcb52d4348a545502"`);
   });
 
   it("every section, with two plans, a meeting point, hazards and an earlier book, on A4 and on US Letter", () => {
-    expect(prints.a4).toMatchInlineSnapshot(`"375525 25b02edfdbd04ff07a166492913e68df9afd8d7c4cbfac60ae6d42c9ba416cfd"`);
-    expect(prints.letter).toMatchInlineSnapshot(`"375825 fb066db82d472f5651b2bff9b9672b0d7b69c18f00df70eb5dfbf0ea619c10a0"`);
+    expect(prints.a4).toMatchInlineSnapshot(`"375471 a8bd1f88b8b66789546b31c995337a819b12413d92a180a5f1e1a986386be20d"`);
+    expect(prints.letter).toMatchInlineSnapshot(`"375771 26577491ee3ee307d3b183697b43b62a6515824a46ed763bb6fda983ac077814"`);
   });
 
   it("a household that moves, with no position set, and one of several with no home", () => {
-    expect(prints.moving).toMatchInlineSnapshot(`"297405 368ef947a8543791addf0410c875c35e59b3f91cf9dc1a3342041b59a1e558aa"`);
-    expect(prints.noHome).toMatchInlineSnapshot(`"296984 fb76ad7bf92cba0dc0cc1d5995859990336e29cfd520105daf1c051fa54755d8"`);
+    expect(prints.moving).toMatchInlineSnapshot(`"297387 177ab374fda89bd423e5ab86ff0893a8915ea374b01a962a317304ff32fd252d"`);
+    expect(prints.noHome).toMatchInlineSnapshot(`"296966 ac0e7d23dd5e4f8a498566369c6690931e64804aef897497b9d42fcac42a7ec0"`);
   });
 });

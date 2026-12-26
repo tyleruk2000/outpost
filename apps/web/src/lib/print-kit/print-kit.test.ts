@@ -244,6 +244,62 @@ describe("a heading at the foot of a page", () => {
       ).toBe(rowPage);
     }
   });
+
+  const onePage = (content: Content[]) =>
+    printDocument({
+      paper: "a4",
+      title: "Kept together",
+      made: new Date(Date.UTC(2026, 11, 26)),
+      footerName: "Kept together",
+      footerRight: "26 December 2026",
+      parts: [{ kind: "plain", content }],
+    });
+
+  it("goes over with what follows it when the heading is a stack of lines, as the book's plan headers are", async () => {
+    for (let gap = 640; gap <= 730; gap += 6) {
+      const pages = await pdfWords(
+        (
+          await renderPdf(
+            onePage([
+              { text: "Above the heading", margin: [0, 0, 0, gap] },
+              {
+                stack: [
+                  { text: "General advice", fontSize: 8 },
+                  { text: "Power cut", fontSize: 15 },
+                ],
+                headlineLevel: 2,
+              },
+              dataTable(["What for", "Where"], [["Home", "Bridge End"]]),
+            ]),
+          )
+        ).bytes,
+      );
+      const rowPage = pages.findIndex((words) => words.includes("Bridge End"));
+      expect(
+        pages.findIndex((words) => words.includes("Power cut")),
+        `a gap of ${gap} pt`,
+      ).toBe(rowPage);
+    }
+  });
+
+  it("is left where pdfmake puts it inside a column, so a column is not moved apart from the others", async () => {
+    for (let gap = 640; gap <= 730; gap += 6) {
+      const doc = onePage([
+        { text: "Above the columns", margin: [0, 0, 0, gap] },
+        {
+          columns: [
+            { stack: [label("Food"), { text: Array(30).fill("Left line.").join("\n") }] },
+            { text: ["Water first.", ...Array(30).fill("Right line.")].join("\n") },
+          ],
+        },
+      ]);
+      const where = async (definition: typeof doc) => {
+        const pages = await pdfWords((await renderPdf(definition)).bytes);
+        return [pages.findIndex((words) => words.includes("Food")), pages.findIndex((words) => words.includes("Water first."))];
+      };
+      expect(await where(doc), `a gap of ${gap} pt`).toEqual(await where({ ...doc, pageBreakBefore: undefined }));
+    }
+  });
 });
 
 describe("licence statuses and numbered notes", () => {

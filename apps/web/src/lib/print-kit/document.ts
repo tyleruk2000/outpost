@@ -73,6 +73,28 @@ const keepHeadingsWithWhatFollows: NonNullable<TDocumentDefinitions["pageBreakBe
   );
 };
 
+/**
+ * The content as `keepHeadingsWithWhatFollows` reads it. pdfmake lists a stack's lines straight
+ * after the stack, so a heading made of a stack of lines gives its lines its headlineLevel and
+ * they count as heading, not as what it heads. A heading inside a column or a table cell loses its
+ * headlineLevel: a page break there would move that column alone and leave the others behind.
+ */
+function forBreaking(content: unknown, inside = false, level?: number): unknown {
+  if (Array.isArray(content)) return content.map((each) => forBreaking(each, inside, level));
+  if (!content || typeof content !== "object") return content;
+  const node = { ...(content as Record<string, unknown>) };
+  if (inside) delete node.headlineLevel;
+  else if (level !== undefined) node.headlineLevel = level;
+  const own = node.headlineLevel as number | undefined;
+  if (node.stack !== undefined) node.stack = forBreaking(node.stack, inside, own);
+  if (node.columns !== undefined) node.columns = forBreaking(node.columns, true);
+  if (node.table && typeof node.table === "object") {
+    const table = node.table as Record<string, unknown>;
+    node.table = { ...table, body: forBreaking(table.body, true) };
+  }
+  return node;
+}
+
 export function printDocument(book: PrintBook): TDocumentDefinitions {
   const paper = PRINT_PAPERS[book.paper];
 
@@ -83,7 +105,7 @@ export function printDocument(book: PrintBook): TDocumentDefinitions {
     const margins = part.margins ?? PRINT_MARGINS;
     const width = across ? paper.height : paper.width;
     return {
-      section: part.content,
+      section: forBreaking(part.content) as Content,
       header:
         part.kind === "section" && part.running
           ? runningHeader(part.running, margins, width - margins[0] - margins[2], isFirst(index))
