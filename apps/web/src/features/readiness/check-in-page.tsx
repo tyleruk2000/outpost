@@ -255,6 +255,7 @@ export default function CheckInPage() {
           <EmptyState
             compact
             level={3}
+            className="mt-4"
             title="No one to count yet"
             action={
               <Button asChild variant="primary">

@@ -316,6 +316,17 @@ describe("the screens", () => {
     expect(screen.queryByText(/under Supplies/)).toBeNull();
   });
 
+  it("leaves the same room under the choice of since when for an empty roll call as for a list", async () => {
+    serve({
+      "/api/board/roll-call": { since: Date.now() - DAY, answered: 0, asks: [], lines: [] },
+      "/api/board/summary": { checkIns: [], people: [], newSince: 0, newestAt: null, fileDays: 7, limits: {} },
+      "/api/mesh": { channels: [] },
+    });
+    renderScreen(<CheckInPage />);
+    const empty = await screen.findByRole("heading", { name: "No one to count yet" });
+    expect(empty.closest(".rounded-panel")).toHaveClass("mt-4");
+  });
+
   it("starts the drill again with nothing in What to put right", async () => {
     serve({ "/api/offline-drill": { checkedAt: Date.now(), lines: [], lastRun: null } });
     renderScreen(<DrillPage />);
