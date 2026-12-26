@@ -104,7 +104,7 @@ describe("the rations sheet", () => {
     expect(contentText(rations(400000)("a4").content)).toContain("The stock gives everyone their whole need");
   });
 
-  it("says \"no\" in Kept on full for someone not kept on full, rather than leaving it blank", () => {
+  it('says "no" in Kept on full for someone not kept on full, rather than leaving it blank', () => {
     const blocks = rationBlocks({ title: "Rations", needs: household, shared: shareByNeed(80000, 10, household), whoNot: "" });
     const table = blocks.find((block) => block.kind === "table" && block.head.includes("Kept on full"));
     const kept = table && table.kind === "table" ? table.rows.map((row) => [row[0], row.at(-1)]) : [];

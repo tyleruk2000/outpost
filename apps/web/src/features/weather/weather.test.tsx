@@ -264,7 +264,9 @@ describe("the Weather and hazards screen", () => {
     expect(screen.getByTestId("update-asks")).not.toHaveTextContent(/Environment Agency|environment\.data\.gov\.uk/);
     await userEvent.click(screen.getByRole("button", { name: "Update now" }));
     await waitFor(() =>
-      expect(posted.find((call) => call.path === "POST /api/weather/update")?.body).toEqual({ kinds: ["forecast", "meteoalarm", "gdacs", "quakes"] }),
+      expect(posted.find((call) => call.path === "POST /api/weather/update")?.body).toEqual({
+        kinds: ["forecast", "meteoalarm", "gdacs", "quakes"],
+      }),
     );
   });
 

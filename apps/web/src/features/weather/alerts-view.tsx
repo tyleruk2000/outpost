@@ -128,12 +128,8 @@ export function AlertsView({
       {national && plan.national === "meteoalarm" ? (
         <MeteoalarmSection copy={copyOf("meteoalarm")} source={source("meteoalarm")} now={now} press={press} />
       ) : null}
-      {national && plan.national === "nws" ? (
-        <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} press={press} />
-      ) : null}
-      {national && plan.national === "eccc" ? (
-        <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} press={press} />
-      ) : null}
+      {national && plan.national === "nws" ? <NwsSection copy={copyOf("nws")} source={source("nws")} now={now} press={press} /> : null}
+      {national && plan.national === "eccc" ? <EcccSection copy={copyOf("eccc")} source={source("eccc")} now={now} press={press} /> : null}
       {national && plan.national === "metservice" ? (
         <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} press={press} />
       ) : null}
