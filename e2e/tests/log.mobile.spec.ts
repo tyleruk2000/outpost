@@ -14,6 +14,10 @@ test.describe("The contact log on a phone", () => {
     await expect(page.getByRole("heading", { name: "What this can and cannot show" })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+    // The table of where the entries fell is stacked at this width, and its caption runs across it, not a word a line.
+    const caption = page.getByText("Where the entries fell, by the reliability the engine gave", { exact: false }).first();
+    const tableBox = (await caption.locator("xpath=..").boundingBox())!;
+    expect((await caption.boundingBox())!.width).toBeGreaterThan(tableBox.width * 0.9);
     for (const name of ["Log an entry", "Import an ADIF file", "Compare again"]) {
       const button = await page.getByRole("button", { name }).boundingBox();
       expect(button!.height, name).toBeGreaterThanOrEqual(44);

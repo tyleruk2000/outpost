@@ -415,6 +415,10 @@
   .outpost-table[data-stack] :is(tbody, tr, td) {
     display: block;
   }
+  /* A caption left a table caption in a table that is now a block shrinks to its longest word: a word a line. */
+  .outpost-table[data-stack] caption {
+    display: block;
+  }
   /* A row's own name (a th with scope="row") leads its block, as a first cell does. */
   .outpost-table[data-stack] tbody th {
     display: block;

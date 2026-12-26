@@ -49,6 +49,13 @@ test.describe("Communication plans on a phone", () => {
     // The matrix is one block to a pair at this width, each figure with its column's name.
     const row = page.getByRole("row", { name: /Car park and Home/ });
     await expect(row).toContainText(/km/);
+    // A pair's table of the chosen hour is a block a band at this width, and its caption runs the width of it, on one
+    // line: not a column a word wide beside nothing (26 Dec 2026, "At / 15:00 / UTC, / share / of / days").
+    const caption = page.getByText(/^At \d\d:00 UTC, share of days$/).first();
+    const captionBox = (await caption.boundingBox())!;
+    const tableBox = (await caption.locator("xpath=..").boundingBox())!;
+    expect(captionBox.width).toBeGreaterThan(tableBox.width * 0.9);
+    expect(captionBox.height).toBeLessThan(40);
     await api(page, "DELETE", `/api/radio/communication-plans/${plan.id}`);
     expect(errors).toEqual([]);
   });

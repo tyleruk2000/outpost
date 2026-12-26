@@ -452,6 +452,8 @@ entry below says so where it applies; in short:
   run for each cell of a grid over the map view (up to 2,304 cells, no smoothing). Plans
   set stations, hours and bands with primary and alternate bands by a stated rule. The
   log takes contacts typed or imported from ADIF and sets them beside the predictions.
+  On a phone the caption of a plan's table for the chosen hour, and of the log's table of
+  where the entries fell, runs across the table: it was a column a word wide.
 - **A second HF model (ITU P.533)**, optional: built on your computer from the ITU's
   source, with its 137 MB of maps downloaded on request. Nothing of the ITU's ships with
   Outpost.
