@@ -1,4 +1,4 @@
-import { parseCelestrakCsv, type SatelliteAbout, type SatellitesResponse } from "@outpost/shared";
+import { parseCelestrakCsv, type SatelliteAbout, type SatelliteElements, type SatellitesResponse } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { oneHouseholdOf } from "@/features/households/test-support";
 import SatellitesPage from "./satellites-page";
-import { ISS_LIKE } from "./test-orbits";
+import { ESHAIL, ISS_LIKE } from "./test-orbits";
 
 const HEADER =
   "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT";
@@ -214,6 +214,23 @@ describe("the Satellites screen", () => {
     expect(tail).toHaveAttribute("open");
     expect(within(tail).getAllByRole("row").length).toBe(31);
     expect(screen.getByText("Uplinks alone (1)")).toBeInTheDocument();
+  });
+
+  it("says a geostationary satellite in the list of passes is up all the time, not up from now to now", async () => {
+    show({
+      satellites: [{ ...ESHAIL, name: "ES'HAIL 2", designator: "2018-090A", groups: ["amateur"] } as SatelliteElements],
+      transmitters: [],
+      about: [],
+      wikipedia: [],
+      wikipediaDiscarded: [],
+      sources: sources(now),
+      fetching: false,
+      now,
+    });
+    const row = (await screen.findByText(/^Always up here: point \d+° up/)).closest("button")!;
+    // It was "10:05 UTC to 10:05 UTC": the window's start and its end a day later, which reads as a pass of no length.
+    expect(within(row).getByText("Up all the time")).toBeInTheDocument();
+    expect(within(row).queryByText(/ to .*UTC/)).toBeNull();
   });
 
   it("warns when the elements are old", () => {

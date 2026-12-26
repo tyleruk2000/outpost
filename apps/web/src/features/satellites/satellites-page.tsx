@@ -245,7 +245,7 @@ function PassRowLine({ entry, now, onOpen }: { entry: ScheduledPass; now: Date; 
         <span className="min-w-0">
           <span className="block text-lead text-ink">{satellite.name}</span>
           <span className="block text-small text-ink tabular">
-            {bothTimes(pass.aos)} to {utcTime(pass.los)} UTC
+            {pass.alwaysUp ? "Up all the time" : `${bothTimes(pass.aos)} to ${utcTime(pass.los)} UTC`}
           </span>
           <span className="block text-small text-ink-muted">
             <Joined
