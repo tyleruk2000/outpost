@@ -112,9 +112,10 @@ function RepeaterRow({
   const body = (
     <>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-        <span className="flex items-center gap-1.5 self-center">
+        <span className="flex min-w-0 items-center gap-1.5 self-center">
           <BandMark shape={bandShape(repeater.band)} hollow={repeater.status === "off-air"} className="size-3 shrink-0" />
-          <span className="text-body font-semibold text-ink">{repeater.callsign}</span>
+          {/* A callsign or name of 20 letters without a space is wider than a 320 px phone at the largest text: it breaks. */}
+          <span className="min-w-0 text-body font-semibold text-ink [overflow-wrap:anywhere]">{repeater.callsign}</span>
         </span>
         <span className="tabular font-mono text-[0.875rem] text-ink">{formatMHz(repeater.outputHz)} MHz</span>
         <span className="tabular text-small text-ink-muted">{shiftWords(repeater)}</span>

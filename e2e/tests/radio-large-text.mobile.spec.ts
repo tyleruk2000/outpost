@@ -168,3 +168,35 @@ test.describe("a pair of drop-downs side by side, on a 320 px phone at the large
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("the repeaters list on a 320 px phone at the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test("a callsign of 20 letters breaks onto a second line rather than running past the edge", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/");
+    const { repeater } = await api<{ repeater: { id: string } }>(page, "POST", "/api/repeaters", {
+      callsign: "QZ3ABCDEFGHIJKLMNOPQ",
+      outputHz: 145_725_000,
+      lat: 57,
+      lon: -3.4,
+      place: "Between the ridges",
+    });
+    try {
+      await page.goto("/radio/repeaters");
+      const callsign = page.getByText("QZ3ABCDEFGHIJKLMNOPQ", { exact: true }).first();
+      await expect(callsign).toBeVisible();
+      const box = (await callsign.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+      expect(await tooWide(page)).toEqual([]);
+      // And its own page, whose heading is the callsign.
+      await page.goto(`/radio/repeaters/${repeater.id}`);
+      await expect(page.getByRole("heading", { level: 1, name: "QZ3ABCDEFGHIJKLMNOPQ" })).toBeVisible();
+      expect(await tooWide(page)).toEqual([]);
+    } finally {
+      await api(page, "DELETE", `/api/repeaters/${repeater.id}`);
+    }
+    expect(errors).toEqual([]);
+  });
+});
