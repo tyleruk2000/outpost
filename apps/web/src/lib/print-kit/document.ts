@@ -51,6 +51,28 @@ function firstPages() {
   };
 }
 
+/** Room what a heading heads needs on the heading's page to start there: a table's head and a row or two, points. */
+const HEADING_ROOM = 48;
+
+/**
+ * A heading (`heading`, `label`, anything with a headlineLevel) goes over to the next page
+ * rather than be left at the foot of one: when nothing but headings follows it on its page, or what it
+ * heads starts on its page with less than `HEADING_ROOM` left and runs over.
+ * pdfmake gives each node's following nodes on its page, a node that runs over among them.
+ */
+const keepHeadingsWithWhatFollows: NonNullable<TDocumentDefinitions["pageBreakBefore"]> = (node, nodes) => {
+  if (node.headlineLevel === undefined) return false;
+  if (nodes.getNodesOnNextPage().length === 0 || nodes.getPreviousNodesOnPage().length === 0) return false;
+  // Headings straight after it ("General advice" over "Power cut") go over with it.
+  const after = nodes.getFollowingNodesOnPage().filter((each) => each.headlineLevel === undefined);
+  if (after.length === 0) return true;
+  // Measured from where what it heads starts, so that every heading over it decides alike.
+  const { verticalRatio, pageInnerHeight, pageNumber } = after[0]!.startPosition;
+  return (
+    after[0]!.pageNumbers.length > 1 && pageNumber === node.startPosition.pageNumber && (1 - verticalRatio) * pageInnerHeight < HEADING_ROOM
+  );
+};
+
 export function printDocument(book: PrintBook): TDocumentDefinitions {
   const paper = PRINT_PAPERS[book.paper];
 
@@ -79,6 +101,7 @@ export function printDocument(book: PrintBook): TDocumentDefinitions {
     defaultStyle: { font: PRINT_FONT, fontSize: PRINT_TYPE.body, lineHeight: PRINT_TYPE.leading, color: PRINT_COLOURS.ink },
     info: { title: book.title, subject: book.subject, author: "Outpost", creator: "Outpost", producer: "Outpost", creationDate: book.made },
     language: "en-GB",
+    pageBreakBefore: keepHeadingsWithWhatFollows,
   } as TDocumentDefinitions;
 }
 

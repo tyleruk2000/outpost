@@ -29,6 +29,7 @@ import {
   figure,
   fontRuns,
   heading,
+  label,
   licenceStatus,
   measureOf,
   NoteList,
@@ -208,6 +209,41 @@ describe("a printed document", () => {
         fs.writeFileSync(path.join(process.env.OUTPOST_PRINT_SAMPLES, `print-kit-${paper}.pdf`), made.bytes);
     });
   }
+});
+
+describe("a heading at the foot of a page", () => {
+  it("goes over to the next page with what follows it, a heading over it too, wherever the page ends", async () => {
+    // A gap of each height puts the heading lower down the page, until it is the last thing on it.
+    for (let gap = 640; gap <= 730; gap += 6) {
+      const doc = printDocument({
+        paper: "a4",
+        title: "Kept together",
+        made: new Date(Date.UTC(2026, 11, 26)),
+        footerName: "Kept together",
+        footerRight: "26 December 2026",
+        parts: [
+          {
+            kind: "plain",
+            content: [
+              { text: "Above the heading", margin: [0, 0, 0, gap] },
+              label("General advice"),
+              heading("Where each place is"),
+              dataTable(["What for", "Where"], [["Home", "Bridge End"]]),
+            ],
+          },
+        ],
+      });
+      const pages = await pdfWords((await renderPdf(doc)).bytes);
+      const headingPage = pages.findIndex((words) => words.includes("Where each place is"));
+      const rowPage = pages.findIndex((words) => words.includes("Bridge End"));
+      expect(headingPage, `a gap of ${gap} pt`).toBe(rowPage);
+      // A heading over a heading goes over with both.
+      expect(
+        pages.findIndex((words) => words.includes("General advice")),
+        `a gap of ${gap} pt`,
+      ).toBe(rowPage);
+    }
+  });
 });
 
 describe("licence statuses and numbered notes", () => {

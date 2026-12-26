@@ -522,6 +522,8 @@ entry below says so where it applies; in short:
   length and time are given under **By car**. Its repeater maps show where a handheld
   should get in, with the same **Surroundings** choice as the map, and Home says when the
   book is older than the repeaters, the offline maps and terrain, or the saved routes.
+  A heading is not left alone at the foot of a page, in the book or any other paper
+  Outpost prints: it goes over with what it heads.
 - **Nuclear preparedness.** An educational effects simulator over the offline map, from
   Glasstone and Dolan (1977), each figure cited and rounded to two significant figures.
   People inside each ring come from WorldPop, rounded, and are not a prediction of harm.
