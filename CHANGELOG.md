@@ -369,7 +369,9 @@ entry below says so where it applies; in short:
   and an opened place's are: it landed some 26 px below it. On a wide screen a saved place
   or route opened from the search box or a list gives the keyboard to its way back in the
   panel, and **Hide this panel** and the button that shows it again hand it to each other:
-  it fell to the start of the page.
+  it fell to the start of the page. Where the column of buttons over the map is taller than
+  the room it has (the largest text on a short screen), it scrolls: its buttons were
+  squeezed until their icons were a few pixels high.
 - **Several overlays at once.** Repeaters, heard stations, mesh radios and nearby places
   can be on together: the words of one source are drawn over every source's marks and
   give way where they would overprint, and a press on a mark's words opens it as a press

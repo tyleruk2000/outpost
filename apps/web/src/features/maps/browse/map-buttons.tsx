@@ -251,7 +251,8 @@ export function WideMapButtons({
   const locate = view.find((tool) => tool.id === "locate");
   const north = view.find((tool) => tool.id === "north");
   // Pushed down by the keys over a short or compact map, the last buttons are a scroll of the column away: its foot fades
-  // while they are (outpost-tsev).
+  // while they are (outpost-tsev). Each button keeps its height, so that the column scrolls: left to shrink, they were
+  // squeezed to their 52 px least, and with larger text the icon over the word was drawn a few pixels high.
   const column = useRef<HTMLDivElement>(null);
   const more = useMoreBelow(column, Boolean(north));
   return (
@@ -259,7 +260,7 @@ export function WideMapButtons({
       ref={column}
       data-more-below={more ? "" : undefined}
       className={cn(
-        "outpost-more-below scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-2 pb-1",
+        "outpost-more-below scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-2 pb-1 [&>*]:shrink-0",
         className,
       )}
     >

@@ -302,6 +302,32 @@ test.describe("the map's layout on a wide screen", () => {
     await sunAndMagneticApart(page);
   });
 
+  test("with the largest text on a short screen, the panel opened again: the column of buttons scrolls, its icons whole", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 660 });
+    await page.addInitScript(() => {
+      const apply = () => document.documentElement.style.setProperty("font-size", "24px", "important");
+      if (document.documentElement) apply();
+      document.addEventListener("DOMContentLoaded", apply);
+    });
+    await open(page);
+    await page.getByRole("button", { name: "Show places, routes and offline maps" }).click();
+    await expect(page.locator(MAPS_PANEL)).toBeVisible();
+    // The column is taller than the room it has: the buttons kept their height and the column scrolled, rather than
+    // each button being squeezed until its icon was a few pixels high.
+    for (const name of ["Layers", "Tools", "Show where I am", "Zoom in", "Zoom out"]) {
+      const button = page.getByRole("button", { name, exact: true });
+      // Where I am is drawn again as the map learns whether a position can be asked for: tried again until it holds.
+      await expect(async () => {
+        await button.scrollIntoViewIfNeeded({ timeout: 1000 });
+        const icon = (await button.locator("svg").boundingBox())!;
+        expect(Math.round(icon.height), `the icon of ${name}`).toBe(Math.round(icon.width));
+        await expect(button, name).toBeInViewport({ ratio: 0.95, timeout: 1000 });
+      }).toPass({ timeout: 8000 });
+    }
+  });
+
   test("choosing the night style says it is dim on purpose, and offers the readable one", async ({ page }) => {
     await open(page);
     const layers = await openLayers(page);
