@@ -60,8 +60,15 @@ const LEADING = /^(\s*[-•*]?\s*)(\d+\s+\d+\/\d+|\d+\s*[¼½¾⅓⅔⅛]|[¼½�
 const PACK =
   /^(\s*(?:g|kg|mg|ml|cl|l|litres?|liters?|oz|lb|fl\.?\s?oz))(\s+)(tin|can|jar|packet|pack|carton|bottle|bag|box|pouch|sachet|pot|tub)(s|es)?\b(.*)$/i;
 
-/** "tin" to "tins", "box" to "boxes", "pouch" to "pouches", keeping the word's own capitals. */
-function packPlural(word: string): string {
+/** A count of packs before the size: the " × 400" of "2 × 400 g tins". */
+const COUNTED = /^(\s*[×x]\s*\d+(?:\.\d+)?\s*)(.*)$/i;
+
+/**
+ * The pack's word for a count of them: "tin" for one or less ("0.5 × 400 g tin"), and "tins",
+ * "boxes", "pouches" for more, keeping the word's own capitals.
+ */
+function packWord(word: string, count: number): string {
+  if (count <= 1) return word;
   return /(x|ch)$/i.test(word) ? `${word}es` : `${word}s`;
 }
 
@@ -69,9 +76,10 @@ function packPlural(word: string): string {
  * Each line of a recipe's ingredients with the quantity at its start multiplied by
  * `factor`. A pack with its size before it is scaled as a count, its size kept as written:
  * "400 g tin of tomatoes" by 1.5 is "1.5 × 400 g tins of tomatoes", not a 600 g tin no shop
- * sells. A line with no quantity at its start is left as it is, and said to be. By exactly 1
- * every line is left as it was typed: "400 g tin" stays, not "1 × 400 g tin", and "1/2" is
- * not written "0.5".
+ * sells; by 0.5 it is "0.5 × 400 g tin of tomatoes", and "2 × 400 g tins" by 0.5 is
+ * "1 × 400 g tin". A line with no quantity at its start is left as it is, and said to be. By
+ * exactly 1 every line is left as it was typed: "400 g tin" stays, not "1 × 400 g tin", and
+ * "1/2" is not written "0.5".
  */
 export function scaleRecipe(text: string, factor: number): Array<{ line: string; scaled: boolean }> {
   return text.split("\n").map((line) => {
@@ -81,8 +89,18 @@ export function scaleRecipe(text: string, factor: number): Array<{ line: string;
     if (factor === 1) return { line, scaled: true };
     const pack = PACK.exec(match[3]!);
     if (pack) {
-      const word = packPlural(pack[3]!);
+      const word = packWord(pack[3]!, factor);
       return { line: `${match[1]}${writeQuantity(factor)} × ${match[2]}${pack[1]}${pack[2]}${word}${pack[5]}`, scaled: true };
+    }
+    // "2 × 400 g tins": the count is scaled, and the pack's word follows the new count.
+    const counted = COUNTED.exec(match[3]!);
+    const countedPack = counted ? PACK.exec(counted[2]!) : null;
+    if (counted && countedPack) {
+      const word = packWord(countedPack[3]!, value * factor);
+      return {
+        line: `${match[1]}${writeQuantity(value * factor)}${counted[1]}${countedPack[1]}${countedPack[2]}${word}${countedPack[5]}`,
+        scaled: true,
+      };
     }
     return { line: `${match[1]}${writeQuantity(value * factor)}${match[3]}`, scaled: true };
   });

@@ -81,6 +81,22 @@ describe("scaling a recipe", () => {
       { line: "2 × 400 g tins of beans", scaled: true },
       { line: "Salt to taste", scaled: false },
     ]);
+    // Less than one pack is written in the singular; one and a bit, or more, in the plural.
+    expect(scaleRecipe("400 g tin of tomatoes\n2 × 400 g tins of beans\n1 l Box of juice\n200 g Pouches of rice", 0.5)).toEqual([
+      { line: "0.5 × 400 g tin of tomatoes", scaled: true },
+      { line: "1 × 400 g tin of beans", scaled: true },
+      { line: "0.5 × 1 l Box of juice", scaled: true },
+      { line: "0.5 × 200 g Pouch of rice", scaled: true },
+    ]);
+    expect(scaleRecipe("2 × 400 g tins of beans\n1 × 400 g tin of beans\n1 x 1 l box of juice", 0.75)).toEqual([
+      { line: "1.5 × 400 g tins of beans", scaled: true },
+      { line: "0.75 × 400 g tin of beans", scaled: true },
+      { line: "0.75 x 1 l box of juice", scaled: true },
+    ]);
+    expect(scaleRecipe("1 × 400 g tin of beans\n1 x 1 l box of juice", 3)).toEqual([
+      { line: "3 × 400 g tins of beans", scaled: true },
+      { line: "3 x 1 l boxes of juice", scaled: true },
+    ]);
     // A word that only begins like a pack is not one.
     expect(scaleRecipe("100 g tinned fish", 2)).toEqual([{ line: "200 g tinned fish", scaled: true }]);
   });

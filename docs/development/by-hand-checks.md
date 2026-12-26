@@ -346,8 +346,6 @@ some were found not to be what they seemed, and some came up while the decisions
 - [ ] **HF coverage PDF**: the hour ("at 12:00 UTC") still comes after the transmitter's
   name in the file name, so a very long name can cut it off and two maps at different hours
   get one name. Move the hour forward too?
-- [ ] **Recipe scaling** below 1 writes a pack in the plural ("0.5 × 400 g tins"). Singular
-  there?
 
 Kept, by judgement, after the second round: Weather's Update now fetches the worldwide feeds
 in every country; the Supplies Change dialog asks as Add does; the plain print box stays as
