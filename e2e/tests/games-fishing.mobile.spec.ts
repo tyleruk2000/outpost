@@ -33,6 +33,27 @@ const biteIn = (page: Page) =>
     return round.biteAt - round.clock;
   });
 
+/**
+ * Waits, in the page, for the tension gauge to pass a mark: at or over `mark` when `rising`, under
+ * it when not. "gone" when the gauge has left the screen (the fish landed or lost). The page reads
+ * its own gauge at every frame, so how long the answer takes to come back does not decide what
+ * was seen: a loop that asked from here every 50 ms fell behind the fish on a busy machine and
+ * lost it time after time (outpost-65cs).
+ */
+async function gauge(page: Page, rising: boolean, mark: number): Promise<"passed" | "gone"> {
+  const seen = await page.waitForFunction(
+    ([up, at]) => {
+      const meter = document.querySelector('[role="meter"][aria-label="Line tension"]');
+      if (!meter) return "gone";
+      const tension = Number(meter.getAttribute("aria-valuenow") ?? 0);
+      return (up ? tension >= at : tension < at) ? "passed" : false;
+    },
+    [rising, mark] as const,
+    { timeout: 120_000 },
+  );
+  return (await seen.jsonValue()) as "passed" | "gone";
+}
+
 /** Casts, strikes at the bite and plays the fish as a first-timer would: true if it was landed. */
 async function fishOnce(page: Page): Promise<boolean> {
   const button = page.locator("button[data-fishing-keys]");
@@ -44,20 +65,12 @@ async function fishOnce(page: Page): Promise<boolean> {
   await expect(status(page)).toHaveText(/It's under! Strike now\.|Nothing took the bait/, { timeout: 30_000 });
   if (!(await status(page).textContent())?.startsWith("It's under")) return false;
   await page.keyboard.down(" ");
+  // Held until the line is nearly too tight, let go until it has eased, and so on until the gauge goes.
   let holding = true;
-  const meter = page.getByRole("meter", { name: "Line tension" });
-  for (let tries = 0; tries < 2400; tries++) {
-    if ((await meter.count()) === 0) break;
-    const tension = Number((await meter.getAttribute("aria-valuenow").catch(() => "0")) ?? 0);
-    if (holding && tension >= 78) {
-      await page.keyboard.up(" ");
-      holding = false;
-    } else if (!holding && tension < 55) {
-      await page.keyboard.down(" ");
-      holding = true;
-    }
-    // Kept: the sleep is the input itself: a player's pace, reading the gauge and holding or letting go.
-    await page.waitForTimeout(50);
+  while ((await gauge(page, holding, holding ? 78 : 55)) === "passed") {
+    if (holding) await page.keyboard.up(" ");
+    else await page.keyboard.down(" ");
+    holding = !holding;
   }
   if (holding) await page.keyboard.up(" ");
   return /^Landed: /.test((await status(page).textContent()) ?? "");
