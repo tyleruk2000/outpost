@@ -49,7 +49,11 @@ entry below says so where it applies; in short:
   12-hour clock (UTC is always 24-hour) and heights in metres or feet. Screens fit at
   150% and 200% text, and controls on phones are 44 px. One limit: on a 320 px phone at
   200% the journey diagram on **How search works** is drawn at the normal size with some
-  labels cut short; the sections below it say the same at the chosen size.
+  labels cut short; the sections below it say the same at the chosen size. At the
+  largest text on a 320 px phone, Sudoku's buttons, the radio calculators' drawings, a
+  long repeater callsign and a screen's quick start line fit, the hour grids of the HF
+  planner and radio plans grow with the text, and the sidebar breaks "Preparedness"
+  between syllables rather than where it meets the edge.
 - **Households.** One Outpost can hold several households, with one current at a time.
   Each has its people, country, home place, plans, supplies and medical sheets. A screen
   opened for one household refuses to save into another made current since on a
