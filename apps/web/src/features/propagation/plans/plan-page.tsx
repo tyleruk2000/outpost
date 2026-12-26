@@ -561,7 +561,7 @@ export default function PlanPage() {
               />
             )}
           </Field>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
             <Field label="From">
               {(ids) => (
                 <Select {...ids} value={String(current.fromUtc)} onChange={(value) => change({ fromUtc: Number(value) })} options={HOURS} />

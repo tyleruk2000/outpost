@@ -121,3 +121,50 @@ for (const size of ["24px", "32px"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test.describe("a pair of drop-downs side by side, on a 320 px phone at the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  /** Whether the choice a drop-down shows is cut short: "4…" for "40 m", "0…" for "08:00". */
+  const cutShort = (page: Page, name: string) =>
+    page
+      .getByRole("combobox", { name, exact: true })
+      .first()
+      .locator("span.truncate")
+      .evaluate((shown) => shown.scrollWidth > shown.clientWidth);
+
+  test("shows the band, and a plan's hours, in full: each drop-down takes the width when two do not fit", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/");
+    const { plan } = await api(page, "POST", "/api/radio/communication-plans", {
+      name: "Small screen plan",
+      notes: "",
+      stations: [station("a", "Car park", 54.45, -3.02), station("b", "Summit shelter", 54.53, -3.21)],
+      date: "2026-11-16",
+      fromUtc: 8,
+      toUtc: 16,
+      bands: ["40m"],
+      mode: "ssb",
+      requiredSnrDb: null,
+      referenceBandwidthHz: null,
+      solar: { source: "table" },
+      links: [],
+    });
+    try {
+      await page.goto("/radio/propagation");
+      await expect(page.getByRole("combobox", { name: "Band", exact: true })).toContainText("40 m");
+      expect(await cutShort(page, "Band"), "the planner's band").toBe(false);
+      await page.goto("/radio/coverage");
+      await expect(page.getByRole("combobox", { name: "Band", exact: true })).toContainText("40 m");
+      expect(await cutShort(page, "Band"), "coverage's band").toBe(false);
+      await page.goto(`/radio/plans/${plan.id}`);
+      await expect(page.getByRole("combobox", { name: "From", exact: true })).toContainText("08:00");
+      expect(await cutShort(page, "From"), "the plan's first hour").toBe(false);
+      expect(await cutShort(page, "To"), "the plan's last hour").toBe(false);
+    } finally {
+      await api(page, "DELETE", `/api/radio/communication-plans/${plan.id}`);
+    }
+    expect(errors).toEqual([]);
+  });
+});

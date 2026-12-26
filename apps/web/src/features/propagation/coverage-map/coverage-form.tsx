@@ -77,7 +77,7 @@ export function CoverageFormFields({
           <Input {...ids} type="date" value={form.date} onChange={(event) => set("date", event.target.value)} className="max-w-48" />
         )}
       </Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-4">
         <Field label="Band">
           {(ids) => (
             <Select
