@@ -468,7 +468,8 @@ entry below says so where it applies; in short:
   where the entries fell, runs across the table: it was a column a word wide. On a
   printed plan's world, stations a few kilometres apart no longer have their names
   written one over another; a third or later station with no room there for its name is
-  marked by its number, which the table of stations gives before the name. On a narrow phone at the largest text, the band in the
+  marked by its number, which the table of stations gives before the name. On a narrow
+  phone at the largest text, the band in the
   planner and in coverage, and a plan's first and last hours, are shown in full, each
   drop-down a line to itself: they read "4…" and "0…".
   "Callsign" is one word on every radio screen, Contacts and their PDFs: a plan's station
