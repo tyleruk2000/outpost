@@ -649,7 +649,8 @@ entry below says so where it applies; in short:
   findable (it was lost from search until Outpost restarted), and the vectors held in memory for search by meaning go with it.
   It says offline maps can also be updated "where they were downloaded", not "where it was".
 - **The database in plain words**: its size and what is in it, a quick or full check, and
-  **Reclaim unused space**.
+  **Reclaim unused space**. The size is given in all first, then as the file and the recent
+  changes kept beside it, which on a new install are most of it.
 - **Backups.** One file holding the database, attachments and extracted text. A restore
   is staged and checked before it is applied and keeps what it replaces; a power cut
   part-way is finished at the next start. **Cancel restore** says why when it fails, where it did nothing.

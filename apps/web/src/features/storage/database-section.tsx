@@ -346,8 +346,9 @@ export function DatabaseSection() {
           </Fact>
           <Fact label="Size">
             <span className="tabular">
-              <span className="font-medium text-ink">{formatBytes(status.file.bytes)}</span>, and {formatBytes(status.file.walBytes)} of
-              recent changes kept beside it, which are folded into the file as it goes.
+              <span className="font-medium text-ink">{formatBytes(status.file.bytes + status.file.walBytes)}</span> in all:{" "}
+              {formatBytes(status.file.bytes)} in the file, and {formatBytes(status.file.walBytes)} of recent changes kept beside it, which
+              are folded into the file as it goes.
             </span>
           </Fact>
           <Fact label="What is in it">

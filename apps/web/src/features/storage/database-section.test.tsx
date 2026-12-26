@@ -1,4 +1,4 @@
-import type { DatabaseStatus } from "@outpost/shared";
+import { type DatabaseStatus, formatBytes } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -113,7 +113,16 @@ describe("the Database section", () => {
     show();
     expect(document.querySelector("[aria-busy]")).not.toBeNull();
     expect(await screen.findByText("/data/outpost.db")).toBeTruthy();
-    expect(screen.getByText(/of recent changes kept beside it/)).toBeTruthy();
+    // The whole first, then how it is split: the file, and the recent changes kept beside it.
+    const total = formatBytes(310 * MB);
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "SPAN" &&
+          element.textContent ===
+            `${total} in all: ${formatBytes(306 * MB)} in the file, and ${formatBytes(4 * MB)} of recent changes kept beside it, which are folded into the file as it goes.`,
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         /68,600 passages in the search index, 68,600 passages read for search by meaning, 400 pages of notes and 1 saved place\./,
