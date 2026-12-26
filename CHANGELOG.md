@@ -453,7 +453,9 @@ entry below says so where it applies; in short:
   set stations, hours and bands with primary and alternate bands by a stated rule. The
   log takes contacts typed or imported from ADIF and sets them beside the predictions.
   On a phone the caption of a plan's table for the chosen hour, and of the log's table of
-  where the entries fell, runs across the table: it was a column a word wide.
+  where the entries fell, runs across the table: it was a column a word wide. On a
+  printed plan's world, stations a few kilometres apart no longer have their names
+  written one over another.
 - **A second HF model (ITU P.533)**, optional: built on your computer from the ITU's
   source, with its 137 MB of maps downloaded on request. Nothing of the ITU's ships with
   Outpost.

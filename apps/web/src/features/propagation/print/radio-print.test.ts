@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { describe, expect, it } from "vitest";
+import { type Anchor, labelBox, overlaps } from "@/features/diagrams/geometry";
 import { frequenciesPrint } from "@/features/frequencies/print";
 import { contentText, renderPdf } from "@/lib/print-kit";
 import { writeSample } from "@/lib/print-kit/samples";
@@ -77,6 +78,32 @@ describe("the drawings of how HF travels", () => {
     expect(
       Math.max(...greatCircle({ name: "a", lat: 51.5, lon: -0.13 }, { name: "b", lat: 35.7, lon: 139.7 }).map(([, lat]) => lat)),
     ).toBeGreaterThan(60);
+  });
+
+  it("names stations close together on the world without one name over another", () => {
+    // A plan's three stations, two of them 15 km apart: on the world they are one point, and the second and third names
+    // were both written under it, one over the other ("Summit shelter" through "Aunt's house").
+    const sketch = greyLineSketch(
+      500,
+      Date.UTC(2026, 10, 16, 8),
+      [
+        { name: "Car park", lat: 54.45, lon: -3.02 },
+        { name: "Summit shelter", lat: 54.53, lon: -3.21 },
+        { name: "Aunt's house", lat: 51.5, lon: -0.12 },
+      ],
+      land,
+    );
+    const boxes = [...sketch.svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*font-size="([\d.]+)"[^>]*text-anchor="(\w+)"[^>]*>([^<]*)<\/text>/g)].map(
+      ([, x, y, size, anchor, text]) => {
+        const font = Number(size);
+        // A bold name is about a tenth wider than textWidth's plain letters; its baseline is y.
+        const box = labelBox(Number(x), Number(y) - font * 0.35, text!, font * 1.1, anchor as Anchor);
+        return { text, box };
+      },
+    );
+    expect(boxes.map((item) => item.text)).toEqual(["Car park", "Summit shelter", "Aunt's house"]);
+    for (const [index, a] of boxes.entries())
+      for (const b of boxes.slice(index + 1)) expect(overlaps(a.box, b.box), `${a.text} over ${b.text}`).toBe(false);
   });
 });
 

@@ -18,6 +18,7 @@
  * - `greyLineSketch` draws day and night on the world at an instant with the map's own
  *   arithmetic (maps/grey-line/geometry.ts, Meeus), over Natural Earth's outline.
  */
+import { type Anchor, type Box, firstFree, placeLabel } from "@/features/diagrams/geometry";
 import { greyLineData } from "@/features/maps/grey-line/geometry";
 import { PRINT_COLOURS as C, type Drawing, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
 
@@ -325,16 +326,23 @@ export function greyLineSketch(width: number, ms: number, places: Place[], land:
     });
     body += `<path d="${piece}" fill="none" stroke="#ffffff" stroke-width="3"/><path d="${piece}" fill="none" stroke="${C.act}" stroke-width="1.5"/>`;
   }
+  // Each name beside its place where it clears the other names and places: stations a few kilometres apart are one
+  // point on the world, and their names were written one over another. A name with no clear place is left out; the
+  // paper's table of stations has every one.
+  const font = 7;
+  const measured = font * 1.1; // bold letters are about a tenth wider than textWidth's plain ones
+  const taken: Box[] = places.map((place) => ({ x: px(place.lon) - 3, y: py(place.lat) - 3, width: 6, height: 6 }));
   places.forEach((place, index) => {
     const cx = px(place.lon);
     const cy = py(place.lat);
     body += `<circle cx="${cx}" cy="${cy}" r="2.8" fill="${C.act}" stroke="#ffffff" stroke-width="1"/>`;
     const rightSide = cx < width - 90;
-    body += svgText(rightSide ? cx + 5 : cx - 5, cy + (index === 0 ? -4 : 9), place.name, {
-      size: 7,
-      bold: true,
-      anchor: rightSide ? "start" : "end",
-    });
+    // Where it always went: the first place's name above and to the side, the others below; middles, not baselines.
+    const first: [number, number, Anchor] = [rightSide ? cx + 5 : cx - 5, cy + (index === 0 ? -4 : 9) - font * 0.35, rightSide ? "start" : "end"];
+    const placed =
+      firstFree([first], place.name, measured, taken, { width, height }) ??
+      placeLabel([cx, cy], place.name, measured, taken, { width, height }, 3);
+    if (placed) body += svgText(placed.at[0], placed.at[1] + font * 0.35, place.name, { size: font, bold: true, anchor: placed.anchor });
   });
   body += "</g>";
   body += `<rect x="0" y="0" width="${width}" height="${height}" fill="none" stroke="${C.muted}" stroke-width="0.6"/>`;
