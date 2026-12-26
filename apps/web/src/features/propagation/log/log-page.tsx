@@ -159,16 +159,31 @@ function EntryDialog({ onClose, editing }: { onClose: () => void; editing?: Obse
   const [notes, setNotes] = useState(editing?.notes ?? "");
   const [problem, setProblem] = useState<{ field: string; text: string } | null>(null);
   const error = (field: string) => (problem?.field === field ? problem.text : undefined);
+  // A refused entry puts the cursor in the field to put right, as the planner does: on a phone it can be screens above the button.
+  const body = useRef<HTMLDivElement>(null);
+  const [refused, setRefused] = useState(0);
+  const refuse = (next: { field: string; text: string }) => {
+    setProblem(next);
+    setRefused((count) => count + 1);
+  };
+  useEffect(() => {
+    if (refused === 0) return;
+    const field = body.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!field) return;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    field.scrollIntoView?.({ block: "center", behavior: reduced ? "auto" : "smooth" });
+    field.focus({ preventScroll: true });
+  }, [refused]);
   const first = outcome === "heard" ? "The station heard" : "Your station";
   const second = outcome === "heard" ? "Your station" : "The other station";
 
   const submit = () => {
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at)) return setProblem({ field: "at", text: "Give the date and the time, in UTC." });
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(at)) return refuse({ field: "at", text: "Give the date and the time, in UTC." });
     const position = (place: PlaceField, field: string) => {
       if (place.text.trim() === "") return { lat: null, lon: null };
       const found = parseCoordinates(place.text);
       if (!found) {
-        setProblem({ field, text: "That is not a position: give coordinates, a grid reference or a locator, or leave it empty." });
+        refuse({ field, text: "That is not a position: give coordinates, a grid reference or a locator, or leave it empty." });
         return undefined;
       }
       // A locator is kept as given, so the log says it back: "JO62QM", not rounded degrees.
@@ -181,11 +196,11 @@ function EntryDialog({ onClose, editing }: { onClose: () => void; editing?: Obse
     if (!rx) return;
     const mhz = frequency.trim() === "" ? Number.NaN : Number(frequency);
     const byBand = frequency.trim() === "" && keptBand !== "";
-    if (!(mhz > 0) && !byBand) return setProblem({ field: "frequency", text: "Give the frequency in megahertz." });
-    if (!mode.trim()) return setProblem({ field: "mode", text: "Give the mode: SSB, CW, FT8." });
+    if (!(mhz > 0) && !byBand) return refuse({ field: "frequency", text: "Give the frequency in megahertz." });
+    if (!mode.trim()) return refuse({ field: "mode", text: "Give the mode: SSB, CW, FT8." });
     const watts = power.trim() === "" ? null : Number(power);
     if (watts !== null && !(watts >= 0.1))
-      return setProblem({ field: "power", text: "Give the power in watts, at least 0.1, or leave it empty." });
+      return refuse({ field: "power", text: "Give the power in watts, at least 0.1, or leave it empty." });
     setProblem(null);
     const input: ObservationInput = {
       at: `${at.slice(0, 16)}:00Z`,
@@ -221,7 +236,7 @@ function EntryDialog({ onClose, editing }: { onClose: () => void; editing?: Obse
             : "A contact, a station heard, or a call that got no answer. Times are UTC."
         }
       >
-        <DialogBody className="grid gap-4">
+        <DialogBody ref={body} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Date and time, UTC" error={error("at")}>
               {(ids) => <Input {...ids} type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} />}

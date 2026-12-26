@@ -388,10 +388,14 @@ describe("the contact log", () => {
     fireEvent.change(within(dialog).getByLabelText("Date and time, UTC"), { target: { value: "2026-11-16T15:55" } });
     fireEvent.click(add);
     expect(within(dialog).getByRole("alert").textContent).toBe("Give the frequency in megahertz.");
+    // The cursor goes to the field to put right, not left on the button.
+    await waitFor(() => expect(within(dialog).getByLabelText("Frequency, MHz")).toHaveFocus());
     fireEvent.change(within(dialog).getByLabelText("Frequency, MHz"), { target: { value: "7.12" } });
     fireEvent.change(within(dialog).getByLabelText("Your station: where"), { target: { value: "somewhere" } });
+    add.focus();
     fireEvent.click(add);
     expect(within(dialog).getByRole("alert").textContent).toContain("That is not a position");
+    await waitFor(() => expect(within(dialog).getByLabelText("Your station: where")).toHaveFocus());
     fireEvent.change(within(dialog).getByLabelText("Your station: where"), { target: { value: "51.5074, -0.1278" } });
     fireEvent.change(within(dialog).getByLabelText("Your station: callsign (optional)"), { target: { value: "G4AAA" } });
     fireEvent.change(within(dialog).getByLabelText("The other station: callsign (optional)"), { target: { value: "G4BBB" } });
