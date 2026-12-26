@@ -73,7 +73,10 @@ your own radio channels, anything half-downloaded, and the radio receiver. Each 
 **Held**, **Missing**, **Out of date** or **Not checked**, with a link to the screen that
 puts it right. It fetches nothing. For a caravan or other household that moves, home is
 where it was last said to be, with how long ago; a week or more ago reads **Out of date**.
-Outpost cannot see inside other phones: open the screen on each one.
+Outpost cannot see inside other phones: open the screen on each one. With no radio channel
+of your own under Keeping in touch, Frequencies says **No channel of your own chosen** in the
+quiet grey of **Not checked**, and is not counted with what is missing: the list of
+frequencies to listen to comes with Outpost.
 
 **The drill** is a list of steps for a phone with the internet unplugged: open the map,
 search a place name, use a plan, check in, listen on the radio, and finally switch the

@@ -344,12 +344,12 @@ describe("the screens", () => {
     expect(empty.closest(".rounded-panel")).toHaveClass("mt-4");
   });
 
-  it("says no radio channel of the household's own is chosen, not that Frequencies is missing", async () => {
+  it("says no radio channel of the household's own is chosen, quietly, and does not count it as missing", async () => {
     const lines: DrillLine[] = [
       {
         id: "frequencies",
         title: "Frequencies",
-        state: "missing",
+        state: "untried",
         summary: "The list of frequencies to listen to comes with Outpost. Keeping in touch names no radio channel of your own.",
         link: { to: "/prepare/keeping-in-touch", label: "Keeping in touch" },
       },
@@ -359,6 +359,12 @@ describe("the screens", () => {
     const row = (await screen.findByText("Frequencies")).closest("li")!;
     expect(row).toHaveTextContent("No channel of your own chosen");
     expect(row).not.toHaveTextContent("Missing");
+    expect(row).not.toHaveTextContent("Not checked");
+    // The quiet mark of a line neither done nor missing, not the red one.
+    expect(row.querySelector("svg")!.getAttribute("class")).toContain("text-ink-muted");
+    expect(row.querySelector(".text-danger")).toBeNull();
+    // Only this device's line (nothing kept: no HTTPS here) is missing.
+    expect(screen.getByText("1 thing missing or out of date.")).toBeTruthy();
   });
 
   it("starts the drill again with nothing in What to put right", async () => {

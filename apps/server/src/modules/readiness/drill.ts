@@ -280,7 +280,8 @@ export function createOfflineDrillService(ctx: AppContext, changed: () => void):
           return {
             id: "frequencies",
             title: "Frequencies",
-            state: channels > 0 ? "held" : "missing",
+            // With none of the household's own, nothing is missing: the list comes with Outpost.
+            state: channels > 0 ? "held" : "untried",
             summary:
               channels > 0
                 ? `The list of frequencies to listen to comes with Outpost, and Keeping in touch names ${plural(channels, "radio channel")} of your own.`
