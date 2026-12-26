@@ -466,6 +466,8 @@ entry below says so where it applies; in short:
   dialog, its notes and the licence pages said "call sign".
   On a printed plan, which band for each pair stands in a plain grey box at the top: it
   was in the red box with the alert mark that is kept for what must be done now.
+  A plan's PDF is named with its day first ("communication-plan-for-16-nov-2026-family-net.pdf"),
+  so that a long plan name is cut short and the day never is: it could end "…-for-16.pdf".
 - **A second HF model (ITU P.533)**, optional: built on your computer from the ITU's
   source, with its 137 MB of maps downloaded on request. Nothing of the ITU's ships with
   Outpost.

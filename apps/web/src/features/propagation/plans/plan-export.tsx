@@ -17,9 +17,13 @@ import { usePaper } from "../prediction-export";
 import { planPrint } from "../print/plan-print";
 import { useLand } from "../print/use-land";
 
-/** "Communication plan, Family net, for 16 Nov 2026" */
+/**
+ * "Communication plan for 16 Nov 2026, Family net". The file is named from it, and a file's
+ * name is cut at 80 characters (`pdfFileName`), so the day comes before the plan's name: a
+ * long name is cut, never the day.
+ */
 export const planTitle = (plan: CommunicationPlan): string =>
-  `Communication plan, ${plan.name}, for ${formatShortDate(new Date(`${plan.date}T00:00:00Z`), { utc: true })}`;
+  `Communication plan for ${formatShortDate(new Date(`${plan.date}T00:00:00Z`), { utc: true })}, ${plan.name}`;
 
 export interface PlanPdf {
   made: MadePdfHandle;

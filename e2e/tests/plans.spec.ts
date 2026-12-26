@@ -98,7 +98,7 @@ test.describe("Communication plans", () => {
     await page.getByRole("link", { name: "Save as PDF" }).click();
     const download = await downloading;
     const pdf = { name: download.suggestedFilename(), bytes: fs.readFileSync(await download.path()) };
-    expect(pdf.name).toBe("communication-plan-family-net-for-16-nov-2026.pdf");
+    expect(pdf.name).toBe("communication-plan-for-16-nov-2026-family-net.pdf");
     const file = pdf.bytes.toString("latin1");
     expect(file.startsWith("%PDF-1.")).toBe(true);
     expect(file.trimEnd().endsWith("%%EOF")).toBe(true);
@@ -118,14 +118,14 @@ test.describe("Communication plans", () => {
     await page.getByRole("button", { name: "Add to library" }).click();
     const status = page.getByTestId("pdf-status");
     await expect(status).toContainText("Added to the library under “Made in Outpost” as");
-    const added = status.getByRole("link", { name: "Communication plan, Family net, for 16 Nov 2026" });
+    const added = status.getByRole("link", { name: "Communication plan for 16 Nov 2026, Family net" });
     const documentId = (await added.getAttribute("href"))!.split("/").pop()!;
     await expect
       .poll(async () => (await api(page, "GET", `/api/documents/${documentId}`)).document.extraction, { timeout: 20_000 })
       .toBe("done");
     const document = (await api(page, "GET", `/api/documents/${documentId}`)).document;
     expect(document).toMatchObject({
-      title: "Communication plan, Family net, for 16 Nov 2026",
+      title: "Communication plan for 16 Nov 2026, Family net",
       category: "Made in Outpost",
       tags: ["Communication plan"],
       source: `Made in Outpost from the communication plan “Family net”: /radio/plans/${planId}`,
@@ -138,8 +138,8 @@ test.describe("Communication plans", () => {
     expect(words).toMatch(/Gran's house +52\.48, -1\.88 +IO92BL +50 W/);
     // Pressed again, it is the same file: the library says it has it, and keeps one.
     await page.getByRole("button", { name: "Add to library" }).click();
-    await expect(status).toContainText("Already in the library as Communication plan, Family net, for 16 Nov 2026");
-    expect((await api(page, "GET", "/api/documents?q=Communication%20plan%2C%20Family%20net")).total).toBe(1);
+    await expect(status).toContainText("Already in the library as Communication plan for 16 Nov 2026, Family net");
+    expect((await api(page, "GET", "/api/documents?q=Communication%20plan%20for%2016%20Nov%202026%2C%20Family%20net")).total).toBe(1);
     // From the document, the way back to the plan it was made from.
     await added.click();
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });

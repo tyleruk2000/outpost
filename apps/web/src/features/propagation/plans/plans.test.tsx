@@ -5,11 +5,13 @@ import type { Content } from "pdfmake/interfaces";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { toMarkdown, toSheets, unwritable } from "@/lib/pdf/blocks";
+import { pdfFileName } from "@/lib/pdf/pdf";
 import { contentText, PRINT_COLOURS, renderPdf } from "@/lib/print-kit";
 import { planPrint } from "../print/plan-print";
 import { readPdf } from "../print/read-pdf";
 import { newPlan } from "./data";
 import { planDocument, planMarkdown } from "./document";
+import { planTitle } from "./plan-export";
 import PlanPage from "./plan-page";
 import PlansPage from "./plans-page";
 
@@ -619,7 +621,7 @@ describe("a plan", () => {
     await screen.findByRole("heading", { name: "How the bands are chosen" });
     // The file is there as soon as the plan has figures: saving it is a plain link, which is what a phone will follow.
     const save = await screen.findByRole("link", { name: "Save as PDF" });
-    expect(save.getAttribute("download")).toMatch(/^communication-plan-family-net-for-\d+-[a-z]{3}-\d{4}\.pdf$/);
+    expect(save.getAttribute("download")).toMatch(/^communication-plan-for-\d+-[a-z]{3}-\d{4}-family-net\.pdf$/);
     const file = made.at(-1) as File;
     expect(file.type).toBe("application/pdf");
     expect((await file.text()).startsWith("%PDF-1.")).toBe(true);
@@ -651,9 +653,15 @@ describe("a plan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add to library" }));
     expect(await screen.findByRole("link", { name: "Communication plan, Family net" })).toHaveAttribute("href", "/library/documents/d9");
     expect(sent[0]!.get("source")).toBe("Made in Outpost from the communication plan “Family net”: /radio/plans/p1");
-    expect(sent[0]!.get("title")).toMatch(/^Communication plan, Family net, for \d+ [A-Z][a-z]{2} \d{4}$/);
+    expect(sent[0]!.get("title")).toMatch(/^Communication plan for \d+ [A-Z][a-z]{2} \d{4}, Family net$/);
     expect(sent[0]!.get("tags")).toBe("Communication plan");
     expect(server.posted.map((item) => item.path)).not.toContain("/api/documents");
+  });
+
+  it("names the PDF with its day first, so that a long plan name never cuts the day off", () => {
+    const name = "Family net between the farm, the village hall and the cottages up the valley road";
+    expect(pdfFileName(planTitle(planOf({ name })))).toMatch(/^communication-plan-for-16-nov-2026-family-net-between-/);
+    expect(pdfFileName(planTitle(planOf()))).toBe("communication-plan-for-16-nov-2026-family-net.pdf");
   });
 
   it("is deleted only after it is confirmed, and says so when it does not exist", async () => {
