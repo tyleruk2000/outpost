@@ -119,7 +119,7 @@ describe("the screen", () => {
     expect(screen.getByRole("heading", { name: "What is up" })).toBeInTheDocument();
   });
 
-  it("says the Moon's setting first when it sets before it rises, between midday and midday", async () => {
+  it("says the Moon's setting first when it sets before it rises, between the place's own midday and the next", async () => {
     // At Greenwich on 11 January 2027 the Moon sets at 20:17 and rises again at 09:51 the next morning.
     fakeApi({ "GET /api/maps/markers": { markers: [marker()] } });
     renderScreen(<NightSkyPage />, "/tools/night-sky");
@@ -127,7 +127,9 @@ describe("the screen", () => {
     const date = screen.getByLabelText("Date");
     await userEvent.clear(date);
     await userEvent.type(date, "2027-01-11");
-    expect(await screen.findByText(/Sets at 20:17, rises at 09:51 on 12 Jan between midday and midday\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Sets at 20:17, rises at 09:51 on 12 Jan between the place's own midday and the next\./),
+    ).toBeInTheDocument();
   });
 
   it("takes tonight from the place's own midday when the clock is far from it", async () => {
@@ -139,7 +141,9 @@ describe("the screen", () => {
     const date = screen.getByLabelText("Date");
     await userEvent.clear(date);
     await userEvent.type(date, "2026-12-26");
-    expect(await screen.findByText(/Rises at 00:40 on 27 Dec, sets at 14:57 on 27 Dec between midday and midday\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Rises at 00:40 on 27 Dec, sets at 14:57 on 27 Dec between the place's own midday and the next\./),
+    ).toBeInTheDocument();
   });
 
   it("says the rising first when the Moon rises before it sets", async () => {
@@ -150,7 +154,9 @@ describe("the screen", () => {
     const date = screen.getByLabelText("Date");
     await userEvent.clear(date);
     await userEvent.type(date, "2027-01-24");
-    expect(await screen.findByText(/Rises at 19:37, sets at 09:02 on 25 Jan between midday and midday\./)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Rises at 19:37, sets at 09:02 on 25 Jan between the place's own midday and the next\./),
+    ).toBeInTheDocument();
   });
 });
 

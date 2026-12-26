@@ -112,8 +112,8 @@ function Sky({
           {moon.name}, {Math.round(moon.illuminated * 100)}% lit
           {moon.name.includes("crescent") || moon.name.includes("gibbous") ? (moon.waxing ? ", growing" : ", shrinking") : ""}.{" "}
           {riseSet.rise !== null || riseSet.set !== null
-            ? `${riseSetWords(riseSet, clock)} between midday and midday.`
-            : "It neither rises nor sets between midday and midday: it is up, or down, the whole time."}
+            ? `${riseSetWords(riseSet, clock)} between the place's own midday and the next.`
+            : "It neither rises nor sets between the place's own midday and the next: it is up, or down, the whole time."}
         </p>
         <Rows className="mt-3">
           {phases.map((phase) => (

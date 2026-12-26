@@ -498,7 +498,9 @@ entry below says so where it applies; in short:
   the order they happen: on the days it set before it rose again, the rising was put
   first, as if it set after it. The Moon's "tonight" runs from the place's own
   midday to its next, whatever clock its times are shown on: for a place far from that
-  clock it ran from the clock's midday, which there could be early morning.
+  clock it ran from the clock's midday, which there could be early morning. The sentence
+  beside its times says whose midday: "between the place's own midday and the next"; it
+  said "between midday and midday" beside times on another clock.
 
 **Prepare**
 
