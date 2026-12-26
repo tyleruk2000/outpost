@@ -148,8 +148,15 @@ export class BackStack {
     this.reconcile();
   }
 
-  /** Maps has arrived (`mount` names this visit): its entry is marked, and what is open already is part of arriving. */
-  attach(mount: string): void {
+  /**
+   * Maps has arrived (`mount` names this visit): its entry is marked, and what is open already is part of arriving.
+   *
+   * `arrival.back`: the page itself was loaded by a Back from an entry on Maps' own address. A browser may answer a Back
+   * onto an entry of a visit before a reload with a new page instead of a popstate; landed on such an entry, this visit
+   * passes over it and that visit's entries under it, as `popped` does, rather than taking it as its own. Taken as its
+   * own, Maps came back, and the next Back stopped on it again (outpost-08b0).
+   */
+  attach(mount: string, arrival: { back: boolean } = { back: false }): void {
     this.mount = mount;
     this.entries = [];
     this.asking.clear();
@@ -159,6 +166,13 @@ export class BackStack {
     for (const layer of this.layers) layer.base = true;
     const state = asState(this.history.state);
     this.here = indexOf(state);
+    const left = markOf(state);
+    if (arrival.back && left && left.mount !== mount) {
+      // Leaving: nothing is pushed in the meantime (`expecting`), and the entry keeps its mark.
+      this.expecting = 0;
+      this.history.go(-(left.depth + 1));
+      return;
+    }
     this.history.replaceState({ ...state, [MARK]: { mount, depth: 0, id: 0 } satisfies Mark }, "");
   }
 

@@ -369,7 +369,8 @@ entry below says so where it applies; in short:
   route, Save a place) has a bar and sheet of its own. **Back**, on a phone and a wide
   screen alike, closes the last thing opened or puts down the tool in hand rather than
   leaving Maps, and a place or route being changed is asked about before anything puts it
-  away. Downloading an area is **Keep a map of…** everywhere. On a wide screen the map's
+  away. After a reload Back leaves Maps at once, also where the browser answers it by
+  loading Maps afresh: it then sometimes showed Maps again. Downloading an area is **Keep a map of…** everywhere. On a wide screen the map's
   buttons have a lane of their own: no key, card or notice lies over them at any size
   (the grey line's key covered Layers at 1024 by 768), and messages come up beside them,
   above the readout and above a card they would cover, and leave presses to the map

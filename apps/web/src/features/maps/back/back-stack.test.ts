@@ -457,6 +457,49 @@ describe("Back on Maps", () => {
     expect(history.page).toBe("/library");
   });
 
+  it("after a reload, a Back the browser answers with a new page on the last visit's entry still leaves Maps (outpost-08b0)", () => {
+    const history = new FakeHistory();
+    history.page = "/library";
+    history.entries = [{ state: { usr: null, key: "lib", idx: 0 }, page: "/library" }];
+    history.leaveTo("/maps");
+    const first = setUp(history);
+    first.stack.attach("before");
+    first.idle();
+    thing(first.stack, "page", { level: 0 }).show();
+    first.idle();
+    thing(first.stack, "card").show();
+    first.idle();
+    expect(history.length).toBe(4);
+    // Reloaded on the card's entry: a new visit, with nothing open.
+    first.stack.detach(false);
+    const second = setUp(history);
+    second.stack.attach("after");
+    second.idle();
+    // Back: the browser loads the page's entry afresh, with no popstate, and a third visit arrives on it.
+    second.stack.detach(false);
+    history.index -= 1;
+    const third = setUp(history);
+    third.stack.attach("third", { back: true });
+    third.idle();
+    expect(history.page).toBe("/library");
+  });
+
+  it("a page that arrives by Back from another screen on an entry an earlier visit left stays on Maps", () => {
+    const history = new FakeHistory();
+    const first = setUp(history);
+    first.stack.attach("before");
+    first.idle();
+    thing(first.stack, "card").show();
+    first.idle();
+    first.stack.detach(false);
+    // Not Back from Maps' own address (`back` false): the person came back to Maps, which takes the entry as its own.
+    const second = setUp(history);
+    second.stack.attach("after", { back: false });
+    second.idle();
+    expect(history.index).toBe(1);
+    expect(depth(history)).toBe(0);
+  });
+
   it("after a reload, Forward onto what the last visit left goes back to where it was", () => {
     const history = new FakeHistory();
     const first = setUp(history);

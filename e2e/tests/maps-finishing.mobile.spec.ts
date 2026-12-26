@@ -294,6 +294,38 @@ for (const setUp of SET_UPS) {
         await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
         expect(errors).toEqual([]);
       });
+
+      test("after a new page on a card's entry, Back that loads the last visit's entry afresh still leaves Maps (outpost-08b0)", async ({
+        page,
+      }) => {
+        const errors = watchForErrors(page);
+        await page.goto("/");
+        await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+        await atRest(page);
+        const dismiss = page.getByRole("button", { name: "Dismiss" });
+        if (await dismiss.isVisible()) await dismiss.tap();
+        await openSheetPage(page, "Places");
+        await page.locator(MAPS_SHEET).getByRole("button", { name: /^Back spec bothy/ }).tap();
+        await expect(page.getByRole("region", { name: /Back spec bothy/ })).toBeVisible();
+        // A reload is sometimes answered so (outpost-08b0): the card's entry has a page of its own, the entries under it
+        // another, and Back to one of those loads it afresh, with no popstate. A page put in the card's entry's place
+        // makes that happen every time.
+        const documents: string[] = [];
+        page.on("request", (request) => {
+          if (request.resourceType() === "document") documents.push(new URL(request.url()).pathname);
+        });
+        await Promise.all([
+          page.waitForEvent("load"),
+          page.evaluate(() => setTimeout(() => location.replace(`${location.href}&again=1`), 0)),
+        ]);
+        await atRest(page);
+        documents.length = 0;
+        await back(page);
+        await expect(page).toHaveURL(/\/$/, { timeout: 10_000 });
+        // The Back loaded Maps afresh on the Places page's entry, which passed itself over.
+        expect(documents[0]).toBe("/maps");
+        expect(errors).toEqual([]);
+      });
     });
   });
 }

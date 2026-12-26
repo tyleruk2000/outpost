@@ -24,6 +24,74 @@ function theStack(): BackStack {
   return stack;
 }
 
+/**
+ * Where in the history Maps was when its page was put away (a reload, a Back the browser answers with a new page), and
+ * when. Only the page straight after counts: one come back to from another site long after is a return to Maps.
+ */
+const LEFT_AT = "outpost-maps-left-at";
+const LEFT_FOR_MS = 30_000;
+
+/** Only the first visit of Maps in a page can be the one the page was loaded for. */
+let firstVisit = true;
+
+/** The parts of the Navigation API read here. */
+interface NavigationLike {
+  currentEntry?: { key: string; index: number } | null;
+  activation?: { navigationType: string; entry: { key: string } } | null;
+}
+const navigationApi = () => (window as { navigation?: NavigationLike }).navigation;
+
+/**
+ * Where the history is: the browser's own index of the entry where it has one (the Navigation API), which a page loaded
+ * without the router's state (`idx`) still has right; else the router's.
+ */
+function whereInHistory(): { nav: number | null; idx: number | null } {
+  const entry = navigationApi()?.currentEntry;
+  const idx = (window.history.state as { idx?: unknown } | null)?.idx;
+  return { nav: entry && entry.index >= 0 ? entry.index : null, idx: typeof idx === "number" ? idx : null };
+}
+
+/**
+ * Whether this page was loaded by a Back from a page that was on Maps, further on in the history: the browser answered a
+ * Back with a new page, not a popstate (back-stack.ts, `attach`). Asked once a page, for the visit on the address the page
+ * was loaded at; what the page before left is read and forgotten.
+ */
+function arrivedByBack(page: string): boolean {
+  if (!firstVisit) return false;
+  firstVisit = false;
+  let left: { nav: number | null; idx: number | null; at: number } | null = null;
+  try {
+    const kept = sessionStorage.getItem(LEFT_AT);
+    sessionStorage.removeItem(LEFT_AT);
+    left = kept ? JSON.parse(kept) : null;
+  } catch {
+    return false;
+  }
+  if (!left || typeof left.at !== "number" || Date.now() - left.at > LEFT_FOR_MS) return false;
+  if (!loadedByTraversal(page)) return false;
+  const here = whereInHistory();
+  if (typeof left.nav === "number" && here.nav !== null) return left.nav > here.nav;
+  return typeof left.idx === "number" && here.idx !== null && left.idx > here.idx;
+}
+
+/** The page was loaded by Back or Forward, and is still on the entry it was loaded on (`page`, Maps' address). */
+function loadedByTraversal(page: string): boolean {
+  const navigation = navigationApi();
+  const activation = navigation?.activation;
+  if (activation) return activation.navigationType === "traverse" && activation.entry.key === navigation?.currentEntry?.key;
+  const loaded = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+  return loaded?.type === "back_forward" && new URL(loaded.name).pathname === page;
+}
+
+/** The page is put away while Maps is on it: where it was, for the page that comes next (`arrivedByBack`). */
+function keepLeftAt(): void {
+  try {
+    sessionStorage.setItem(LEFT_AT, JSON.stringify({ ...whereInHistory(), at: Date.now() }));
+  } catch {
+    // Storage refused: a Back answered with a new page is then taken as a return to Maps, as it always was.
+  }
+}
+
 /** A name for this visit of Maps: no `crypto.randomUUID` at a plain http address. */
 const visitName = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -33,17 +101,19 @@ export function useBackStack(enabled: boolean): void {
     if (!enabled) return;
     const own = theStack();
     const page = window.location.pathname;
-    own.attach(visitName());
+    own.attach(visitName(), { back: arrivedByBack(page) });
     const onPop = (event: PopStateEvent) => {
       if (window.location.pathname === page) own.popped(event.state);
     };
     // A press or a key, before what it does: an entry pushed from here on is the person's (back-stack.ts).
     const touched = () => own.activate();
     window.addEventListener("popstate", onPop);
+    window.addEventListener("pagehide", keepLeftAt);
     window.addEventListener("pointerdown", touched, { capture: true, passive: true });
     window.addEventListener("keydown", touched, { capture: true, passive: true });
     return () => {
       window.removeEventListener("popstate", onPop);
+      window.removeEventListener("pagehide", keepLeftAt);
       window.removeEventListener("pointerdown", touched, { capture: true });
       window.removeEventListener("keydown", touched, { capture: true });
       // Still on Maps (no longer enabled): its entries are taken back. Gone to another screen: the history has moved on
