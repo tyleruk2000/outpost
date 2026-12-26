@@ -175,7 +175,15 @@ export function FindRoutePanel({
     return engine.on("moveend", () => setView(engine.getBounds()));
   }, [engine]);
 
-  useEffect(() => nameInput.current?.focus(), []);
+  // The field has the keyboard once it is there: the button pressed to open this has gone, and on a first visit the
+  // servers that can be asked are read before the field is drawn, so it was not there to take it as this opened and the
+  // keyboard fell to the page. Not taken from anything else that has it meanwhile.
+  const fieldShown = !phone && Boolean(source) && !opened;
+  useEffect(() => {
+    const held = document.activeElement;
+    if (!fieldShown || (held && held !== document.body && held.isConnected)) return;
+    nameInput.current?.focus();
+  }, [fieldShown]);
 
   // Leaving the view takes the preview off the map and drops any question still in flight.
   const leave = useRef({ search: search.cancel, preview: preview.cancel, onPreview });

@@ -41,7 +41,7 @@ import { useSavedRoadRoutes } from "../road-route/data";
 import { SavedRoadRoutePage, SavedRoutesList, type ShownRoute } from "../road-route/saved-route-page";
 import { savedRouteBounds } from "../road-route/street-words";
 import type { RoutePointChoice } from "../road-route/words";
-import type { Detent, PanelTab } from "../side-panel";
+import { type Detent, focusWhenDrawn, type PanelTab, panelBack } from "../side-panel";
 import { PanelLoading } from "../ui";
 import { MapsList, measuredFromOf, routeCountOf } from "./maps-list";
 import { PickedCard } from "./picked-card";
@@ -403,7 +403,11 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
             onOpen={(id) => {
               // A wide screen opens its page here; a phone has its card in the sheet's place, the route drawn on the map,
               // and Details on it opens the page.
-              if (isDesktop) return r.setPhoneSaved(id);
+              if (isDesktop) {
+                r.setPhoneSaved(id);
+                // The row pressed has gone: the page's way back has the keyboard.
+                return focusWhenDrawn(panelBack);
+              }
               browse.pick({ kind: "road", id, focus: true, back: detent === "peek" ? undefined : detent });
               setDetent("peek");
             }}

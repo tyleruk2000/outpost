@@ -5,6 +5,7 @@
  * Found in the usability and accessibility study of November 2026.
  */
 import type { Page } from "@playwright/test";
+import { CHANNEL_TRIP } from "../../apps/web/src/features/maps/road-route/test-route.ts";
 import { accessibilityFindings } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "./map-fixture";
@@ -197,6 +198,27 @@ test.describe("maps from the keyboard", () => {
     } finally {
       await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
       await api(page, "DELETE", `/api/maps/tracks/${track.id}`);
+    }
+  });
+
+  test("a saved drive and Find a route opened from Routes with the keyboard take it in the panel", async ({ page }) => {
+    const road = (await api(page, "POST", "/api/roads/routes", { name: "Keyboard drive", route: CHANNEL_TRIP })).id;
+    try {
+      const errors = watchForErrors(page);
+      await open(page);
+      const panel = page.locator(MAPS_PANEL);
+      const routes = await openPanelPage(page, "Routes");
+      // A drive saved from Directions: its page, by its way back.
+      await routes.getByRole("button", { name: /^Keyboard drive/ }).press("Enter");
+      const toRoutes = panel.getByRole("button", { name: "Routes", exact: true });
+      await expect(toRoutes).toBeFocused();
+      await page.keyboard.press("Enter");
+      // Find a route: its field, once the servers it can ask have been read and it is there.
+      await panel.getByRole("button", { name: "Find a route" }).press("Enter");
+      await expect(panel.getByRole("textbox", { name: /^Name of the route/ })).toBeFocused();
+      expect(errors).toEqual([]);
+    } finally {
+      await api(page, "DELETE", `/api/roads/routes/${road}`);
     }
   });
 
