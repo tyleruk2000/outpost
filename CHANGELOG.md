@@ -489,7 +489,8 @@ entry below says so where it applies; in short:
   hands on its datagrams from its own network's address, which Outpost ignores.
 - **Heard on the radio.** An empty list says what an APRS, aircraft or ship receiver
   would put there in plain words: it said "What a APRS receiver hears" and "What a
-  Aircraft (ADS-B) receiver hears".
+  Aircraft (ADS-B) receiver hears". The Aircraft and Ships tabs no longer repeat the
+  page's licence line word for word; the APRS tab keeps its own, which differs.
 - **Satellites, the night sky and celestial navigation.** A satellite's Wikipedia summary
   is fetched on **Look up**; the night sky's chart names the Moon, the planets and the
   bright stars; celestial navigation's plotting sheet draws a line of position. A

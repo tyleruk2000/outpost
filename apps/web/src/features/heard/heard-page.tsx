@@ -18,7 +18,7 @@ import { useSettings, useUpdateSettings } from "@/lib/queries";
 import { cn, formatNumber, plural, timeAgo } from "@/lib/utils";
 import { useClear, useReceivers, useRemoveStation, useStations } from "./data";
 import { AircraftGuide, AprsGuide, BoardsGuide, ShipsGuide } from "./guides";
-import { HeardLicenceLine } from "./licence";
+import { HeardLicenceLine, hasOwnLine } from "./licence";
 import { PowerCut } from "./power-cut";
 import { RangeView } from "./range-view";
 import {
@@ -377,10 +377,8 @@ export default function HeardPage() {
           </TabsList>
           {RECEIVER_KINDS.map((kind) => (
             <TabsContent key={kind} value={kind} className="mt-3">
-              <HeardLicenceLine source={kind} />
-              <div className="mt-3">
-                <StationList source={kind} home={home} />
-              </div>
+              {hasOwnLine(kind) ? <HeardLicenceLine source={kind} className="mb-3" /> : null}
+              <StationList source={kind} home={home} />
             </TabsContent>
           ))}
         </Tabs>

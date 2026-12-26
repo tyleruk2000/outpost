@@ -16,6 +16,12 @@ const USE: Record<HeardSourceId | "all", RadioUse> = {
   mesh: "licence-free",
 };
 
+/**
+ * Whether a source's line says something the page's does not. Aircraft and ships' would repeat
+ * it word for word, so their tabs leave it to the page's (owner's review, 26 Dec 2026); APRS's differs.
+ */
+export const hasOwnLine = (source: HeardSourceId): boolean => USE[source] !== USE.all;
+
 /** The licence line for what is heard: all of it, or one source. */
 export function HeardLicenceLine({ source = "all", className }: { source?: HeardSourceId | "all"; className?: string }) {
   return <LicenceLine use={USE[source]} className={className} />;

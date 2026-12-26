@@ -363,6 +363,19 @@ describe("the screen", () => {
     // The page's own (aircraft and ships among what it hears), then the APRS tab's.
     expect(lines.slice(0, 2)).toEqual(["listen-restricted", "listen"]);
     expect(screen.getAllByText(/the law limits what may be listened to and passed on/).length).toBeGreaterThan(0);
+    // The APRS tab's line says something the page's does not, so it stays; Aircraft and Ships would repeat it word for word.
+    const sources = screen.getByRole("tablist", { name: "Which source" });
+    const panelOf = (tab: RegExp) => {
+      const id = within(sources).getByRole("tab", { name: tab }).getAttribute("aria-controls");
+      return document.getElementById(id ?? "")!;
+    };
+    expect(panelOf(/^APRS/).querySelector("[data-licence-line]")).not.toBeNull();
+    for (const tab of [/^Aircraft/, /^Ships/]) {
+      await userEvent.click(within(sources).getByRole("tab", { name: tab }));
+      expect(within(sources).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+      expect(panelOf(tab).querySelector("[data-licence-line]")).toBeNull();
+      expect(panelOf(tab).textContent).not.toMatch(/the law limits what may be listened to/);
+    }
   });
 
   it("names an empty list in its own words, APRS in capitals", async () => {
