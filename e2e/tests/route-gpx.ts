@@ -94,7 +94,9 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     // The file is named after the route, with what a file name cannot hold (the comma before "via") left out (gpx.ts).
     expect(download.suggestedFilename()).toBe(`${from} to ${to} via ${via}.gpx`);
     const gpx = fs.readFileSync((await download.path())!, "utf8");
-    expect(gpx).toContain('<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">');
+    expect(gpx).toContain('<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">');
+    // Its turns are marked as the directions, so that reading it back gives the track alone as the route's line.
+    expect(gpx).toContain("<extensions><outpost:directions/></extensions>");
     expect(gpx).toContain(`<name>Start: ${from}</name>`);
     expect(gpx).toContain(`<name>Via 1: ${via}</name>`);
     expect(gpx).toContain(`<name>End: ${to}</name>`);
@@ -102,6 +104,12 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     expect(gpx).toMatch(/<metadata>[\s\S]*routed by Valhalla[\s\S]*<\/metadata>/);
     expect((gpx.match(/<trkpt /g) ?? []).length).toBeGreaterThan(10);
     expect(replanned).toBe(false);
+    // Read back by Outpost, it is one line, the walk's own: its turns are not drawn as a second line beside it.
+    const preview = await page.request.post("/api/maps/files/preview", {
+      headers: { "X-Outpost-Request": "1" },
+      multipart: { file: { name: download.suggestedFilename(), mimeType: "application/gpx+xml", buffer: Buffer.from(gpx) } },
+    });
+    expect(await preview.json()).toMatchObject({ format: "gpx", lines: 1, points: 3 });
 
     // Renamed, then deleted, from the saved route itself. On a phone its name at the head of the page is pressed to
     // rename it, and the field it becomes is saved (maps-redesign.md, part 3); a wide screen has the field lower down.

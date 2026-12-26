@@ -17,6 +17,8 @@
  *   gpx > rte > rtept                  its points, with `ele`
  *   gpx > wpt > name, desc, cmt, time, sym, ele
  *   … > extensions > outpost:…        Outpost's own marks, in a file Outpost wrote (`map-marks.ts`)
+ *   rte > extensions > outpost:directions   a planned route's directions (Directions' Save GPX): its
+ *                                      route points say where each line of them is, and are not read as a line
  *
  * An element counts only where the format puts it, and only in the namespace of the
  * `<gpx>` element itself, whatever prefix the file writes it with.
@@ -274,6 +276,9 @@ export function readGpx(source: string): ParsedGpx {
   };
 
   const endRoute = () => {
+    // The directions of a planned route, beside its track: drawn, their straight lines from one junction to the next
+    // would be a second line, its length added to the route's.
+    if (line.ownDirections) return;
     if (segment.read < 2 || segment.coordinates.length < 2) return;
     const properties = describe(line);
     properties._gpxType = "rte";
@@ -391,6 +396,11 @@ export function readGpx(source: string): ParsedGpx {
         if (xml.is("desc")) return capture(routeFields, "desc", GPX_LIMITS.textLength);
         return OTHER;
       case EXT_LINE:
+        // Says only what a route is, not which of Outpost's routes and places the file holds (map-marks.ts).
+        if (xml.is("directions")) {
+          line.ownDirections = "1";
+          return OTHER;
+        }
         own = true;
         if (xml.is("route")) return capture(line, "ownRoute", NUMBER_LENGTH);
         if (xml.is("recorded")) line.ownRecorded = "1";

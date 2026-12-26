@@ -111,7 +111,8 @@ export function buildRouteGpx(route: SavedRouteResult, name: string): BuiltRoute
 
   const parts: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>\n',
-    '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">\n',
+    // Outpost's own namespace (apps/server/src/modules/maps/map-marks.ts): a name, never fetched.
+    '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">\n',
     "  <metadata>\n",
     `    <name>${title}</name>\n`,
     `    <desc>${escapeXml(`Planned in advance, not live. ${creditOf(route)}`)}</desc>\n`,
@@ -121,7 +122,9 @@ export function buildRouteGpx(route: SavedRouteResult, name: string): BuiltRoute
     ...ends.map((point) => pointXml("wpt", point, "  ")),
   ];
   if (turns.length > 0) {
-    parts.push(`  <rte>\n    <name>${title}</name>\n`);
+    // Marked as the directions: Outpost reading the file back takes the track for the route, not these points' straight
+    // lines as a second line of it (gpx-reader.ts). Other apps pass the mark over.
+    parts.push(`  <rte>\n    <name>${title}</name>\n    <extensions><outpost:directions/></extensions>\n`);
     for (const point of turns) parts.push(pointXml("rtept", point, "    "));
     parts.push("  </rte>\n");
   }

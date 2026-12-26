@@ -368,7 +368,9 @@ again on newer roads, with a different line, it is another route.
 this device, for a GPS, a walking app or another map: the line as a track, the start, via
 points and end as waypoints, and each line of the directions as a route point named with
 its instruction ("Turn left onto Church Street (B2450)"). The file carries the map credit
-and any warnings, such as a ferry.
+and any warnings, such as a ferry. Imported again into Outpost (Routes, **Import a map
+file**), it gives back the route's line and its start, via points and end; the directions
+are marked as such in the file and are not drawn as a second line.
 
 **Printable route card (PDF)** makes the card on this device, on A4 or US Letter (chosen
 above the buttons): first an overview map of the whole route across the width of the page

@@ -577,4 +577,47 @@ describe("an export read back (outpost-b77z)", () => {
       expect(back.body.markers).toEqual([]);
     }
   });
+
+  it("reads a planned route's file as its line: the directions in it, marked as such, are not a second line", async () => {
+    // As Directions writes it (apps/web/src/features/maps/road-route/route-gpx.ts): the ends as waypoints, every line
+    // of the directions as a route point, the line as a track.
+    const planned = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1" xmlns:outpost="urn:outpost:map:1">
+  <metadata><name>Leatherhead to Box Hill</name></metadata>
+  <wpt lat="51.296500" lon="-0.330300"><name>Start: Leatherhead</name><type>start</type></wpt>
+  <wpt lat="51.255600" lon="-0.310600"><name>End: Box Hill</name><type>end</type></wpt>
+  <rte>
+    <name>Leatherhead to Box Hill</name>
+    <extensions><outpost:directions/></extensions>
+    <rtept lat="51.296500" lon="-0.330300"><name>Walk south on Station Road</name></rtept>
+    <rtept lat="51.280000" lon="-0.300000"><name>Turn left onto Church Street (B2450)</name></rtept>
+    <rtept lat="51.255600" lon="-0.310600"><name>Arrive at Box Hill</name></rtept>
+  </rte>
+  <trk>
+    <name>Leatherhead to Box Hill</name>
+    <trkseg>
+      <trkpt lat="51.296500" lon="-0.330300"/>
+      <trkpt lat="51.280000" lon="-0.325000"/>
+      <trkpt lat="51.255600" lon="-0.310600"/>
+    </trkseg>
+  </trk>
+</gpx>`;
+    const preview = await send("/api/maps/files/preview", "planned.gpx", planned);
+    expect(preview.body).toMatchObject({ lines: 1, points: 2 });
+    const back = await send("/api/maps/files/import", "planned.gpx", planned);
+    expect(back.status).toBe(200);
+    const track = back.body.track!;
+    expect(track.name).toBe("Leatherhead to Box Hill");
+    // The track alone: the route points' straight lines would add their own length to it.
+    const line: [number, number][] = [
+      [-0.3303, 51.2965],
+      [-0.325, 51.28],
+      [-0.3106, 51.2556],
+    ];
+    expect(track.distanceMeters).toBeCloseTo(trackStats({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } }] })
+        .distanceMeters, 0);
+    expect(track.pointCount).toBe(3);
+    // The ends stay on the route, as any GPX file's waypoints do unless asked to be places.
+    expect(back.body.markers).toEqual([]);
+  });
 });

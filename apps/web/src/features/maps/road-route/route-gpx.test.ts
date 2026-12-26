@@ -49,6 +49,11 @@ describe("a planned route as GPX", () => {
   it("writes a drive by its road lines, and a door-to-door drive with the turns at each door", () => {
     const drive = parse(buildRouteGpx(CHANNEL_TRIP, "Alps").gpx);
     expect(names(drive, "rtept")).toEqual(CHANNEL_TRIP.legs.map((leg) => leg.title));
+    // The route points are marked as the directions, so that Outpost reading the file back takes the track for the
+    // route and not their straight lines as a second line of it; GPX puts extensions before the points.
+    const rte = all(drive, "rte")[0]!;
+    expect(Array.from(rte.children).map((el) => el.localName)).toEqual(["name", "extensions", ...CHANNEL_TRIP.legs.map(() => "rtept")]);
+    expect(rte.getElementsByTagNameNS("urn:outpost:map:1", "directions")).toHaveLength(1);
     expect(all(drive, "wpt")).toHaveLength(CHANNEL_TRIP.snapped.length);
     expect(all(drive, "trkseg")).toHaveLength(CHANNEL_TRIP.geometry.coordinates.filter((line) => line.length >= 2).length);
     expect(all(drive, "metadata")[0]!.textContent).toContain(CHANNEL_TRIP.credit.line);
