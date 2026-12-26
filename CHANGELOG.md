@@ -524,7 +524,9 @@ entry below says so where it applies; in short:
   book is older than the repeaters, the offline maps and terrain, or the saved routes.
   A heading is not left alone at the foot of a page, in the book or any other paper
   Outpost prints: it goes over with what it heads. Where Supplies counts no water (or
-  food), the book says so rather than that it "lasts the household none".
+  food), the book says so rather than that it "lasts the household none". A long name, or
+  one in another script, in the water section's litres a day is cut short inside the
+  drawing rather than losing its first letters off the edge.
 - **Nuclear preparedness.** An educational effects simulator over the offline map, from
   Glasstone and Dolan (1977), each figure cited and rounded to two significant figures.
   People inside each ring come from WorldPop, rounded, and are not a prediction of harm.

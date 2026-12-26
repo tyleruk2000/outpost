@@ -7,6 +7,7 @@
  * mark differs in grey and in shape, not only in colour.
  */
 import { PRINT_COLOURS as C, drawing, round, svgArrowHead, svgText } from "@/lib/print-kit";
+import { wordsWidth as setWidth } from "./repeater-figure";
 
 /** Roughly how wide words are in the book's typeface: a little over half the size a letter. */
 const wordsWidth = (words: string, size: number) => words.length * size * 0.52;
@@ -74,8 +75,24 @@ export interface WaterNeed {
 }
 
 /** Each person's and pet's litres a day: drinking, and all uses, on one scale, with the figures written on. */
+/**
+ * How wide a name is set bold, erring wider than `wordsWidth` does for a label it places: a name may be all capitals,
+ * or W and M, wider than its estimate's capital.
+ */
+const nameWidth = (name: string, size: number) => setWidth(name, size, true) * 1.2;
+
+/** A name cut short, with an ellipsis, until it is no wider than `room` set bold at `size`: never past the drawing's edge. */
+function nameIn(name: string, room: number, size: number): string {
+  if (nameWidth(name, size) <= room) return name;
+  let kept = name;
+  while (kept.length > 1 && nameWidth(`${kept.trimEnd()}…`, size) > room) kept = kept.slice(0, -1);
+  return `${kept.trimEnd()}…`;
+}
+
 export function waterNeedsDrawing(width: number, needs: WaterNeed[]) {
-  const left = 64;
+  const names = needs.map((need) => (need.name.length > 14 ? `${need.name.slice(0, 13)}…` : need.name || "Unnamed"));
+  // Room for the widest name, from 64 pt to 100: a long name, or one in another script, would run off the left.
+  const left = Math.round(Math.min(100, Math.max(64, 6 + Math.max(0, ...names.map((name) => nameWidth(name, 7.5))))));
   const right = 34;
   const row = 22;
   const top = 8;
@@ -84,7 +101,7 @@ export function waterNeedsDrawing(width: number, needs: WaterNeed[]) {
   let body = "";
   needs.forEach((need, index) => {
     const y = top + index * row;
-    body += svgText(left - 6, y + 11, need.name.length > 14 ? `${need.name.slice(0, 13)}…` : need.name || "Unnamed", {
+    body += svgText(left - 6, y + 11, nameIn(names[index]!, left - 6, 7.5), {
       anchor: "end",
       bold: true,
       size: 7.5,

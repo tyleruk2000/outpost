@@ -32,8 +32,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contentText, renderPdf } from "@/lib/print-kit";
+import { contentText, figure, printDocument, renderPdf } from "@/lib/print-kit";
 import { type BookInputs, emergencyNumberFor, type MadeBook, makeBook } from "./book";
+import { waterNeedsDrawing } from "./book-figures";
 import { BookHomeLine, BookPlansLine } from "./book-line";
 import BookPage from "./book-page";
 import { FIRST_AID_PAGES, NHS_CREDIT, RECOVERY_POSITION } from "./first-aid";
@@ -417,6 +418,34 @@ const street = planOf("p2", {
 });
 
 describe("what Supplies holds, in the book", () => {
+  it("draws each name in the litres a day whole inside the drawing, a long one or one in another script cut short", async () => {
+    const names = ["Ana", "Βασιλική Παπαδοπούλου-Χατζηγεωργίου", "WOLFGANG MOZART-WIMBLEDON"];
+    const drawn = waterNeedsDrawing(
+      250,
+      names.map((name) => ({ name, drinking: 3, allUses: 7.5 })),
+    );
+    const doc = printDocument({
+      paper: "a4",
+      title: "Litres",
+      made: new Date(Date.UTC(2026, 11, 26)),
+      footerName: "Litres",
+      footerRight: "",
+      parts: [{ kind: "plain", content: [figure(drawn.svg, { title: "Litres a day", width: 250 })] }],
+    });
+    const pdf = await getDocument({ data: (await renderPdf(doc)).bytes.slice() }).promise;
+    const items = (await (await pdf.getPage(1)).getTextContent()).items.flatMap((item) =>
+      "str" in item && item.str.trim() !== "" ? [{ str: item.str, x: item.transform[4] as number }] : [],
+    );
+    // The drawing's left edge on the page: the key's "to drink" is 18 pt past where the bars start, at the first rect's x.
+    const bars = Number(/<rect x="([\d.]+)"/.exec(drawn.svg)![1]);
+    const left = items.find((item) => item.str === "to drink")!.x - bars - 18;
+    for (const start of ["Ana", "Βασιλ", "WOLF"]) {
+      const label = items.find((item) => item.str.startsWith(start));
+      expect(label, start).toBeDefined();
+      expect(label!.x, start).toBeGreaterThanOrEqual(left - 0.5);
+    }
+  });
+
   it('says no water is counted when none is, rather than that it lasts "none"', () => {
     const soup = {
       id: "i2",
