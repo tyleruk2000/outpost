@@ -182,7 +182,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
     const downloading = page.waitForEvent("download");
     await save.click();
     const download = await downloading;
-    expect(download.suggestedFilename()).toMatch(/^hf-coverage-for-\d+-[a-z]{3}-\d{4}-london-40-m-reliability-at-12-00-utc\.pdf$/);
+    expect(download.suggestedFilename()).toMatch(/^hf-coverage-for-\d+-[a-z]{3}-\d{4}-at-12-00-utc-london-40-m-reliability\.pdf$/);
     const bytes = fs.readFileSync(await download.path());
     await keep(testInfo, "coverage.pdf", bytes, "application/pdf");
     const file = bytes.toString("latin1");
@@ -193,7 +193,7 @@ test.describe("PDFs made in Outpost, in the library", () => {
     await block.getByRole("button", { name: "Add to library" }).click();
     const link = block
       .getByTestId("pdf-status")
-      .getByRole("link", { name: /^HF coverage for \d+ [A-Z][a-z]{2} \d{4}, London, 40 m, reliability at 12:00 UTC/ });
+      .getByRole("link", { name: /^HF coverage for \d+ [A-Z][a-z]{2} \d{4} at 12:00 UTC, London, 40 m, reliability/ });
     await expect(link).toBeVisible({ timeout: 20_000 });
     const documentId = (await link.getAttribute("href"))!.split("/").pop()!;
     added.push(documentId);

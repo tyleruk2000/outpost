@@ -81,15 +81,21 @@ describe("a coverage map written out", () => {
     expect(wordsOf(coverageDocument(mapOf(), "reliability", 12, null))).not.toContain("Approximate");
   });
 
-  it("is named for the transmitter, the band, what it shades by, the hour and the day", () => {
-    expect(coverageTitle(mapOf(), "reliability", 12)).toBe("HF coverage for 16 Nov 2026, London, 40 m, reliability at 12:00 UTC");
-    expect(coverageTitle(mapOf(), "signal", 3)).toBe("HF coverage for 16 Nov 2026, London, 40 m, signal strength at 03:00 UTC");
+  it("is named for the day and hour, the transmitter, the band and what it shades by", () => {
+    expect(coverageTitle(mapOf(), "reliability", 12)).toBe("HF coverage for 16 Nov 2026 at 12:00 UTC, London, 40 m, reliability");
+    expect(coverageTitle(mapOf(), "signal", 3)).toBe("HF coverage for 16 Nov 2026 at 03:00 UTC, London, 40 m, signal strength");
   });
 
-  it("names the file with its day first, so that a long transmitter name never cuts the day off", () => {
+  it("names the file with its day and hour first, so that a long transmitter name never cuts either off", () => {
     const map = mapOf();
-    map.request.tx.name = "The farmhouse at the top of the valley road past the church";
-    expect(pdfFileName(coverageTitle(map, "reliability", 12))).toMatch(/^hf-coverage-for-16-nov-2026-the-farmhouse-/);
+    map.request.tx.name = "The farmhouse at the top of the valley road past the church, beyond the old mill";
+    const noon = pdfFileName(coverageTitle(map, "reliability", 12));
+    const evening = pdfFileName(coverageTitle(map, "reliability", 18));
+    expect(noon).toMatch(/^hf-coverage-for-16-nov-2026-at-12-00-utc-the-farmhouse-/);
+    expect(evening).toMatch(/^hf-coverage-for-16-nov-2026-at-18-00-utc-the-farmhouse-/);
+    // The name is long enough that the band and what it shades by are cut off: only the hour tells the two apart.
+    expect(noon).not.toContain("40-m");
+    expect(noon).not.toBe(evening);
   });
 
   it("puts each cell in the screen's class, and gives no figure to a cell that has none", () => {

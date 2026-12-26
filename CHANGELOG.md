@@ -135,6 +135,9 @@ entry below says so where it applies; in short:
   pass and a sheet of sun times are titled, and their files named, with the day before the
   names ("hf-prediction-for-16-nov-2026-london-to-edinburgh-20-m.pdf"), as a communication
   plan's are: a file's name is cut at 80 characters, and a long name cut the day off.
+  A coverage map's hour comes with its day, before the transmitter's name ("HF coverage
+  for 16 Nov 2026 at 12:00 UTC, London, 40 m, reliability"), so that two maps at different
+  hours never share a file name.
 - **Reference collections.** Kiwix (ZIM) archives such as Wikipedia are read through
   kiwix-serve behind a sandboxing proxy, with search and title suggestions. PDFs inside a
   collection open in the viewer and can be copied into the library, where they stay when

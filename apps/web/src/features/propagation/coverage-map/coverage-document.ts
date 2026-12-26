@@ -83,10 +83,15 @@ export function cellMarks(result: CoverageResult, quantity: CoverageQuantity, ut
   });
 }
 
-/** "HF coverage for 16 Nov 2026, London, 40 m, reliability at 12:00 UTC": the day first, as `predictionTitle` has it. */
+/**
+ * "HF coverage for 16 Nov 2026 at 12:00 UTC, London, 40 m, reliability". The file is named from it,
+ * and a file's name is cut at 80 characters (`pdfFileName`), so the day and the hour come before the
+ * transmitter's name, as the day does in `predictionTitle`: a long name is cut, never the day or the
+ * hour, and two maps of one day at different hours never share a file name.
+ */
 export function coverageTitle(result: CoverageResult, quantity: CoverageQuantity, utcHour: number): string {
   const { tx, frequencyMhz, date } = result.request;
-  return `HF coverage for ${formatShortDate(dateOf(date), { utc: true })}, ${tx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${QUANTITY_LABEL[quantity].toLowerCase()} at ${utcLabel(utcHour)} UTC`;
+  return `HF coverage for ${formatShortDate(dateOf(date), { utc: true })} at ${utcLabel(utcHour)} UTC, ${tx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${QUANTITY_LABEL[quantity].toLowerCase()}`;
 }
 
 /** The area the grid covers, as [west, south, east, north]. */
