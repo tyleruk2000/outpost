@@ -114,11 +114,7 @@ function Sky({
           {moon.name}, {Math.round(moon.illuminated * 100)}% lit
           {moon.name.includes("crescent") || moon.name.includes("gibbous") ? (moon.waxing ? ", growing" : ", shrinking") : ""}.{" "}
           {riseSet.rise !== null || riseSet.set !== null ? (
-            <>
-              {riseSet.rise !== null ? `Rises at ${clock(riseSet.rise)}` : "Does not rise"}
-              {riseSet.set !== null ? `${riseSet.rise !== null ? ", sets at" : " and sets at"} ${clock(riseSet.set)}` : ", does not set"}{" "}
-              between midday and midday.
-            </>
+            `${riseSetWords(riseSet, clock)} between midday and midday.`
           ) : (
             "It neither rises nor sets between midday and midday: it is up, or down, the whole time."
           )}
@@ -226,4 +222,13 @@ function Sky({
       </Section>
     </div>
   );
+}
+
+/** "Rises at 19:37, sets at 09:01 on 25 Jan", in the order they happen: the Moon often sets first, then rises again. */
+function riseSetWords({ rise, set }: { rise: number | null; set: number | null }, clock: (ms: number) => string): string {
+  if (rise !== null && set !== null) {
+    return set < rise ? `Sets at ${clock(set)}, rises at ${clock(rise)}` : `Rises at ${clock(rise)}, sets at ${clock(set)}`;
+  }
+  if (rise !== null) return `Rises at ${clock(rise)}, does not set`;
+  return set !== null ? `Does not rise and sets at ${clock(set)}` : "";
 }

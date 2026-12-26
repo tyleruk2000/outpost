@@ -478,7 +478,9 @@ entry below says so where it applies; in short:
   is fetched on **Look up**; the night sky's chart names the Moon, the planets and the
   bright stars; celestial navigation's plotting sheet draws a line of position. A
   geostationary satellite in the list of passes is **Up all the time**; it read as a pass
-  from now to now ("10:05 UTC to 10:05 UTC").
+  from now to now ("10:05 UTC to 10:05 UTC"). The Moon's rising and setting are given in
+  the order they happen: on the days it set before it rose again, the rising was put
+  first, as if it set after it.
 
 **Prepare**
 

@@ -118,4 +118,26 @@ describe("the screen", () => {
     expect(screen.getByRole("img", { name: /Facing north from Cottage/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What is up" })).toBeInTheDocument();
   });
+
+  it("says the Moon's setting first when it sets before it rises, between midday and midday", async () => {
+    // At Greenwich on 11 January 2027 the Moon sets at 20:17 and rises again at 09:51 the next morning.
+    fakeApi({ "GET /api/maps/markers": { markers: [marker()] } });
+    renderScreen(<NightSkyPage />, "/tools/night-sky");
+    await userEvent.click(await screen.findByRole("radio", { name: "Another time" }));
+    const date = screen.getByLabelText("Date");
+    await userEvent.clear(date);
+    await userEvent.type(date, "2027-01-11");
+    expect(await screen.findByText(/Sets at 20:17, rises at 09:51 on 12 Jan between midday and midday\./)).toBeInTheDocument();
+  });
+
+  it("says the rising first when the Moon rises before it sets", async () => {
+    // On 24 January 2027 it rises at 19:37 and sets at 09:02 the next morning.
+    fakeApi({ "GET /api/maps/markers": { markers: [marker()] } });
+    renderScreen(<NightSkyPage />, "/tools/night-sky");
+    await userEvent.click(await screen.findByRole("radio", { name: "Another time" }));
+    const date = screen.getByLabelText("Date");
+    await userEvent.clear(date);
+    await userEvent.type(date, "2027-01-24");
+    expect(await screen.findByText(/Rises at 19:37, sets at 09:02 on 25 Jan between midday and midday\./)).toBeInTheDocument();
+  });
 });
