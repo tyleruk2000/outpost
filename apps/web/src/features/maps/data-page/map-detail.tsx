@@ -279,8 +279,9 @@ export function MapDetail({ place, regions }: { place: MapDataPlace; regions: In
   const changeable = place.type !== "world" && map.item.state === "ready";
   return (
     <div className="grid gap-2" data-part="map-detail">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-        <p className="min-w-0 text-small text-ink">
+      {/* The button goes under its line where the two do not fit side by side (a small phone, large text). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="min-w-0 flex-[1_1_12rem] text-small text-ink">
           <span className="font-medium">Detail held{of}: </span>
           {detailLine(map.region.maxZoom)}
         </p>
@@ -295,8 +296,8 @@ export function MapDetail({ place, regions }: { place: MapDataPlace; regions: In
           </Button>
         ) : null}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
-        <p className="min-w-0 text-small text-ink">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="min-w-0 flex-[1_1_12rem] text-small text-ink">
           <span className="font-medium">Hills and heights{of}: </span>
           {hills
             ? `Held${hills.sizeBytes ? `, ${formatBytes(hills.sizeBytes)}` : ""}${hills.locationName ? `, on ${hills.locationName}` : ""}.`

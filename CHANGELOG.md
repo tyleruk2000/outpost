@@ -257,7 +257,8 @@ entry below says so where it applies; in short:
   of a country's parts that fails says so as an alert, so a screen reader reads it out.
   Removing a place never deletes a file you imported (a map, hills and heights, nearby
   places): it says they stay where they are, and counts only what it frees; it deleted
-  them.
+  them. On a small phone with large text a place's map lines put their buttons under
+  them, where **Change detail…** was drawn over the words.
 - **Finding places** offline from GeoNames; for Great Britain from OS Open Names, with
   postcodes however typed; and by street name from OpenStreetMap, read from a country's
   source file. Street names only: no list holds house numbers, and a whole address finds
