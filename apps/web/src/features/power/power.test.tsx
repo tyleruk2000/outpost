@@ -260,6 +260,24 @@ describe("a power plan", () => {
     expect(await screen.findByRole("img", { name: /^Battery bank, 2 in parallel: 12.8 V, 200 Ah, 2.56 kWh\./ })).toBeInTheDocument();
   });
 
+  it("says on a field left empty that it was not taken and the last figure is kept", async () => {
+    const server = show("/tools/power/plans/p1");
+    const volts = await screen.findByLabelText("Voltage of one battery");
+    fireEvent.change(volts, { target: { value: "" } });
+    expect(await screen.findByText("Not taken while empty: the plan keeps 12.8 V.")).toBeInTheDocument();
+    expect(volts).toHaveAccessibleDescription(/Not taken while empty: the plan keeps 12.8 V\./);
+    // Said as a note, not an error: emptying a field to type another figure is ordinary.
+    expect(volts).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    const share = screen.getByLabelText("Usable share");
+    fireEvent.change(share, { target: { value: "" } });
+    expect(await screen.findByText(/^Not taken while empty: the plan keeps \d+%\.$/)).toBeInTheDocument();
+    // A figure typed again is taken, and the note goes.
+    fireEvent.change(volts, { target: { value: "24" } });
+    expect(screen.queryByText("Not taken while empty: the plan keeps 12.8 V.")).not.toBeInTheDocument();
+    await waitFor(() => expect(server.put.at(-1)?.battery).toMatchObject({ volts: 24 }), { timeout: 3000 });
+  });
+
   it("starts the battery bank from a power station in the library", async () => {
     const server = show("/tools/power/plans/p1");
     fireEvent.click(await screen.findByRole("combobox", { name: "Start from" }));

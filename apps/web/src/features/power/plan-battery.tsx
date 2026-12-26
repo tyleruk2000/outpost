@@ -56,6 +56,7 @@ export function BatterySection({
           label="Voltage of one battery"
           unit="V"
           value={draft.battery.volts}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (volts) => volts > 0 && battery({ volts }))}
           min={0}
         />
@@ -63,12 +64,14 @@ export function BatterySection({
           label="Capacity of one battery"
           unit="Ah"
           value={draft.battery.ampHours}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (ampHours) => ampHours > 0 && battery({ ampHours }))}
           min={0}
         />
         <NumberField
           label="In series"
           value={draft.battery.series}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (series) => battery({ series: Math.max(1, Math.round(series)) }))}
           min={1}
           max={100}
@@ -76,6 +79,7 @@ export function BatterySection({
         <NumberField
           label="Strings in parallel"
           value={draft.battery.parallel}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (parallel) => battery({ parallel: Math.max(1, Math.round(parallel)) }))}
           min={1}
           max={100}
@@ -83,12 +87,14 @@ export function BatterySection({
         <PercentField
           label="Usable share"
           value={draft.battery.usableDod}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (usableDod) => usableDod > 0 && battery({ usableDod }))}
           hint={chemistryById(draft.battery.chemistry).basis}
         />
         <PercentField
           label="Round-trip efficiency"
           value={draft.battery.roundTrip}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (roundTrip) => roundTrip > 0 && battery({ roundTrip }))}
         />
         <NumberField

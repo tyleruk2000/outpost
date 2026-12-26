@@ -35,6 +35,7 @@ export function ChargingSection({
           label="Panels"
           unit="W"
           value={draft.solar.arrayWatts}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (arrayWatts) => solar({ arrayWatts }))}
           min={0}
           hint="The sum of the panels' rated watts. Nought for none."
@@ -52,6 +53,7 @@ export function ChargingSection({
           <PercentField
             label="Controller efficiency"
             value={draft.solar.mpptEfficiency}
+            keepsWhenEmpty
             onChange={(value) => keep(value, (mpptEfficiency) => mpptEfficiency > 0 && solar({ mpptEfficiency }))}
             hint="From its data sheet. 95% is a starting figure."
           />
@@ -61,6 +63,7 @@ export function ChargingSection({
               label="Battery voltage while charging"
               unit="V"
               value={draft.solar.pwmBatteryVolts}
+              keepsWhenEmpty
               onChange={(value) => keep(value, (pwmBatteryVolts) => pwmBatteryVolts > 0 && solar({ pwmBatteryVolts }))}
               min={0}
             />
@@ -68,6 +71,7 @@ export function ChargingSection({
               label="Panel voltage at maximum power (Vmp)"
               unit="V"
               value={draft.solar.pwmPanelVmp}
+              keepsWhenEmpty
               onChange={(value) => keep(value, (pwmPanelVmp) => pwmPanelVmp > 0 && solar({ pwmPanelVmp }))}
               min={0}
               hint="On the panel's label."
@@ -133,6 +137,7 @@ export function ChargingSection({
             label="Into the battery"
             unit="W"
             value={draft.charger.watts}
+            keepsWhenEmpty
             onChange={(value) => keep(value, (watts) => charger({ watts }))}
             min={0}
             hint="The charger's output current × the charging voltage: 20 A at 14 V is 280 W."
@@ -141,6 +146,7 @@ export function ChargingSection({
             label="Hours a day"
             unit="h"
             value={draft.charger.hoursPerDay}
+            keepsWhenEmpty
             onChange={(value) => keep(value, (hoursPerDay) => charger({ hoursPerDay }))}
             min={0}
             max={24}

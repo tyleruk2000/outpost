@@ -568,7 +568,9 @@ entry below says so where it applies; in short:
   common devices from makers' published figures. The Xiegu G90 has an entry; the
   Quansheng UV-K5 is left out, and the help page says what its maker publishes. The
   address of a deleted plan (a link in Notes, a tab left open) says the plan is no longer
-  here, with the way to the others; it offered Try again, which could never find it.
+  here, with the way to the others; it offered Try again, which could never find it. A
+  plan's figure left empty says on its field that it was not taken and which figure the
+  plan keeps; the page said only "Saved.".
 - **Solar clock**: the sun's position, sundial time and solar noon, clock time recovered
   from a shadow with an error range, and templates for a sundial and a nocturnal. Stars
   are for the northern hemisphere only.

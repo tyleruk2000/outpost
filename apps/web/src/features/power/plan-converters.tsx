@@ -12,6 +12,7 @@ export function UsbConverterSection({ draft, set }: { draft: PowerPlanInput; set
         <PercentField
           label="Efficiency"
           value={usbEfficiency(draft)}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (efficiency) => efficiency > 0 && set({ usb: { efficiency } }))}
           hint="From its data sheet, or the car charger's."
         />
@@ -36,6 +37,7 @@ export function InverterSection({
         <PercentField
           label="Efficiency under load"
           value={draft.inverter.efficiency}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (efficiency) => efficiency > 0 && inverter({ efficiency }))}
           hint="From its data sheet."
         />
@@ -43,6 +45,7 @@ export function InverterSection({
           label="Its own draw when on"
           unit="W"
           value={draft.inverter.idleW}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (idleW) => inverter({ idleW }))}
           min={0}
           hint="The data sheet's “no load” or “zero load” power."
@@ -51,6 +54,7 @@ export function InverterSection({
           label="Hours a day switched on"
           unit="h"
           value={draft.inverter.hoursOn}
+          keepsWhenEmpty
           onChange={(value) => keep(value, (hoursOn) => inverter({ hoursOn }))}
           min={0}
           max={24}

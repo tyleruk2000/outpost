@@ -49,6 +49,7 @@ export function NumberField({
   max,
   className,
   placeholder,
+  keepsWhenEmpty,
 }: {
   label: ReactNode;
   unit?: string;
@@ -59,6 +60,8 @@ export function NumberField({
   max?: number;
   className?: string;
   placeholder?: string;
+  /** The parent keeps the last figure while the field is empty (see `keep`): the field then says so. */
+  keepsWhenEmpty?: boolean;
 }) {
   const [text, setText] = useState(value === null ? "" : String(value));
   const sent = useRef(value);
@@ -78,8 +81,27 @@ export function NumberField({
         : number !== null && max !== undefined && number > max
           ? `At most ${max}.`
           : undefined;
+  // Not an error: emptying a field to type another figure is ordinary. Said beside the field's own hint.
+  const kept =
+    keepsWhenEmpty && text.trim() === "" && value !== null
+      ? `Not taken while empty: the plan keeps ${figure(value, 4)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}.`
+      : null;
   return (
-    <Field label={label} hint={hint} error={error} className={className}>
+    <Field
+      label={label}
+      hint={
+        kept ? (
+          <>
+            <span className="text-ink">{kept}</span>
+            {hint ? <> {hint}</> : null}
+          </>
+        ) : (
+          hint
+        )
+      }
+      error={error}
+      className={className}
+    >
       {(ids) => (
         <div className="relative">
           <Input
