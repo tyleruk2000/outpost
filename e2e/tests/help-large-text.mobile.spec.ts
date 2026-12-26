@@ -65,3 +65,33 @@ test("Help's pages for developers fit a phone with the root text at 32 px", asyn
   }
   expect(errors).toEqual([]);
 });
+
+test.describe("a screen's quick start line on a 320 px phone with the largest text", () => {
+  test.use({ viewport: { width: 320, height: 568 } });
+
+  test("reads as a paragraph, not a word or two to a line beside its icon and its close button", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.addInitScript(() => localStorage.setItem("outpost.textSize", "largest"));
+    await page.goto("/radio");
+    const line = page.getByRole("complementary", { name: "Quick start" });
+    await expect(line).toBeVisible();
+    // How wide the words run, against the line's own width: 102 px of 260 (a word or two a line) beside the icon and the button.
+    const share = await line.evaluate((aside) => {
+      const range = document.createRange();
+      range.selectNodeContents(aside.querySelector("p")!);
+      const lines = new Map<number, { left: number; right: number }>();
+      for (const rect of range.getClientRects()) {
+        if (rect.width < 1) continue;
+        const top = Math.round(rect.top);
+        const seen = lines.get(top);
+        lines.set(top, { left: Math.min(seen?.left ?? rect.left, rect.left), right: Math.max(seen?.right ?? rect.right, rect.right) });
+      }
+      const widest = Math.max(...[...lines.values()].map((each) => each.right - each.left));
+      return widest / aside.getBoundingClientRect().width;
+    });
+    expect(share).toBeGreaterThanOrEqual(0.7);
+    await expect(line.getByRole("button", { name: "Put the quick start away" })).toBeVisible();
+    expect(await tooWide(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+});
