@@ -617,7 +617,8 @@ entry below says so where it applies; in short:
   blank bands between. The Games page no longer says a game of Snake being played stays on
   the device: a reload ends it, and only its speed, edges and best scores are kept. A
   Skerry level solved before offers **Next level** after a reload or when chosen again
-  from the list; only the list was there.
+  from the list; only the list was there. Sudoku's undo answers ⌘Z on a Mac as well as Ctrl+Z,
+  as Solitaire's does.
 - **Fishing**, a game that teaches: fresh water and the sea in any region, eight kinds of
   fishing, visits paced from quick to hours on the wall clock, and a page of sourced
   facts for each fish. The 481 fish were read against Wikipedia and GBIF and 178

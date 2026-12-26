@@ -136,11 +136,12 @@ export default function SudokuPage() {
   // Digits, Backspace and the like from a keyboard, wherever focus is on the page but in a field or a dialog.
   const keys = useRef<(event: globalThis.KeyboardEvent) => void>(() => {});
   keys.current = (event) => {
-    if (event.altKey || event.metaKey || game.finished) return;
+    if (event.altKey || game.finished) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable], [role=dialog]") || asking) return;
-    if (event.ctrlKey) {
-      if (event.key === "z") {
+    // Undo is Ctrl+Z, or Cmd+Z on a Mac, as in Solitaire; any other key held with either is the browser's.
+    if (event.ctrlKey || event.metaKey) {
+      if (event.key.toLowerCase() === "z" && !event.shiftKey) {
         event.preventDefault();
         takeBack();
       }
@@ -261,7 +262,7 @@ export default function SudokuPage() {
         </ul>
         <p>
           Check marks the digits you have written that are wrong, without saying what they should be. Undo takes back every entry, note and
-          erasure in turn. Keys: 1 to 9 write, Backspace erases, the arrow keys move, N turns notes on and off, Ctrl+Z undoes.
+          erasure in turn. Keys: 1 to 9 write, Backspace erases, the arrow keys move, N turns notes on and off, Ctrl+Z (⌘Z on a Mac) undoes.
         </p>
         <p>
           The puzzle in progress is kept in this browser only, so a reload carries on where you were. When it is finished, or given up by

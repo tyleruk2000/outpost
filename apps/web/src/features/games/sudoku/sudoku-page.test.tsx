@@ -127,6 +127,19 @@ describe("the Sudoku screen", () => {
     expect(cell(target)).toHaveAccessibleName(`${at(target)}, empty`);
   });
 
+  it("undoes with Ctrl+Z, Cmd+Z on a Mac, and U", async () => {
+    const user = userEvent.setup();
+    show();
+    const target = empties[0]!;
+    await user.click(cell(target));
+    for (const undo of ["{Control>}z{/Control}", "{Meta>}z{/Meta}", "{Control>}Z{/Control}", "u"]) {
+      await user.keyboard("3");
+      expect(cell(target)).toHaveAccessibleName(`${at(target)}, 3`);
+      await user.keyboard(undo);
+      expect(cell(target), undo).toHaveAccessibleName(`${at(target)}, empty`);
+    }
+  });
+
   it("says a finished puzzle is finished, in one line with the time", async () => {
     const user = userEvent.setup();
     show();
