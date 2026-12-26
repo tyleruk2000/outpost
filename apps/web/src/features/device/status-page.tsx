@@ -7,8 +7,9 @@ import { Disclosure, ErrorState, JumpLinks, Page, PageHeader, Rows, Section } fr
 import { Button } from "@/components/ui/button";
 import { Badge, Skeleton } from "@/components/ui/misc";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
-import { api } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { formatTimeOfDay } from "@/lib/clock";
+import { notify } from "@/lib/notify";
 import { cn, formatDateTime, plural } from "@/lib/utils";
 import { DEVICE } from "../kept/device";
 import { type ClockReading, clockIsWrong, offsetSentence, useServerClock } from "./clock";
@@ -163,6 +164,8 @@ export default function StatusPage() {
   const checkDatabase = useMutation({
     mutationFn: () => api.post("/api/database/check", { kind: "quick" }),
     onSuccess: () => setCheckingSince(Date.now()),
+    // Refused when a check or a tidy is already running: said, not left as a press that did nothing.
+    onError: (error) => notify.error(errorMessage(error)),
   });
   const databaseChecking =
     checkDatabase.isPending ||

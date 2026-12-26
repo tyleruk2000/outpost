@@ -39,7 +39,11 @@ let requests: Sent[] = [];
  * A stand-in for the server. `status` is asked each time the section asks, so a test can change what it says;
  * it may throw to fail the request, or return a promise that never ends.
  */
-function serve(options: { status: () => BackupStatus | Promise<BackupStatus>; restore?: { status: number; body: unknown } }) {
+function serve(options: {
+  status: () => BackupStatus | Promise<BackupStatus>;
+  restore?: { status: number; body: unknown };
+  cancel?: { status: number; body: unknown };
+}) {
   requests = [];
   vi.stubGlobal(
     "fetch",
@@ -64,7 +68,8 @@ function serve(options: { status: () => BackupStatus | Promise<BackupStatus>; re
         };
         return json(answer.body, answer.status);
       }
-      if (url.pathname === "/api/backup/restore" && method === "DELETE") return json({ ok: true });
+      if (url.pathname === "/api/backup/restore" && method === "DELETE")
+        return json(options.cancel?.body ?? { ok: true }, options.cancel?.status ?? 200);
       if (url.pathname === "/api/access") return json({ access: { mode: "open", canChange: true } });
       return json({}, 404);
     }),
@@ -222,6 +227,17 @@ describe("restoring from a backup file", () => {
     await userEvent.click(within(section).getByRole("button", { name: "Cancel restore" }));
     await waitFor(() => expect(within(section).queryByText("A restore is waiting for a restart")).not.toBeInTheDocument());
     expect(requests.map((request) => request.call)).toEqual(["POST /api/backup/restore", "DELETE /api/backup/restore"]);
+  });
+
+  it("says why a waiting restore could not be cancelled, and still says it is waiting", async () => {
+    serve({
+      status: () => ({ ...nothingYet, restorePending: true }),
+      cancel: { status: 500, body: { error: { code: "internal", message: "The staged backup could not be removed." } } },
+    });
+    const section = await show();
+    await userEvent.click(await within(section).findByRole("button", { name: "Cancel restore" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The staged backup could not be removed."));
+    expect(within(section).getByText("A restore is waiting for a restart")).toBeVisible();
   });
 
   it("offers the restart only where Outpost can start itself again", async () => {

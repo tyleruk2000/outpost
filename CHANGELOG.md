@@ -600,7 +600,7 @@ entry below says so where it applies; in short:
   **Reclaim unused space**.
 - **Backups.** One file holding the database, attachments and extracted text. A restore
   is staged and checked before it is applied and keeps what it replaces; a power cut
-  part-way is finished at the next start.
+  part-way is finished at the next start. **Cancel restore** says why when it fails, where it did nothing.
 - **Scheduled backups**, daily or weekly, off until a location is chosen. Each is read
   back and checked from the drive or share itself, and written to a network share in whole
   blocks (a CIFS share on a Raspberry Pi with 16 KiB pages kept zeros after a write that
@@ -733,7 +733,9 @@ entry below says so where it applies; in short:
   architectures and the Pi scripts is written and has not yet run.
 - **Server status** in words under Settings: storage, database, last backup, card wear,
   memory, temperature, power, clock and tasks. The server's clock is checked against the
-  browser's and can be set from it. `/metrics` for Prometheus is optional.
+  browser's and can be set from it. `/metrics` for Prometheus is optional. **Check now** on the
+  database's line says why when the check is refused (one already running), where it
+  did nothing.
 - **HTTPS on the home network**, optional, on port 8443, with an authority Outpost makes
   for itself or a certificate of your own, and steps to trust it on each system. A
   PKCS#12 file is bounded in the work it may ask for as a whole and opened off the

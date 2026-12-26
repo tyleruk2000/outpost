@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { notify } from "@/lib/notify";
 import { clockIsWrong, offsetOf, offsetSentence } from "./clock";
 import { ClockNotice } from "./clock-notice";
 import StatusPage, { overallSentence } from "./status-page";
@@ -183,6 +184,40 @@ describe("the status screen", () => {
       expect(sent.some((request) => request.url.includes("/api/database/check") && request.method === "POST")).toBe(true);
     } finally {
       STATUS.checks.pop();
+    }
+  });
+  it("says why the database could not be checked, rather than nothing", async () => {
+    const user = userEvent.setup();
+    serve(clockAnswer(0, true));
+    const answer = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const served = answer.getMockImplementation()!;
+    answer.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.includes("/api/database/check")
+        ? new Response(
+            JSON.stringify({ error: { code: "conflict", message: "The database is already being checked or tidied. Wait for that to finish." } }),
+            { status: 409, headers: { "content-type": "application/json" } },
+          )
+        : served(url, init),
+    );
+    const said = vi.spyOn(notify, "error");
+    STATUS.checks.push({
+      id: "database",
+      group: "data",
+      title: "Database",
+      state: "unchecked",
+      summary: "5.64 MB. Not checked for damage yet.",
+      advice: null,
+      link: null,
+    });
+    try {
+      show(<StatusPage />);
+      await user.click(await screen.findByRole("button", { name: "Check now" }));
+      await vi.waitFor(() =>
+        expect(said).toHaveBeenCalledWith("The database is already being checked or tidied. Wait for that to finish."),
+      );
+    } finally {
+      STATUS.checks.pop();
+      said.mockRestore();
     }
   });
 });

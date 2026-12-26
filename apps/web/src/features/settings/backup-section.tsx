@@ -114,7 +114,11 @@ export function BackupSection() {
       notify.error(errorMessage(error));
     },
   });
-  const cancel = useMutation({ mutationFn: () => api.delete("/api/backup/restore"), onSuccess: refresh });
+  const cancel = useMutation({
+    mutationFn: () => api.delete("/api/backup/restore"),
+    onSuccess: refresh,
+    onError: (error) => notify.error(errorMessage(error)),
+  });
   const restart = useMutation({
     mutationFn: () => api.post("/api/system/restart"),
     onSuccess: () => {
