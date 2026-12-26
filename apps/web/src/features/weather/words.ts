@@ -32,7 +32,10 @@ export function daySentence(day: ForecastDay, wind: WindUnit, temp: TempUnit): s
   return parts.join(" ");
 }
 
-/** The hours from `now` to the end of the forecast. A forecast's past hours are not what is expected. */
+/**
+ * The hours from the one `now` falls in to the end of the forecast: the hour in progress is kept (its start may be up to
+ * 59 minutes ago) so that the chart and the table have a figure for now. Hours already over are not what is expected.
+ */
 export const hoursAhead = (hours: ForecastHour[], now: number): ForecastHour[] => hours.filter((hour) => hour.t + 3_600_000 > now);
 
 /** Days from today at the place onward: `offsetSeconds` from UTC, as the forecast gives it (a forecast kept before it did has UTC days). */
