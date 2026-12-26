@@ -709,7 +709,7 @@ export function shoppingSuggestions(items: SupplyItem[], household: Household, t
     outlook.food.days,
     kcalOfUnit,
     "energy",
-    (kcal) => `About ${Math.ceil(kcal / 100) * 100} kcal more`,
+    (kcal) => `About ${(Math.ceil(kcal / 100) * 100).toLocaleString("en-GB")} kcal more`,
   );
   shortfall(
     "water",
@@ -717,7 +717,7 @@ export function shoppingSuggestions(items: SupplyItem[], household: Household, t
     outlook.water.days,
     (item) => item.litresPerUnit,
     "water",
-    (litres) => `About ${Math.ceil(litres)} litres more`,
+    (litres) => `About ${Math.ceil(litres).toLocaleString("en-GB")} litres more`,
   );
 
   return [...lines.values()]

@@ -286,7 +286,7 @@ describe("the shopping list", () => {
   it("says the shortfall in kcal where nothing stocked has its energy given", () => {
     const lines = shoppingSuggestions([item({ name: "Mystery tin" })], one, TODAY);
     expect(lines).toEqual([
-      expect.objectContaining({ name: "Food", quantity: null, note: "About 17500 kcal more", reasons: ["energy"] }),
+      expect.objectContaining({ name: "Food", quantity: null, note: "About 17,500 kcal more", reasons: ["energy"] }),
       // And with no water stocked at all, 7 days at 3 litres.
       expect.objectContaining({ name: "Water", quantity: null, note: "About 21 litres more", reasons: ["water"] }),
     ]);

@@ -490,7 +490,9 @@ entry below says so where it applies; in short:
 - **Supplies.** Food, water, fuel, medicine, batteries and equipment with quantity, place
   and dates. Outpost works out how many days the food and water last from named official
   figures you can change, what runs out first and what to use first, and writes a
-  shopping list in whole packs. A barcode scanner looks nothing up.
+  shopping list in whole packs. A barcode scanner looks nothing up. Where nothing stocked
+  has its energy given, the list's line reads "about 48,800 kcal more", grouped like
+  every other figure.
 - **Weather and hazards.** Forecasts, warnings, flood warnings and climate averages for
   saved places, kept for reading offline with their source and age, and fetched only on
   **Update now** or on opening the screen if ticked. Positions are rounded to two
