@@ -152,10 +152,10 @@ export interface SearchSource {
   /** For a semantic source: the full id of the model it uses now, or null. */
   modelId?(): string | null;
   /**
-   * For a semantic source: while its index is being built, how many passages it has read of how many; null once it has
-   * read them all, or when no build is under way.
+   * For a semantic source whose index is being built, or was left part-built (a build paused, failed or cancelled): how
+   * many passages it has read of how many, and whether a build is under way. Null once every passage is read.
    */
-  reading?(): { done: number; total: number } | null;
+  reading?(): { done: number; total: number; underWay: boolean } | null;
   search(params: {
     q: string;
     kinds?: string[];
@@ -709,6 +709,7 @@ export function createSearchService(ctx: AppContext): SearchService {
         mode = "keyword";
       }
       if (mode !== "keyword") {
+        const count = (value: number) => value.toLocaleString("en-GB");
         // Asked for by meaning while the library is still being read: what is not read yet cannot be found that way.
         const reading = sources
           .filter((source) => source.layer === "semantic" && source.isAvailable())
@@ -717,7 +718,9 @@ export function createSearchService(ctx: AppContext): SearchService {
         if (reading && reading.done < reading.total) {
           warnings.push({
             source: "semantic-reading",
-            message: `Search by meaning is still reading your library: ${reading.done.toLocaleString("en-GB")} of ${reading.total.toLocaleString("en-GB")} passages so far. Until it has finished, some things are not found by meaning.`,
+            message: reading.underWay
+              ? `Search by meaning is still reading your library: ${count(reading.done)} of ${count(reading.total)} passages so far. Until it has finished, some things are not found by meaning.`
+              : `Search by meaning has read ${count(reading.done)} of ${count(reading.total)} passages of your library and stopped there: the rest are not found by meaning. It carries on from Settings, under Search by meaning.`,
           });
         }
       }

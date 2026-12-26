@@ -87,6 +87,11 @@ function mapAt(q: string): (Place & { about?: string }) | null {
   const position = parseCoordinates(q);
   if (!position) return null;
   const typed = q.trim();
+  // Only what plainly is a position: the parser also takes "IP68" (a Maidenhead square), "M25" (an Irish grid square),
+  // "TL 2024" (a kilometre square) and "12 34", which as searches are a rating, a motorway, a year and two numbers.
+  if (position.format === "maidenhead") return null;
+  if ((position.format === "osgb" || position.format === "irish") && (position.precisionMeters ?? 0) > 100) return null;
+  if (position.format === "decimal" && !/[.°NSEW]/i.test(typed)) return null;
   const decimal = formatDecimal(position.lat, position.lon);
   return {
     to: `/maps?lat=${position.lat.toFixed(5)}&lon=${position.lon.toFixed(5)}&z=15`,

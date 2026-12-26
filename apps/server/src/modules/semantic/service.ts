@@ -110,6 +110,12 @@ export function createSemanticService(ctx: AppContext): SemanticParts {
   const countChunks = () => (sqlite.prepare("SELECT count(*) AS n FROM chunks WHERE text <> ''").get() as { n: number }).n;
   const buildsUnderWay = () => jobs.list({ states: ["queued", "running"], types: ["semantic.index"] });
   const isIndexing = () => buildsUnderWay().length > 0;
+  /** Passages for a model with no vector, or whose text changed since it was made: what an index build has left to read. */
+  const unreadCount = () =>
+    sqlite.prepare(
+      `SELECT count(*) AS n FROM chunks c LEFT JOIN embeddings m ON m.chunk_id = c.id AND m.model_id = ?
+     WHERE c.text <> '' AND (m.chunk_id IS NULL OR m.content_hash <> c.content_hash)`,
+    );
   /** Where the running build stood when it last started, to judge its speed by. */
   let pace: { modelId: string; first: { at: number; done: number }; done: number; total: number } | undefined;
 
@@ -279,10 +285,15 @@ export function createSemanticService(ctx: AppContext): SemanticParts {
     modelId: () => currentProvider()?.modelId ?? null,
     reading: () => {
       const provider = currentProvider();
-      if (!provider || !isIndexing()) return null;
+      if (!provider) return null;
+      const underWay = isIndexing();
+      // A build that finished leaves nothing unread; one paused, failed or cancelled may.
+      if (!underWay && (latestBuild(provider.modelId)?.state ?? "succeeded") === "succeeded") return null;
+      // Counted as the build counts what it has to read: a vector of text since changed is not read.
+      const unread = (unreadCount().get(provider.modelId) as { n: number }).n;
+      if (unread === 0) return null;
       const total = countChunks();
-      const done = index.count(provider.modelId);
-      return done < total ? { done, total } : null;
+      return { done: Math.max(0, total - unread), total, underWay };
     },
     async searchPassages({ q, kinds, limit, within, exclude, signal }) {
       const provider = currentProvider();

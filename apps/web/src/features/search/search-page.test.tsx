@@ -661,3 +661,18 @@ describe("what the server says about the search", () => {
     expect(screen.getByText(READING.message)).toBeInTheDocument();
   });
 });
+
+describe("what is not taken for a position", () => {
+  it.each(["IP68", "M25", "TL 2024", "12 34"])("%s offers no map", async (words) => {
+    serveSearch(() => ownAnswer([ownResult("n1", "Something", "note")], { referenceToCome: false }));
+    show(`/search?q=${encodeURIComponent(words)}`);
+    expect(await screen.findByRole("link", { name: "Something" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Maps:/ })).not.toBeInTheDocument();
+  });
+
+  it("takes whole degrees with their hemispheres", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false }));
+    show(`/search?q=${encodeURIComponent("N54 W3")}`);
+    expect(await screen.findByRole("link", { name: /^Maps: N54 W3/ })).toHaveAttribute("href", "/maps?lat=54.00000&lon=-3.00000&z=15");
+  });
+});

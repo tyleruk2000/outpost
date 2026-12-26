@@ -199,6 +199,34 @@ describe("semantic and hybrid search", () => {
     expect((await app.api("GET", "/api/semantic/status")).body.embeddedChunks).toBe(3);
   });
 
+  it("says, with a search by meaning, that a build stopped part-way, counting a passage changed since as not read", async () => {
+    await buildIndex();
+    const reading = () => app.api("GET", "/api/search?q=shelter&mode=hybrid").then((response) => response.body.warnings);
+    expect(await reading()).toEqual([]);
+    app.ctx.services.search.upsert({
+      kind: "note",
+      entityId: "n-kit",
+      title: "Kit list",
+      url: "/notes/n-kit",
+      sections: [{ text: "Rope and a tarp for shelter." }],
+    });
+    // The model stops answering once the build has started, so the build that would read the changed passage fails.
+    const answering = provider.check;
+    provider.check = async () => {
+      provider.check = async () => ({ ok: false as const, reason: "The model is not answering." }) as never;
+      return answering();
+    };
+    await buildIndex();
+    expect((await app.api("GET", "/api/semantic/status")).body.build.state).toBe("failed");
+    expect(await reading()).toEqual([
+      {
+        source: "semantic-reading",
+        message:
+          "Search by meaning has read 2 of 3 passages of your library and stopped there: the rest are not found by meaning. It carries on from Settings, under Search by meaning.",
+      },
+    ]);
+  });
+
   it("keeps a question's vector for the household that asked it, never for another", async () => {
     await buildIndex();
     // Each question the model is asked to read, as it is asked: a question kept for later is not asked again.

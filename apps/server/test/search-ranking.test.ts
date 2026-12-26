@@ -336,7 +336,7 @@ describe("words and meaning together", () => {
 });
 
 describe("search by meaning while the library is still being read", () => {
-  const meaningSource = (reading: { done: number; total: number } | null) => ({
+  const meaningSource = (reading: { done: number; total: number; underWay: boolean } | null) => ({
     id: "test-meaning",
     layer: "semantic" as const,
     isAvailable: () => true,
@@ -349,7 +349,7 @@ describe("search by meaning while the library is still being read", () => {
     const test = await app();
     const { search } = test.ctx.services;
     search.upsert({ kind: "note", entityId: "n", title: "Water kit", url: "/notes/n", sections: [{ text: "Carry water." }] });
-    search.addSource(meaningSource({ done: 240, total: 1501 }));
+    search.addSource(meaningSource({ done: 240, total: 1501, underWay: true }));
     for (const mode of ["semantic", "hybrid"]) {
       const body = (await test.api("GET", `/api/search?q=water&mode=${mode}`)).body;
       expect(body.warnings).toEqual([
