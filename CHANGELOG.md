@@ -880,6 +880,9 @@ entry below says so where it applies; in short:
   read before it wrote was refused at once whenever the background copy of the database's log
   held the lock; on a Pi that made the install of England's places fail part-way and begin
   again. Every such change now asks for the lock as it begins, and waits for it.
+- **Reading a country file lets the server answer between its passes.** Gathering what the
+  next pass looks for was one stretch of work, 4.5 seconds on a Pi for England; it now gives
+  way every 20 ms.
 
 ### Changed
 

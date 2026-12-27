@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { beforeAll, describe, expect, it } from "vitest";
-import { Proto } from "../src/core/geo/pbf.ts";
+import { Proto, readPbf } from "../src/core/geo/pbf.ts";
 import { buildPbf, type PbfNode, type PbfRelation, type PbfWay } from "./fixtures/layers/builders.ts";
 import { tempDir } from "./temp.ts";
 
@@ -126,5 +126,40 @@ describe("reading a country file in bounded memory", () => {
     expect(roomy.passes).toBe(3);
     expect(tight.passes).toBeGreaterThan(6);
     expect(fs.readdirSync(work)).toEqual([]);
+  }, 120_000);
+
+  /**
+   * Between two passes over the file the reader gathers a round: the ids of the points of every way set aside, read
+   * back from its own file and sorted. On a Raspberry Pi on 27 December 2026, reading England on the server's thread,
+   * that was one stretch of 4.5 s of work, twice, in which the server answered nothing (outpost-g1h3). Counted here in
+   * turns of the event loop, not by the clock: with a turn asked for at every thing, gathering 120,000 ways gives
+   * other work its turn thousands of times, where it gave none.
+   */
+  it("gives other work its turn while it gathers a round, between passes", async () => {
+    let turns = 0;
+    let counting = true;
+    const count = () => {
+      turns += 1;
+      if (counting) setImmediate(count);
+    };
+    setImmediate(count);
+    const firstOfPass = new Map<number, number>();
+    const lastOfPass = new Map<number, number>();
+    try {
+      await readPbf(file, {
+        wanted: () => true,
+        onObject: async () => {},
+        onSkip: () => {},
+        turnMs: 0,
+        progress: (pass) => {
+          if (!firstOfPass.has(pass)) firstOfPass.set(pass, turns);
+          lastOfPass.set(pass, turns);
+        },
+      });
+    } finally {
+      counting = false;
+    }
+    // Pass 2 reads the ways that routes are made of; pass 3 the positions of every way's points.
+    expect(firstOfPass.get(3)! - lastOfPass.get(2)!).toBeGreaterThan(1_000);
   }, 120_000);
 });

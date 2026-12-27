@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import type { Bbox } from "@outpost/shared";
+import { yieldToEventLoop } from "../event-loop.ts";
 import { assertMayOpen } from "../fs-safe.ts";
 import { PermanentJobError } from "../jobs.ts";
 import { classifyFood } from "./food-tags.ts";
@@ -424,6 +425,12 @@ export interface PbfReadOptions {
   memoryBytes?: number;
   /** Where what matched is set aside while the file is read: by default the system's temporary folder. */
   workDir?: string;
+  /**
+   * How long the reader works between two passes over the file (gathering a round from what it set aside) before it
+   * gives the thread's other work a turn: 20 ms where not said. On a Raspberry Pi, reading England on the server's
+   * thread, a round was gathered in one stretch of 4.5 s (outpost-g1h3).
+   */
+  turnMs?: number;
 }
 
 /** What the reader holds at once for the points of ways and routes, where the caller does not say. */
@@ -525,6 +532,14 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
     const made = new Spool(options.workDir);
     spools.push(made);
     return made;
+  };
+  const turnMs = options.turnMs ?? 20;
+  let turnAt = performance.now();
+  /** Lets the thread's other work run, if this has worked `turnMs` since it last did. */
+  const turn = async () => {
+    if (performance.now() - turnAt < turnMs) return;
+    await yieldToEventLoop();
+    turnAt = performance.now();
   };
   try {
     return await readInRounds();
@@ -655,6 +670,7 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
           for (let i = 0; i < members; i += 1) ids[count + i] = reader.f64();
           count += members;
           any += 1;
+          await turn();
         }
         const to = reader.position;
         const unique = sortUnique(ids, count);
@@ -702,6 +718,7 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
           const count = setAside(all, RELATION, id, tags, lines);
           positionRounds.add(count);
           lineRefs += count;
+          await turn();
         }
       }
       memberRefs.close();
@@ -747,6 +764,7 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
             count += length;
           }
           any += 1;
+          await turn();
         }
         const to = reader.position;
         const unique = sortUnique(ids, count);
