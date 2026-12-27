@@ -197,8 +197,11 @@ test.describe("satellite imagery", () => {
     await page.mouse.move(5, 5);
     await expect.poll(async () => bluish(await colourAt(page, await besideCentre(page))), { message: "the world's picture" }).toBe(true);
     // Remembered on this device.
-    await expect((await openLayers(page)).getByRole("switch", { name: "Satellite imagery" })).toHaveAttribute("aria-checked", "true");
+    const layers = await openLayers(page);
+    await expect(layers.getByRole("switch", { name: "Satellite imagery" })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
+    // Away before the next address is asked for: closing it while the page leaves aborted the navigation.
+    await expect(layers).toBeHidden();
 
     // Printed: ticked to start with, drawn, and credited on the sheet.
     await openAt(page, IN_AREA, 12.5);
