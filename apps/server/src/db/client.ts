@@ -38,7 +38,33 @@ export function openDatabase(file: string) {
 
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: migrationsDir });
+  beginByWriting(sqlite, db);
   return { sqlite, db, journalMode };
+}
+
+/**
+ * Every transaction on this connection asks for the write lock as it begins (`BEGIN IMMEDIATE`), unless it says
+ * otherwise. SQLite waits for the lock (`busy_timeout`) only then: a transaction that begins by reading and writes
+ * later is refused at once, with "database is locked", whenever another connection holds it. The worker that copies
+ * the log holds it while the disk syncs (core/wal-checkpoint.ts), seconds on a Raspberry Pi's card, and there the
+ * install of a country's places failed and began again, and a job's progress could not be written (outpost-g1h3).
+ * A transaction inside another is a savepoint, as before.
+ */
+function beginByWriting(sqlite: Sqlite, db: { transaction: unknown }): void {
+  const make = sqlite.transaction.bind(sqlite) as (fn: (...args: unknown[]) => unknown) => Database.Transaction;
+  sqlite.transaction = ((fn: (...args: unknown[]) => unknown) => {
+    const made = make(fn);
+    const begun = (...args: unknown[]) => made.immediate(...args);
+    return Object.assign(begun, {
+      default: made.immediate,
+      deferred: made.deferred,
+      immediate: made.immediate,
+      exclusive: made.exclusive,
+    });
+  }) as Sqlite["transaction"];
+  const through = db as { transaction: (fn: unknown, config?: { behavior?: string }) => unknown };
+  const builder = through.transaction.bind(db);
+  through.transaction = (fn, config) => builder(fn, { behavior: "immediate", ...config });
 }
 
 /**

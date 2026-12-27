@@ -1088,7 +1088,9 @@ export class JobQueue {
     const said = networkSentence(error, "The site this needs") ?? messageOf(error);
     if (!permanent && attempt < job.maxAttempts) {
       const delay = retryDelayMs(attempt);
-      this.log.warn({ job: job.id, attempt, delay, err: messageOf(error) }, "job failed, will retry");
+      // Where it failed, unless the network did: a fault of Outpost's own that a retry hides is otherwise never found.
+      const where = network === "other" && error instanceof Error ? { stack: error.stack } : {};
+      this.log.warn({ job: job.id, attempt, delay, err: messageOf(error), ...where }, "job failed, will retry");
       return {
         patch: {
           state: "queued",

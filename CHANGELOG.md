@@ -876,6 +876,10 @@ entry below says so where it applies; in short:
   the server 14 seconds. A set of 50,000 records or more is now counted in a worker and the
   figures kept; after a restart the list shows the set's record count at once and the rest a
   moment later.
+- **A write waits its turn instead of failing with "database is locked".** A change that
+  read before it wrote was refused at once whenever the background copy of the database's log
+  held the lock; on a Pi that made the install of England's places fail part-way and begin
+  again. Every such change now asks for the lock as it begins, and waits for it.
 
 ### Changed
 
