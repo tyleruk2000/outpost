@@ -7,7 +7,8 @@
  * nothing said which one. A connection that is watched reports each `run`, `get`, `all` and
  * `exec` that went past a limit: its text, cut short, and how long it took. What was bound
  * into it is never reported, so a person's words do not reach the log. Rows read one at a
- * time (`iterate`) are not timed: the time between them is the caller's.
+ * time (`iterate`) are not timed: the time between them is the caller's. A slow `COMMIT` is given
+ * with the statement run before it, which says whose transaction it was.
  */
 import type Database from "better-sqlite3";
 
@@ -15,7 +16,9 @@ type Sqlite = InstanceType<typeof Database>;
 type Report = (sql: string, ms: number) => void;
 
 const LONGEST = 300;
-const watched = new WeakMap<object, { overMs: number; report: Report }>();
+const watched = new WeakMap<object, { overMs: number; report: Report; last: string }>();
+/** A transaction's own statements: their text says nothing of whose they are, so the statement before them is named with them. */
+const BARE = /^(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
 let patched = false;
 
 const short = (sql: string) => {
@@ -38,7 +41,10 @@ function patch(sqlite: Sqlite): void {
         return original.apply(this, args);
       } finally {
         const ms = performance.now() - from;
-        if (ms >= watch.overMs) watch.report(short(this.source), Math.round(ms));
+        const bare = BARE.test(this.source);
+        if (ms >= watch.overMs)
+          watch.report(bare && watch.last ? `${short(this.source)}, after: ${short(watch.last)}` : short(this.source), Math.round(ms));
+        if (!bare) watch.last = this.source;
       }
     };
   }
@@ -50,7 +56,7 @@ function patch(sqlite: Sqlite): void {
  */
 export function watchSlowStatements(sqlite: Sqlite, overMs: number, report: Report): () => void {
   patch(sqlite);
-  watched.set(sqlite, { overMs, report });
+  watched.set(sqlite, { overMs, report, last: "" });
   const exec = sqlite.exec;
   sqlite.exec = function (this: Sqlite, sql: string) {
     const watch = watched.get(sqlite);

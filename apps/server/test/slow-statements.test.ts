@@ -37,6 +37,18 @@ describe("statements that hold the server's thread", () => {
     sqlite.close();
   });
 
+  it("says what a commit followed, since a commit's own text says nothing of whose it is", () => {
+    const sqlite = new Database(":memory:");
+    sqlite.exec("create table person (name text)");
+    const seen: string[] = [];
+    // Every statement is past a limit of nothing: the commit is among them.
+    unwatch = watchSlowStatements(sqlite, 0, (sql) => seen.push(sql));
+    sqlite.transaction(() => sqlite.prepare("insert into person (name) values (?)").run("Ana"))();
+    expect(seen).toContain("COMMIT, after: insert into person (name) values (?)");
+    expect(JSON.stringify(seen)).not.toContain("Ana");
+    sqlite.close();
+  });
+
   it("cuts a long statement short, and says nothing once it is told to stop", () => {
     const sqlite = new Database(":memory:");
     sqlite.function("hold", hold);
