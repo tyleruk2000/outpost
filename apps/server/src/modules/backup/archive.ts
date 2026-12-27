@@ -487,10 +487,11 @@ function leaveOutOfSnapshot(snapshot: string): void {
  * Starts a backup: takes a snapshot of the database and returns the archive as a
  * stream. Nothing is written to the data directory except that snapshot.
  *
- * The snapshot is made with SQLite's online backup, which copies the database page by
- * page from inside the connection that writes to it. A write that lands while the copy
- * is under way is carried into the copy, so the result is always one whole, consistent
- * state of the database, never half of a change. The server keeps working meanwhile.
+ * The snapshot is made with SQLite's online backup in a worker, on a connection of the
+ * worker's own (modules/database/inspect.ts `copyDatabase`): the result is always one
+ * whole, consistent state of the database, never half of a change, and none of it is read
+ * on the server's thread. The server keeps working meanwhile; what it writes while the
+ * copy is under way is in the next backup.
  */
 export async function startBackup(
   ctx: AppContext,
@@ -502,7 +503,7 @@ export async function startBackup(
   const cleanup = () => void removeDatabase(snapshot);
   try {
     // Refused while space is being reclaimed in the database, and reclaiming is refused while this runs.
-    await ctx.services.database.whileCopying(() => ctx.sqlite.backup(snapshot));
+    await ctx.services.database.whileCopying(() => ctx.services.database.copyTo(snapshot));
     leaveOutOfSnapshot(snapshot);
     // Rewritten whole, in the worker: a database upgraded from before held old copies of those rows in unused space
     // inside its pages, which deleting does not reach. The snapshot is a copy, so rewriting it touches nothing in use.

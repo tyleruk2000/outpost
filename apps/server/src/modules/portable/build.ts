@@ -368,7 +368,7 @@ export function createPortableBuild(
     await makeOnDrive(incoming);
     const stagedDb = path.join(incoming, "outpost.db");
     await fs.promises.rm(stagedDb, { force: true });
-    await ctx.sqlite.backup(stagedDb);
+    await ctx.services.database.copyTo(stagedDb);
     const summary = prepareDriveDatabase(stagedDb, {
       locationId,
       locationName: "This drive",

@@ -863,6 +863,10 @@ entry below says so where it applies; in short:
   for itself or a certificate of your own, and steps to trust it on each system. A
   PKCS#12 file is bounded in the work it may ask for as a whole and opened off the
   server's thread, so other requests are answered meanwhile.
+- **A backup's copy of the database is made off the server's thread.** A backup, and a
+  portable drive, copy the database in a worker on a connection of its own. Before, each
+  piece was read on the server's thread, and on a Pi's card just after a restart the
+  server could answer nothing for up to 15 seconds at a time.
 - **The log names what held the server.** A database statement that takes a second or more is
   written to the log as a warning, by its text alone and never what was put into it, and so is
   any stretch of a second or more in which the server answered nothing.

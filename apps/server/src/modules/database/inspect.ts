@@ -356,3 +356,22 @@ export function vacuumFile(file: string): { milliseconds: number; beforeBytes: n
     db.close();
   }
 }
+
+/**
+ * Copies the database at `file` to `to`, whole, on a connection of this thread's own (a worker's). After a first
+ * small piece the rest is copied in one go, under one read of the source: what the server writes meanwhile goes into
+ * its log and is not in the copy, and nothing has to start again because of it. The copy is one state of the
+ * database, never half of a change. Through the server's own connection each piece was read on the server's thread,
+ * which on a Pi's card waited seconds at a time for it (outpost-8d0m).
+ */
+export async function copyDatabase(file: string, to: string): Promise<{ milliseconds: number }> {
+  const started = performance.now();
+  const db = new Database(file, { fileMustExist: true, readonly: true });
+  try {
+    db.pragma("busy_timeout = 10000");
+    await db.backup(to, { progress: () => 0x7fffffff });
+    return { milliseconds: Math.round(performance.now() - started) };
+  } finally {
+    db.close();
+  }
+}

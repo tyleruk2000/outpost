@@ -7,12 +7,13 @@ import { parentPort, workerData } from "node:worker_threads";
 import Database from "better-sqlite3";
 import { loadSqliteFirst } from "../../core/sqlite-worker.ts";
 import { eraseFile } from "./erase.ts";
-import { checkFile, measureContents, vacuumFile } from "./inspect.ts";
+import { checkFile, copyDatabase, measureContents, vacuumFile } from "./inspect.ts";
 
 export type WorkerTask =
   | { task: "contents"; file: string }
   | { task: "check"; file: string; kind: "quick" | "full" }
   | { task: "vacuum"; file: string }
+  | { task: "copy"; file: string; to: string }
   | { task: "erase"; file: string; mergeIndex: boolean };
 
 const input = workerData as WorkerTask;
@@ -26,7 +27,9 @@ try {
         ? checkFile(input.file, input.kind)
         : input.task === "erase"
           ? eraseFile(input.file, { mergeIndex: input.mergeIndex })
-          : vacuumFile(input.file);
+          : input.task === "copy"
+            ? await copyDatabase(input.file, input.to)
+            : vacuumFile(input.file);
   parentPort?.postMessage({ ok: true, result });
 } catch (error) {
   parentPort?.postMessage({ ok: false, message: error instanceof Error ? error.message : String(error) });

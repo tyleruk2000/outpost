@@ -76,6 +76,11 @@ export interface DatabaseService {
   erasing(): boolean;
   /** Tests make an erase fail before it starts, as a full disk does. */
   setBeforeErase(hook: (() => void) | undefined): void;
+  /**
+   * Copies the database, whole and as one state of it, to `to`, in the worker and on the worker's own connection:
+   * none of it is read on the server's thread (outpost-8d0m).
+   */
+  copyTo(to: string): Promise<void>;
   /** Rewrites a copy of the database (a backup's snapshot) without its unused space, in the worker. */
   compactCopy(file: string): Promise<void>;
 }
@@ -503,6 +508,9 @@ export function createDatabaseService(ctx: AppContext): DatabaseParts {
     erasing: () => eraseJobActive() || eraseOwed(),
     setBeforeErase(hook) {
       beforeErase = hook;
+    },
+    async copyTo(to) {
+      await runInWorker({ task: "copy", file, to });
     },
     async compactCopy(copy) {
       await runInWorker({ task: "vacuum", file: copy });
