@@ -335,6 +335,43 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   card; real England; the FSA reader, which still parses its whole answer at once (about
   115 ms at 30,000 shops); and removing held-back records at start, which is not in
   turns.*
+
+  *27 December 2026, on the owner's Pi 5 (8 GB, SD card), in a second Outpost made for the
+  purpose with storage of its own on the same card and the same 1 GiB limit (the owner's
+  data untouched), real England, all eight kinds, added from Geofabrik and removed
+  (outpost-g1h3). The server now names in its log any statement that takes a second or
+  more and any stretch in which its thread answers nothing, with how much of the stretch
+  it worked (`core/slow-statements.ts`); health was asked for every second.*
+
+  *Run 1 (the build of that morning): added in 67 minutes, 7.2 GB written to the card;
+  524,283 records. The two longest waits for health were 13.7 s and 22.3 s.
+  Eight commits of small writes held the thread 1.0 to 7.7 s; kernel stacks of the thread
+  showed the write of the log waiting, in its update of the file's time, for ext4's
+  journal (`file_modified`, `jbd2_journal_get_write_access`): the card, not SQLite or
+  Outpost. As the set was made visible, the list of sets counted its records on the
+  server's thread: four statements of 1.1 to 5.6 s, 14 s in all. Removal took 28 minutes
+  and no health request waited a second.*
+
+  *Run 2 (a large set's figures now read only in a worker, `store.ts` `bigSet`), under a
+  CPU profiler (added in 68 minutes, 9.1 GB written): no statement counted the records. Found instead: the install failed once
+  with "database is locked" eight minutes into its read and began again (a transaction
+  that had read was refused the write lock at once while the worker that copies the log
+  held it; every transaction on the server's connection now asks for the lock as it
+  begins, `db/client.ts`); two stretches of 4.5 s of work in the country file's reader,
+  gathering a round between passes (it now gives way every 20 ms); and stretches of 7 and
+  3 s in which the thread did almost no work, in a page fault and in the garbage
+  collector: the process's memory had been swapped out to the card (the container may
+  swap as much again as its limit, and the board's 512 MB of swap was nearly full).
+  Removal took 35 minutes; one health request waited 1.3 s.*
+
+  *Run 3 (those three changes, and the second Outpost not allowed to swap,
+  `--memory-swap` equal to its memory): added in 38 minutes (the download was quicker),
+  7.1 GB written. Three stretches over a second, the longest 2.3 s, in each of which the
+  thread worked about 5 ms (the card again); health waited over a second twice, 1.06 s at
+  worst; no error; the memory limit was reached and nothing was stopped. One run each:
+  the card's waits vary from run to run (a run of Wales that morning had none at all),
+  so how much of the difference is the swap is not shown. Not changed: the waits for the
+  card's journal in a commit, which Outpost cannot shorten from inside its container.*
 - [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").
