@@ -869,7 +869,13 @@ entry below says so where it applies; in short:
   server could answer nothing for up to 15 seconds at a time.
 - **The log names what held the server.** A database statement that takes a second or more is
   written to the log as a warning, by its text alone and never what was put into it, and so is
-  any stretch of a second or more in which the server answered nothing.
+  any stretch of a second or more in which the server answered nothing, with how much of it
+  the server worked and how much it waited.
+- **A large set of places is not counted on the server's thread.** The list of sets counted a
+  set's records each time it was asked for; on a Pi, with England's set just added, that held
+  the server 14 seconds. A set of 50,000 records or more is now counted in a worker and the
+  figures kept; after a restart the list shows the set's record count at once and the rest a
+  moment later.
 
 ### Changed
 

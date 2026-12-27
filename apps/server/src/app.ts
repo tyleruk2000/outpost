@@ -203,7 +203,9 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   const { sqlite, db, journalMode } = openDatabase(databaseFile);
   // A statement that held this thread a second or more is named in the log, by its text alone (outpost-8d0m).
   watchSlowStatements(sqlite, 1000, (statement, ms) => app.log.warn({ statement, ms }, "a statement held the server's thread"));
-  const stopWatchingHolds = watchThreadHolds(1000, (ms) => app.log.warn({ ms }, "the server's thread answered nothing for a while"));
+  const stopWatchingHolds = watchThreadHolds(1000, (ms, workedMs) =>
+    app.log.warn({ ms, workedMs }, "the server's thread answered nothing for a while"),
+  );
   const journalWarned = journalWarning(databaseFile, journalMode);
   if (journalWarned) app.log.warn(journalWarned);
   // Once, as Outpost starts: the tests' stand-ins that were set and are not obeyed here (config.ts).

@@ -214,6 +214,8 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
   const estimates = new Map<string, { request: ReferenceEstimateRequest; items: EstimatedItem[]; at: number }>();
 
   const changed = () => ctx.events.publish({ type: "layers.changed" });
+  // A large set's figures, read in a worker after the list was given without them, or with those of before a write.
+  store.onFigures(changed);
   /**
    * What each layer holds, as `layers()` gives it (see `summary.ts`): counted in a worker and kept in the database, so
    * neither the first map after a restart nor the server's other requests wait for it. It changes only when places are
@@ -273,8 +275,9 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
   ];
 
   function toPack(row: CollectionRow, meta: PackMeta): ReferencePackDto {
-    const counts = store.countsOf(row.id);
-    const byLayer = store.layersOf(row.id);
+    // A large set's figures come from a worker's read, never a count on this thread (store.ts `bigSet`).
+    const counts = store.countsOf(row.id, meta.records);
+    const byLayer = store.layersOf(row.id, meta.records);
     const location = (() => {
       try {
         return storage.get(row.locationId);

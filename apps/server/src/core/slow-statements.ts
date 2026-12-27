@@ -76,16 +76,24 @@ export function watchSlowStatements(sqlite: Sqlite, overMs: number, report: Repo
 
 /**
  * Reports every stretch of `overMs` or longer in which this thread answered nothing, whatever held it (a
- * statement, a file read whole, a long piece of work): a timer every `everyMs` that finds itself late. Returns what
- * stops it. The timer does not keep the process alive.
+ * statement, a file read whole, a long piece of work): a timer every `everyMs` that finds itself late. With it, how
+ * much of the stretch the thread spent working (`workedMs`): the rest it waited, for the disk or for memory. Returns
+ * what stops it. The timer does not keep the process alive.
  */
-export function watchThreadHolds(overMs: number, report: (ms: number) => void, everyMs = 250): () => void {
+export function watchThreadHolds(overMs: number, report: (ms: number, workedMs: number) => void, everyMs = 250): () => void {
+  const worked = () => {
+    const { user, system } = process.threadCpuUsage();
+    return (user + system) / 1000;
+  };
   let last = performance.now();
+  let lastWorked = worked();
   const timer = setInterval(() => {
     const now = performance.now();
+    const nowWorked = worked();
     const held = now - last - everyMs;
+    if (held >= overMs) report(Math.round(held), Math.round(nowWorked - lastWorked));
     last = now;
-    if (held >= overMs) report(Math.round(held));
+    lastWorked = nowWorked;
   }, everyMs);
   timer.unref();
   return () => clearInterval(timer);

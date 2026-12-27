@@ -68,6 +68,15 @@ const INSERT_BATCH = 2_000;
 /** Records written at a time by a set's reader, between turns for the server's other requests. */
 const FEATURE_BATCH = 256;
 /**
+ * A set of this many records or more is large: its figures for the list of sets (`countsOf`, `layersOf`) are read
+ * only in a worker and kept, and are given as last read while a newer read is made. Counted on the server's thread on
+ * a Raspberry Pi, England's set held it 14 s as it was made visible (outpost-g1h3). An object, so that a test can
+ * call a small set large.
+ */
+export const bigSet = { records: 50_000 };
+/** A large set whose figures a write has put out of date is read again no sooner than this after its last read. */
+const REREAD_FIGURES_AFTER_MS = 30_000;
+/**
  * Records removed in one go when the server is not answering anything else (at start). Each
  * record's indexes, its place in the map's spatial index and in the search index go with it.
  */
@@ -315,10 +324,19 @@ export interface ReferenceStore {
    * them ready instead of reading every record on the server's thread. Nothing is kept if a record was written meanwhile.
    */
   readFiguresApart(collectionId: string, signal: AbortSignal): Promise<void>;
-  /** `heldBytes`: about what its rows take in the database (an estimate). */
-  countsOf(collectionId: string): { records: number; duplicates: number; figures: number; layers: ReferenceLayerId[]; heldBytes: number };
+  /**
+   * `heldBytes`: about what its rows take in the database (an estimate). `expected` is how many records the set was
+   * read as: given it, a large set (`bigSet`) whose figures are not yet known is answered with that count alone, and
+   * its figures are read in a worker; `onFigures` says when they are known.
+   */
+  countsOf(
+    collectionId: string,
+    expected?: number,
+  ): { records: number; duplicates: number; figures: number; layers: ReferenceLayerId[]; heldBytes: number };
   /** Each layer a pack's records are in: how many, and about what they take in the database (as `heldBytes`, by layer). */
-  layersOf(collectionId: string): Array<{ layer: ReferenceLayerId; records: number; heldBytes: number }>;
+  layersOf(collectionId: string, expected?: number): Array<{ layer: ReferenceLayerId; records: number; heldBytes: number }>;
+  /** Calls `listener` when a large set's figures, read in a worker, are other than those last given for it. */
+  onFigures(listener: () => void): void;
   /** Removes a pack's records of one layer, in batches; returns how many went. */
   removeLayer(collectionId: string, layer: ReferenceLayerId): Promise<number>;
   figures(country?: string): CountryFigureDto[];
@@ -349,9 +367,15 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
    * second on a laptop; zooming out and in again asks the same few questions.
    */
   const answers = new Map<string, ReferenceOverlayResponse>();
-  const forget = () => {
+  const forget = (owner?: string) => {
     answers.clear();
     counted.clear();
+    // A large set's figures stay, to be given until they are read again: of the one set written, or of every set.
+    for (const [id, entry] of large)
+      if (owner === undefined || owner === id) {
+        entry.writes += 1;
+        entry.stale = true;
+      }
   };
   /**
    * Statements for the map's questions, kept by their text: a view asks the same few each
@@ -407,6 +431,94 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
    * only until the next write of any record (`forget`), and only for the count they were read at.
    */
   const counted = new Map<string, { records: number; duplicates: number; layers: ReferenceLayerId[] }>();
+
+  /**
+   * A large set's figures (`bigSet`), as a worker last read them. A write puts them out of date (`forget`); they are
+   * still what is given, and are read again in a worker, one set at a time and each no more often than
+   * `REREAD_FIGURES_AFTER_MS`, when next asked for.
+   */
+  interface LargeFigures {
+    figures: PackFigures | null;
+    stale: boolean;
+    /** Writes since the server started: a read that began before the last of them leaves the figures out of date. */
+    writes: number;
+    /** Whether figures that were out of date, or none, were given since the last read. */
+    given: boolean;
+    reading: Promise<void> | null;
+    readAt: number;
+    timer: NodeJS.Timeout | null;
+    /** The worker could not read them: they are counted on the server's thread, as a small set's are. */
+    failed: boolean;
+  }
+  const large = new Map<string, LargeFigures>();
+  let figuresChanged = () => {};
+  let oneRead: Promise<void> = Promise.resolve();
+  const largeOf = (collectionId: string): LargeFigures => {
+    let entry = large.get(collectionId);
+    if (!entry) {
+      entry = { figures: null, stale: true, writes: 0, given: false, reading: null, readAt: 0, timer: null, failed: false };
+      large.set(collectionId, entry);
+    }
+    return entry;
+  };
+  const readLarge = (collectionId: string, entry: LargeFigures, signal: AbortSignal): Promise<void> => {
+    if (entry.reading) return entry.reading;
+    const read = async () => {
+      const at = entry.writes;
+      const found = await packFiguresInWorker(databaseFile, collectionId, signal);
+      const before = entry.figures;
+      entry.figures = found;
+      entry.failed = false;
+      entry.readAt = Date.now();
+      entry.stale = entry.writes !== at;
+      if (entry.given && large.get(collectionId) === entry && JSON.stringify(before) !== JSON.stringify(found)) {
+        entry.given = false;
+        figuresChanged();
+      }
+    };
+    // One set at a time: each read goes through every record of its set.
+    const reading = oneRead.then(read).finally(() => {
+      entry.reading = null;
+    });
+    oneRead = reading.catch(() => {});
+    entry.reading = reading;
+    return reading;
+  };
+  /** A large set's figures as kept, a newer read begun if they are out of date; null if they are to be counted here. */
+  const largeFigures = (collectionId: string, expected: number | undefined): LargeFigures | null => {
+    const kept = large.get(collectionId);
+    const isLarge = kept?.figures ? kept.figures.records >= bigSet.records : expected !== undefined && expected >= bigSet.records;
+    if (!isLarge || kept?.failed || ctx.stopping.aborted) return null;
+    const entry = kept ?? largeOf(collectionId);
+    if (entry.figures && !entry.stale) return entry;
+    entry.given = true;
+    if (entry.reading || entry.timer) return entry;
+    const begin = () => {
+      entry.timer = null;
+      if (large.get(collectionId) !== entry || !entry.stale) return;
+      readLarge(collectionId, entry, ctx.stopping).catch((error) => {
+        if (ctx.stopping.aborted) return;
+        ctx.log.warn({ err: error }, "a set's figures could not be read in a worker; they are counted on the server's thread");
+        entry.failed = true;
+        figuresChanged();
+      });
+    };
+    const wait = entry.figures ? entry.readAt + REREAD_FIGURES_AFTER_MS - Date.now() : 0;
+    if (wait <= 0) begin();
+    else {
+      entry.timer = setTimeout(begin, wait);
+      entry.timer.unref();
+    }
+    return entry;
+  };
+  const dropLarge = (collectionId: string) => {
+    const entry = large.get(collectionId);
+    if (entry?.timer) clearTimeout(entry.timer);
+    large.delete(collectionId);
+  };
+  ctx.onClose.push(() => {
+    for (const id of [...large.keys()]) dropLarge(id);
+  });
 
   const deleteHistoricalOfLayer = sqlite.prepare(
     "DELETE FROM historical_records WHERE feature_id IN (SELECT id FROM reference_features WHERE collection_id = ? AND layer = ? LIMIT ?)",
@@ -538,7 +650,8 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
   };
 
   function removeRowsNow(owner: string): number {
-    forget();
+    forget(owner);
+    dropLarge(owner);
     let removed = 0;
     for (;;) {
       deleteHistorical.run(owner, DELETE_BATCH);
@@ -684,7 +797,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       const flush = async () => {
         if (features.length === 0 && figures.length === 0) return;
         const { waitedMs } = measureWait(() => writeBatch(owner, provider, retrievedAt, features, figures));
-        forget();
+        forget(owner);
         count += features.length + figures.length;
         features = [];
         figures = [];
@@ -719,13 +832,14 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     removeRowsNow,
 
     async removeRows(owner) {
-      forget();
+      forget(owner);
       const removed = await removeInTurns((limit) => {
         deleteHistorical.run(owner, limit);
         return deleteFeatures.run(owner, limit).changes;
       });
       deleteFigures.run(owner);
       unhold.run(owner);
+      dropLarge(owner);
       return removed;
     },
 
@@ -1078,7 +1192,23 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       return nameLayers(countLayers(sqlite), (id) => providerNames.get(id) ?? id, kindLabel);
     },
 
-    countsOf(collectionId) {
+    onFigures(listener) {
+      figuresChanged = listener;
+    },
+
+    countsOf(collectionId, expected) {
+      const kept = largeFigures(collectionId, expected);
+      if (kept) {
+        const found = kept.figures;
+        if (!found) return { records: expected ?? 0, duplicates: 0, figures: 0, layers: [], heldBytes: (expected ?? 0) * ROW_ALLOWANCE };
+        return {
+          records: found.records,
+          duplicates: found.duplicates,
+          figures: found.figures,
+          layers: found.layers,
+          heldBytes: found.text + (found.records + found.figures) * ROW_ALLOWANCE,
+        };
+      }
       const records = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
       const figures = (prepared(PACK_FIGURES_SQL).get(collectionId) as { n: number }).n;
       let known = counted.get(collectionId);
@@ -1099,16 +1229,36 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
       };
     },
 
-    layersOf(collectionId) {
+    layersOf(collectionId, expected) {
+      const kept = largeFigures(collectionId, expected);
+      if (kept)
+        return (kept.figures?.byLayer ?? []).map(({ layer, records, text }) => ({
+          layer,
+          records,
+          heldBytes: text + records * ROW_ALLOWANCE,
+        }));
       const records = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
       return layersOf(collectionId, records);
     },
 
     async readFiguresApart(collectionId, signal) {
-      const found = await packFiguresInWorker(databaseFile, collectionId, signal);
-      // Kept only if nothing was written while the worker read: a write clears what is kept, and the count says which.
-      const now = (prepared(PACK_RECORDS_SQL).get(collectionId) as { n: number }).n;
-      if (now !== found.records) return;
+      const entry = largeOf(collectionId);
+      // Again if a record was written while the worker read: what it found is then of a moment that has passed.
+      for (let tries = 0; tries < 3; tries += 1) {
+        await readLarge(collectionId, entry, signal);
+        if (!entry.stale) break;
+      }
+      const found = entry.figures;
+      if (!found || found.records >= bigSet.records) {
+        if (entry.given) {
+          entry.given = false;
+          figuresChanged();
+        }
+        return;
+      }
+      // A small set's are counted on this thread when asked for; what the worker found saves the first count.
+      dropLarge(collectionId);
+      if (entry.stale) return;
       held.set(`${collectionId}:${found.records + found.figures}`, found.text + (found.records + found.figures) * ROW_ALLOWANCE);
       heldByLayer.set(
         `${collectionId}:${found.records}`,
@@ -1124,6 +1274,8 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         return deleteFeaturesOfLayer.run(collectionId, layer, limit).changes;
       });
       forget();
+      // A large set's figures are read afresh before its row is given back: what is left of it, not what it was.
+      if (large.has(collectionId)) await store.readFiguresApart(collectionId, ctx.stopping).catch(() => {});
       return removed;
     },
 
