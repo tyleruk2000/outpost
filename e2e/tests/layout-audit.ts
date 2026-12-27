@@ -16,7 +16,8 @@
  *   cross at the centre, a handle of a box, the scale bar.
  *
  * Two things overlap when the parts of them that can be seen share more than 2 px each
- * way and neither is inside the other. Where a dialog is open only the dialog is
+ * way and neither is inside the other. Text is measured a line at a time, so words that
+ * run round a thing floated in their corner do not count as lying under it. Where a dialog is open only the dialog is
  * measured: what is under it cannot be reached. Toasts and tooltips come and go and are
  * left out.
  */
@@ -255,6 +256,13 @@ export function auditLayout(options: AuditOptions = {}): Finding[] {
     }
     return null;
   };
+  /** Where the words of a piece of text are: a box for each line of it, not the box they are set in. */
+  const linesOf = (thing: Thing): Box[] => {
+    const range = document.createRange();
+    range.selectNodeContents(thing.element);
+    const lines = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+    return lines.length > 0 ? lines : [thing.part];
+  };
   const seenPairs = new Set<string>();
   for (let i = 0; i < things.length; i += 1) {
     for (let j = i + 1; j < things.length; j += 1) {
@@ -273,6 +281,18 @@ export function auditLayout(options: AuditOptions = {}): Finding[] {
       if (pageScrolls && a.shell !== b.shell) continue;
       const shared = overlapOf(a.part, b.part);
       if (shared.w <= 2 || shared.h <= 2) continue;
+      // Words that run round a thing set in their corner (a close button the text is floated round) share its box
+      // and none of its space: text lies over a thing only where one of its lines does.
+      if ((a.kind === "text") !== (b.kind === "text")) {
+        const [text, other] = a.kind === "text" ? [a, b] : [b, a];
+        const over = linesOf(text).some((line) => {
+          const cut = overlapOf(line, text.part);
+          if (cut.w <= 0 || cut.h <= 0) return false;
+          const each = overlapOf(line, other.part);
+          return each.w > 2 && each.h > 2;
+        });
+        if (!over) continue;
+      }
       // A unit or an icon set inside a field, on purpose: the two share a parent and one of them is not for the pointer.
       const together = a.element.parentElement === b.element.parentElement;
       const passive = (thing: Thing) => getComputedStyle(thing.element).pointerEvents === "none" && thing.kind === "text";
