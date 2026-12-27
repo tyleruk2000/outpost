@@ -1059,9 +1059,9 @@ describe("what a server cannot do to a drive", () => {
     const { app, drive } = await setup();
     expect((await build(app, request(drive, { fetchEntryIds: ["test.guide"] }))).state).toBe("succeeded");
     const before = fs.readFileSync(path.join(drive, "data/outpost.db"));
-    vi.spyOn(app.ctx.sqlite, "backup").mockImplementation((async () => {
+    vi.spyOn(app.ctx.services.database, "copyTo").mockImplementation(async () => {
       throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
-    }) as unknown as typeof app.ctx.sqlite.backup);
+    });
     const job = await build(app, request(drive, { fetchEntryIds: ["test.guide", "test.medicine"], replaceExisting: true }));
     expect(job.state).toBe("failed");
     expect(job.error).toMatch(/^The drive is full/);

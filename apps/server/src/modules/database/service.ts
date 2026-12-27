@@ -148,9 +148,13 @@ function runInWorker<T>(task: WorkerTask, signal?: AbortSignal): Promise<T> {
     // its answer is then thrown away. A rewrite is never stopped part way (see the job).
     const stop = () => settle(() => reject(signal?.reason instanceof Error ? signal.reason : new Error("Stopped")));
     signal?.addEventListener("abort", stop, { once: true });
-    worker.on("message", (message: { ok: true; result: T } | { ok: false; message: string } | typeof SQLITE_LOADED) => {
+    worker.on("message", (message: { ok: true; result: T } | { ok: false; message: string; code?: string } | typeof SQLITE_LOADED) => {
       if (message === SQLITE_LOADED) return;
-      settle(() => (message.ok ? resolve(message.result) : reject(new Error(message.message))));
+      settle(() =>
+        message.ok
+          ? resolve(message.result)
+          : reject(message.code ? Object.assign(new Error(message.message), { code: message.code }) : new Error(message.message)),
+      );
     });
     worker.once("error", (error) => settle(() => reject(error)));
     worker.once("exit", (code) => settle(() => reject(new Error(`The database worker stopped unexpectedly (${code}).`))));

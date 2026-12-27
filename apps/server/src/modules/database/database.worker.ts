@@ -32,5 +32,11 @@ try {
             : vacuumFile(input.file);
   parentPort?.postMessage({ ok: true, result });
 } catch (error) {
-  parentPort?.postMessage({ ok: false, message: error instanceof Error ? error.message : String(error) });
+  // The system's word for why (ENOSPC, SQLITE_FULL) goes back with the message: a full drive is told from it.
+  const code = (error as { code?: unknown } | null)?.code;
+  parentPort?.postMessage({
+    ok: false,
+    message: error instanceof Error ? error.message : String(error),
+    ...(typeof code === "string" ? { code } : {}),
+  });
 }
