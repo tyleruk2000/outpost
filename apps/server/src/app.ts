@@ -21,6 +21,7 @@ import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
 import { createPersonalRegistry } from "./core/personal.ts";
 import { checkRegistrationOrder } from "./core/registration-check.ts";
+import { watchSlowStatements, watchThreadHolds } from "./core/slow-statements.ts";
 import { sqliteWorkersExited } from "./core/sqlite-worker.ts";
 import { startCheckpointer } from "./core/wal-checkpoint.ts";
 import { journalWarning, openDatabase } from "./db/client.ts";
@@ -200,6 +201,9 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   applyPendingRestore(config.dataDir, (message) => app.log.warn(message));
   const databaseFile = path.join(config.dataDir, "outpost.db");
   const { sqlite, db, journalMode } = openDatabase(databaseFile);
+  // A statement that held this thread a second or more is named in the log, by its text alone (outpost-8d0m).
+  watchSlowStatements(sqlite, 1000, (statement, ms) => app.log.warn({ statement, ms }, "a statement held the server's thread"));
+  const stopWatchingHolds = watchThreadHolds(1000, (ms) => app.log.warn({ ms }, "the server's thread answered nothing for a while"));
   const journalWarned = journalWarning(databaseFile, journalMode);
   if (journalWarned) app.log.warn(journalWarned);
   // Once, as Outpost starts: the tests' stand-ins that were set and are not obeyed here (config.ts).
@@ -351,6 +355,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     clearTimeout(cut);
     await (jobsStopped ?? ctx.jobs.close());
     for (const close of ctx.onClose.reverse()) await close();
+    stopWatchingHolds();
     await stopCheckpointer?.();
     // Workers told to stop just now (a count, a measure) still have the database open on connections
     // of their own until they exit: closed after them, the server's is the last, and takes the -wal and -shm with it.

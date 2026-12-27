@@ -863,6 +863,9 @@ entry below says so where it applies; in short:
   for itself or a certificate of your own, and steps to trust it on each system. A
   PKCS#12 file is bounded in the work it may ask for as a whole and opened off the
   server's thread, so other requests are answered meanwhile.
+- **The log names what held the server.** A database statement that takes a second or more is
+  written to the log as a warning, by its text alone and never what was put into it, and so is
+  any stretch of a second or more in which the server answered nothing.
 
 ### Changed
 
