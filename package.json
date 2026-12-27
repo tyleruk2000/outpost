@@ -31,9 +31,9 @@
     "e2e:smoke": "pnpm --filter @outpost/e2e run test --grep @smoke --project=desktop --project=phone"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.12",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
