@@ -883,11 +883,12 @@ entry below says so where it applies; in short:
 - **Reading a country file lets the server answer between its passes.** Gathering what the
   next pass looks for was one stretch of work, 4.5 seconds on a Pi for England; it now gives
   way every 20 ms.
-- **Outpost's memory is never swapped to the card.** Its container had as much swap again as
+- **Outpost's memory is kept off the card's swap.** Its container had as much swap again as
   its memory ceiling, and on a Pi that swap is on the SD card: reading it back held the server
-  for 3 and 7 seconds while a country's places were added. The container now has no swap and
-  a ceiling of 1.5 GiB in place of 1 GiB. An `.env` that sets `OUTPOST_MEMORY_LIMIT=1g`
-  keeps 1 GiB, now without swap: raise it to `1536m`.
+  for 3 and 7 seconds while a country's places were added. A new setting,
+  `OUTPOST_MEMORY_WITH_SWAP`, allows 16 MiB of swap and no more, and the ceiling is 1.5 GiB
+  in place of 1 GiB. `deploy/pi/install.sh` adds the setting to an `.env` already there; an
+  `.env` that says `OUTPOST_MEMORY_LIMIT=1g` keeps 1 GiB and is worth raising to `1536m`.
 
 ### Changed
 

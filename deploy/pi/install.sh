@@ -92,6 +92,9 @@
 # backups run by the Pi's clock and not UTC's. A TZ line already there, yours or from an
 # earlier run, is left as it is. Backup file names and logs stay in UTC either way.
 #
+# It sets OUTPOST_MEMORY_WITH_SWAP in .env to 16 MiB more than OUTPOST_MEMORY_LIMIT at
+# every run, so that Outpost's memory is not swapped to the card.
+#
 # It never deletes anything, and it does not touch an existing .env except the lines
 # named above and COMPOSE_FILE (with --lan, the file as it was is kept beside it).
 set -euo pipefail
@@ -310,6 +313,30 @@ elif [ -n "$zone" ]; then
   set_env TZ "$zone"
 else
   say "This Pi's time zone could not be read, so Outpost keeps to UTC. Set TZ in .env (for example TZ=Europe/London) to change it."
+fi
+
+# Outpost's memory and swap together, 16 MiB above its memory limit, so that next to none
+# of it is swapped to the card (reading it back held the server for seconds at a time on a
+# Pi 5). Worked out at every run, so that it follows a limit changed since: Docker will not
+# start a container whose limit with swap is below its memory limit. Not the limit itself,
+# which would mean no swap: systemd's next reload puts that back to no limit at all.
+size_in_bytes() { # size_in_bytes 1536m: a whole number with k, m or g, or of bytes
+  local text times=1
+  text="$(printf '%s' "$1" | tr 'A-Z' 'a-z')"
+  text="${text%b}"
+  case "$text" in
+    *k) times=1024; text="${text%k}" ;;
+    *m) times=$((1024 * 1024)); text="${text%m}" ;;
+    *g) times=$((1024 * 1024 * 1024)); text="${text%g}" ;;
+  esac
+  [[ "$text" =~ ^[0-9]+$ ]] && printf '%s' "$((text * times))"
+}
+memory_limit="$(grep '^OUTPOST_MEMORY_LIMIT=' .env 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+memory_limit="${memory_limit:-1536m}"
+if limit_bytes="$(size_in_bytes "$memory_limit")" && [ -n "$limit_bytes" ]; then
+  set_env OUTPOST_MEMORY_WITH_SWAP "$((limit_bytes + 16 * 1024 * 1024))"
+else
+  say "OUTPOST_MEMORY_LIMIT in .env ($memory_limit) is not a size this script can read, so OUTPOST_MEMORY_WITH_SWAP is left as it is. Set it 16 MiB above the limit to keep Outpost's memory off the card's swap."
 fi
 
 $CLOCK_FROM_NETWORK && set_env OUTPOST_ALLOW_REMOTE_CLOCK true

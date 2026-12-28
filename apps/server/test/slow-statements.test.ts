@@ -81,8 +81,10 @@ describe("the server's thread held by anything at all", () => {
   it("says how much of a hold the thread worked, so that a wait for the disk can be told from work", async () => {
     const seen: Array<{ ms: number; workedMs: number }> = [];
     const stop = watchThreadHolds(300, (ms, workedMs) => seen.push({ ms, workedMs }), 10);
-    // Worked through: nearly all of it is the thread's own time.
-    hold(500);
+    // Worked through: the thread's own time, counted as such however little of the clock's a busy
+    // machine gives it (a loop timed by the clock was given 205 ms of 490 once).
+    const worked = () => process.threadCpuUsage().user + process.threadCpuUsage().system;
+    for (const from = worked(); worked() - from < 400_000; );
     await new Promise((resolve) => setTimeout(resolve, 50));
     // Waited through, as for a disk: almost none of it is.
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);

@@ -284,6 +284,28 @@ else
   pass "install.sh leaves a TZ already in .env as it is"
 fi
 rm -f "$dir/.env"
+
+# ── install.sh keeps Outpost's memory off the card's swap ────────────────────
+# Memory and swap together are set 16 MiB above the memory limit, whatever that is, at every
+# run: a limit of none at all is put back to "no limit" by systemd's next reload.
+swap_line() { printf '%s' "$1" | grep -o "would set OUTPOST_MEMORY_WITH_SWAP=[^ ]*" | head -1; }
+out="$(cd "$dir" && PATH="$SCRATCH/zone:$SCRATCH/docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+none_set="$(swap_line "$out")"
+(cd "$dir" && cp .env.example .env && sed -i.bak 's/^OUTPOST_MEMORY_LIMIT=.*/OUTPOST_MEMORY_LIMIT=2g/' .env)
+out="$(cd "$dir" && PATH="$SCRATCH/zone:$SCRATCH/docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+two_g="$(swap_line "$out")"
+(cd "$dir" && sed -i.bak 's/^OUTPOST_MEMORY_LIMIT=.*/OUTPOST_MEMORY_LIMIT=1.5g/' .env)
+out="$(cd "$dir" && PATH="$SCRATCH/zone:$SCRATCH/docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+odd="$(swap_line "$out")"
+odd_said="$(printf '%s' "$out" | grep -c "OUTPOST_MEMORY_LIMIT in .env (1.5g) is not a size this script can read" || true)"
+rm -f "$dir/.env" "$dir/.env.bak"
+if [ "$none_set" = "would set OUTPOST_MEMORY_WITH_SWAP=1627389952" ] &&
+  [ "$two_g" = "would set OUTPOST_MEMORY_WITH_SWAP=2164260864" ] &&
+  [ -z "$odd" ] && [ "$odd_said" = 1 ]; then
+  pass "install.sh sets memory and swap together 16 MiB above the memory limit, and says so when it cannot read the limit"
+else
+  fail "install.sh and swap: no limit in .env [$none_set], 2g [$two_g], 1.5g [$odd] said [$odd_said]"
+fi
 if grep -q 'TZ: ${TZ:-Etc/UTC}' "$REPO/compose.yaml"; then
   pass "compose.yaml passes TZ from .env to Outpost"
 else
