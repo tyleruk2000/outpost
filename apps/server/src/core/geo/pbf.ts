@@ -459,15 +459,60 @@ function lowerBound(sorted: Float64Array, from: number, length: number, value: n
   return lo;
 }
 
-/** Sorts the first `count` of `ids` and drops the repeats; returns how many are left. */
-function sortUnique(ids: Float64Array, count: number): number {
-  ids.subarray(0, count).sort();
+/** How many ids are sorted at a stretch: a part of this size sorts in about 30 ms on a Pi 5. */
+const SORT_PART = 262_144;
+
+/**
+ * Sorts the first `count` of `ids` and drops the repeats; returns how many are left.
+ *
+ * A part at a time, with `turn` called between parts so that the thread's other work can run: one sort of a whole
+ * round's ids was a stretch of 1.1 s on a Pi 5 for England. In place, since a round's ids are as much memory as the
+ * reader allows itself: the run is divided about a middle value into those below it, those equal and those above,
+ * and each side again, until a side is no longer than `part` and is sorted as it stands.
+ */
+export async function sortUnique(
+  ids: Float64Array,
+  count: number,
+  turn: () => Promise<void> = async () => {},
+  part = SORT_PART,
+): Promise<number> {
+  const pending = [0, count];
+  while (pending.length > 0) {
+    const to = pending.pop()!;
+    const from = pending.pop()!;
+    if (to - from <= part) {
+      ids.subarray(from, to).sort();
+      await turn();
+      continue;
+    }
+    const [a, b, c] = [ids[from]!, ids[from + ((to - from) >>> 1)]!, ids[to - 1]!];
+    const middle = Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+    let [below, at, above] = [from, from, to];
+    while (at < above) {
+      const value = ids[at]!;
+      if (value < middle) {
+        ids[at] = ids[below]!;
+        ids[below] = value;
+        below += 1;
+        at += 1;
+      } else if (value > middle) {
+        above -= 1;
+        ids[at] = ids[above]!;
+        ids[above] = value;
+      } else {
+        at += 1;
+      }
+    }
+    await turn();
+    pending.push(from, below, above, to);
+  }
   let unique = 0;
   for (let i = 0; i < count; i += 1) {
     if (i === 0 || ids[i] !== ids[unique - 1]) {
       ids[unique] = ids[i]!;
       unique += 1;
     }
+    if (i % part === part - 1) await turn();
   }
   return unique;
 }
@@ -673,7 +718,7 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
           await turn();
         }
         const to = reader.position;
-        const unique = sortUnique(ids, count);
+        const unique = await sortUnique(ids, count, turn);
         if (offsets.length < unique) offsets = new Float64Array(ids.length);
         offsets.fill(-1, 0, unique);
         memberRefs.reset();
@@ -767,7 +812,7 @@ export async function readPbf(filePath: string, options: PbfReadOptions): Promis
           await turn();
         }
         const to = reader.position;
-        const unique = sortUnique(ids, count);
+        const unique = await sortUnique(ids, count, turn);
         if (lat7.length < unique) {
           lat7 = new Int32Array(unique);
           lon7 = new Int32Array(unique);

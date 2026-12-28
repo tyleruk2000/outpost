@@ -55,6 +55,9 @@ export async function outlineBox(page: Page, switchOff: () => Promise<void>, sha
     content:
       ".outpost-touch *:not(.outpost-map, .outpost-map *, :has(.outpost-map)) { opacity: 0 !important; transition: none !important; }",
   });
+  // At rest first, as after the switch: the map may still be moving to fit what a card just closed left it, and the
+  // attribute `idle` waits for is still there from before the move (the outline measured 90 px of its 120 once).
+  await mapAtRest(page);
   const on = await page.screenshot({ clip: map });
   await switchOff();
   await mapAtRest(page);

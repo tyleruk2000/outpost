@@ -889,6 +889,11 @@ entry below says so where it applies; in short:
   `OUTPOST_MEMORY_WITH_SWAP`, allows 16 MiB of swap and no more, and the ceiling is 1.5 GiB
   in place of 1 GiB. `deploy/pi/install.sh` adds the setting to an `.env` already there; an
   `.env` that says `OUTPOST_MEMORY_LIMIT=1g` keeps 1 GiB and is worth raising to `1536m`.
+- **A Pi on an SD card can stop waiting for the card's journal.** `deploy/pi/install.sh
+  --lazytime` adds `lazytime` to the Pi's root file system: small writes no longer wait
+  1 to 8 seconds for the journal to take a file's changed time. Only when asked for.
+- **Sorting a country file's ids no longer holds the server.** A round's ids were sorted in
+  one stretch, 1.1 seconds on a Pi for England; they are sorted a part at a time.
 
 ### Changed
 

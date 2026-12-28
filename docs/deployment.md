@@ -591,6 +591,16 @@ old `.env`), announces the Pi as `outpost.local` and adds the clock service
 `--metrics` turns on Prometheus. It builds and starts the stack and fetches the HF
 planner's data (`--no-voacap-data` skips that).
 
+On an SD card, `--lazytime` is worth adding. It puts `lazytime` on the Pi's root file
+system (in `/etc/fstab`, kept beside it as `/etc/fstab.before-lazytime`, and at once,
+with no restart), so that a file's changed times are kept in memory and written later.
+Each one otherwise waits its turn in the card's journal: on a Pi 5 those waits held
+Outpost for 1 to 8 seconds at a time while a country's places were added, and with
+`lazytime` there were none. It applies to every program on the Pi; after a power cut a
+file may show a changed time up to a day old, and no contents are lost. To undo it:
+`sudo cp -f /etc/fstab.before-lazytime /etc/fstab`, then
+`sudo mount -o remount,nolazytime /`.
+
 With a screen and keyboard or a network cable (it cuts off SSH over Wi-Fi), run
 `sudo ./deploy/pi/hotspot.sh on --ssid "Outpost"` and give a password of 8 to 63
 characters. Phones that join open `http://10.42.0.1:8080`. `hotspot.sh off` goes back to

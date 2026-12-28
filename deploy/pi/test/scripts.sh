@@ -306,6 +306,29 @@ if [ "$none_set" = "would set OUTPOST_MEMORY_WITH_SWAP=1627389952" ] &&
 else
   fail "install.sh and swap: no limit in .env [$none_set], 2g [$two_g], 1.5g [$odd] said [$odd_said]"
 fi
+# ── install.sh --lazytime ────────────────────────────────────────────────────
+# Asked for, it adds lazytime to the ext4 root's line of fstab and nothing else; not asked for, or already
+# there, or not ext4, it leaves fstab alone. Tried against a file of its own (OUTPOST_FSTAB), in a dry run.
+mkdir -p "$SCRATCH/fstab"
+printf 'proc  /proc  proc  defaults  0 0\n# PARTUUID=old-02  /  ext4  defaults  0 1\nPARTUUID=abc-01  /boot/firmware  vfat  defaults  0 2\nPARTUUID=abc-02  /               ext4    defaults,noatime  0       1\n' >"$SCRATCH/fstab/plain"
+sed 's/defaults,noatime /defaults,noatime,lazytime /' "$SCRATCH/fstab/plain" >"$SCRATCH/fstab/already"
+sed 's/ext4 /btrfs/' "$SCRATCH/fstab/plain" >"$SCRATCH/fstab/other"
+lazy() { (cd "$dir" && OUTPOST_FSTAB="$SCRATCH/fstab/$1" PATH="$SCRATCH/zone:$SCRATCH/docker:$PATH" bash deploy/pi/install.sh --dry-run $2 2>&1); }
+asked="$(lazy plain --lazytime)"
+unasked="$(lazy plain "")"
+already="$(lazy already --lazytime)"
+other="$(lazy other --lazytime)"
+if printf '%s' "$asked" | grep -q "would change the line for / in $SCRATCH/fstab/plain to: PARTUUID=abc-02  /               ext4    defaults,noatime,lazytime  0       1" &&
+  printf '%s' "$asked" | grep -q "would run: sudo cp -n $SCRATCH/fstab/plain $SCRATCH/fstab/plain.before-lazytime" &&
+  printf '%s' "$asked" | grep -q "would run: sudo mount -o remount,lazytime /" &&
+  ! printf '%s' "$unasked" | grep -qi "lazytime /\|would change the line" &&
+  printf '%s' "$already" | grep -q "already has lazytime" && ! printf '%s' "$already" | grep -q "would change the line" &&
+  printf '%s' "$other" | grep -q "is not ext4" && ! printf '%s' "$other" | grep -q "would change the line" &&
+  cmp -s "$SCRATCH/fstab/plain" <(printf 'proc  /proc  proc  defaults  0 0\n# PARTUUID=old-02  /  ext4  defaults  0 1\nPARTUUID=abc-01  /boot/firmware  vfat  defaults  0 2\nPARTUUID=abc-02  /               ext4    defaults,noatime  0       1\n'); then
+  pass "install.sh --lazytime adds lazytime to the ext4 root's line of fstab, only when asked, once, and only for ext4"
+else
+  fail "install.sh --lazytime: asked [$(printf '%s' "$asked" | grep -i "lazytime\|fstab" | head -4)] already [$(printf '%s' "$already" | grep -i lazytime | head -2)] other [$(printf '%s' "$other" | grep -i "lazytime\|ext4" | head -2)]"
+fi
 if grep -q 'TZ: ${TZ:-Etc/UTC}' "$REPO/compose.yaml"; then
   pass "compose.yaml passes TZ from .env to Outpost"
 else

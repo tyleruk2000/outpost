@@ -181,7 +181,9 @@ describe("a large set of nearby places", () => {
     // Measured here on an Apple M-series Mac on 24 December 2026, at this size: removing held the thread 77 and 97 ms at a time
     // in batches of 5,000 records, 22 ms in batches of 1,000. Installing held it 59 to 74 ms, most of it the one transaction
     // that makes the set visible, which stays on this thread (see docs/development/pi-only-review.md, M9).
-    expect(removed.ms).toBeLessThan(50);
+    // A slower machine holds longer in both (a shared runner removed in 67 ms on 28 December 2026), so beyond 50 ms the
+    // removal is held against the install on the same machine: well under it in batches of 1,000, over it in 5,000.
+    expect(removed.ms, `installing held ${installed.ms} ms`).toBeLessThan(Math.max(50, installed.ms * 0.75));
     expect(installed.ms).toBeLessThan(150);
   }, 60_000);
 });

@@ -86,6 +86,15 @@
 #                     (8 GB) Great Britain took 56 minutes and the United Kingdom 91, with
 #                     about 8 GB of free disk while building, 2.7 to 2.9 GB after, and about
 #                     50 GB written to the disk where it works.
+#   --lazytime        Add lazytime to this Pi's root file system, in /etc/fstab and at once
+#                     (no restart): a file's changed times are then kept in memory and
+#                     written later, where each one otherwise waits its turn in the card's
+#                     journal. On a Pi 5 with an SD card those waits held Outpost for 1 to
+#                     8 seconds at a time while a country's places were added, and with
+#                     lazytime there were none. It is for every program on the Pi, not
+#                     Outpost alone; after a power cut a file may show a changed time up
+#                     to a day old, and no contents are lost. Only an ext4 root is
+#                     changed; /etc/fstab as it was is kept as /etc/fstab.before-lazytime.
 #   --dry-run         Print the commands instead of running them.
 #
 # Where .env has no TZ line, it adds one with this Pi's time zone, so that scheduled
@@ -104,6 +113,7 @@ LAN=false
 HTTPS=false
 VOACAP_DATA=true
 USE_SUDO=false
+LAZYTIME=false
 DRY_RUN=false
 NAME=outpost
 CLOCK=true
@@ -131,6 +141,7 @@ for arg in "$@"; do
     --decoders) DECODERS=true ;;
     --no-readsb) READSB=false ;;
     --street-routes) STREET_ROUTES=true ;;
+    --lazytime) LAZYTIME=true ;;
     --aprs-frequency=*) APRS_FREQUENCY="${arg#--aprs-frequency=}" ;;
     -h | --help)
       awk 'NR > 1 && /^set -euo/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'
@@ -337,6 +348,37 @@ if limit_bytes="$(size_in_bytes "$memory_limit")" && [ -n "$limit_bytes" ]; then
   set_env OUTPOST_MEMORY_WITH_SWAP "$((limit_bytes + 16 * 1024 * 1024))"
 else
   say "OUTPOST_MEMORY_LIMIT in .env ($memory_limit) is not a size this script can read, so OUTPOST_MEMORY_WITH_SWAP is left as it is. Set it 16 MiB above the limit to keep Outpost's memory off the card's swap."
+fi
+
+# --lazytime: the root file system's line of fstab gains lazytime, and the file system is
+# remounted with it. Only that line, only where it is ext4 and has no lazytime yet.
+root_line() { awk '$1 !~ /^#/ && $2 == "/" { print; exit }' "$1" 2>/dev/null || true; }
+with_lazytime() { # with_lazytime FILE: the file with lazytime added to the options of the line for /
+  awk 'done != 1 && $1 !~ /^#/ && $2 == "/" { at = index($0, $4); $0 = substr($0, 1, at - 1) $4 ",lazytime" substr($0, at + length($4)); done = 1 } { print }' "$1"
+}
+if $LAZYTIME; then
+  fstab="${OUTPOST_FSTAB:-/etc/fstab}"
+  root="$(root_line "$fstab")"
+  root_type="$(printf '%s' "$root" | awk '{ print $3 }')"
+  root_options="$(printf '%s' "$root" | awk '{ print $4 }')"
+  if [ -z "$root" ]; then
+    say "$fstab has no line for the root file system, so lazytime was not added."
+  elif [ "$root_type" != ext4 ]; then
+    say "This Pi's root file system is not ext4 (it is ${root_type:-unknown}), so lazytime was not added."
+  elif printf ',%s,' "$root_options" | grep -q ',lazytime,'; then
+    say "This Pi's root file system already has lazytime."
+  else
+    say "Adding lazytime to this Pi's root file system ($fstab as it was is kept as $fstab.before-lazytime)."
+    if $DRY_RUN; then
+      printf '  would change the line for / in %s to: %s\n' "$fstab" "$(root_line <(with_lazytime "$fstab"))"
+    fi
+    run sudo cp -n "$fstab" "$fstab.before-lazytime"
+    if ! $DRY_RUN; then
+      changed="$(with_lazytime "$fstab")"
+      printf '%s\n' "$changed" | sudo tee "$fstab" >/dev/null
+    fi
+    run sudo mount -o remount,lazytime /
+  fi
 fi
 
 $CLOCK_FROM_NETWORK && set_env OUTPOST_ALLOW_REMOTE_CLOCK true
