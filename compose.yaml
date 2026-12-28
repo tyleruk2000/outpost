@@ -98,7 +98,11 @@ services:
     deploy:
       resources:
         limits:
-          memory: ${OUTPOST_MEMORY_LIMIT:-1g}
+          memory: ${OUTPOST_MEMORY_LIMIT:-1536m}
+    # Memory and swap together, the same as the limit above: none of Outpost's memory is
+    # swapped out. Docker would otherwise allow as much swap again as the limit, and on a Pi
+    # that swap is on the SD card: reading it back held the server for seconds at a time.
+    memswap_limit: ${OUTPOST_MEMORY_LIMIT:-1536m}
 
   # Serves installed ZIM archives (Wikipedia and other Kiwix collections). It is never
   # published to the host: the browser reaches it only through Outpost, which adds

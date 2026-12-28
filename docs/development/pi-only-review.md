@@ -372,6 +372,16 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   the card's waits vary from run to run (a run of Wales that morning had none at all),
   so how much of the difference is the swap is not shown. Not changed: the waits for the
   card's journal in a commit, which Outpost cannot shorten from inside its container.*
+
+  *Run 4 (27 to 28 December, the same build and limits as run 3, the Pi's root file system
+  remounted with `lazytime`, which keeps a file's changed times in memory instead of
+  sending each to the journal): added in 33 minutes, 7.0 GB written. No stretch in which
+  the thread waited; one of 1.1 s in which it worked throughout (the reader sorting a
+  round's ids); no health request waited a second; no error; the limit was reached and
+  nothing was stopped; the owner's own Outpost on the same card logged nothing meanwhile
+  (during run 2 it had logged two writes held about 6 s). One run, as before. The owner's
+  Pi now has `lazytime` in `/etc/fstab` (the file before it is `/etc/fstab.before-lazytime`),
+  and `compose.yaml` gives Outpost's container no swap and 1.5 GiB.*
 - [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").

@@ -847,7 +847,7 @@ the variables it ignored and never their values.
 | --- | --- | --- |
 | `OUTPOST_BIND` | `127.0.0.1` | Host address the port is published on; `0.0.0.0` shares it. |
 | `OUTPOST_IMAGE` | `outpost:local` | The image Compose builds and runs. |
-| `OUTPOST_MEMORY_LIMIT`, `KIWIX_MEMORY_LIMIT` | `1g`, `512m` | Memory ceilings. |
+| `OUTPOST_MEMORY_LIMIT`, `KIWIX_MEMORY_LIMIT` | `1536m`, `512m` | Memory ceilings. Outpost's container is given no swap on top of its ceiling, so none of its memory is read back from a slow card; an `.env` written before this that says `1g` is worth raising to `1536m`. |
 | `TZ` | `Etc/UTC` | The server's time zone, such as `Europe/London`. It decides when scheduled backups run, the times in the event log's Markdown export, the dates in text the server writes (a chat kept as a note, a merge's notes), where a learner's day and week begin, and the zone **Server status** names. Backup file names and logs stay in UTC. `deploy/pi/install.sh` sets it to the Pi's where `.env` has none. |
 
 From `.env`, `compose.yaml` passes the server only `TZ`, the `OUTPOST_ALLOW_…` switches,
