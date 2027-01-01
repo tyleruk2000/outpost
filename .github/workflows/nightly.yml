@@ -106,7 +106,7 @@ jobs:
         run: pnpm exec playwright test --project=iphone --reporter=list,blob
       - name: Keep this machine's record
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-${{ matrix.part }}
           path: e2e/blob-report
@@ -138,7 +138,7 @@ jobs:
         working-directory: e2e
         run: pnpm exec playwright merge-reports --config merge.config.ts --reporter=html ./all-blob-reports
       - name: Keep the report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-tests-report
           path: e2e/playwright-report
